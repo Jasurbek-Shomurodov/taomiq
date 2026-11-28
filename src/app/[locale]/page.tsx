@@ -6,7 +6,7 @@ import { FaqList } from "@/components/FaqList";
 import { MenuDay } from "@/components/MenuDay";
 import { PageTransition } from "@/components/PageTransition";
 import { ProgramCards } from "@/components/ProgramCards";
-import { RationAnatomy } from "@/components/RationAnatomy";
+import { AnatomyScrollCue, RationAnatomy } from "@/components/RationAnatomy";
 import { RationLabel } from "@/components/RationLabel";
 import { HowItWorks, Included } from "@/components/ServiceSections";
 import { getDictionary } from "@/i18n";
@@ -63,8 +63,8 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
 
   return (
     <PageTransition>
-      {/* Hero */}
-      <section className="bg-forest text-ivory">
+      {/* Hero. .hero-ground: the anatomy's ground (dots, a low glow, deep forest at the foot), so the two read as one. */}
+      <section className="hero-ground bg-forest text-ivory">
         <div
           className={`container-page grid gap-10 py-16 md:items-center md:py-24 ${featuredVariant ? "md:grid-cols-[1.3fr_1fr]" : ""}`}
         >
@@ -83,7 +83,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             {/* .hero-cta: the phone call-to-action bar waits until these buttons scroll away. */}
             <div className="hero-cta mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Link href={`/${locale}/order`} className="btn btn-gold w-full sm:w-auto">{t.hero.cta}</Link>
-              <Link href={`/${locale}/menu`} className="btn btn-outline w-full text-ivory sm:w-auto">
+              <Link href={`/${locale}/menu`} className="btn btn-outline btn-tracked w-full text-ivory sm:w-auto">
                 {t.hero.secondary}
               </Link>
             </div>
@@ -152,6 +152,11 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             </li>
           ))}
         </ul>
+
+        {/* A small cue down to the ration anatomy, the next section. */}
+        <div className="container-page flex justify-center pb-6 md:pb-8">
+          <AnatomyScrollCue locale={locale} />
+        </div>
       </section>
 
       {/* The ration assembling layer by layer (docs/plans/ration-anatomy.md). Chapter 4 prints the same complete-day

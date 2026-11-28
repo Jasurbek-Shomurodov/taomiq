@@ -132,6 +132,24 @@ for (const route of ["/ru", "/uz", "/uzc"]) {
   });
 }
 
+/**
+ * The hero's editorial touches (docs/plans/ration-anatomy.md, slice 2): the scroll cue under the pillars links to the
+ * anatomy section, and it and the tracked outline button keep a 44 px tap target.
+ */
+test("hero: the scroll cue leads to the anatomy and the tracked button stays a full tap target", async ({ page }) => {
+  await page.goto("/ru");
+  const hero = page.getByRole("main").locator("section").first();
+  const cue = hero.locator("a.scroll-cue");
+  await expect(cue).toHaveCount(1);
+  await expect(cue).toHaveAttribute("href", "#anatomy");
+  await expect(page.locator("section#anatomy.anatomy")).toHaveCount(1);
+  for (const target of [cue, hero.locator(".hero-cta .btn-tracked")]) {
+    const box = await target.boundingBox();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+    expect(box!.width).toBeGreaterThanOrEqual(44);
+  }
+});
+
 test.describe("anatomy with reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
 

@@ -22,6 +22,9 @@ export type AnatomyCopy = {
   chapters: readonly [AnatomyChapter, AnatomyChapter, AnatomyChapter, AnatomyChapter];
   /** Screen readers: what chapter 4's data line with the real totals is. */
   totalsNote: string;
+  /** The hero's scroll cue under the pillars, a link to this section: the tracked word it shows, and its full name
+   *  (which starts with that word, so a voice command that says what it sees still finds it). */
+  cue: { label: string; name: string };
 };
 
 const ru: AnatomyCopy = {
@@ -55,6 +58,7 @@ const ru: AnatomyCopy = {
     },
   ],
   totalsNote: "Пример этикетки: итог одного дня меню",
+  cue: { label: "Листайте", name: "Листайте: анатомия рациона" },
 };
 
 const uz: AnatomyCopy = {
@@ -88,6 +92,7 @@ const uz: AnatomyCopy = {
     },
   ],
   totalsNote: "Yorliq namunasi: menyuning bir kunlik jami",
+  cue: { label: "Pastga", name: "Pastga: ratsion anatomiyasi" },
 };
 
 const uzc: AnatomyCopy = {
@@ -121,6 +126,7 @@ const uzc: AnatomyCopy = {
     },
   ],
   totalsNote: "Ёрлиқ намунаси: менюнинг бир кунлик жами",
+  cue: { label: "Пастга", name: "Пастга: рацион анатомияси" },
 };
 
 const anatomy: Record<Locale, AnatomyCopy> = { uz, uzc, ru };

@@ -353,6 +353,21 @@ h2[tabindex="-1"]:focus-visible {
   .btn-outline:hover {
     background: color-mix(in srgb, currentColor 8%, transparent);
   }
+  /* The editorial outline (the home hero's secondary button): tracked caps at .label size and a hairline border at
+     45 % of the text colour (3.3:1 for ivory on forest). Its line box is a .btn's less the 2 px of border, so it is
+     exactly as tall as a gold .btn beside it (50 px, well over the 44 px tap target); the start padding takes the tracking's trailing space, so the word
+     sits in the middle. */
+  .btn-tracked {
+    border-color: color-mix(in srgb, currentColor 45%, transparent);
+    padding-inline: calc(1.6rem + 0.18em) 1.6rem;
+    font-size: 0.72rem;
+    line-height: calc(0.95rem * 1.5 - 2px);
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+  }
+  .btn-tracked:hover {
+    border-color: currentColor;
+  }
 
   .field {
     width: 100%;
@@ -998,6 +1013,85 @@ body {
 }
 
 /* ---------------------------------------------------------------------------------------
+   Editorial ground (docs/plans/ration-anatomy.md, slice 2): the home hero (.hero-ground) and the ration anatomy
+   below it (.anatomy) share one ground, so the two read as one dark page. The same sparse field of tiny gold dots
+   (static; two tiles of different sizes, so no grid shows), and one low glow that straddles the seam: the hero draws
+   its upper half at its foot, the anatomy its lower half at its top, both the same absolute size around the same
+   centre. The hero's forest deepens to forest-deep by its foot, so the colours meet without an edge.
+
+   At its brightest (the glow's centre) the ground is about plain forest, so gold labels and ivory text keep their
+   contrast on forest. Gradients only: nothing here is an image, so it never competes for LCP.
+   --------------------------------------------------------------------------------------- */
+:root {
+  --ground-dots:
+    radial-gradient(circle, rgb(199 168 107 / 0.32) 0 1px, transparent 1.6px) 13px 41px / 173px 191px,
+    radial-gradient(circle, rgb(199 168 107 / 0.16) 0 0.8px, transparent 1.3px) 61px 7px / 97px 131px;
+  /* forest-soft at 60 %: over forest-deep it comes to about forest. */
+  --ground-glow: rgb(35 73 63 / 0.6);
+  --ground-seam: min(44rem, 80vw) 12rem;
+}
+.hero-ground {
+  background:
+    var(--ground-dots),
+    radial-gradient(var(--ground-seam) at 50% 100%, var(--ground-glow), transparent),
+    linear-gradient(to bottom, var(--color-forest) 40%, var(--color-forest-deep));
+}
+
+/* The hero's scroll cue (AnatomyScrollCue in RationAnatomy.tsx): a tracked word over a 40 px hairline with a gold
+   dot at its foot, in a box of at least 44 by 44 px. */
+.scroll-cue {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  color: rgb(246 241 232 / 0.7);
+  transition: color var(--duration-fast) var(--ease-out-calm);
+}
+.scroll-cue:hover,
+.scroll-cue:focus-visible {
+  color: var(--color-ivory);
+}
+.scroll-cue-line {
+  position: relative;
+  width: 5px;
+  height: 2.5rem;
+}
+.scroll-cue-line::before {
+  content: "";
+  position: absolute;
+  inset: 0 2px;
+  background: rgb(246 241 232 / 0.25);
+}
+.scroll-cue-line > span {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-gold);
+}
+/* The dot fades in at the top and glides down the line, twice (under five seconds of movement), then rests at the
+   foot, where it sits from the start under reduced motion. It waits for the hero's entrance to finish. */
+@keyframes scroll-cue-dot {
+  from {
+    opacity: 0;
+    translate: 0 calc(-2.5rem + 5px);
+  }
+  25% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scroll-cue-line > span {
+    animation: scroll-cue-dot 2.2s var(--ease-in-out-calm) 900ms 2 backwards;
+  }
+}
+
+/* ---------------------------------------------------------------------------------------
    Ration anatomy (components/RationAnatomy.tsx, docs/plans/ration-anatomy.md): the home page's scroll story. A ration
    assembles layer by layer (RationDrawing.tsx: .ra-base, .ra-grain, .ra-protein, .ra-veg, .ra-sauce, .ra-lid,
    .ra-label) while four chapters scroll past it.
@@ -1008,19 +1102,14 @@ body {
    state lives in a keyframe there. Only translate, rotate, scale and opacity animate.
    --------------------------------------------------------------------------------------- */
 
-/* Deep forest with a sparse, static field of tiny gold dots (two tiles of different sizes, so no grid shows) and a
-   soft forest glow from below. */
-.anatomy,
-.anatomy-stage {
-  --ra-dots:
-    radial-gradient(circle, rgb(199 168 107 / 0.32) 0 1px, transparent 1.6px) 13px 41px / 173px 191px,
-    radial-gradient(circle, rgb(199 168 107 / 0.16) 0 0.8px, transparent 1.3px) 61px 7px / 97px 131px;
-}
+/* Deep forest with a sparse, static field of tiny gold dots (the editorial ground above), the seam glow's lower half
+   at the top and a soft forest glow from below. */
 .anatomy {
   /* The glow and the arriving layers may reach past the edge; clip, not hidden, so the sticky stage still sticks. */
   overflow-x: clip;
   background:
-    var(--ra-dots),
+    var(--ground-dots),
+    radial-gradient(var(--ground-seam) at 50% 0%, var(--ground-glow), transparent),
     radial-gradient(ellipse 80% 40% at 50% 100%, rgb(35 73 63 / 0.9), transparent 75%),
     var(--color-forest-deep);
 }
@@ -1152,7 +1241,7 @@ body {
       height: var(--ra-stage);
       padding: 1rem 1.25rem 1.5rem;
       background:
-        var(--ra-dots),
+        var(--ground-dots),
         var(--color-forest-deep);
     }
     .anatomy-figure {
