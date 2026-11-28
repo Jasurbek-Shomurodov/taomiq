@@ -6,6 +6,7 @@ import { FaqList } from "@/components/FaqList";
 import { MenuDay } from "@/components/MenuDay";
 import { PageTransition } from "@/components/PageTransition";
 import { ProgramCards } from "@/components/ProgramCards";
+import { RationAnatomy } from "@/components/RationAnatomy";
 import { RationLabel } from "@/components/RationLabel";
 import { HowItWorks, Included } from "@/components/ServiceSections";
 import { getDictionary } from "@/i18n";
@@ -152,6 +153,14 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           ))}
         </ul>
       </section>
+
+      {/* The ration assembling layer by layer (docs/plans/ration-anatomy.md). Chapter 4 prints the same complete-day
+          totals as the hero label, or words only without them. */}
+      <RationAnatomy
+        locale={locale}
+        totals={previewTotals}
+        level={featured && featuredVariant ? { name: featured.name, kcal: featuredVariant.kcal } : undefined}
+      />
 
       <HowItWorks t={t} id="how" />
 

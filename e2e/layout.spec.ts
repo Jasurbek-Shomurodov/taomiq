@@ -109,3 +109,47 @@ test.describe("at 360 px", () => {
     });
   }
 });
+
+/**
+ * The home page's ration anatomy (docs/plans/ration-anatomy.md): one section with its h2, four chapters and the
+ * drawing with all seven layers. With reduced motion it is the plain, finished version: no layer animates and every
+ * layer is fully drawn (CSS only, so nothing waits for script).
+ */
+for (const route of ["/ru", "/uz", "/uzc"]) {
+  test(`anatomy: ${route} renders the section with four chapters`, async ({ page }) => {
+    await page.goto(route);
+    const section = page.locator("section.anatomy");
+    await expect(section).toHaveCount(1);
+    await expect(section.locator("h2")).toHaveCount(1);
+    await expect(section.locator("h2")).not.toBeEmpty();
+    await expect(section.locator("ol.anatomy-chapters > li")).toHaveCount(4);
+    await expect(section.locator("h3")).toHaveCount(4);
+    for (const layer of ["ra-base", "ra-grain", "ra-protein", "ra-veg", "ra-sauce", "ra-lid", "ra-label"]) {
+      await expect(section.locator(`svg g.${layer}`)).toHaveCount(1);
+    }
+    const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(scrollWidth, "the page is wider than the screen").toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
+}
+
+test.describe("anatomy with reduced motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  test("the drawing is finished and the chapters are stacked", async ({ page }) => {
+    await page.goto("/ru");
+    const state = await page.evaluate(() => {
+      const stage = document.querySelector(".anatomy-stage")!;
+      const layers = Array.from(stage.querySelectorAll("svg > g"));
+      return {
+        stagePosition: getComputedStyle(stage).position,
+        layers: layers.length,
+        hidden: layers.filter((g) => getComputedStyle(g).opacity !== "1").map((g) => g.getAttribute("class")),
+        animated: layers.filter((g) => g.getAnimations().length > 0).map((g) => g.getAttribute("class")),
+      };
+    });
+    expect(state.stagePosition, "no sticky stage").toBe("static");
+    expect(state.layers).toBe(7);
+    expect(state.hidden, "layers not fully drawn").toEqual([]);
+    expect(state.animated, "layers still animated").toEqual([]);
+  });
+});

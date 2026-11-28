@@ -996,3 +996,323 @@ body {
     scroll-padding-top: 25rem;
   }
 }
+
+/* ---------------------------------------------------------------------------------------
+   Ration anatomy (components/RationAnatomy.tsx, docs/plans/ration-anatomy.md): the home page's scroll story. A ration
+   assembles layer by layer (RationDrawing.tsx: .ra-base, .ra-grain, .ra-protein, .ra-veg, .ra-sauce, .ra-lid,
+   .ra-label) while four chapters scroll past it.
+
+   At rest, and wherever scroll-driven animations or timeline-scope are missing, or motion is reduced, this is a normal
+   section: the finished drawing above the four chapters as cards (two columns from md). The sticky stage, the moving
+   layers and the progress line exist only inside the @supports + no-preference block at the end, and every hidden
+   state lives in a keyframe there. Only translate, rotate, scale and opacity animate.
+   --------------------------------------------------------------------------------------- */
+
+/* Deep forest with a sparse, static field of tiny gold dots (two tiles of different sizes, so no grid shows) and a
+   soft forest glow from below. */
+.anatomy,
+.anatomy-stage {
+  --ra-dots:
+    radial-gradient(circle, rgb(199 168 107 / 0.32) 0 1px, transparent 1.6px) 13px 41px / 173px 191px,
+    radial-gradient(circle, rgb(199 168 107 / 0.16) 0 0.8px, transparent 1.3px) 61px 7px / 97px 131px;
+}
+.anatomy {
+  /* The glow and the arriving layers may reach past the edge; clip, not hidden, so the sticky stage still sticks. */
+  overflow-x: clip;
+  background:
+    var(--ra-dots),
+    radial-gradient(ellipse 80% 40% at 50% 100%, rgb(35 73 63 / 0.9), transparent 75%),
+    var(--color-forest-deep);
+}
+.anatomy-track {
+  width: 100%;
+  max-width: 72rem;
+  margin-inline: auto;
+  padding: 3rem max(1.25rem, env(safe-area-inset-right)) 4rem max(1.25rem, env(safe-area-inset-left));
+}
+.anatomy-figure {
+  position: relative;
+  width: 100%;
+  max-width: 30rem;
+  margin-inline: auto;
+}
+/* The glow behind the drawing. */
+.anatomy-figure::before {
+  content: "";
+  position: absolute;
+  inset: 5% 0 -5%;
+  background: radial-gradient(closest-side, rgb(35 73 63 / 0.85), transparent);
+  pointer-events: none;
+}
+.anatomy-figure > svg {
+  position: relative;
+}
+.anatomy-progress {
+  display: none;
+}
+.anatomy-chapters {
+  display: grid;
+  gap: 1rem;
+  margin-top: 2.5rem;
+}
+.anatomy-card {
+  height: 100%;
+  border: 1px solid rgb(246 241 232 / 0.12);
+  border-radius: 1.5rem;
+  background: rgb(18 46 40 / 0.92);
+  padding: 1.5rem;
+}
+@media (min-width: 48rem) {
+  .anatomy-chapters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+  }
+  .anatomy-card {
+    padding: 2rem;
+  }
+}
+
+/* Enter and arrive: a layer travels in from up to 48 px away (--ra-x, --ra-y), a few degrees turned (--ra-r) or a
+   touch larger (--ra-s), and fades up from 0. The layer's own values are its finished place. */
+@keyframes anatomy-arrive {
+  from {
+    opacity: 0;
+    translate: var(--ra-x, 0) var(--ra-y, 0);
+    rotate: var(--ra-r, 0deg);
+    scale: var(--ra-s, 1);
+  }
+}
+@keyframes anatomy-progress {
+  from {
+    scale: 0 1;
+  }
+}
+/* Desktop chapters: in from 24 px below, out 24 px above, fully readable across the middle of the screen. */
+@keyframes anatomy-chapter {
+  0% {
+    opacity: 0;
+    translate: 0 var(--distance-md);
+  }
+  30%,
+  70% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 0 calc(-1 * var(--distance-md));
+  }
+}
+
+@supports (animation-timeline: view()) and (timeline-scope: none) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* The track's view timeline drives the container and the progress line; each card names its own (inset to the
+       part of the screen the card is read in), and the layers of its chapter follow it. */
+    .anatomy-track {
+      --ra-header: 3.5rem;
+      --ra-stage: 55svh;
+      view-timeline: --anatomy block;
+      view-timeline-inset: var(--ra-header) 0;
+      timeline-scope: --ra-1, --ra-2, --ra-3, --ra-4;
+      padding: 0 0 2rem;
+      max-width: 100%;
+    }
+    .anatomy-card {
+      view-timeline-axis: block;
+      view-timeline-inset: calc(var(--ra-header) + var(--ra-stage)) var(--ra-bar, 0px);
+    }
+    /* Phones: the call-to-action bar (MobileCtaBar.tsx) covers the bottom of the screen, so a card counts as on
+       screen above it. */
+    @media (max-width: 47.999rem) {
+      .anatomy-track {
+        --ra-bar: calc(4.75rem + env(safe-area-inset-bottom));
+      }
+    }
+    .anatomy-card-1 {
+      view-timeline-name: --ra-1;
+    }
+    .anatomy-card-2 {
+      view-timeline-name: --ra-2;
+    }
+    .anatomy-card-3 {
+      view-timeline-name: --ra-3;
+    }
+    .anatomy-card-4 {
+      view-timeline-name: --ra-4;
+    }
+
+    /* Phones and tablets: the stage is the top 55 % of the screen, pinned under the header; the cards scroll up
+       from below and pass under it. */
+    .anatomy-stage {
+      position: sticky;
+      top: var(--ra-header);
+      z-index: 1;
+      display: grid;
+      place-items: center;
+      height: var(--ra-stage);
+      padding: 1rem 1.25rem 1.5rem;
+      background:
+        var(--ra-dots),
+        var(--color-forest-deep);
+    }
+    .anatomy-figure {
+      width: min(100%, 30rem, (var(--ra-stage) - 3rem) * 1.6);
+    }
+    .anatomy-progress {
+      display: block;
+      position: absolute;
+      inset: auto 0 0;
+      height: 2px;
+      background: rgb(246 241 232 / 0.1);
+    }
+    .anatomy-progress > span {
+      display: block;
+      height: 100%;
+      background: var(--color-gold);
+      transform-origin: left center;
+      animation: anatomy-progress linear both;
+      animation-timeline: --anatomy;
+      animation-range: contain 0% contain 100%;
+    }
+    .anatomy-chapters {
+      gap: 32svh;
+      margin-top: 0;
+      padding: 18svh max(1.25rem, env(safe-area-inset-right)) 26svh max(1.25rem, env(safe-area-inset-left));
+      grid-template-columns: minmax(0, 32rem);
+      justify-content: center;
+    }
+
+    /* The layers. Eased over their range, so each part slows as it lands. */
+    .anatomy-stage :is(.ra-base, .ra-grain, .ra-protein, .ra-veg, .ra-sauce, .ra-lid, .ra-label) {
+      transform-box: fill-box;
+      transform-origin: 50% 50%;
+      animation: anatomy-arrive var(--ease-out-calm) both;
+    }
+    .anatomy-stage .ra-base {
+      --ra-y: 48px;
+      animation-timeline: --anatomy;
+      animation-range: entry 10% entry 60%;
+    }
+    .anatomy-stage .ra-grain {
+      --ra-y: -40px;
+      animation-timeline: --ra-1;
+      animation-range: cover 5% cover 40%;
+    }
+    .anatomy-stage .ra-protein {
+      --ra-x: -48px;
+      --ra-y: -20px;
+      --ra-r: -6deg;
+      animation-timeline: --ra-2;
+      animation-range: cover 5% cover 40%;
+    }
+    .anatomy-stage .ra-veg {
+      --ra-x: 48px;
+      --ra-y: -20px;
+      animation-timeline: --ra-3;
+      animation-range: cover 5% cover 35%;
+    }
+    .anatomy-stage .ra-sauce {
+      --ra-y: -24px;
+      animation-timeline: --ra-3;
+      animation-range: cover 30% cover 50%;
+    }
+    /* The lid closes last, the label drops onto it. */
+    .anatomy-stage .ra-lid {
+      --ra-y: -48px;
+      --ra-r: -3deg;
+      animation-timeline: --ra-4;
+      animation-range: cover 5% cover 32%;
+    }
+    .anatomy-stage .ra-label {
+      --ra-y: -32px;
+      --ra-s: 1.08;
+      animation-timeline: --ra-4;
+      animation-range: cover 30% cover 48%;
+    }
+
+    /* Desktop: the stage fills the screen under the header with the drawing in the middle column; the chapters
+       scroll past on alternating sides, one screen each, and the progress line runs along the bottom edge. */
+    @media (min-width: 64rem) {
+      .anatomy-track {
+        --ra-header: 4rem;
+        --ra-stage: calc(100svh - 4rem);
+        --ra-fig: clamp(24rem, 40vw, 38rem);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) var(--ra-fig) minmax(0, 1fr);
+        column-gap: 3rem;
+        max-width: 84rem;
+        padding: 0 max(1.25rem, env(safe-area-inset-right)) 0 max(1.25rem, env(safe-area-inset-left));
+      }
+      .anatomy-card {
+        view-timeline-inset: var(--ra-header) 0;
+      }
+      .anatomy-stage {
+        grid-area: 1 / 1 / 2 / -1;
+        align-self: start;
+        z-index: 0;
+        padding: 0;
+        background: none;
+      }
+      .anatomy-figure {
+        width: var(--ra-fig);
+        max-width: var(--ra-fig);
+      }
+      .anatomy-chapters {
+        grid-area: 1 / 1 / 2 / -1;
+        z-index: 1;
+        grid-template-columns: subgrid;
+        row-gap: 0;
+        padding: 40svh 0 30svh;
+        pointer-events: none;
+      }
+      .anatomy-chapter {
+        display: grid;
+        align-content: center;
+        min-height: var(--ra-stage);
+        pointer-events: auto;
+      }
+      /* One row each, so only one chapter is on screen at a time. */
+      .anatomy-chapter:nth-child(1) {
+        grid-row: 1;
+      }
+      .anatomy-chapter:nth-child(2) {
+        grid-row: 2;
+      }
+      .anatomy-chapter:nth-child(3) {
+        grid-row: 3;
+      }
+      .anatomy-chapter:nth-child(4) {
+        grid-row: 4;
+      }
+      .anatomy-chapter:nth-child(odd) {
+        grid-column: 1;
+        justify-items: end;
+      }
+      .anatomy-chapter:nth-child(even) {
+        grid-column: 3;
+        justify-items: start;
+      }
+      .anatomy-card {
+        max-width: 24rem;
+        height: auto;
+        border: 0;
+        border-radius: 0;
+        background: none;
+        padding: 0;
+        animation: anatomy-chapter linear both;
+      }
+      .anatomy-card-1 {
+        animation-timeline: --ra-1;
+      }
+      .anatomy-card-2 {
+        animation-timeline: --ra-2;
+      }
+      .anatomy-card-3 {
+        animation-timeline: --ra-3;
+      }
+      .anatomy-card-4 {
+        animation-timeline: --ra-4;
+      }
+    }
+  }
+}
