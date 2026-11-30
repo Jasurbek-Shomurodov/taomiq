@@ -74,7 +74,7 @@ export function RationAnatomy({
                   <p className="mt-4 leading-relaxed text-ivory/80">{chapter.text}</p>
                   <hr aria-hidden className="mt-6 h-px border-0 bg-ivory/15" />
                   {withTotals ? (
-                    <p className="label mt-4 leading-loose text-ivory/85 tabular-nums">
+                    <p className="label label-wide mt-4 leading-loose text-ivory/85 tabular-nums">
                       <span className="sr-only">{copy.totalsNote}: </span>
                       <SpecLine
                         items={[
@@ -87,7 +87,7 @@ export function RationAnatomy({
                       />
                     </p>
                   ) : (
-                    <p className="label mt-4 leading-loose text-ivory/85">
+                    <p className="label label-wide mt-4 leading-loose text-ivory/85">
                       <SpecLine items={chapter.spec} />
                     </p>
                   )}

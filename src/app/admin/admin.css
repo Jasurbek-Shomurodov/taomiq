@@ -419,7 +419,7 @@
   .admin .field[aria-invalid="true"] {
     border-color: var(--adm-negative);
   }
-  /* Checkboxes and radios in the panel take the forest accent. */
+  /* Checkboxes and radios in the panel take the accent (ink, near-white in the dark theme). */
   .adm-shell input[type="checkbox"],
   .adm-shell input[type="radio"] {
     accent-color: var(--adm-accent);
@@ -880,7 +880,7 @@ body.admin {
 }
 
 /* The TAOMIQ lockup (components/Logo.tsx, shared with the public site) is drawn for a light background with forest
-   TAOM and TQ: inside the admin, .adm-logo gives them the theme's ink. IQ and the ring stay gold. */
+   TAOM and TQ: inside the admin, .adm-logo gives them the theme's ink (--adm-brand-ink). IQ and the ring stay gold. */
 .adm-logo .fill-forest {
   fill: var(--adm-brand-ink);
 }
@@ -892,15 +892,7 @@ body.admin {
   /* Native controls follow the theme: scrollbars, select menus, date pickers, checkboxes, autofill. */
   html[data-theme="dark"] {
     color-scheme: dark;
-    background-color: #0f1513;
-  }
-
-  /* Sign-in screens (AuthShell): the forest background goes deeper, the champagne glow stays. */
-  html[data-theme="dark"] .admin-auth-bg {
-    background-color: #0c1a16;
-    background-image:
-      radial-gradient(ellipse 55% 40% at 50% 45%, rgb(199 168 107 / 0.1), transparent 70%),
-      radial-gradient(ellipse 120% 95% at 50% 45%, transparent 50%, #070d0b 100%);
+    background-color: #0a0a0a;
   }
 }
 

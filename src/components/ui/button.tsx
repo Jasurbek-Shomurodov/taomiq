@@ -7,14 +7,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  // .btn: pill shape, padding, weight and press feedback. 44 px is the minimum touch height.
+  // .btn: control radius, padding, weight and press feedback. 44 px is the minimum touch height.
   "btn min-h-11 select-none disabled:pointer-events-none disabled:opacity-60",
   {
     variants: {
       variant: {
         default: "bg-adm-accent text-adm-on-accent hover:bg-(--adm-accent-hover)",
         outline: "btn-outline text-adm-accent-ink",
-        destructive: "bg-destructive text-ivory hover:bg-destructive/90",
+        destructive: "bg-adm-negative text-adm-on-accent hover:bg-adm-negative/90",
       },
     },
     defaultVariants: {

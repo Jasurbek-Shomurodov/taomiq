@@ -61,7 +61,7 @@ export function RationLabel({
       >
         {program.name}
       </p>
-      <p className="label mt-3 text-graphite tabular-nums">
+      <p className="label label-wide mt-3 text-graphite tabular-nums">
         {program.name} / {variant.kcal}
       </p>
 

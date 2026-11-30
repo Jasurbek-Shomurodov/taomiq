@@ -49,7 +49,7 @@ function AlertDialogContent({
       <AlertDialogPrimitive.Popup
         data-slot="alert-dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-[28rem] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-2xl bg-adm-surface p-6 text-adm-text shadow-xl outline-none",
+          "fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-[28rem] -translate-x-1/2 -translate-y-1/2 gap-5 rounded-adm-dialog bg-adm-surface p-6 text-adm-text shadow-(--adm-shadow-pop) outline-none",
           "data-starting-style:scale-[0.97] data-ending-style:scale-[0.97]",
           enterExit,
           className,
@@ -78,7 +78,7 @@ function AlertDialogTitle({ className, ...props }: React.ComponentProps<typeof A
   return (
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
-      className={cn("font-serif text-xl text-adm-brand-ink", className)}
+      className={cn("text-xl font-bold tracking-display text-adm-brand-ink", className)}
       {...props}
     />
   );

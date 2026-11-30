@@ -13,10 +13,10 @@ export function LanguageSwitch({
   locale: Locale;
   /** Accessible name of the group, in the current language. */
   label: string;
-  /** Colours for a light background (login page); the default suits the dark header. */
+  /** Colours on the kit's tokens, following the panel theme (the sign-in screens); the default suits a forest band. */
   onLight?: boolean;
 }) {
-  // onLight follows the panel theme (kit tokens); the default sits on the sign-in screens' forest, dark in both themes.
+  // onLight follows the panel theme (kit tokens); the default is ivory for a forest background.
   const idle = onLight ? "text-adm-muted hover:text-adm-brand-ink" : "text-ivory/70 hover:text-ivory";
   const active = onLight ? "bg-adm-accent text-adm-on-accent" : "bg-ivory/15 text-ivory";
   return (

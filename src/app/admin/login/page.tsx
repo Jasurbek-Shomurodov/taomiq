@@ -19,7 +19,7 @@ async function Login() {
     <AuthCard locale={locale}>
       <div className="flex flex-col items-center text-center">
         <Lockup onDark={false} width={132} className="adm-logo" />
-        <h1 className="mt-8 font-serif text-3xl text-adm-brand-ink">{t.login.heading}</h1>
+        <h1 className="mt-8 text-3xl font-bold tracking-display text-adm-brand-ink">{t.login.heading}</h1>
         <p className="label mt-3 text-adm-muted">{t.login.panel}</p>
       </div>
       <LoginForm locale={locale} turnstileKey={turnstileWidgetKey} google={isAdminGoogleLoginOn()} />

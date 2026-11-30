@@ -21,117 +21,210 @@
   --font-serif: var(--font-noto-serif-display), "Noto Serif Display", Georgia, serif;
   --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
 
-  /* Motion: calm, no overshoot. Generates ease-* and animate-* utilities. */
-  --ease-out-calm: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Motion curves (design language, docs/plans/premium-minimal-redesign.md). Generates ease-* and animate-*
+     utilities: ease-out for everything that enters or settles, ease-in for exits, ease-spring for small pops (the CTA
+     arrow, counts, chips). ease-out-calm and ease-exit are the older names, kept as aliases. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-out-calm: var(--ease-out);
   --ease-in-out-calm: cubic-bezier(0.65, 0, 0.35, 1);
-  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-exit: var(--ease-in);
+
+  /* Display headings and micro-labels (tracking-display, tracking-label). */
+  --tracking-display: -0.025em;
+  --tracking-label: 0.08em;
   --animate-rise: rise var(--duration-slow) var(--ease-out-calm) both;
   --animate-fade: fade var(--duration-base) var(--ease-out-calm) both;
 }
 
-/* shadcn/ui semantic colours for the admin's primitives (src/components/ui), mapped onto the brand tokens.
-   New names only, so nothing on the public site changes. Deliberately left out: `muted` (it already is the brand's
-   text colour, used as text-muted across the site), a radius scale (--radius-* would redefine Tailwind's rounded-*
-   steps the site uses), a dark theme, and shadcn's base-layer rules for * and body (set for the brand below). */
-@theme {
-  --color-background: var(--color-ivory);
-  --color-foreground: var(--color-graphite);
-  --color-card: #fff;
-  --color-card-foreground: var(--color-graphite);
-  --color-popover: #fff;
-  --color-popover-foreground: var(--color-graphite);
-  --color-primary: var(--color-forest);
-  --color-primary-foreground: var(--color-ivory);
-  --color-secondary: var(--color-ivory-deep);
-  --color-secondary-foreground: var(--color-forest);
-  --color-accent: var(--color-ivory-deep);
-  --color-accent-foreground: var(--color-forest);
-  --color-muted-foreground: var(--color-muted);
-  --color-destructive: var(--color-danger);
-  --color-border: var(--color-line);
-  --color-input: var(--color-line);
-  --color-ring: var(--color-gold);
+/* ---------------------------------------------------------------------------------------
+   Design language (premium minimal; the shared spec is finance-app/docs/design-language.md, how it lands here is
+   docs/plans/premium-minimal-redesign.md). One set of roles, type, space, radius, shadow and motion tokens; components
+   read these instead of literal values. The brand tokens above keep their brandbook values and become accents
+   (forest for the two editorial bands, gold for small highlights). The public site has no dark theme.
+   --------------------------------------------------------------------------------------- */
+:root {
+  /* Colour roles (light). */
+  --background: #fafafa;
+  --card: #ffffff;
+  --popover: #ffffff;
+  --muted: #f4f4f5;
+  --secondary: #f4f4f5;
+  --accent: #f0f0f1;
+  --foreground: #0a0a0a;
+  --muted-foreground: #5f5f66;
+  --primary: #0a0a0a;
+  --primary-foreground: #ffffff;
+  /* The primary button under the pointer: a step lighter than the ink. */
+  --primary-hover: #2a2a2d;
+  --border: #e5e5e5;
+  --input: #d9d9dc;
+  --ring: #0a0a0a;
+  --mark-bg: #0a0a0a;
+  --mark-fg: #ffffff;
+  --positive: #1d7a52;
+  --negative: #c4262c;
+  --caution: #9a5a00;
+
+  /* Type scale. Display headings use the sans at --weight-display with --tracking-display (the theme's
+     tracking-display; the largest use -0.035em). Micro-labels are --type-label, uppercase, --tracking-label. */
+  --type-display-xl: clamp(40px, 5.4vw, 64px);
+  --type-page: clamp(24px, 2.4vw, 30px);
+  --type-display: clamp(20px, 1.8vw, 24px);
+  --type-stat: clamp(24px, 2.2vw, 30px);
+  --type-body: 16px;
+  --type-small: 14px;
+  --type-caption: 13px;
+  --type-micro: 12px;
+  --type-label: 11px;
+  --weight-display: 700;
+
+  /* Space: 4 px steps on an 8 px rhythm. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-page: 24px;
+
+  /* Radius. Plain properties on purpose: a Tailwind --radius-* scale would redefine the rounded-* steps the site
+     uses. In a class: rounded-(--radius-card). */
+  --radius-card: 12px;
+  --radius-control: 10px;
+  --radius-chip: 999px;
+
+  /* Floating cards: a hairline plus a soft, wide, low shadow; a card that answers a press lifts by --lift to
+     --shadow-float. In a class: shadow-(--shadow-card). */
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 4%), 0 20px 40px -20px rgb(0 0 0 / 18%);
+  --shadow-float: 0 2px 6px rgb(0 0 0 / 5%), 0 28px 48px -20px rgb(0 0 0 / 26%);
+  --lift: -2px;
+  /* Press: controls give by 3 %, wide rows and cards by half that. 1 under reduced motion (below). */
+  --press: 0.97;
+  --press-wide: 0.985;
+
+  /* Motion. Direct feedback (a press, a colour) is fast, arrivals take the base time, growing lines and large
+     reveals the slow one; exits are sooner than arrivals, and an effect follows its cause by a lead. */
+  --motion-fast: 150ms;
+  --motion-base: 250ms;
+  --motion-slow: 400ms;
+  --motion-exit: 140ms;
+  --motion-lead: 120ms;
+}
+
+/* The roles as Tailwind colours (bg-background, bg-card, bg-secondary, text-foreground, text-muted-foreground,
+   border-border, bg-primary text-primary-foreground, ring-ring, text-positive …). Inline, so a utility reads the role
+   itself. Deliberately left out: `--color-muted` (it already is the brand's text colour, text-muted across the site;
+   the panel role is the same value as bg-secondary), a radius scale (see above) and a dark theme. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--foreground);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--negative);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-mark-bg: var(--mark-bg);
+  --color-mark-fg: var(--mark-fg);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-caution: var(--caution);
 }
 
 /* Back-office kit tokens (docs/plans/admin-portal-upgrade.md). Defined only under .admin (the admin <body>), so the
    public site never sees them. Every panel colour goes through these, so the dark theme is a variable swap.
-   Light values come from the brand tokens above. */
+   Light values are the design language's roles (docs/plans/premium-minimal-redesign.md): neutral canvas, white
+   panels, black filled controls; gold survives only as the highlight. */
 .admin {
-  --adm-page: var(--color-ivory);
+  --adm-page: #fafafa;
   --adm-surface: #fff;
-  --adm-surface-muted: #f1ebdf;
-  --adm-hover: var(--color-ivory-deep);
-  --adm-border: var(--color-line);
-  --adm-hairline: color-mix(in srgb, var(--color-line) 70%, transparent);
-  --adm-text: var(--color-graphite);
-  --adm-text-muted: var(--color-muted);
-  /* Forest: filled controls and the active marker. -ink is forest-coloured text, -tint a pale selected surface,
-     on-accent the text on a forest fill. */
-  --adm-accent: var(--color-forest);
-  --adm-accent-hover: var(--color-forest-soft);
-  --adm-accent-ink: var(--color-forest);
-  --adm-accent-tint: color-mix(in srgb, var(--color-forest) 8%, #fff);
-  --adm-on-accent: var(--color-ivory);
-  /* Gold: the new-orders count and the focus ring. Too light for small text on white, so text on gold is forest. */
+  --adm-surface-muted: #f4f4f5;
+  --adm-hover: #f0f0f1;
+  --adm-border: #e5e5e5;
+  --adm-hairline: color-mix(in srgb, #e5e5e5 70%, transparent);
+  --adm-text: #0a0a0a;
+  --adm-text-muted: #5f5f66;
+  /* Ink: filled controls and the active marker. -ink is accent-coloured text, -tint a pale selected surface,
+     on-accent the text on an accent fill. */
+  --adm-accent: #0a0a0a;
+  --adm-accent-hover: #2a2a2d;
+  --adm-accent-ink: #0a0a0a;
+  --adm-accent-tint: #f0f0f1;
+  --adm-on-accent: #fff;
+  /* Gold: the new-orders count. Too light for small text on white, so text on gold is forest. */
   --adm-highlight: var(--color-gold);
   --adm-on-highlight: var(--color-forest);
-  --adm-ring: var(--color-gold);
-  --adm-positive: #2c6e4f;
-  --adm-negative: var(--color-danger);
-  --adm-caution: #8a5a12;
+  --adm-ring: #0a0a0a;
+  --adm-positive: #1d7a52;
+  --adm-negative: #c4262c;
+  --adm-caution: #9a5a00;
   --adm-info: #2f5f8a;
-  --adm-radius-btn: 8px;
+  --adm-radius-btn: 10px;
   --adm-radius-control: 10px;
   --adm-radius-card: 12px;
-  --adm-radius-dialog: 16px;
-  --adm-shadow: 0 1px 2px rgb(24 60 52 / 6%);
-  /* The selected segment's lift, a hovered card, and the drawer over the page. */
-  --adm-shadow-pill: 0 1px 2px rgb(18 46 40 / 18%);
-  --adm-shadow-lift: 0 4px 14px rgb(24 60 52 / 8%);
-  --adm-shadow-pop: 0 10px 40px rgb(18 46 40 / 18%);
+  --adm-radius-dialog: 20px;
+  /* A card: hairline plus a soft, wide, low shadow (--shadow-card). */
+  --adm-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 20px 40px -20px rgb(0 0 0 / 18%);
+  /* The selected segment's lift, a hovered card (--shadow-float), and the drawer over the page. */
+  --adm-shadow-pill: 0 1px 2px rgb(0 0 0 / 12%), 0 1px 1px rgb(0 0 0 / 4%);
+  --adm-shadow-lift: 0 2px 6px rgb(0 0 0 / 5%), 0 28px 48px -20px rgb(0 0 0 / 26%);
+  --adm-shadow-pop: 0 24px 64px -16px rgb(0 0 0 / 28%);
   /* Behind the drawer and dialogs. */
-  --adm-scrim: rgb(18 46 40 / 50%);
+  --adm-scrim: rgb(10 10 10 / 45%);
   /* The skeleton's moving highlight. */
   --adm-shimmer: color-mix(in srgb, #fff 65%, transparent);
-  /* Brand ink: forest here, ivory in the dark theme. The logo's TAOM and TQ (.adm-logo in admin.css) and the
+  /* Brand ink: ink here, near-white in the dark theme. The logo's TAOM and TQ (.adm-logo in admin.css) and the
      sign-in screens' headings and labels. */
-  --adm-brand-ink: var(--color-forest);
+  --adm-brand-ink: #0a0a0a;
   --adm-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Dark theme (shell/theme.tsx sets data-theme on <html>). Screens only: printed sheets keep the light tokens and
-   admin.css's print rules. Deep forest-black page, raised surfaces, ivory text, gold highlight; the forest accent is
-   lightened (with dark ink on its fills) and the status tones are re-tuned, so text and controls keep at least
-   4.5:1 (checked for every text/background pair, tones on their tints included). */
+   admin.css's print rules. The design language's neutral near-black: a black page, raised grey surfaces, near-white
+   text and near-white filled controls with black labels, gold highlight; the status tones are re-tuned so text and
+   controls keep at least 4.5:1 (every text/background pair, tones on their tints included). */
 @media screen {
   :root[data-theme="dark"] .admin {
-    --adm-page: #0f1513;
-    --adm-surface: #161e1b;
-    --adm-surface-muted: #1d2723;
-    --adm-hover: #232e2a;
-    --adm-border: #2f3b36;
-    --adm-hairline: color-mix(in srgb, #2f3b36 75%, transparent);
-    --adm-text: #eee8dc;
-    --adm-text-muted: #a3a89c;
-    --adm-accent: #7cc0a3;
-    --adm-accent-hover: #95cdb5;
-    --adm-accent-ink: #8ccbb0;
-    --adm-accent-tint: color-mix(in srgb, #7cc0a3 16%, #161e1b);
-    --adm-on-accent: #0f1513;
+    --adm-page: #0a0a0a;
+    --adm-surface: #141414;
+    --adm-surface-muted: #1c1c1f;
+    --adm-hover: #232326;
+    --adm-border: #27272a;
+    --adm-hairline: color-mix(in srgb, #27272a 75%, transparent);
+    --adm-text: #fafafa;
+    --adm-text-muted: #a1a1aa;
+    --adm-accent: #fafafa;
+    --adm-accent-hover: #e4e4e7;
+    --adm-accent-ink: #fafafa;
+    --adm-accent-tint: #232326;
+    --adm-on-accent: #0a0a0a;
     --adm-highlight: #d2b578;
     --adm-on-highlight: #13201b;
-    --adm-ring: #d2b578;
-    --adm-positive: #63c596;
-    --adm-negative: #f09a86;
-    --adm-caution: #e3b866;
+    --adm-ring: #d4d4d8;
+    --adm-positive: #4cc38a;
+    --adm-negative: #f0a096;
+    --adm-caution: #dfb883;
     --adm-info: #8fbbea;
-    --adm-shadow: 0 1px 2px rgb(0 0 0 / 40%);
+    --adm-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 20px 40px -20px rgb(0 0 0 / 70%);
     --adm-shadow-pill: 0 1px 2px rgb(0 0 0 / 45%);
-    --adm-shadow-lift: 0 4px 14px rgb(0 0 0 / 35%);
-    --adm-shadow-pop: 0 10px 40px rgb(0 0 0 / 50%);
+    --adm-shadow-lift: 0 2px 4px rgb(0 0 0 / 30%), 0 28px 48px -20px rgb(0 0 0 / 80%);
+    --adm-shadow-pop: 0 24px 64px -16px rgb(0 0 0 / 70%);
     --adm-scrim: rgb(0 0 0 / 60%);
     --adm-shimmer: rgb(255 255 255 / 5%);
-    --adm-brand-ink: #f6f1e8;
+    --adm-brand-ink: #fafafa;
   }
 }
 
@@ -165,12 +258,13 @@
 }
 
 /* Motion durations and travel distances. Not Tailwind namespaces (duration-* utilities read
-   --transition-duration-*), so they are plain custom properties, always emitted. */
+   --transition-duration-*), so they are plain custom properties, always emitted. The --duration-* names are the
+   older ones, kept as aliases of the design language's --motion-* (above) so existing rules follow. */
 :root {
   --duration-instant: 100ms; /* press */
-  --duration-fast: 160ms; /* hover, colour, exit */
-  --duration-base: 240ms; /* enter, chips, errors */
-  --duration-slow: 400ms; /* sheet, shared morph, reveal */
+  --duration-fast: var(--motion-fast); /* hover, colour, exit */
+  --duration-base: var(--motion-base); /* enter, chips, errors */
+  --duration-slow: var(--motion-slow); /* sheet, shared morph, reveal */
   --duration-slower: 700ms; /* count-up, macro bars */
   --distance-xs: 4px;
   --distance-sm: 12px;
@@ -205,8 +299,14 @@
   }
 }
 
-/* The one reduced-motion switch: every animation and transition ends at once. */
+/* The one reduced-motion switch: every animation and transition ends at once, and nothing gives under a press
+   (--press, --press-wide: the press rules below scale by them). Hover lifts, the CTA arrow's nudge and the travelling
+   entrances only exist under no-preference, so nothing travels or scales here. */
 @media (prefers-reduced-motion: reduce) {
+  :root {
+    --press: 1;
+    --press-wide: 1;
+  }
   *,
   *::before,
   *::after {
@@ -239,21 +339,23 @@ body {
   background: color-mix(in srgb, var(--color-gold) 35%, transparent);
 }
 
-/* Keyboard focus ring: forest on light surfaces (10.8:1 on ivory, where gold was 2.0:1), gold inside the forest ones
-   (header, footer, heroes, cards, sheets and bars: 5.3:1 and up). The colour comes from the nearest surface around
-   the focused element through --focus-ring, set on a surface's children, so a forest chip on an ivory page still
-   gets the forest ring it sits next to. The back office keeps its gold ring (body.admin). */
+/* Keyboard focus ring: ink (--ring) on light surfaces, gold inside the forest ones (header, footer, heroes, the
+   anatomy, cards, sheets and bars: 5.3:1 and up). The colour comes from the nearest surface around the focused
+   element through --focus-ring, set on a surface's children, so an ink chip on a light page still gets the ink ring
+   it sits next to. The back office uses its theme's ring (--adm-ring, body.admin). */
 :root {
-  --focus-ring: var(--color-forest);
+  --focus-ring: var(--ring);
 }
-body:not(.admin) :is(.bg-forest, .bg-forest-deep, .bg-forest-soft, .bg-forest\/95, .site-header) > * {
+body:not(.admin)
+  :is(.bg-forest, .bg-forest-deep, .bg-forest-soft, .bg-forest\/95, .site-header, .hero-ground, .anatomy)
+  > * {
   --focus-ring: var(--color-gold);
 }
-body:not(.admin) :is(.bg-white, .bg-ivory, .bg-ivory-deep) > * {
-  --focus-ring: var(--color-forest);
+body:not(.admin) :is(.bg-white, .bg-ivory, .bg-ivory-deep, .bg-background, .bg-card, .bg-secondary, .card) > * {
+  --focus-ring: var(--ring);
 }
 .admin {
-  --focus-ring: var(--color-gold);
+  --focus-ring: var(--adm-ring);
 }
 :focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -279,7 +381,7 @@ h3 {
 
 /* Public site text fields: browsers treat every text-input focus as :focus-visible, even a click, so the gold
    ring above showed on each click, and inside the calculators' unit boxes it sat on the inner input, short of
-   the box (owner, 27 Nov 2026). The field box shows focus instead: forest border plus a soft forest ring.
+   the box (owner, 27 Nov 2026). The field box shows focus instead: an ink border plus a soft ink ring.
    Unlayered, so it beats the rule above; the back office (body.admin) keeps its own kit. Radios, checkboxes and
    sliders keep a keyboard ring in the surface's --focus-ring colour. */
 body:not(.admin)
@@ -287,8 +389,8 @@ body:not(.admin)
   outline: none;
 }
 body:not(.admin) .field:is(:focus, :focus-within) {
-  border-color: var(--color-forest);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-forest) 15%, transparent);
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 12%, transparent);
   outline: none;
 }
 body:not(.admin) .field[aria-invalid="true"]:is(:focus, :focus-within),
@@ -304,12 +406,21 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 @layer components {
-  /* Wide-tracked uppercase label used for data lines: "BALANCE / 1800" */
+  /* Micro-label: eyebrows, field labels, key-figure labels. 11 px, uppercase, 0.08em, muted by default (a colour
+     utility on the element wins). Inside the forest bands it keeps the band's text colour. */
   .label {
-    font-size: 0.72rem;
+    font-size: var(--type-label);
     font-weight: 600;
-    letter-spacing: 0.18em;
+    letter-spacing: var(--tracking-label);
     text-transform: uppercase;
+    color: var(--muted-foreground);
+  }
+  :is(.hero-ground, .anatomy, .bg-forest, .bg-forest-deep, .bg-forest-soft, .scroll-cue) .label {
+    color: inherit;
+  }
+  /* The brand's wide-tracked data line: "BALANCE / 1800" on the ration label and the anatomy's spec lines. */
+  .label-wide {
+    letter-spacing: 0.18em;
   }
 
   .container-page {
@@ -321,17 +432,48 @@ h2[tabindex="-1"]:focus-visible {
     padding-right: max(1.25rem, env(safe-area-inset-right));
   }
 
+  /* Buttons: a control radius (pills stay for chips), 44 px and up. */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    border-radius: 999px;
+    border-radius: var(--radius-control);
     padding: 0.85rem 1.6rem;
     font-weight: 600;
     font-size: 0.95rem;
     cursor: pointer;
     /* Transition and press feedback: see "Press feedback" below. */
+  }
+  /* Primary: black fill, white label, a step lighter under the pointer. .btn-forest is the older name and follows. */
+  .btn-primary,
+  .btn-forest {
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+  .btn-primary:hover,
+  .btn-forest:hover {
+    background: var(--primary-hover);
+  }
+  /* Inside the forest bands (home hero, ration anatomy, any forest surface) the primary inverts: white fill, ink. */
+  :is(.hero-ground, .anatomy, .bg-forest, .bg-forest-deep, .bg-forest-soft) :is(.btn-primary, .btn-forest) {
+    background: var(--card);
+    color: var(--foreground);
+  }
+  :is(.hero-ground, .anatomy, .bg-forest, .bg-forest-deep, .bg-forest-soft) :is(.btn-primary, .btn-forest):hover {
+    background: var(--accent);
+  }
+  /* Secondary: white card fill, a hairline, ink. The border takes a pixel of the block padding, so it is exactly as
+     tall as a primary beside it. */
+  .btn-secondary {
+    border: 1px solid var(--border);
+    padding-block: calc(0.85rem - 1px);
+    background: var(--card);
+    color: var(--foreground);
+  }
+  .btn-secondary:hover {
+    border-color: color-mix(in srgb, var(--foreground) 18%, var(--border));
+    background: var(--accent);
   }
   .btn-gold {
     background: var(--color-gold);
@@ -339,13 +481,6 @@ h2[tabindex="-1"]:focus-visible {
   }
   .btn-gold:hover {
     background: #d4b87f;
-  }
-  .btn-forest {
-    background: var(--color-forest);
-    color: var(--color-ivory);
-  }
-  .btn-forest:hover {
-    background: var(--color-forest-soft);
   }
   .btn-outline {
     border: 1px solid currentColor;
@@ -369,25 +504,96 @@ h2[tabindex="-1"]:focus-visible {
     border-color: currentColor;
   }
 
+  /* Card: white on the canvas, a hairline, the soft wide shadow. Add .lift when the whole card answers a press. */
+  .card {
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    background: var(--card);
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Tabular figures for prices, kcal, macros, counts and dates. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
   .field {
     width: 100%;
-    border: 1px solid var(--color-line);
-    border-radius: 0.6rem;
-    background: #fff;
+    border: 1px solid var(--input);
+    border-radius: var(--radius-control);
+    background: var(--card);
     padding: 0.6rem 0.75rem;
     /* 16px: iOS Safari zooms the page when a smaller input takes focus. */
-    font-size: 1rem;
+    font-size: var(--type-body);
   }
   .field:focus {
-    border-color: var(--color-forest);
+    border-color: var(--ring);
     outline: none;
   }
-  /* Order form: an invalid field's border turns red and back (160 ms). After :focus, so it stays red. */
+  /* Order form: an invalid field's border turns red and back. After :focus, so it stays red. */
   .field {
-    transition: border-color var(--duration-fast) var(--ease-out-calm);
+    transition: border-color var(--motion-fast) var(--ease-out);
   }
   .field[aria-invalid="true"] {
     border-color: var(--color-danger);
+  }
+
+  /* The call-to-action arrow (an ArrowRight from lucide-react) is as big as the label's text unless sized at the
+     call site. Its motion is under "Hover layer" below. */
+  .cta-arrow {
+    width: 1.1em;
+    height: 1.1em;
+  }
+
+  /* Numbered progress tabs (components/NumberedSteps.tsx): "01 02 03" in micro-label type, each over a 2 px hairline.
+     Passed steps and the current one are ink; the current step's line grows in from the start (--motion-slow) and
+     shrinks back when the step is left for an earlier one. Transitions only, so a step passed again does not
+     replay; the reduced-motion switch makes the change instant. */
+  .numbered-steps {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: var(--space-3);
+    width: 100%;
+  }
+  .numbered-step {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+    font-size: var(--type-label);
+    font-weight: 600;
+    letter-spacing: var(--tracking-label);
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: var(--muted-foreground);
+    transition: color var(--motion-base) var(--ease-out);
+  }
+  .numbered-step > i {
+    position: relative;
+    display: block;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--border);
+    overflow: hidden;
+  }
+  .numbered-step > i::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: var(--foreground);
+    transform-origin: left center;
+    scale: 0 1;
+    transition: scale var(--motion-slow) var(--ease-out);
+  }
+  [dir="rtl"] .numbered-step > i::after {
+    transform-origin: right center;
+  }
+  .numbered-step:is([data-state="done"], [data-state="current"]) {
+    color: var(--foreground);
+  }
+  .numbered-step:is([data-state="done"], [data-state="current"]) > i::after {
+    scale: 1 1;
   }
 }
 
@@ -396,42 +602,51 @@ h2[tabindex="-1"]:focus-visible {
    utility on chips and radio cards, so the colour list is repeated here.
    --------------------------------------------------------------------------------------- */
 
-/* Press feedback: buttons, chips (.press) and radio cards (visually hidden radio + span). */
+/* Press feedback: buttons, chips (.press) and radio cards (visually hidden radio + span) give by --press; wide
+   rows and cards (.press-wide, a .lift card) by --press-wide, unless the press is on a control inside them. Both are 1
+   under reduced motion, so nothing scales there. */
 .btn,
 .press,
+.press-wide,
 label > input[type="radio"].sr-only + span {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition-property: color, background-color, border-color, outline-color, opacity, scale;
   transition-duration: var(--duration-fast);
-  transition-timing-function: var(--ease-out-calm);
+  transition-timing-function: var(--ease-out);
 }
 .btn:active:not(:disabled, [aria-disabled="true"]),
 .press:active,
 label:active > input[type="radio"].sr-only:not(:disabled) + span {
-  scale: 0.97;
+  scale: var(--press);
+  transition-duration: var(--duration-instant);
+}
+:is(.press-wide, .lift):active:not(:has(:is(a, button, input, select, textarea, summary, label):active)) {
+  scale: var(--press-wide);
   transition-duration: var(--duration-instant);
 }
 
-/* Hover layer (docs/plans/premium-polish.md, design rules). Pointer devices only; a keyboard focus inside shows
-   the same state. Hover in takes --duration-fast (160 ms), out 120 ms. Only translate, scale, colours and the
-   shadow change, so nothing resizes or pushes a neighbour. The movement itself waits for
-   prefers-reduced-motion: no-preference; under reduce only the colours change.
-   .lift   a linked card: rises 2 px, its border one step darker, a soft shadow.
-   .zoom   a photo frame: its img scales to 1.03 inside it (on its own hover or its .lift card's), 600 ms in, 400 ms out.
-   .link   a text link: a 1 px underline draws left to right (a background, so no layout change).
-   .nudge  an arrow inside a .lift, .link or .btn: 3 px to the right.
-   .btn    rises 1 px. */
+/* Hover layer (docs/plans/premium-polish.md, design rules; retimed to the design language). Pointer devices only; a
+   keyboard focus inside shows the same state. Only translate, scale, colours and the shadow change, so nothing
+   resizes or pushes a neighbour. The movement itself waits for prefers-reduced-motion: no-preference; under reduce
+   only the colours and the shadow change.
+   .lift       a card that answers a press: rises by --lift (2 px) to --shadow-float, in --motion-base, back in
+               --motion-fast.
+   .zoom       a photo frame: its img scales to 1.03 inside it (on its own hover or its .lift card's), 600 ms in, 400 ms out.
+   .link       a text link: a 1 px underline draws left to right (a background, so no layout change).
+   .cta-arrow  the ArrowRight in a call to action (and .nudge, the older name, on the → glyphs): 3 px ahead with the
+               spring curve on hover or focus of its .btn, .lift, .link, link or button; mirrored right to left.
+   .btn        rises 1 px. */
 .lift {
   transition-property: color, background-color, border-color, outline-color, opacity, scale, translate, box-shadow;
-  transition-duration: 120ms;
-  transition-timing-function: var(--ease-out-calm);
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-out);
 }
 .zoom {
   overflow: hidden;
 }
 .zoom img {
-  transition: scale 400ms var(--ease-out-calm);
+  transition: scale 400ms var(--ease-out);
 }
 .link {
   background-image: linear-gradient(currentColor, currentColor);
@@ -440,11 +655,16 @@ label:active > input[type="radio"].sr-only:not(:disabled) + span {
   background-position: 0 100%;
   background-repeat: no-repeat;
   background-size: 0 1px;
-  transition: background-size 120ms var(--ease-out-calm), color var(--duration-fast) var(--ease-out-calm);
+  transition: background-size 120ms var(--ease-out), color var(--duration-fast) var(--ease-out);
 }
+.cta-arrow,
 .nudge {
   display: inline-block;
-  transition: translate 120ms var(--ease-out-calm);
+  flex-shrink: 0;
+  transition: translate var(--motion-base) var(--ease-spring);
+}
+[dir="rtl"] :is(.cta-arrow, .nudge) {
+  scale: -1 1;
 }
 .btn {
   /* The press block above lists scale; translate joins it for the 1 px hover step. */
@@ -453,9 +673,8 @@ label:active > input[type="radio"].sr-only:not(:disabled) + span {
 
 @media (hover: hover) and (pointer: fine) {
   .lift:hover {
-    border-color: color-mix(in srgb, var(--color-forest) 25%, var(--color-line));
-    box-shadow: 0 12px 24px -12px rgb(24 60 52 / 0.1);
-    transition-duration: var(--duration-fast);
+    box-shadow: var(--shadow-float);
+    transition-duration: var(--motion-base);
   }
   .link:hover {
     background-size: 100% 1px;
@@ -464,8 +683,7 @@ label:active > input[type="radio"].sr-only:not(:disabled) + span {
 }
 .lift:has(:focus-visible),
 .lift:focus-visible {
-  border-color: color-mix(in srgb, var(--color-forest) 25%, var(--color-line));
-  box-shadow: 0 12px 24px -12px rgb(24 60 52 / 0.1);
+  box-shadow: var(--shadow-float);
 }
 .link:focus-visible {
   background-size: 100% 1px;
@@ -473,30 +691,35 @@ label:active > input[type="radio"].sr-only:not(:disabled) + span {
 
 @media (prefers-reduced-motion: no-preference) {
   @media (hover: hover) and (pointer: fine) {
-    .lift:hover,
     .btn:hover:not(:disabled, [aria-disabled="true"]) {
       translate: 0 -1px;
       transition-duration: var(--duration-fast);
     }
     .lift:hover {
-      translate: 0 -2px;
+      translate: 0 var(--lift);
+      transition-duration: var(--motion-base);
     }
     .zoom:hover img,
     .lift:hover .zoom img {
       scale: 1.03;
       transition-duration: 600ms;
     }
-    :is(.lift, .link, .btn):hover .nudge {
+    :is(.lift, .link, .btn, a, button):hover :is(.cta-arrow, .nudge) {
       translate: 3px 0;
-      transition-duration: var(--duration-fast);
+    }
+    [dir="rtl"] :is(.lift, .link, .btn, a, button):hover :is(.cta-arrow, .nudge) {
+      translate: -3px 0;
     }
   }
   .lift:has(:focus-visible),
   .lift:focus-visible {
-    translate: 0 -2px;
+    translate: 0 var(--lift);
   }
-  :is(.lift, .link, .btn):is(:focus-visible, :has(:focus-visible)) .nudge {
+  :is(.lift, .link, .btn, a, button):is(:focus-visible, :has(:focus-visible)) :is(.cta-arrow, .nudge) {
     translate: 3px 0;
+  }
+  [dir="rtl"] :is(.lift, .link, .btn, a, button):is(:focus-visible, :has(:focus-visible)) :is(.cta-arrow, .nudge) {
+    translate: -3px 0;
   }
 }
 
@@ -521,8 +744,8 @@ details.faq > summary::-webkit-details-marker {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* Hero entrance: children rise 12 px in turn, 60 ms apart. The h1 is the LCP element,
-     so it only moves (lift) and never fades. */
+  /* Hero entrance: children rise 12 px in turn, 40 ms apart, none more than 200 ms late (the design language's page
+     entrance). The h1 is the LCP element, so it only moves (lift) and never fades. */
   .hero-enter > * {
     animation: var(--animate-rise);
   }
@@ -530,24 +753,24 @@ details.faq > summary::-webkit-details-marker {
     animation-name: lift;
   }
   .hero-enter > :nth-child(2) {
-    animation-delay: 60ms;
+    animation-delay: 40ms;
   }
   .hero-enter > :nth-child(3) {
-    animation-delay: 120ms;
+    animation-delay: 80ms;
   }
   .hero-enter > :nth-child(4) {
-    animation-delay: 180ms;
+    animation-delay: 120ms;
   }
   .hero-enter > :nth-child(5) {
-    animation-delay: 240ms;
+    animation-delay: 160ms;
   }
   .hero-enter > :nth-child(n + 6) {
-    animation-delay: 300ms;
+    animation-delay: 200ms;
   }
   /* The hero's visual (cover photo, ration label) joins the stagger last. It only moves, never fades: the
      photo may be the LCP element, and nothing starts hidden. */
   .hero-visual {
-    animation: lift var(--duration-slow) var(--ease-out-calm) 300ms both;
+    animation: lift var(--duration-slow) var(--ease-out-calm) 200ms both;
   }
 }
 
@@ -570,13 +793,10 @@ details.faq > summary::-webkit-details-marker {
   }
 }
 
-/* Back office, signed-out pages (/login, /setup; src/app/admin/AuthShell.tsx): the forest background gains quiet
-   depth, a soft champagne glow behind the card and a darker vignette towards the edges. Gradients only. */
+/* Back office, signed-out pages (/login, /setup; src/app/admin/AuthShell.tsx): the kit's neutral canvas (--adm-page,
+   so it follows the theme) under a white card. */
 .admin-auth-bg {
-  background-color: var(--color-forest);
-  background-image:
-    radial-gradient(ellipse 55% 40% at 50% 45%, rgb(199 168 107 / 0.16), transparent 70%),
-    radial-gradient(ellipse 120% 95% at 50% 45%, transparent 50%, var(--color-forest-deep) 100%);
+  background-color: var(--adm-page, var(--background));
 }
 
 /* ---------------------------------------------------------------------------------------
