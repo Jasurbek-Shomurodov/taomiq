@@ -36,11 +36,11 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/accou
 
   return (
     <PageTransition>
-      <section className="bg-forest text-ivory">
+      <section>
         <div className="container-page py-10 md:py-14">
-          <p className="label text-gold">TAOMIQ</p>
-          <h1 className="mt-3 font-serif text-4xl md:text-6xl">{t.account.title}</h1>
-          <p className="mt-3 max-w-xl text-ivory/80">{t.account.lead}</p>
+          <p className="label">TAOMIQ</p>
+          <h1 className="mt-3 display-xl">{t.account.title}</h1>
+          <p className="mt-3 max-w-xl text-muted-foreground">{t.account.lead}</p>
         </div>
       </section>
 
@@ -67,49 +67,49 @@ async function AccountContent({ locale, t }: { locale: Locale; t: Dictionary }) 
       />
       {/* data-ph-mask (both sections): session replays never show the customer's name, phone, email or orders, and
           clicks inside them are not autocaptured (src/lib/analytics/client.ts). */}
-      <section className="rounded-3xl bg-white p-6 md:p-8" data-ph-mask>
-        <h2 className="font-serif text-2xl text-forest md:text-3xl">{a.profile}</h2>
+      <section className="card p-6 md:p-8" data-ph-mask>
+        <h2 className="display-md text-foreground">{a.profile}</h2>
         <NameForm locale={locale} name={profile?.name ?? ""} t={a} />
 
-        <dl className="mt-8 grid gap-5 border-t border-line pt-6">
+        <dl className="mt-8 grid gap-5 border-t border-border pt-6">
           {/* No phone (an email or Google sign-in): the row is left out rather than shown as "not set". */}
           {profile?.phone && (
             <Row label={a.phone}>
               <span className="font-semibold">{profile.phone}</span>
-              {profile.phone_verified && <span className="ml-2 text-sm text-muted">· {a.phoneVerified}</span>}
+              {profile.phone_verified && <span className="ml-2 text-sm text-muted-foreground">· {a.phoneVerified}</span>}
             </Row>
           )}
           <Row label={a.emailLabel}>
-            {customer.email ? <span className="font-semibold break-all">{customer.email}</span> : <span className="text-muted">{a.none}</span>}
+            {customer.email ? <span className="font-semibold break-all">{customer.email}</span> : <span className="text-muted-foreground">{a.none}</span>}
           </Row>
           <Row label={a.methods}>
             {customer.methods.length > 0 ? (
               <ul className="flex flex-wrap gap-2">
                 {customer.methods.map((method) => (
-                  <li key={method} className="rounded-full bg-ivory-deep px-3 py-1 text-sm text-forest">
+                  <li key={method} className="rounded-full bg-secondary px-3 py-1 text-sm text-foreground">
                     {a.methodNames[method]}
                   </li>
                 ))}
               </ul>
             ) : (
-              <span className="text-muted">{a.none}</span>
+              <span className="text-muted-foreground">{a.none}</span>
             )}
           </Row>
         </dl>
       </section>
 
       {/* data-ph-mask: the saved address is never shown in session replays (src/lib/analytics/client.ts). */}
-      <section aria-labelledby="delivery-details" className="rounded-3xl bg-white p-6 md:p-8" data-ph-mask>
-        <h2 id="delivery-details" className="font-serif text-2xl text-forest md:text-3xl">
+      <section aria-labelledby="delivery-details" className="card p-6 md:p-8" data-ph-mask>
+        <h2 id="delivery-details" className="display-md text-foreground">
           {a.delivery.title}
         </h2>
-        <Suspense fallback={<div className="mt-5 h-24 animate-pulse rounded-2xl bg-ivory-deep" aria-hidden />}>
+        <Suspense fallback={<div className="mt-5 h-24 animate-pulse rounded-(--radius-card) bg-secondary" aria-hidden />}>
           <SavedDelivery customerId={customer.id} locale={locale} t={t} />
         </Suspense>
       </section>
 
-      <section aria-labelledby="my-orders" className="rounded-3xl bg-white p-6 md:p-8" data-ph-mask>
-        <h2 id="my-orders" className="font-serif text-2xl text-forest md:text-3xl">
+      <section aria-labelledby="my-orders" className="card p-6 md:p-8" data-ph-mask>
+        <h2 id="my-orders" className="display-md text-foreground">
           {a.myOrders}
         </h2>
         <Suspense fallback={<OrdersSkeleton />}>
@@ -140,7 +140,7 @@ async function SavedDelivery({ customerId, locale, t }: { customerId: string; lo
   ]);
   if (saved === "failed") {
     return (
-      <p role="alert" className="mt-4 rounded-2xl bg-danger/10 p-4 text-danger">
+      <p role="alert" className="mt-4 rounded-(--radius-card) bg-danger/10 p-4 text-danger">
         {d.readFailed}
       </p>
     );
@@ -162,10 +162,10 @@ async function MyOrders({ locale, t }: { locale: Locale; t: Dictionary }) {
     console.error("account: orders read failed", error instanceof Error ? error.message : error);
     return (
       <>
-        <p role="alert" className="mt-4 rounded-2xl bg-danger/10 p-4 text-danger">
+        <p role="alert" className="mt-4 rounded-(--radius-card) bg-danger/10 p-4 text-danger">
           {a.ordersFailed}
         </p>
-        <Link href={`/${locale}/order`} className="btn btn-gold mt-5 min-h-12">
+        <Link href={`/${locale}/order`} className="btn btn-primary mt-5 min-h-12">
           {a.orderCta}
         </Link>
       </>
@@ -175,11 +175,11 @@ async function MyOrders({ locale, t }: { locale: Locale; t: Dictionary }) {
   if (orders.length === 0) {
     return (
       <div className="mt-4">
-        <p className="text-muted">{a.ordersEmpty}</p>
-        <Link href={`/${locale}/order`} className="btn btn-gold mt-5 min-h-12">
+        <p className="text-muted-foreground">{a.ordersEmpty}</p>
+        <Link href={`/${locale}/order`} className="btn btn-primary mt-5 min-h-12">
           {a.orderCta}
         </Link>
-        {telegramOn && <p className="mt-5 text-sm text-muted">{a.ordersNote}</p>}
+        {telegramOn && <p className="mt-5 text-sm text-muted-foreground">{a.ordersNote}</p>}
       </div>
     );
   }
@@ -244,45 +244,45 @@ async function MyOrders({ locale, t }: { locale: Locale; t: Dictionary }) {
       repeatHref: index === 0 && !renewDue(progress, today) ? repeatHref(order) : null,
     };
   });
-  // One gold order button per page: the first Renew when a card offers one, else "Repeat last order"; every other order
-  // button (more Renews, Repeat beside a Renew, the general one) is outline.
-  const goldRenew = cards.find((card) => card.renewHref)?.order.number ?? null;
-  const renewing = goldRenew !== null;
+  // One primary order button per page: the first Renew when a card offers one, else "Repeat last order"; every other order
+  // button (more Renews, Repeat beside a Renew, the general one) is secondary.
+  const primaryRenew = cards.find((card) => card.renewHref)?.order.number ?? null;
+  const renewing = primaryRenew !== null;
 
   return (
     <>
       <ul className="mt-5 grid gap-3">
         {cards.map(({ order, progress, pauses, pauseLine, renewHref, repeatHref }) => (
-          <li key={order.number} className="rounded-2xl border border-line p-4 md:p-5">
+          <li key={order.number} className="rounded-(--radius-card) border border-border p-4 md:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="font-semibold text-forest tabular-nums">
+              <p className="font-semibold text-foreground tabular-nums">
                 {a.orderNumber.replace("{n}", String(order.number))}
               </p>
               <span className={`rounded-full px-3 py-1 text-sm ${STATUS_TONES[order.status]}`}>
                 {a.statuses[order.status]}
               </span>
             </div>
-            <p className="mt-2 text-graphite">
+            <p className="mt-2 text-foreground">
               {order.program_name} · {order.kcal} {o.kcal} · {order.days} {plural(order.days, o.dayForms)}
               {order.weekdays_only ? ` · ${o.weekdaysShort}` : ""}
             </p>
             {progress && (
-              <p className="mt-1 text-sm font-semibold text-forest tabular-nums" data-order-progress>
+              <p className="mt-1 text-sm font-semibold text-foreground tabular-nums" data-order-progress>
                 {progressText(progress)}
               </p>
             )}
             {pauseLine && (
-              <p className="mt-1 text-sm text-muted tabular-nums" data-order-pauses>
+              <p className="mt-1 text-sm text-muted-foreground tabular-nums" data-order-pauses>
                 {a.pause.cardLine.replace("{ranges}", pauseLine)}
               </p>
             )}
             <dl className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">
               <div className="flex gap-2">
-                <dt className="text-muted">{a.orderStart}</dt>
+                <dt className="text-muted-foreground">{a.orderStart}</dt>
                 <dd className="tabular-nums">{date(order.start_date)}</dd>
               </div>
               <div className="flex gap-2">
-                <dt className="text-muted">{a.orderTotal}</dt>
+                <dt className="text-muted-foreground">{a.orderTotal}</dt>
                 <dd className="font-semibold tabular-nums">
                   {formatSum(order.total)} {o.currency}
                 </dd>
@@ -310,7 +310,7 @@ async function MyOrders({ locale, t }: { locale: Locale; t: Dictionary }) {
                 href={renewHref}
                 aria-label={`${a.renew}: ${order.program_name} ${order.kcal} ${o.kcal}`}
                 className={`btn mt-4 min-h-12 w-full sm:w-auto ${
-                  order.number === goldRenew ? "btn-gold" : "btn-outline text-forest"
+                  order.number === primaryRenew ? "btn-primary" : "btn-secondary"
                 }`}
               >
                 {a.renew}
@@ -320,7 +320,7 @@ async function MyOrders({ locale, t }: { locale: Locale; t: Dictionary }) {
               <Link
                 href={repeatHref}
                 aria-label={`${a.repeat}: ${a.orderNumber.replace("{n}", String(order.number))}`}
-                className={`btn mt-4 min-h-12 w-full sm:w-auto ${renewing ? "btn-outline text-forest" : "btn-gold"}`}
+                className={`btn mt-4 min-h-12 w-full sm:w-auto ${renewing ? "btn-secondary" : "btn-primary"}`}
                 data-repeat-order
               >
                 {a.repeat}
@@ -329,12 +329,12 @@ async function MyOrders({ locale, t }: { locale: Locale; t: Dictionary }) {
           </li>
         ))}
       </ul>
-      {/* One gold order button per page: with orders, Renew or "Repeat last order" above is it, so this one is outline;
-          the empty and failed states above have the gold one. */}
-      <Link href={`/${locale}/order`} className="btn btn-outline mt-5 min-h-12 text-forest">
+      {/* One primary order button per page: with orders, Renew or "Repeat last order" above is it, so this one is secondary;
+          the empty and failed states above have the primary one. */}
+      <Link href={`/${locale}/order`} className="btn btn-secondary mt-5 min-h-12">
         {a.orderCta}
       </Link>
-      {telegramOn && <p className="mt-5 text-sm text-muted">{a.ordersNote}</p>}
+      {telegramOn && <p className="mt-5 text-sm text-muted-foreground">{a.ordersNote}</p>}
     </>
   );
 }
@@ -352,8 +352,8 @@ function upcomingPauses(order: CustomerOrder, today: string, monthNames: readonl
 function OrdersSkeleton() {
   return (
     <div className="mt-5 grid gap-3" aria-hidden>
-      <div className="h-28 animate-pulse rounded-2xl bg-ivory-deep" />
-      <div className="h-28 animate-pulse rounded-2xl bg-ivory-deep" />
+      <div className="h-28 animate-pulse rounded-(--radius-card) bg-secondary" />
+      <div className="h-28 animate-pulse rounded-(--radius-card) bg-secondary" />
     </div>
   );
 }
@@ -361,8 +361,8 @@ function OrdersSkeleton() {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="grid gap-1 sm:grid-cols-[10rem_minmax(0,1fr)] sm:items-baseline sm:gap-4">
-      <dt className="label text-muted">{label}</dt>
-      <dd className="text-graphite">{children}</dd>
+      <dt className="label text-muted-foreground">{label}</dt>
+      <dd className="text-foreground">{children}</dd>
     </div>
   );
 }
@@ -370,8 +370,8 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 function AccountSkeleton() {
   return (
     <div className="container-page grid max-w-3xl gap-8 py-10 md:py-14" aria-hidden>
-      <div className="h-80 animate-pulse rounded-3xl bg-ivory-deep" />
-      <div className="h-12 w-48 animate-pulse rounded-full bg-ivory-deep" />
+      <div className="h-80 animate-pulse rounded-(--radius-card) bg-secondary" />
+      <div className="h-12 w-48 animate-pulse rounded-full bg-secondary" />
     </div>
   );
 }

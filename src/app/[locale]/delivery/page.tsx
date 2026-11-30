@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n";
@@ -57,11 +58,11 @@ export default async function DeliveryPage({ params }: PageProps<"/[locale]/deli
   return (
     <PageTransition>
       <JsonLd data={breadcrumbList(locale, [{ name: t.delivery.title, path: "/delivery" }])} />
-      <section className="bg-forest text-ivory">
+      <section>
         <div className="container-page py-12 md:py-16">
-          <p className="label text-gold">TAOMIQ</p>
-          <h1 className="mt-3 font-serif text-5xl md:text-6xl">{t.delivery.title}</h1>
-          <p className="mt-3 max-w-2xl text-lg text-ivory/80">
+          <p className="label">TAOMIQ</p>
+          <h1 className="mt-3 display-xl">{t.delivery.title}</h1>
+          <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
             {directAnswer(t.answer, t.answer.delivery, { brand: "TAOMIQ" }, lowestPricePerDay(programs))}
           </p>
         </div>
@@ -69,14 +70,14 @@ export default async function DeliveryPage({ params }: PageProps<"/[locale]/deli
 
       <section className="container-page grid gap-10 py-14 md:grid-cols-2 md:py-16">
         {/* When: the windows come from the settings table */}
-        <div className="border-t border-gold pt-5 md:row-span-3">
-          <h2 className="font-serif text-3xl text-forest">{t.delivery.windowsTitle}</h2>
-          <p className="mt-3 leading-relaxed text-muted">{t.delivery.windowsText}</p>
+        <div className="border-t-2 border-foreground pt-5 md:row-span-3">
+          <h2 className="display-md text-foreground">{t.delivery.windowsTitle}</h2>
+          <p className="mt-3 leading-relaxed text-muted-foreground">{t.delivery.windowsText}</p>
           <ul className="mt-5 flex flex-wrap gap-2">
             {settings.deliveryWindows.map((window) => (
               <li
                 key={window}
-                className="rounded-xl border border-forest bg-white px-4 py-2.5 font-semibold text-forest tabular-nums"
+                className="rounded-(--radius-control) border border-border bg-card px-4 py-2.5 font-semibold text-foreground shadow-(--shadow-card) tabular-nums"
               >
                 {window}
               </li>
@@ -85,22 +86,22 @@ export default async function DeliveryPage({ params }: PageProps<"/[locale]/deli
         </div>
 
         {facts.map((fact) => (
-          <div key={fact.title} className="border-t border-gold pt-5">
-            <h2 className="font-serif text-3xl text-forest">{fact.title}</h2>
-            <p className="mt-3 leading-relaxed text-muted">{fact.text}</p>
+          <div key={fact.title} className="border-t-2 border-foreground pt-5">
+            <h2 className="display-md text-foreground">{fact.title}</h2>
+            <p className="mt-3 leading-relaxed text-muted-foreground">{fact.text}</p>
           </div>
         ))}
       </section>
 
-      <section className="bg-ivory-deep py-14 md:py-16">
+      <section className="bg-secondary py-14 md:py-16">
         <div className="container-page">
-          <h2 className="font-serif text-4xl text-forest md:text-5xl">{t.delivery.handoverTitle}</h2>
+          <h2 className="display-lg text-foreground">{t.delivery.handoverTitle}</h2>
           <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
             {t.delivery.steps.map((step, index) => (
-              <li key={step.title} className="border-t border-gold pt-5">
-                <p className="font-serif text-3xl text-gold-ink">0{index + 1}</p>
-                <h3 className="mt-2 text-lg font-semibold text-forest">{step.title}</h3>
-                <p className="mt-2 leading-relaxed text-muted">{step.text}</p>
+              <li key={step.title} className="border-t-2 border-foreground pt-5">
+                <p className="label tabular">0{index + 1}</p>
+                <h3 className="mt-3 text-xl font-bold tracking-tight text-foreground">{step.title}</h3>
+                <p className="mt-2 leading-relaxed text-muted-foreground">{step.text}</p>
               </li>
             ))}
           </ol>
@@ -109,13 +110,16 @@ export default async function DeliveryPage({ params }: PageProps<"/[locale]/deli
 
       <ProgramLinks programs={programs} locale={locale} t={t} />
 
-      <section className="bg-ivory-deep py-14 md:py-16">
+      <section className="bg-secondary py-14 md:py-16">
         <div className="container-page text-center">
-          <h2 className="font-serif text-4xl text-forest md:text-5xl">{t.cta.title}</h2>
-          <p className="mx-auto mt-4 max-w-xl text-muted">{t.delivery.questions}</p>
+          <h2 className="display-lg text-foreground">{t.cta.title}</h2>
+          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">{t.delivery.questions}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href={`/${locale}/order`} className="btn btn-forest">{t.nav.cta}</Link>
-            <a href={site.telegram} className="btn btn-outline text-forest" rel="noopener">{t.cta.telegram}</a>
+            <Link href={`/${locale}/order`} className="btn btn-primary">
+              {t.nav.cta}
+              <ArrowRight aria-hidden className="cta-arrow" />
+            </Link>
+            <a href={site.telegram} className="btn btn-secondary" rel="noopener">{t.cta.telegram}</a>
           </div>
         </div>
       </section>

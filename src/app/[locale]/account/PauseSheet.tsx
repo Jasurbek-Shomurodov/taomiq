@@ -155,7 +155,7 @@ export function PauseSheet({
         type="button"
         aria-haspopup="dialog"
         onClick={open}
-        className="btn btn-outline mt-4 min-h-12 w-full text-forest sm:w-auto"
+        className="btn btn-secondary mt-4 min-h-12 w-full sm:w-auto"
       >
         {p.open}
       </button>
@@ -168,13 +168,13 @@ export function PauseSheet({
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
         onClose={() => trigger.current?.focus({ preventScroll: true })}
-        className="dish-sheet bg-ivory text-graphite"
+        className="dish-sheet bg-background text-foreground"
       >
         <div className="px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-6 sm:px-6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="label text-muted tabular-nums">{p.orderNumber.replace("{n}", String(order.number))}</p>
-              <h2 id={titleId} className="mt-1 font-serif text-2xl leading-snug text-forest sm:text-3xl">
+              <p className="label text-muted-foreground tabular-nums">{p.orderNumber.replace("{n}", String(order.number))}</p>
+              <h2 id={titleId} className="mt-1 display-md text-foreground">
                 {p.title}
               </h2>
             </div>
@@ -182,7 +182,7 @@ export function PauseSheet({
               type="button"
               aria-label={p.close}
               onClick={() => dialog.current?.close()}
-              className="press -mr-2 -mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-forest hover:bg-ivory-deep"
+              className="press -mr-2 -mt-2 inline-flex size-11 shrink-0 items-center justify-center rounded-full text-foreground hover:bg-secondary"
             >
               <svg aria-hidden width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
                 <path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" />
@@ -190,7 +190,7 @@ export function PauseSheet({
             </button>
           </div>
 
-          <p className="mt-3 text-sm leading-relaxed text-muted" data-pause-rule>
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground" data-pause-rule>
             {p.rule.replace("{hour}", hour).replace("{date}", short(first))}
           </p>
 
@@ -200,15 +200,15 @@ export function PauseSheet({
               <input type="hidden" name="number" value={order.number} />
               <input type="hidden" name="from" value={from ?? ""} />
               <input type="hidden" name="to" value={to ?? ""} />
-              <p className="text-sm text-graphite">{p.hint}</p>
+              <p className="text-sm text-foreground">{p.hint}</p>
               <div
-                className="mt-3 max-h-[42dvh] overflow-y-auto rounded-2xl border border-line bg-white p-2"
+                className="mt-3 max-h-[42dvh] overflow-y-auto card p-2"
                 role="group"
                 aria-label={p.calendar}
               >
                 <div className="grid grid-cols-7 gap-1 text-center">
                   {weekdays.map((name) => (
-                    <span key={name} className="py-1 text-xs font-semibold text-muted" aria-hidden="true">
+                    <span key={name} className="py-1 text-xs font-semibold text-muted-foreground" aria-hidden="true">
                       {name}
                     </span>
                   ))}
@@ -224,7 +224,7 @@ export function PauseSheet({
                         <span
                           key={cell.day}
                           data-day={cell.day}
-                          className={`flex min-h-11 flex-col items-center justify-center rounded-xl text-sm tabular-nums text-muted line-through ${selected ? "bg-ivory-deep" : ""}`}
+                          className={`flex min-h-11 flex-col items-center justify-center rounded-(--radius-control) text-sm tabular-nums text-muted-foreground line-through ${selected ? "bg-secondary" : ""}`}
                         >
                           <span className="sr-only">
                             {short(cell.day)}, {p.paused}
@@ -243,10 +243,10 @@ export function PauseSheet({
                         disabled={pausing}
                         aria-pressed={selected}
                         aria-label={short(cell.day)}
-                        className={`press flex min-h-11 flex-col items-center justify-center rounded-xl border text-sm font-semibold tabular-nums ${
+                        className={`press flex min-h-11 flex-col items-center justify-center rounded-(--radius-control) border text-sm font-semibold tabular-nums ${
                           selected
-                            ? "border-forest bg-forest text-ivory"
-                            : "border-line text-forest hover:border-forest"
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-border text-foreground hover:border-foreground"
                         }`}
                       >
                         <span aria-hidden="true">{date}</span>
@@ -262,14 +262,14 @@ export function PauseSheet({
               </div>
 
               <div aria-live="polite" className="mt-3 grid min-h-6 gap-1 text-sm" data-pause-preview>
-                {from && to && <p className="font-semibold text-forest">{range(from, to)}</p>}
+                {from && to && <p className="font-semibold text-foreground">{range(from, to)}</p>}
                 {preview?.endAfter && preview.endBefore && preview.endAfter !== preview.endBefore && (
-                  <p className="text-graphite">
+                  <p className="text-foreground">
                     {p.endsInstead.replace("{end}", short(preview.endAfter)).replace("{was}", short(preview.endBefore))}
                   </p>
                 )}
                 {preview && preview.added > 0 && (
-                  <p className="text-muted">
+                  <p className="text-muted-foreground">
                     {p.moved.replace("{n}", String(preview.added)).replace("{days}", plural(preview.added, p.dayForms))}
                   </p>
                 )}
@@ -282,7 +282,7 @@ export function PauseSheet({
 
           <div aria-live="polite" className="mt-3 min-h-6 text-sm" data-pause-result>
             {result.ok && (
-              <p role="status" className="font-semibold text-forest">
+              <p role="status" className="font-semibold text-foreground">
                 {result.ok}
               </p>
             )}
@@ -293,10 +293,10 @@ export function PauseSheet({
             )}
           </div>
 
-          <section className="mt-4 border-t border-line pt-4">
-            <h3 className="label text-muted">{p.list}</h3>
+          <section className="mt-4 border-t border-border pt-4">
+            <h3 className="label text-muted-foreground">{p.list}</h3>
             {list.length === 0 ? (
-              <p className="mt-2 text-sm text-muted">{p.none}</p>
+              <p className="mt-2 text-sm text-muted-foreground">{p.none}</p>
             ) : (
               <ul className="mt-2 grid gap-2">
                 {list.map((pause) => {
@@ -305,12 +305,12 @@ export function PauseSheet({
                   return (
                     <li
                       key={pause.id ?? `${pause.from}-${pause.to}`}
-                      className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-line bg-white px-4 py-2"
+                      className="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 card px-4 py-2"
                       data-pause-row
                     >
-                      <p className="text-sm tabular-nums text-graphite">
-                        <span className="font-semibold text-forest">{range(pause.from, pause.to)}</span>
-                        {note && <span className="text-muted"> · {note}</span>}
+                      <p className="text-sm tabular-nums text-foreground">
+                        <span className="font-semibold text-foreground">{range(pause.from, pause.to)}</span>
+                        {note && <span className="text-muted-foreground"> · {note}</span>}
                       </p>
                       {removable && pause.id && (
                         <form action={removeAction}>
@@ -337,7 +337,7 @@ function ConfirmButton({ disabled, label, pendingLabel }: { disabled: boolean; l
     <button
       type="submit"
       disabled={disabled || pending}
-      className="btn btn-forest mt-3 min-h-12 w-full disabled:opacity-50 sm:w-auto"
+      className="btn btn-primary mt-3 min-h-12 w-full disabled:opacity-50 sm:w-auto"
     >
       {pending ? pendingLabel : label}
     </button>
@@ -351,7 +351,7 @@ function RemoveButton({ label, pendingLabel, range }: { label: string; pendingLa
       type="submit"
       disabled={pending}
       aria-label={`${label}: ${range}`}
-      className="btn btn-outline min-h-11 px-4 text-sm text-forest disabled:opacity-60"
+      className="btn btn-secondary min-h-11 px-4 text-sm disabled:opacity-60"
     >
       {pending ? pendingLabel : label}
     </button>

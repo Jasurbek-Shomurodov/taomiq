@@ -40,7 +40,7 @@ export function LoginForm({
   return (
     <div className="container-page max-w-md py-10 md:py-14">
       {error && (
-        <p role="alert" className="mb-6 rounded-2xl border border-danger/30 bg-danger/10 p-4 text-graphite">
+        <p role="alert" className="mb-6 rounded-(--radius-card) border border-danger/30 bg-danger/10 p-4 text-foreground">
           {error}
         </p>
       )}
@@ -58,10 +58,10 @@ export function LoginForm({
       {email && (
         <>
           {oauth.length > 0 && (
-            <div className="my-8 flex items-center gap-4 text-sm text-muted" aria-hidden>
-              <span className="h-px flex-1 bg-line" />
+            <div className="my-8 flex items-center gap-4 text-sm text-muted-foreground" aria-hidden>
+              <span className="h-px flex-1 bg-border" />
               {t.or}
-              <span className="h-px flex-1 bg-line" />
+              <span className="h-px flex-1 bg-border" />
             </div>
           )}
           <EmailCodeForm locale={locale} next={next} t={t} turnstileKey={turnstileKey} />
@@ -75,8 +75,8 @@ function ProviderButton({ method, label, pendingLabel }: { method: OAuthMethod; 
   const { pending } = useFormStatus();
   const style =
     method === "telegram"
-      ? "btn btn-forest"
-      : "btn btn-outline border-line bg-white text-forest hover:bg-ivory-deep";
+      ? "btn btn-primary"
+      : "btn btn-secondary";
   return (
     <button type="submit" disabled={pending} className={`${style} min-h-12 w-full disabled:opacity-60`}>
       {method === "telegram" ? <TelegramIcon /> : <GoogleIcon />}
@@ -102,7 +102,7 @@ function EmailCodeForm({ locale, next, t, turnstileKey }: { locale: Locale; next
   );
 
   const alert = state.error && (
-    <p role="alert" className="rounded-xl bg-danger/10 p-3 text-sm text-danger">
+    <p role="alert" className="rounded-(--radius-control) bg-danger/10 p-3 text-sm text-danger">
       {state.error}
     </p>
   );
@@ -112,7 +112,7 @@ function EmailCodeForm({ locale, next, t, turnstileKey }: { locale: Locale; next
       <form action={dispatch} className="grid gap-4">
         <input type="hidden" name="locale" value={locale} />
         <div>
-          <label htmlFor="login-email" className="label text-muted">
+          <label htmlFor="login-email" className="label text-muted-foreground">
             {t.email}
           </label>
           <input
@@ -129,7 +129,7 @@ function EmailCodeForm({ locale, next, t, turnstileKey }: { locale: Locale; next
         </div>
         <Turnstile siteKey={turnstileKey} action="email-code" locale={locale} resetKey={state} />
         {alert}
-        <button type="submit" name="intent" value="send" disabled={pending} className="btn btn-gold min-h-12 w-full disabled:opacity-60">
+        <button type="submit" name="intent" value="send" disabled={pending} className="btn btn-primary min-h-12 w-full disabled:opacity-60">
           {pending ? t.sending : t.sendCode}
         </button>
       </form>
@@ -143,14 +143,14 @@ function EmailCodeForm({ locale, next, t, turnstileKey }: { locale: Locale; next
       <input type="hidden" name="email" value={state.email ?? ""} />
       <input type="hidden" name="sentAt" value={state.sentAt ?? ""} />
       {/* data-ph-mask: session replays never show the email address (src/lib/analytics/client.ts). */}
-      <p className="text-graphite" role="status" data-ph-mask>
+      <p className="text-foreground" role="status" data-ph-mask>
         {t.codeSent.replace("{email}", state.email ?? "")}
       </p>
       <CodeInput label={t.code} />
       {/* For "send again" only: checking the code needs no bot check. */}
       <Turnstile siteKey={turnstileKey} action="email-code" locale={locale} resetKey={state} />
       {alert}
-      <button type="submit" name="intent" value="verify" disabled={pending} className="btn btn-gold min-h-12 w-full disabled:opacity-60">
+      <button type="submit" name="intent" value="verify" disabled={pending} className="btn btn-primary min-h-12 w-full disabled:opacity-60">
         {pending ? t.verifying : t.verify}
       </button>
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -161,7 +161,7 @@ function EmailCodeForm({ locale, next, t, turnstileKey }: { locale: Locale; next
           value="change"
           formNoValidate
           disabled={pending}
-          className="press inline-flex min-h-11 items-center text-forest underline underline-offset-4"
+          className="press inline-flex min-h-11 items-center text-foreground underline underline-offset-4"
         >
           {t.changeEmail}
         </button>
@@ -178,7 +178,7 @@ function CodeInput({ label }: { label: string }) {
   }, []);
   return (
     <div>
-      <label htmlFor="login-code" className="label text-muted">
+      <label htmlFor="login-code" className="label text-muted-foreground">
         {label}
       </label>
       <input
@@ -211,7 +211,7 @@ function ResendButton({ t, disabled }: { t: T; disabled: boolean }) {
       value="send"
       formNoValidate
       disabled={disabled || waiting}
-      className="press inline-flex min-h-11 items-center text-forest underline underline-offset-4 disabled:text-muted disabled:no-underline"
+      className="press inline-flex min-h-11 items-center text-foreground underline underline-offset-4 disabled:text-muted-foreground disabled:no-underline"
     >
       {waiting ? t.resendIn.replace("{s}", String(remaining)) : t.resend}
     </button>

@@ -5,8 +5,10 @@ import { useLayoutEffect, useRef, ViewTransition } from "react";
 import { DAY_CIRCLE, DAY_ROW } from "./menu-styles";
 
 /**
- * The 30 menu cycle days (not calendar dates) as real links. The gold indicator is one named view transition: on a day change
- * the old and new indicator pair up and the browser glides it across. Without view transitions it
+ * The 30 menu cycle days (not calendar dates) as real links. The ink indicator is one named view transition: on a day change
+ * the old and new indicator pair up and the browser glides it across. The active day's number is a second named
+ * transition, after the indicator in the DOM so it is drawn above it: the new day's white number rides along on the
+ * disc, so it is never hidden under the disc or missing while it travels. Without view transitions the indicator
  * simply appears on the new day.
  */
 export function DayPicker({
@@ -54,17 +56,24 @@ export function DayPicker({
               aria-current={isActive ? "true" : undefined}
               className={`press ${DAY_CIRCLE} ${
                 isActive
-                  ? "border-transparent font-semibold text-forest"
-                  : "border-line bg-white text-forest hover:border-forest"
+                  ? "border-transparent font-semibold text-background"
+                  : "border-border bg-card text-foreground hover:border-foreground"
               }`}
             >
               {isActive && (
                 <ViewTransition name="menu-day-indicator" share="day-glide" default="none">
-                  <span aria-hidden className="absolute -inset-px rounded-full bg-gold" />
+                  <span aria-hidden className="absolute -inset-px rounded-full bg-foreground" />
                 </ViewTransition>
               )}
               <PendingRing />
-              <span className="relative">{d}</span>
+              {isActive ? (
+                // The disc's full box, so the snapshot keeps one size whether the number has one digit or two.
+                <ViewTransition name="menu-day-number" share="day-number" default="none">
+                  <span className="relative flex size-full items-center justify-center">{d}</span>
+                </ViewTransition>
+              ) : (
+                <span className="relative">{d}</span>
+              )}
             </Link>
           );
         })}
@@ -79,7 +88,7 @@ function PendingRing() {
   return (
     <span
       aria-hidden
-      className={`pointer-events-none absolute -inset-[3px] rounded-full border-2 border-gold transition-opacity duration-150 ${
+      className={`pointer-events-none absolute -inset-[3px] rounded-full border-2 border-foreground/40 transition-opacity duration-150 ${
         pending ? "opacity-100" : "opacity-0"
       }`}
     />

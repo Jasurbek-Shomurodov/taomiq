@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties } from "react";
-import { Manrope, Noto_Serif_Display, Onest } from "next/font/google";
+import { Manrope, Onest } from "next/font/google";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/JsonLd";
 import { MobileCtaBar } from "@/components/MobileCtaBar";
@@ -13,18 +13,12 @@ import { site } from "@/lib/site";
 import { organizationAndWebsite } from "@/lib/structured-data";
 import "../globals.css";
 
-// `subsets` only picks the files that are preloaded; every subset's @font-face is still in the CSS, so a letter outside
-// them loads its file on demand (unicode-range). Preloaded: latin (Uzbek Latin, ʻ included) and cyrillic (Russian, and
-// the Ў of Cyrillic Uzbek). Not latin-ext: no page's text needs it, and the serif's latin-ext file alone was 170 KB.
-// Cyrillic stays preloaded on the Uzbek Latin pages too: next/font preloads per layout file, not per locale, and two of
-// the three languages draw their h1 (the LCP) in it. The TQ monogram is an SVG path (components/Logo.tsx), so no 800.
-const serif = Noto_Serif_Display({
-  variable: "--font-noto-serif-display",
-  subsets: ["latin", "cyrillic"],
-  weight: ["400", "500"],
-  display: "swap",
-});
-
+// One sans for text and display headings (docs/plans/premium-minimal-redesign.md); the public site no longer loads the
+// serif: the logo's TQ is an SVG path (components/Logo.tsx). `subsets` only picks the files that are preloaded; every
+// subset's @font-face is still in the CSS, so a letter outside them loads its file on demand (unicode-range).
+// Preloaded: latin (Uzbek Latin, ʻ included) and cyrillic (Russian, and the Ў of Cyrillic Uzbek). Cyrillic stays
+// preloaded on the Uzbek Latin pages too: next/font preloads per layout file, not per locale, and two of the three
+// languages draw their h1 (the LCP) in it.
 const sans = Manrope({
   variable: "--font-manrope",
   subsets: ["latin", "cyrillic"],
@@ -59,7 +53,7 @@ export function generateStaticParams() {
 
 // viewport-fit=cover lets the page use the full screen on notched phones; .container-page
 // pads by the safe-area insets so nothing sits under the notch.
-export const viewport: Viewport = { themeColor: "#183C34", viewportFit: "cover" };
+export const viewport: Viewport = { themeColor: "#fafafa", viewportFit: "cover" };
 
 export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
@@ -114,7 +108,7 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
     <html
       data-scroll-behavior="smooth"
       lang={htmlLang[locale]}
-      className={`${serif.variable} ${sans.variable} antialiased`}
+      className={`${sans.variable} antialiased`}
       style={sansOverride(locale)}
     >
       <body className="flex min-h-dvh flex-col">

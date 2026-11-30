@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/JsonLd";
@@ -57,17 +58,17 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
         <JsonLd data={programPriceList(listed, durations, locale, t.programs.kcal, t.prices.title)} />
       )}
       <JsonLd data={breadcrumbList(locale, [{ name: t.prices.title, path: "/prices" }])} />
-      <section className="bg-forest text-ivory">
+      <section>
         <div className="container-page py-12 md:py-16">
-          <p className="label text-gold">TAOMIQ</p>
-          <h1 className="mt-3 font-serif text-4xl md:text-6xl">{t.prices.title}</h1>
-          <p className="mt-3 max-w-2xl text-lg text-ivory/80">
+          <p className="label">TAOMIQ</p>
+          <h1 className="mt-3 display-xl">{t.prices.title}</h1>
+          <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
             {directAnswer(t.answer, t.answer.prices, { brand: "TAOMIQ" }, lowestPricePerDay(listed))}
           </p>
-          <ul className="mt-6 grid max-w-2xl gap-2 text-ivory/80">
+          <ul className="mt-6 grid max-w-2xl gap-2 text-muted-foreground">
             {rules.map((rule) => (
               <li key={rule} className="flex gap-3">
-                <span className="mt-3 h-px w-4 shrink-0 bg-gold" aria-hidden />
+                <span className="mt-3 h-px w-4 shrink-0 bg-foreground" aria-hidden />
                 <span>{rule}</span>
               </li>
             ))}
@@ -79,19 +80,20 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
         <div className="container-page grid gap-14 py-12 md:gap-16 md:py-16">
           {listed.map((program) => (
             <section key={program.id} aria-labelledby={`prices-${program.slug}`}>
-              <span className="block h-1.5 w-12 rounded-full" style={{ background: program.tag_color }} aria-hidden />
+              <span className="block h-1 w-10 rounded-full" style={{ background: program.tag_color }} aria-hidden />
               <div className="mt-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
                 <div>
-                  <h2 id={`prices-${program.slug}`} className="font-serif text-4xl text-forest">
+                  <h2 id={`prices-${program.slug}`} className="display-lg text-foreground">
                     TAOMIQ {program.name}
                   </h2>
-                  <p className="mt-1 text-gold-ink">{localized(program, "tagline", locale)}</p>
+                  <p className="mt-1 font-medium text-foreground">{localized(program, "tagline", locale)}</p>
                 </div>
                 <Link
                   href={`/${locale}/programs/${program.slug}`}
-                  className="inline-flex min-h-11 items-center text-sm font-semibold text-forest underline decoration-gold underline-offset-4"
+                  className="link inline-flex min-h-11 items-center gap-1 text-sm font-semibold text-foreground"
                 >
-                  {t.programs.details} <span aria-hidden>&nbsp;→</span>
+                  {t.programs.details}
+                  <ArrowRight aria-hidden className="cta-arrow size-4" />
                 </Link>
               </div>
               <div className="mt-6">
@@ -102,8 +104,8 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
         </div>
       ) : (
         <section className="container-page py-14 text-center md:py-20">
-          <p className="mx-auto max-w-xl text-lg text-muted">{t.order.empty}</p>
-          <a href={site.telegram} className="btn btn-forest mt-6" rel="noopener">
+          <p className="mx-auto max-w-xl text-lg text-muted-foreground">{t.order.empty}</p>
+          <a href={site.telegram} className="btn btn-primary mt-6" rel="noopener">
             {t.order.telegram}
           </a>
         </section>

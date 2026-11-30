@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft, ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
 import {
@@ -817,13 +818,6 @@ function OrderFormBody({
   const reassure = (
     <Reassurance lines={reassureLines} help={<HelpLink text={t.help} link={t.helpLink} href={telegramUrl} />} />
   );
-  const reassureOnDark = (
-    <Reassurance
-      onDark
-      lines={reassureLines}
-      help={<HelpLink onDark text={t.help} link={t.helpLink} href={telegramUrl} />}
-    />
-  );
 
   return (
     // method="post": a tap before the script has loaded must never send the fields as a GET query string (name and
@@ -864,7 +858,7 @@ function OrderFormBody({
           />
         )}
         {notice && (
-          <p role="status" className="rounded-2xl bg-ivory-deep px-4 py-3 text-sm text-forest" data-order-notice>
+          <p role="status" className="rounded-(--radius-card) bg-secondary px-4 py-3 text-sm text-foreground" data-order-notice>
             {notice}
           </p>
         )}
@@ -876,9 +870,9 @@ function OrderFormBody({
                 type="button"
                 onClick={back}
                 disabled={settling}
-                className="press -mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-forest"
+                className="press -mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-foreground"
               >
-                <span aria-hidden>←</span>
+                <ArrowLeft aria-hidden className="size-4" />
                 {t.back}
               </button>
             )}
@@ -898,7 +892,7 @@ function OrderFormBody({
                 aria-describedby={describedBy("plan")}
                 className="outline-none"
               >
-                <legend className="label text-muted">{t.program}</legend>
+                <legend className="label text-muted-foreground">{t.program}</legend>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
                   {programs.map((p) => (
                     <Choice
@@ -914,13 +908,13 @@ function OrderFormBody({
                       }}
                     >
                       <span className="block h-1 w-8 rounded-full" style={{ background: p.tagColor }} aria-hidden />
-                      <span className="mt-3 block font-serif text-2xl leading-none">{p.name}</span>
+                      <span className="mt-3 block text-2xl font-bold leading-none tracking-tight">{p.name}</span>
                       <span className="mt-1.5 block text-sm opacity-75">{p.tagline}</span>
                     </Choice>
                   ))}
                 </div>
 
-                <p className="label mt-6 text-muted" id="order-level-label">
+                <p className="label mt-6 text-muted-foreground" id="order-level-label">
                   {t.level}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-labelledby="order-level-label">
@@ -956,7 +950,7 @@ function OrderFormBody({
                 aria-describedby={describedBy("duration", "order-days-note")}
                 className="outline-none"
               >
-                <legend className="label text-muted">{t.duration}</legend>
+                <legend className="label text-muted-foreground">{t.duration}</legend>
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {durations.map((d) => (
                     <Choice
@@ -970,12 +964,12 @@ function OrderFormBody({
                         remember();
                       }}
                     >
-                      {/* Gold on the chosen (forest) card, the darker gold ink on the white one. */}
+                      {/* The micro-label's muted grey on the white card, the label's own colour softened on the chosen (ink) one. */}
                       {d.is_trial && (
-                        <span className={`label block ${d.days === duration.days ? "text-gold" : "text-gold-ink"}`}>{t.trial}</span>
+                        <span className={`label block ${d.days === duration.days ? "text-background/70" : "text-muted-foreground"}`}>{t.trial}</span>
                       )}
-                      <span className="block font-serif text-2xl leading-tight tabular-nums">
-                        {d.days} <span className="font-sans text-base">{daysWord(d.days)}</span>
+                      <span className="block text-2xl font-bold leading-tight tracking-tight tabular-nums">
+                        {d.days} <span className="text-base font-semibold tracking-normal">{daysWord(d.days)}</span>
                       </span>
                       <span className="mt-1 block text-xs tabular-nums opacity-75">
                         {formatSum(pricePerDay(variant.price, d.markup_pct))} {t.perDay}
@@ -983,7 +977,7 @@ function OrderFormBody({
                     </Choice>
                   ))}
                 </div>
-                <p id="order-days-note" className="mt-2 text-sm text-muted">
+                <p id="order-days-note" className="mt-2 text-sm text-muted-foreground">
                   {t.daysNote}
                   {trialNote && ` ${trialNote}`}
                 </p>
@@ -991,7 +985,7 @@ function OrderFormBody({
               </fieldset>
 
               <fieldset>
-                <legend className="label text-muted">{t.schedule}</legend>
+                <legend className="label text-muted-foreground">{t.schedule}</legend>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   {(
                     [
@@ -1029,7 +1023,7 @@ function OrderFormBody({
                 aria-describedby={describedBy("start", "order-start-hint")}
                 className="min-w-0 outline-none"
               >
-                <legend className="label text-muted">{t.start}</legend>
+                <legend className="label text-muted-foreground">{t.start}</legend>
                 <div ref={datesStrip} className="-mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-2">
                   {dates.map((iso) => {
                     const label = dateLabel(iso);
@@ -1055,7 +1049,7 @@ function OrderFormBody({
                     );
                   })}
                 </div>
-                <p id="order-start-hint" className="mt-1 text-sm text-muted">
+                <p id="order-start-hint" className="mt-1 text-sm text-muted-foreground">
                   {t.startHint.replace("{hour}", String(cutoffHour))}
                 </p>
                 <FieldError id={fieldId("start")} text={errorText("start")} />
@@ -1064,7 +1058,7 @@ function OrderFormBody({
               {/* Anything to leave out: the allergen chips (any number), then anything else in words. */}
               <div className="grid gap-5">
                 <fieldset aria-describedby="order-exclusions-hint">
-                  <legend className="label text-muted">
+                  <legend className="label text-muted-foreground">
                     {ta.title} <span className="normal-case tracking-normal">· {t.optional}</span>
                   </legend>
                   <div className="mt-3 flex flex-wrap gap-2">
@@ -1094,7 +1088,7 @@ function OrderFormBody({
                 </fieldset>
 
                 <div>
-                  <label htmlFor={fieldId("exclusions")} className="label text-muted">
+                  <label htmlFor={fieldId("exclusions")} className="label text-muted-foreground">
                     {t.exclusions} <span className="normal-case tracking-normal">· {t.optional}</span>
                   </label>
                   <input
@@ -1114,7 +1108,7 @@ function OrderFormBody({
                     aria-describedby={describedBy("exclusions", "order-exclusions-hint")}
                     className="field mt-2"
                   />
-                  <p id="order-exclusions-hint" className="mt-1.5 text-sm text-muted">
+                  <p id="order-exclusions-hint" className="mt-1.5 text-sm text-muted-foreground">
                     {ta.swapNote} {ta.traces}
                   </p>
                   <FieldError id={fieldId("exclusions")} text={errorText("exclusions")} />
@@ -1126,7 +1120,7 @@ function OrderFormBody({
             <Section step={1} current={step} number="02" title={t.sections.delivery} stepLabel={stepLabel(1)} help={help}>
               <div>
                 <div className="flex items-center justify-between gap-3">
-                  <label htmlFor={fieldId("address")} className="label text-muted">
+                  <label htmlFor={fieldId("address")} className="label text-muted-foreground">
                     {t.address}
                   </label>
                   {deliveryPrefilled && (address || comment) && (
@@ -1134,7 +1128,7 @@ function OrderFormBody({
                       type="button"
                       onClick={clearDelivery}
                       aria-label={t.clearDeliveryLabel}
-                      className="-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-forest underline decoration-gold underline-offset-4"
+                      className="-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
                     >
                       {t.clearDelivery}
                     </button>
@@ -1161,7 +1155,7 @@ function OrderFormBody({
                   aria-describedby={describedBy("address", "order-address-hint")}
                   className="field mt-2 resize-y"
                 />
-                <p id="order-address-hint" className="mt-1.5 text-sm text-muted">
+                <p id="order-address-hint" className="mt-1.5 text-sm text-muted-foreground">
                   {t.addressHint}
                 </p>
                 <FieldError id={fieldId("address")} text={errorText("address")} />
@@ -1182,7 +1176,7 @@ function OrderFormBody({
                 aria-describedby={describedBy("window")}
                 className="outline-none"
               >
-                <legend className="label text-muted">{t.window}</legend>
+                <legend className="label text-muted-foreground">{t.window}</legend>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {windows.map((w) => (
                     <Choice
@@ -1205,7 +1199,7 @@ function OrderFormBody({
               </fieldset>
 
               <div>
-                <label htmlFor={fieldId("comment")} className="label text-muted">
+                <label htmlFor={fieldId("comment")} className="label text-muted-foreground">
                   {t.comment} <span className="normal-case tracking-normal">· {t.optional}</span>
                 </label>
                 <input
@@ -1236,13 +1230,13 @@ function OrderFormBody({
                     checked={saveDelivery}
                     onChange={(e) => setSaveDelivery(e.target.checked)}
                     aria-describedby="order-save-delivery-hint"
-                    className="mt-0.5 h-5 w-5 shrink-0 accent-forest"
+                    className="mt-0.5 h-5 w-5 shrink-0 accent-foreground"
                   />
                   <div>
-                    <label htmlFor="order-save-delivery" className="text-sm font-semibold text-graphite">
+                    <label htmlFor="order-save-delivery" className="text-sm font-semibold text-foreground">
                       {t.saveDelivery}
                     </label>
-                    <p id="order-save-delivery-hint" className="mt-0.5 text-sm text-muted">
+                    <p id="order-save-delivery-hint" className="mt-0.5 text-sm text-muted-foreground">
                       {t.saveDeliveryHint}
                     </p>
                   </div>
@@ -1254,7 +1248,7 @@ function OrderFormBody({
             <Section step={2} current={step} number="03" title={t.sections.contact} stepLabel={stepLabel(2)} help={help}>
               <div className="grid gap-6 sm:grid-cols-2">
                 <div>
-                  <label htmlFor={fieldId("name")} className="label text-muted">
+                  <label htmlFor={fieldId("name")} className="label text-muted-foreground">
                     {t.name}
                   </label>
                   <input
@@ -1279,15 +1273,15 @@ function OrderFormBody({
                 </div>
 
                 <div>
-                  <label htmlFor={fieldId("phone")} className="label text-muted">
+                  <label htmlFor={fieldId("phone")} className="label text-muted-foreground">
                     {t.phone}
                   </label>
                   <div
-                    className={`field mt-2 flex items-center gap-2 !p-0 focus-within:border-forest ${
+                    className={`field mt-2 flex items-center gap-2 !p-0 focus-within:border-foreground ${
                       invalid("phone") ? "!border-danger" : ""
                     }`}
                   >
-                    <span className="pl-3 font-semibold text-forest tabular-nums" aria-hidden>
+                    <span className="pl-3 font-semibold text-foreground tabular-nums" aria-hidden>
                       +998
                     </span>
                     {/* Shown grouped ("90 123 45 67"); the 9 digits are what is sent, in the hidden field below. */}
@@ -1311,11 +1305,11 @@ function OrderFormBody({
                   </div>
                   {/* A calm note, never an error: the operator list may lag behind a new code, and it blocks nothing. */}
                   {codeHint && (
-                    <p id="order-phone-code" className="mt-1.5 text-sm font-semibold text-gold-ink" data-order-phone-code>
+                    <p id="order-phone-code" className="mt-1.5 text-sm font-semibold text-caution" data-order-phone-code>
                       {t.phoneCodeHint}
                     </p>
                   )}
-                  <p id="order-phone-hint" className="mt-1.5 text-sm text-muted">
+                  <p id="order-phone-hint" className="mt-1.5 text-sm text-muted-foreground">
                     {t.phoneHint}
                   </p>
                   <FieldError id={fieldId("phone")} text={errorText("phone")} />
@@ -1336,11 +1330,11 @@ function OrderFormBody({
                     }}
                     aria-invalid={invalid("consent") || undefined}
                     aria-describedby={describedBy("consent")}
-                    className="mt-0.5 h-5 w-5 shrink-0 accent-forest"
+                    className="mt-0.5 h-5 w-5 shrink-0 accent-foreground"
                   />
-                  <label htmlFor={fieldId("consent")} className="text-sm leading-relaxed text-graphite">
+                  <label htmlFor={fieldId("consent")} className="text-sm leading-relaxed text-foreground">
                     {t.consentBefore}
-                    <Link href={`/${locale}/privacy`} target="_blank" className="font-semibold text-forest underline">
+                    <Link href={`/${locale}/privacy`} target="_blank" className="font-semibold text-foreground underline">
                       {t.consentLink}
                     </Link>
                     {t.consentAfter}
@@ -1363,12 +1357,12 @@ function OrderFormBody({
                 ref={alertRef}
                 tabIndex={-1}
                 role="alert"
-                className="rounded-2xl border border-danger/30 bg-danger/10 p-5 outline-none"
+                className="rounded-(--radius-card) border border-danger/30 bg-danger/10 p-5 outline-none"
               >
-                <p className="text-graphite">{generalError}</p>
+                <p className="text-foreground">{generalError}</p>
                 {/* Offline the Telegram link would not open either: the message says to tap again instead. */}
                 {state.error !== "offline" && (
-                  <a href={telegramUrl} className="btn btn-forest mt-4 !px-5 !py-2.5 !text-sm" rel="noopener">
+                  <a href={telegramUrl} className="btn btn-primary mt-4 !px-5 !py-2.5 !text-sm" rel="noopener">
                     {t.telegram}
                   </a>
                 )}
@@ -1381,9 +1375,9 @@ function OrderFormBody({
       {/* Summary: side card from md, sticky bottom bar on phones */}
       <aside className="hidden md:block">
         <div className="sticky top-24">
-          <div className="rounded-3xl bg-forest p-6 text-ivory">
-            <p className="label text-gold">{t.summary}</p>
-            <p className="mt-3 font-serif text-3xl">{program.name}</p>
+          <div className="card p-6">
+            <p className="label">{t.summary}</p>
+            <p className="mt-3 text-3xl font-bold tracking-[-0.03em] text-foreground">{program.name}</p>
             <dl className="mt-4 grid gap-2 text-sm">
               <SummaryRow term={t.level} value={`${variant.kcal} ${t.kcal}`} />
               <SummaryRow
@@ -1395,37 +1389,37 @@ function OrderFormBody({
             </dl>
             {/* What the kitchen will read: the chosen allergens in words, then the free text. */}
             {exclusionsText && (
-              <p className="mt-3 break-words text-sm text-ivory/80" data-order-exclusions-summary>
+              <p className="mt-3 break-words text-sm text-muted-foreground" data-order-exclusions-summary>
                 {exclusionsText}
               </p>
             )}
             {/* The price per day is the big figure; the whole order's total stays right under it. */}
-            <div className="mt-5 border-t border-ivory/15 pt-4">
-              <PerDay amount={money(perDay)} unit={t.dayForms[0]} label={t.perDay} className="text-3xl" />
-              <p className="mt-1 text-sm text-ivory/75 tabular-nums" data-order-total>
+            <div className="mt-5 border-t border-border pt-4">
+              <PerDay amount={money(perDay)} unit={t.dayForms[0]} label={t.perDay} className="text-3xl text-foreground" />
+              <p className="mt-1 text-sm text-muted-foreground tabular-nums" data-order-total>
                 {totalLine}
               </p>
             </div>
             <button
               type="submit"
               disabled={pending}
-              className={`btn btn-gold relative mt-5 w-full ${pending ? "opacity-60" : ""}`}
+              className={`btn btn-primary relative mt-5 w-full ${pending ? "opacity-60" : ""}`}
             >
               <ButtonLabel label={t.submit} pending={pending} pendingLabel={t.pending} />
             </button>
-            <StillSending text={slow ? t.stillSending : ""} className="mt-2 text-sm text-gold" />
-            <div className="mt-4">{reassureOnDark}</div>
+            <StillSending text={slow ? t.stillSending : ""} className="mt-2 text-sm font-semibold text-foreground" />
+            <div className="mt-4">{reassure}</div>
           </div>
         </div>
       </aside>
 
       {/* Sticky (not fixed) so it stays with the form and never covers the footer. */}
-      <div className="sticky bottom-0 z-30 -mx-5 border-t border-line bg-ivory/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
+      <div className="sticky bottom-0 z-30 -mx-5 border-t border-border bg-card/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-muted">{summaryLine}</p>
-            <PerDay amount={money(perDay)} unit={t.dayForms[0]} label={t.perDay} className="text-xl text-forest" />
-            <p className="truncate text-xs text-muted tabular-nums" data-order-total>
+            <p className="truncate text-xs text-muted-foreground">{summaryLine}</p>
+            <PerDay amount={money(perDay)} unit={t.dayForms[0]} label={t.perDay} className="text-xl text-foreground" />
+            <p className="truncate text-xs text-muted-foreground tabular-nums" data-order-total>
               {totalLine}
             </p>
           </div>
@@ -1438,22 +1432,23 @@ function OrderFormBody({
               type="button"
               onClick={next}
               disabled={settling}
-              className="btn btn-forest shrink-0 !px-5"
+              className="btn btn-primary shrink-0 !px-5"
             >
               {t.next}
+              <ArrowRight aria-hidden className="cta-arrow size-4" />
             </button>
           ) : (
             <button
               key="submit"
               type="submit"
               disabled={pending || settling}
-              className={`btn btn-forest relative shrink-0 !px-5 ${pending ? "opacity-60" : ""}`}
+              className={`btn btn-primary relative shrink-0 !px-5 ${pending ? "opacity-60" : ""}`}
             >
-              <ButtonLabel label={t.submit} pending={pending} pendingLabel={t.pending} />
+              <ButtonLabel label={t.submit} pending={pending} pendingLabel={t.pending} arrow={false} />
             </button>
           )}
         </div>
-        <StillSending text={slow ? t.stillSending : ""} className="mt-2 text-sm font-semibold text-forest" />
+        <StillSending text={slow ? t.stillSending : ""} className="mt-2 text-sm font-semibold text-foreground" />
       </div>
     </form>
   );
@@ -1473,20 +1468,20 @@ function ResumeBar({
 }) {
   return (
     <div
-      className="grid gap-3 rounded-2xl bg-ivory-deep px-4 py-3 sm:flex sm:items-center sm:justify-between sm:gap-4"
+      className="grid gap-3 rounded-(--radius-card) bg-secondary px-4 py-3 sm:flex sm:items-center sm:justify-between sm:gap-4"
       data-order-resume
     >
-      <p role="status" className="text-sm text-forest">
+      <p role="status" className="text-sm text-foreground">
         <span className="font-semibold">{t.resume.title}</span> <span className="tabular-nums">{line}</span>
       </p>
       <div className="flex shrink-0 gap-2">
-        <button type="button" onClick={onContinue} className="btn btn-forest min-h-11 flex-1 !px-5 !py-2 !text-sm sm:flex-none">
+        <button type="button" onClick={onContinue} className="btn btn-primary min-h-11 flex-1 !px-5 !py-2 !text-sm sm:flex-none">
           {t.resume.continue}
         </button>
         <button
           type="button"
           onClick={onStartOver}
-          className="btn btn-outline min-h-11 flex-1 !px-5 !py-2 !text-sm text-forest sm:flex-none"
+          className="btn btn-secondary min-h-11 flex-1 !px-5 !py-2 !text-sm sm:flex-none"
         >
           {t.resume.startOver}
         </button>
@@ -1519,15 +1514,16 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className={`grid gap-8 border-t border-gold pt-5 ${step === current ? "" : "max-md:hidden"}`}>
+    <section className={`grid gap-8 pt-2 md:border-t-2 md:border-foreground md:pt-5 ${step === current ? "" : "max-md:hidden"}`}>
       <div>
         <h2
           id={stepHeadingId(step)}
           tabIndex={-1}
-          className="flex items-baseline gap-3 font-serif text-3xl text-forest focus:outline-none"
+          className="flex items-baseline gap-3 display-md text-foreground focus:outline-none md:text-4xl"
         >
           <span className="sr-only md:hidden">{stepLabel}: </span>
-          <span className="text-gold-ink" aria-hidden>
+          {/* From md, where every section shows; phones have the numbered steps above. */}
+          <span className="label tabular max-md:hidden" aria-hidden>
             {number}
           </span>
           {title}
@@ -1539,17 +1535,15 @@ function Section({
   );
 }
 
-/** A quiet "Questions? Ask in Telegram" line; the link is a 44 px tap target. onDark: on the forest summary card. */
-function HelpLink({ text, link, href, onDark }: { text: string; link: string; href: string; onDark?: boolean }) {
+/** A quiet "Questions? Ask in Telegram" line; the link is a 44 px tap target. */
+function HelpLink({ text, link, href }: { text: string; link: string; href: string }) {
   return (
-    <p className={`text-sm ${onDark ? "text-ivory/75" : "text-muted"}`}>
+    <p className="text-sm text-muted-foreground">
       {text}{" "}
       <a
         href={href}
         rel="noopener"
-        className={`inline-flex min-h-11 items-center font-semibold underline decoration-gold underline-offset-4 ${
-          onDark ? "text-ivory" : "text-forest"
-        }`}
+        className="inline-flex min-h-11 items-center font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
       >
         {link}
       </a>
@@ -1560,9 +1554,9 @@ function HelpLink({ text, link, href, onDark }: { text: string; link: string; hr
 /** "255 000 soʻm / kun": the price per day, read out as "255 000 soʻm kuniga". */
 function PerDay({ amount, unit, label, className }: { amount: string; unit: string; label: string; className: string }) {
   return (
-    <p className={`font-serif leading-tight tabular-nums ${className}`} data-order-per-day>
+    <p className={`font-bold leading-tight tracking-tight tabular-nums ${className}`} data-order-per-day>
       {amount}
-      <span className="font-sans text-sm opacity-75" aria-hidden>
+      <span className="text-sm font-medium tracking-normal text-muted-foreground" aria-hidden>
         {" "}
         / {unit}
       </span>
@@ -1572,17 +1566,17 @@ function PerDay({ amount, unit, label, className }: { amount: string; unit: stri
 }
 
 /** Short lines by the order button, each with a check mark, then the Telegram line. */
-function Reassurance({ lines, help, onDark }: { lines: string[]; help: ReactNode; onDark?: boolean }) {
+function Reassurance({ lines, help }: { lines: string[]; help: ReactNode }) {
   return (
     <div>
-      <ul className={`grid gap-1.5 text-sm ${onDark ? "text-ivory/80" : "text-graphite"}`}>
+      <ul className="grid gap-1.5 text-sm text-foreground">
         {lines.map((line) => (
           <li key={line} className="flex items-start gap-2">
             <svg
               viewBox="0 0 16 16"
               fill="none"
               aria-hidden
-              className={`mt-0.5 size-4 shrink-0 ${onDark ? "text-gold" : "text-gold-ink"}`}
+              className="mt-0.5 size-4 shrink-0 text-positive"
             >
               <path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
@@ -1608,10 +1602,24 @@ function StillSending({ text, className }: { text: string; className: string }) 
 }
 
 /** The button's words; while sending, a spinner takes their place and the button keeps its width. */
-function ButtonLabel({ label, pending, pendingLabel }: { label: string; pending: boolean; pendingLabel: string }) {
+function ButtonLabel({
+  label,
+  pending,
+  pendingLabel,
+  arrow = true,
+}: {
+  label: string;
+  pending: boolean;
+  pendingLabel: string;
+  /** The call-to-action arrow; left out on the phone bar, where the price beside it needs the room. */
+  arrow?: boolean;
+}) {
   return (
     <>
-      <span className={pending ? "invisible" : undefined}>{label}</span>
+      <span className={`inline-flex items-center gap-2 ${pending ? "invisible" : ""}`}>
+        {label}
+        {arrow && <ArrowRight aria-hidden className="cta-arrow" />}
+      </span>
       {pending && (
         <span className="absolute inset-0 flex items-center justify-center">
           <svg viewBox="0 0 24 24" fill="none" className="size-5 animate-spin" aria-hidden>
@@ -1661,8 +1669,8 @@ function Choice({
       <span
         className={`block h-full border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(color:--focus-ring) peer-disabled:opacity-35 ${
           // compact: 11 px + one 20 px line + 11 px + borders = a 44 px tap target.
-          compact ? "rounded-xl px-3.5 py-[0.6875rem]" : "rounded-2xl p-4"
-        } ${checked ? "border-forest bg-forest text-ivory" : "border-line bg-white text-forest hover:border-forest"}`}
+          compact ? "rounded-(--radius-control) px-3.5 py-[0.6875rem]" : "rounded-(--radius-card) p-4"
+        } ${checked ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:border-foreground"}`}
       >
         {children}
       </span>
@@ -1673,8 +1681,8 @@ function Choice({
 function SummaryRow({ term, value }: { term: string; value: string }) {
   return (
     <div className="flex justify-between gap-3">
-      <dt className="text-ivory/60">{term}</dt>
-      <dd className="text-right tabular-nums">{value}</dd>
+      <dt className="text-muted-foreground">{term}</dt>
+      <dd className="text-right font-medium text-foreground tabular-nums">{value}</dd>
     </div>
   );
 }

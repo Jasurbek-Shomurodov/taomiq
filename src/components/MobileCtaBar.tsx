@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight } from "./icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { formatSum, type Locale } from "@/i18n/config";
@@ -15,7 +16,7 @@ const GOAL_PAGE = /^\/[^/]+\/goals\/([^/]+)\/?$/;
 
 /**
  * Phones: the primary action stays within thumb reach. A fixed bar with "from X so'm per day" and the
- * gold "Choose plan" button, above the home indicator (safe-area inset).
+ * black "Choose plan" button, above the home indicator (safe-area inset).
  *
  * The bar sits in an in-flow box of its own height after the footer, so the page can always scroll the
  * footer's last line above it. While a page's own hero call to action (.hero-cta) is on screen the bar
@@ -44,23 +45,24 @@ export function MobileCtaBar({
   // the page sits outside a landmark.
   return (
     <>
-      <div className="cta-bar-space bg-forest-deep md:hidden" aria-hidden />
+      <div className="cta-bar-space bg-background md:hidden" aria-hidden />
       <aside
         aria-label={labels.cta}
-        className="cta-bar fixed inset-x-0 bottom-0 z-30 border-t border-ivory/10 bg-forest text-ivory md:hidden"
+        className="cta-bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 text-foreground backdrop-blur-md md:hidden"
       >
         <div className="container-page flex items-center justify-between gap-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           {fromPrice !== null ? (
-            <p className="min-w-0 text-sm leading-tight text-ivory/70">
+            <p className="min-w-0 text-sm leading-tight text-muted-foreground">
               {labels.from}{" "}
-              <span className="whitespace-nowrap font-serif text-xl text-ivory tabular-nums">{formatSum(fromPrice)}</span>{" "}
+              <span className="whitespace-nowrap text-xl font-bold tracking-tight text-foreground tabular-nums">{formatSum(fromPrice)}</span>{" "}
               {labels.perDay}
             </p>
           ) : (
             <span />
           )}
-          <Link href={href} className="btn btn-gold h-12 shrink-0 !px-5 !py-0">
+          <Link href={href} className="btn btn-primary h-12 shrink-0 !px-5 !py-0">
             {labels.cta}
+            <ArrowRight aria-hidden className="cta-arrow size-4" />
           </Link>
         </div>
       </aside>

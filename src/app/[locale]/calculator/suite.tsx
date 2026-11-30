@@ -36,14 +36,14 @@ export async function getCalculatorPrograms(): Promise<CalculatorProgram[]> {
   }
 }
 
-/** The forest hero: Home › Calculator, the h1 and the lead. Also states the BreadcrumbList structured data. */
+/** The page head: Home › Calculator, the h1 and the lead. Also states the BreadcrumbList structured data. */
 export function CalculatorHero({ locale, t, title, lead }: { locale: Locale; t: Dictionary; title: string; lead: string }) {
   return (
-    <section className="bg-forest text-ivory">
+    <section>
       <div className="container-page py-10 md:py-14">
         <Breadcrumbs locale={locale} t={t} trail={[{ name: t.nav.calculator, path: "/calculator" }]} />
-        <h1 className="hero-enter mt-5 font-serif text-4xl md:text-6xl">{title}</h1>
-        <p className="mt-3 max-w-2xl text-lg text-ivory/80">{lead}</p>
+        <h1 className="hero-enter mt-5 display-xl">{title}</h1>
+        <p className="mt-3 max-w-2xl text-lg text-muted-foreground">{lead}</p>
       </div>
     </section>
   );
@@ -52,19 +52,19 @@ export function CalculatorHero({ locale, t, title, lead }: { locale: Locale; t: 
 /** How the number is calculated, then the "estimate, not medical advice" note. */
 export function CalculatorHow({ t, steps, children }: { t: Dictionary; steps: readonly string[]; children?: ReactNode }) {
   return (
-    <section className="bg-ivory-deep py-14 md:py-16">
+    <section className="bg-secondary py-14 md:py-16">
       <div className="container-page max-w-3xl">
-        <h2 className="font-serif text-3xl text-forest md:text-4xl">{t.calculator.howTitle}</h2>
+        <h2 className="display-lg text-foreground">{t.calculator.howTitle}</h2>
         <ol className="mt-6 grid gap-4">
           {steps.map((text, index) => (
-            <li key={text} className="flex gap-4 leading-relaxed text-graphite">
-              <span className="font-serif text-2xl leading-none text-gold-ink">0{index + 1}</span>
+            <li key={text} className="flex gap-4 leading-relaxed text-foreground">
+              <span className="label tabular pt-1">0{index + 1}</span>
               <span>{text}</span>
             </li>
           ))}
         </ol>
         {children}
-        <p className="mt-8 border-t border-line pt-5 text-sm leading-relaxed text-muted">{t.calculator.disclaimer}</p>
+        <p className="mt-8 border-t border-border pt-5 text-sm leading-relaxed text-muted-foreground">{t.calculator.disclaimer}</p>
       </div>
     </section>
   );

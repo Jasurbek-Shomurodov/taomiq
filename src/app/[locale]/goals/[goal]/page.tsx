@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -91,7 +92,7 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
 
   return (
     <PageTransition>
-      <section className="bg-forest text-ivory">
+      <section>
         <div className="hero-enter container-page py-10 md:py-16">
           {/* "Питание по цели" has no page of its own: a plain crumb, left out of the BreadcrumbList data. */}
           <Breadcrumbs
@@ -100,26 +101,27 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
             trail={[{ name: t.goals.label }, { name: page.short, path: `/goals/${goal}` }]}
           />
           {/* 30 px on phones: the longest title word ("Сбалансированное") fits a 360 px screen whole. */}
-          <h1 className="mt-5 max-w-4xl font-serif text-3xl leading-[1.1] sm:text-5xl md:text-6xl">{page.title}</h1>
+          <h1 className="mt-5 max-w-4xl display-xl max-sm:text-[1.875rem]">{page.title}</h1>
           {/* The direct answer: what, where, the "from" price and how to order (src/lib/direct-answer.ts). */}
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-ivory/80">
+          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted-foreground">
             {directAnswer(t.answer, t.answer.goals[goal], { brand: brandWith(t.answer, programs.map((p) => p.name)) }, minPrice)}
           </p>
           {/* .hero-cta: the phone call-to-action bar waits until these buttons scroll away. */}
           <div className="hero-cta mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-            <Link href={orderHref} className="btn btn-gold w-full sm:w-auto">
+            <Link href={orderHref} className="btn btn-primary w-full sm:w-auto">
               {t.nav.cta}
+              <ArrowRight aria-hidden className="cta-arrow" />
             </Link>
             <Link
               href={`/${locale}/menu${single ? `?program=${single.slug}` : ""}`}
-              className="btn btn-outline w-full text-ivory sm:w-auto"
+              className="btn btn-secondary w-full sm:w-auto"
             >
               {t.hero.secondary}
             </Link>
           </div>
           {minPrice !== null && (
-            <p className="mt-6 text-sm text-ivory/70">
-              {t.hero.from} <span className="font-semibold text-ivory">{formatSum(minPrice)}</span> {t.hero.perDay}
+            <p className="mt-6 text-sm text-muted-foreground">
+              {t.hero.from} <span className="font-semibold text-foreground tabular-nums">{formatSum(minPrice)}</span> {t.hero.perDay}
             </p>
           )}
         </div>
@@ -128,42 +130,43 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
       {/* The goal's program, or every program when the goal is true of all of them */}
       {programs.length > 0 && (
         <section className="container-page py-14 md:py-16">
-          <h2 className="reveal font-serif text-4xl text-forest md:text-5xl">
+          <h2 className="reveal display-lg text-foreground">
             {single ? t.goals.programTitle : t.goals.programsTitle}
           </h2>
           <ul className={`mt-8 grid gap-4 ${single ? "max-w-xl" : "md:grid-cols-3"}`}>
             {programs.map((program) => (
-              <li key={program.id} className="flex flex-col rounded-3xl border border-line bg-white p-6">
-                <span className="h-1.5 w-12 rounded-full" style={{ background: program.tag_color }} aria-hidden />
-                <p className="label mt-5 text-muted">TAOMIQ</p>
-                <h3 className="font-serif text-4xl text-forest">{program.name}</h3>
-                <p className="mt-1 text-gold-ink">{localized(program, "tagline", locale)}</p>
-                <p className="mt-3 text-sm leading-relaxed text-muted">{localized(program, "description", locale)}</p>
-                <p className="label mt-5 text-muted">{t.programs.levels}</p>
+              <li key={program.id} className="flex flex-col card p-6">
+                <span className="h-1 w-10 rounded-full" style={{ background: program.tag_color }} aria-hidden />
+                <p className="label mt-5">TAOMIQ</p>
+                <h3 className="mt-1 text-4xl font-bold tracking-[-0.035em] text-foreground">{program.name}</h3>
+                <p className="mt-1 font-medium text-foreground">{localized(program, "tagline", locale)}</p>
+                <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{localized(program, "description", locale)}</p>
+                <p className="label mt-5 text-muted-foreground">{t.programs.levels}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {program.variants.map((variant) => (
                     <span
                       key={variant.id}
-                      className="rounded-full border border-line px-3 py-1 text-sm text-forest tabular-nums"
+                      className="rounded-full bg-secondary px-3 py-1 text-sm font-medium text-foreground tabular-nums"
                     >
                       {variant.kcal} {t.programs.kcal}
                     </span>
                   ))}
                 </div>
-                <p className="mt-5 text-sm text-muted">
+                <p className="mt-5 text-sm text-muted-foreground">
                   {t.hero.from}{" "}
-                  <span className="font-serif text-2xl text-forest tabular-nums">
+                  <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">
                     {formatSum(lowestPricePerDay([program]) ?? 0)}
                   </span>{" "}
                   {t.hero.perDay}
                 </p>
                 <div className="mt-auto flex flex-wrap gap-2 pt-6">
-                  <Link href={`/${locale}/order?program=${program.slug}`} className="btn btn-gold min-h-11 !px-5 !py-2.5 !text-sm">
+                  <Link href={`/${locale}/order?program=${program.slug}`} className="btn btn-primary min-h-11 !px-5 !py-2.5 !text-sm">
                     {t.nav.cta}
+                    <ArrowRight aria-hidden className="cta-arrow size-4" />
                   </Link>
                   <Link
                     href={`/${locale}/programs/${program.slug}`}
-                    className="btn btn-outline min-h-11 !px-5 !py-2.5 !text-sm text-forest"
+                    className="btn btn-secondary min-h-11 !px-5 !py-2.5 !text-sm"
                   >
                     {t.programs.details}
                   </Link>
@@ -171,7 +174,7 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
               </li>
             ))}
           </ul>
-          <p className="mt-4 text-sm text-muted">{t.programs.priceNote}</p>
+          <p className="mt-4 text-sm text-muted-foreground">{t.programs.priceNote}</p>
         </section>
       )}
 
@@ -180,43 +183,44 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
         <section className="container-page pb-16">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="label text-muted">
+              <p className="label label-wide tabular">
                 TAOMIQ {featured.name} / {featuredVariant.kcal} ·{" "}
                 {t.menu.dayOf.replace("{n}", "1").replace("{total}", String(CYCLE_DAYS))}
               </p>
-              <h2 className="reveal mt-2 font-serif text-4xl text-forest">{t.goals.sampleTitle}</h2>
+              <h2 className="reveal mt-2 display-lg text-foreground">{t.goals.sampleTitle}</h2>
             </div>
-            <Link href={`/${locale}/menu?program=${featured.slug}`} className="btn btn-outline text-forest">
+            <Link href={`/${locale}/menu?program=${featured.slug}`} className="btn btn-secondary">
               {t.menu.full}
             </Link>
           </div>
           <div className="mt-8">
             <MenuDay entries={sample} targetKcal={featuredVariant.kcal} locale={locale} t={t} />
           </div>
-          {isDemoCatalog && <p className="mt-4 text-sm text-muted">{t.menu.demoNote}</p>}
+          {isDemoCatalog && <p className="mt-4 text-sm text-muted-foreground">{t.menu.demoNote}</p>}
         </section>
       )}
 
-      <div className="bg-ivory-deep">
+      <div className="bg-secondary">
         <HowItWorks t={t} />
       </div>
 
       <Included t={t} />
 
       <section className="container-page py-16 md:py-20">
-        <h2 className="reveal font-serif text-4xl text-forest md:text-5xl">{t.goals.faqTitle}</h2>
+        <h2 className="reveal display-lg text-foreground">{t.goals.faqTitle}</h2>
         <div className="mt-8">
           <FaqList items={faq} />
         </div>
-        <Link href={`/${locale}/faq`} className="btn btn-outline mt-8 text-forest">
-          {t.faq.all} <span aria-hidden className="nudge">→</span>
+        <Link href={`/${locale}/faq`} className="btn btn-secondary mt-8">
+          {t.faq.all}
+          <ArrowRight aria-hidden className="cta-arrow size-4" />
         </Link>
       </section>
 
       {/* Cross-links: the other goals and the pages every visitor of a goal page looks for next */}
-      <nav aria-labelledby="goal-more" className="bg-ivory-deep py-14 md:py-16">
+      <nav aria-labelledby="goal-more" className="bg-secondary py-14 md:py-16">
         <div className="container-page">
-          <h2 id="goal-more" className="font-serif text-3xl text-forest md:text-4xl">
+          <h2 id="goal-more" className="display-lg text-foreground">
             {t.goals.moreTitle}
           </h2>
           <ul className="mt-6 flex flex-wrap gap-2">
@@ -224,7 +228,7 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  className="press inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold text-forest hover:border-forest"
+                  className="press inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-foreground"
                 >
                   {link.label}
                 </Link>

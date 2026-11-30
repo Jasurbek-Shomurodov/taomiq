@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ArrowLeft, ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, ViewTransition } from "react";
@@ -46,11 +47,11 @@ export default async function MenuPage({ params, searchParams }: PageProps<"/[lo
   return (
     <PageTransition>
       <JsonLd data={breadcrumbList(locale, [{ name: t.menu.title, path: "/menu" }])} />
-      <section className="bg-forest text-ivory">
+      <section>
         <div className="container-page py-12 md:py-16">
-          <p className="label text-gold">TAOMIQ</p>
-          <h1 className="mt-3 font-serif text-5xl md:text-6xl">{t.menu.title}</h1>
-          <p className="mt-3 max-w-2xl text-ivory/80">
+          <p className="label">TAOMIQ</p>
+          <h1 className="mt-3 display-xl">{t.menu.title}</h1>
+          <p className="mt-3 max-w-2xl text-muted-foreground">
             {directAnswer(
               t.answer,
               published ? t.answer.menu : t.answer.menuSoon,
@@ -78,7 +79,7 @@ export default async function MenuPage({ params, searchParams }: PageProps<"/[lo
         </Suspense>
       </section>
 
-      <div className="bg-ivory-deep">
+      <div className="bg-secondary">
         <ProgramLinks programs={programs} locale={locale} t={t} />
       </div>
     </PageTransition>
@@ -102,7 +103,7 @@ async function MenuBrowser({
 
   const programs = await getPrograms();
   const program = programs.find((p) => p.slug === pick("program")) ?? programs[0];
-  if (!program) return <p className="text-muted">{t.menu.empty}</p>;
+  if (!program) return <p className="text-muted-foreground">{t.menu.empty}</p>;
 
   const variant = program.variants.find((v) => String(v.kcal) === pick("kcal")) ?? program.variants[0];
   // ?allergens=milk,nuts: the dishes holding any of them are outlined (docs/plans/allergen-exclusions.md). Rendered here,
@@ -139,7 +140,7 @@ async function MenuBrowser({
   };
 
   const chip = (active: boolean) =>
-    `press ${CHIP} ${active ? "border-forest bg-forest text-ivory" : "border-line bg-white text-forest hover:border-forest"}`;
+    `press ${CHIP} ${active ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:border-foreground"}`;
 
   // The cycle repeats, so the day before day 1 is day 30.
   const prevDay = day === 1 ? CYCLE_DAYS : day - 1;
@@ -168,7 +169,7 @@ async function MenuBrowser({
     <div>
       <div className="grid gap-6 md:grid-cols-2">
         <div>
-          <p className="label text-muted">{t.menu.program}</p>
+          <p className="label text-muted-foreground">{t.menu.program}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {programs.map((p) => (
               <Link key={p.id} href={href({ program: p.slug })} scroll={false} className={chip(p.id === program.id)}>
@@ -178,7 +179,7 @@ async function MenuBrowser({
           </div>
         </div>
         <div>
-          <p className="label text-muted">{t.menu.level}</p>
+          <p className="label text-muted-foreground">{t.menu.level}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {program.variants.map((v) => (
               <Link key={v.id} href={href({ kcal: v.kcal })} scroll={false} className={`${chip(v.id === variant?.id)} tabular-nums`}>
@@ -192,7 +193,7 @@ async function MenuBrowser({
       {levelHasMenu ? (
         <>
           <div className="mt-6">
-            <p id="menu-allergens-label" className="label text-muted">
+            <p id="menu-allergens-label" className="label text-muted-foreground">
               {t.allergens.filter}
             </p>
             <div
@@ -221,20 +222,20 @@ async function MenuBrowser({
                 <Link
                   href={href({ allergens: [] })}
                   scroll={false}
-                  className="press inline-flex min-h-11 items-center px-2 text-sm font-semibold text-forest underline decoration-gold underline-offset-4"
+                  className="press inline-flex min-h-11 items-center px-2 text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
                 >
                   {t.allergens.clear}
                 </Link>
               )}
             </div>
-            <p id="menu-allergens-hint" className="mt-2 text-sm text-muted">
+            <p id="menu-allergens-hint" className="mt-2 text-sm text-muted-foreground">
               {t.allergens.filterHint}
             </p>
           </div>
 
           {/* Anchor for the previous / next buttons: they bring the reader back to the top of the day. */}
           <div id="menu-day" className="scroll-mt-20 lg:scroll-mt-24">
-            <p id="menu-day-label" className="label mt-8 text-muted">
+            <p id="menu-day-label" className="label mt-8 text-muted-foreground">
               {t.menu.cycleDay}
             </p>
             <div className="mt-2">
@@ -246,7 +247,7 @@ async function MenuBrowser({
                 describedBy="menu-day-hint"
               />
             </div>
-            <p id="menu-day-hint" className="mt-2 text-sm text-muted">
+            <p id="menu-day-hint" className="mt-2 text-sm text-muted-foreground">
               {t.menu.cycleHint.replace("{total}", String(CYCLE_DAYS))}
             </p>
           </div>
@@ -257,12 +258,12 @@ async function MenuBrowser({
               <ViewTransition key={`${variant.id}-${day}`} name="menu-day-content" share="day-fade" default="none">
                 <div>
                   {/* The day's heading (h2), so the dish names (h3) sit under it in the outline. */}
-                  <h2 className="label mb-4 text-muted">
+                  <h2 className="label label-wide mb-4 tabular">
                     TAOMIQ {program.name} / {variant.kcal} · {dayOf(day)}
                     {day === todayDay && ` · ${t.menu.todayMark}`}
                   </h2>
                   {flagged.length > 0 && entries.length > 0 && (
-                    <p className="mb-4 rounded-2xl bg-ivory-deep px-4 py-3 text-sm text-forest" data-allergen-summary>
+                    <p className="mb-4 rounded-(--radius-card) bg-secondary px-4 py-3 text-sm text-foreground" data-allergen-summary>
                       {flaggedLine}
                     </p>
                   )}
@@ -281,16 +282,16 @@ async function MenuBrowser({
                 <Link
                   href={`${dayHref}${prevDay}#menu-day`}
                   aria-label={`${t.menu.prevDay}: ${dayOf(prevDay)}`}
-                  className="btn btn-outline min-h-12 text-forest"
+                  className="btn btn-secondary min-h-12"
                 >
-                  <span aria-hidden>←</span> {t.menu.day} {prevDay}
+                  <ArrowLeft aria-hidden className="size-4" /> {t.menu.day} {prevDay}
                 </Link>
                 <Link
                   href={`${dayHref}${nextDay}#menu-day`}
                   aria-label={`${t.menu.nextDay}: ${dayOf(nextDay)}`}
-                  className="btn btn-outline min-h-12 text-forest"
+                  className="btn btn-secondary min-h-12"
                 >
-                  {t.menu.day} {nextDay} <span aria-hidden>→</span>
+                  {t.menu.day} {nextDay} <ArrowRight aria-hidden className="cta-arrow size-4" />
                 </Link>
               </div>
             </div>
@@ -298,26 +299,27 @@ async function MenuBrowser({
         </>
       ) : (
         // Nothing on any day of this level yet: one calm block instead of 30 empty days.
-        <div className="mt-8 rounded-3xl border border-line bg-white p-6 md:p-8">
-          <h2 className="font-serif text-3xl text-forest">{t.menu.unpublished}</h2>
-          <p className="mt-3 max-w-xl text-muted">{t.menu.unpublishedText}</p>
+        <div className="mt-8 card p-6 md:p-8">
+          <h2 className="display-md text-foreground">{t.menu.unpublished}</h2>
+          <p className="mt-3 max-w-xl text-muted-foreground">{t.menu.unpublishedText}</p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
             <Link
               href={`/${locale}/order?${new URLSearchParams({
                 program: program.slug,
                 ...(variant ? { kcal: String(variant.kcal) } : {}),
               })}`}
-              className="btn btn-gold"
+              className="btn btn-primary"
             >
               {t.nav.cta}
+              <ArrowRight aria-hidden className="cta-arrow" />
             </Link>
-            <a href={site.telegram} className="btn btn-outline text-forest" rel="noopener">
+            <a href={site.telegram} className="btn btn-secondary" rel="noopener">
               {t.cta.telegram}
             </a>
           </div>
         </div>
       )}
-      {isDemoCatalog && <p className="mt-4 text-sm text-muted">{t.menu.demoNote}</p>}
+      {isDemoCatalog && <p className="mt-4 text-sm text-muted-foreground">{t.menu.demoNote}</p>}
     </div>
   );
 }

@@ -18,7 +18,9 @@
   --color-line: #d9d2c2;
   --color-danger: #a4442f;
 
-  --font-serif: var(--font-noto-serif-display), "Noto Serif Display", Georgia, serif;
+  /* The serif's next/font variable is defined only where a layout loads it (the admin); the fallback keeps the stack
+     valid everywhere else. */
+  --font-serif: var(--font-noto-serif-display, "Noto Serif Display"), Georgia, serif;
   --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
 
   /* Motion curves (design language, docs/plans/premium-minimal-redesign.md). Generates ease-* and animate-*
@@ -70,6 +72,8 @@
   /* Type scale. Display headings use the sans at --weight-display with --tracking-display (the theme's
      tracking-display; the largest use -0.035em). Micro-labels are --type-label, uppercase, --tracking-label. */
   --type-display-xl: clamp(40px, 5.4vw, 64px);
+  /* The public site's section headings (between the landing size and a page title). */
+  --type-display-lg: clamp(30px, 3.6vw, 44px);
   --type-page: clamp(24px, 2.4vw, 30px);
   --type-display: clamp(20px, 1.8vw, 24px);
   --type-stat: clamp(24px, 2.2vw, 30px);
@@ -329,8 +333,8 @@
 }
 
 body {
-  background: var(--color-ivory);
-  color: var(--color-graphite);
+  background: var(--background);
+  color: var(--foreground);
   font-family: var(--font-sans);
 }
 
@@ -347,7 +351,7 @@ body {
   --focus-ring: var(--ring);
 }
 body:not(.admin)
-  :is(.bg-forest, .bg-forest-deep, .bg-forest-soft, .bg-forest\/95, .site-header, .hero-ground, .anatomy)
+  :is(.bg-forest, .bg-forest-deep, .bg-forest-soft, .hero-ground, .anatomy)
   > * {
   --focus-ring: var(--color-gold);
 }
@@ -362,7 +366,7 @@ body:not(.admin) :is(.bg-white, .bg-ivory, .bg-ivory-deep, .bg-background, .bg-c
   outline-offset: 2px;
 }
 
-/* Long single words in the big serif headings ("конфиденциальности", "Сбалансированное") never push a phone page
+/* Long single words in the big display headings ("конфиденциальности", "Сбалансированное") never push a phone page
    sideways: a word that cannot fit breaks, with a hyphen where the browser hyphenates the page's language (the
    html lang is uz-Latn, uz-Cyrl or ru). Phones only for hyphens, and only words of 10+ letters, so wide screens
    and short words are left alone. */
@@ -373,7 +377,7 @@ h3 {
 }
 @media (max-width: 39.999rem) {
   h1,
-  :is(h2, h3).font-serif {
+  :is(h2, h3):is(.display-xl, .display-lg, .display-md, .font-serif) {
     hyphens: auto;
     hyphenate-limit-chars: 10 4 4;
   }
@@ -421,6 +425,28 @@ h2[tabindex="-1"]:focus-visible {
   /* The brand's wide-tracked data line: "BALANCE / 1800" on the ration label and the anatomy's spec lines. */
   .label-wide {
     letter-spacing: 0.18em;
+  }
+
+  /* Display headings: the sans at --weight-display, tight-tracked (the largest tighter still). A colour or margin
+     utility on the element still applies. .display-xl: the home hero and page titles; .display-lg: section headings;
+     .display-md: card and sub-section titles. Long words: see "Long single words" above. */
+  .display-xl {
+    font-size: var(--type-display-xl);
+    font-weight: var(--weight-display);
+    letter-spacing: -0.035em;
+    line-height: 1.04;
+  }
+  .display-lg {
+    font-size: var(--type-display-lg);
+    font-weight: var(--weight-display);
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+  .display-md {
+    font-size: var(--type-page);
+    font-weight: var(--weight-display);
+    letter-spacing: var(--tracking-display);
+    line-height: 1.15;
   }
 
   .container-page {
@@ -538,7 +564,7 @@ h2[tabindex="-1"]:focus-visible {
     border-color: var(--color-danger);
   }
 
-  /* The call-to-action arrow (an ArrowRight from lucide-react) is as big as the label's text unless sized at the
+  /* The call-to-action arrow (ArrowRight from components/icons.tsx) is as big as the label's text unless sized at the
      call site. Its motion is under "Hover layer" below. */
   .cta-arrow {
     width: 1.1em;
@@ -911,17 +937,21 @@ details.faq > summary::-webkit-details-marker {
   animation-timing-function: var(--ease-in-out-calm);
 }
 
-/* Day picker: the gold indicator glides from the old day to the new one. Only the new snapshot is
-   drawn (both are the same gold disc), and multiply keeps the day numbers readable underneath. */
-::view-transition-group(.day-glide) {
+/* Day picker: the ink indicator glides from the old day to the new one. Only the new snapshot is
+   drawn (both are the same ink disc). The active day number (.day-number) is its own group, captured after the disc
+   so it is drawn above it, and it too shows only its new snapshot: the disc carries the new day's white number for the
+   whole glide (no cross-fade, so two digits never overlap) instead of the number appearing only when it lands. */
+::view-transition-group(.day-glide),
+::view-transition-group(.day-number) {
   animation-duration: var(--duration-base);
   animation-timing-function: var(--ease-out-calm);
-  mix-blend-mode: multiply;
 }
-::view-transition-old(.day-glide) {
+::view-transition-old(.day-glide),
+::view-transition-old(.day-number) {
   display: none;
 }
-::view-transition-new(.day-glide) {
+::view-transition-new(.day-glide),
+::view-transition-new(.day-number) {
   animation: none;
 }
 
@@ -1011,7 +1041,7 @@ details.faq > summary::-webkit-details-marker {
   max-height: 90dvh;
   padding: 0;
   border: 0;
-  border-radius: 1.5rem 1.5rem 0 0;
+  border-radius: 20px 20px 0 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   translate: 0 100%;
@@ -1035,22 +1065,22 @@ details.faq > summary::-webkit-details-marker {
 }
 .nav-sheet::backdrop,
 .dish-sheet::backdrop {
-  background-color: rgb(18 46 40 / 0);
+  background-color: rgb(10 10 10 / 0);
   transition:
-    background-color var(--duration-fast) var(--ease-exit),
+    background-color var(--motion-exit) var(--ease-exit),
     overlay var(--duration-fast) allow-discrete,
     display var(--duration-fast) allow-discrete;
 }
 .nav-sheet[open]::backdrop,
 .dish-sheet[open]::backdrop {
-  background-color: rgb(18 46 40 / 0.6);
+  background-color: rgb(10 10 10 / 0.45);
   transition-duration: var(--duration-base);
   transition-timing-function: var(--ease-out-calm);
 }
 @starting-style {
   .nav-sheet[open]::backdrop,
   .dish-sheet[open]::backdrop {
-    background-color: rgb(18 46 40 / 0);
+    background-color: rgb(10 10 10 / 0);
   }
 }
 /* From md the dish sheet is a centred modal: it fades in and rises 12 px (400 ms), fades out in 160 ms.
@@ -1062,7 +1092,8 @@ details.faq > summary::-webkit-details-marker {
     width: min(40rem, calc(100% - 3rem));
     height: fit-content;
     max-height: min(85dvh, 56rem);
-    border-radius: 1.5rem;
+    border-radius: 20px;
+    box-shadow: var(--shadow-float);
     translate: 0 var(--distance-sm);
     opacity: 0;
   }
@@ -1151,8 +1182,8 @@ body {
   }
 }
 
-/* Calculator sliders (calculator/fields.tsx, SliderField): a native range input, 44 px tall for touch, with a
-   forest track filled up to the value (--fill, 0–100 %) and a gold thumb ringed in forest. */
+/* Calculator sliders (calculator/fields.tsx, SliderField): a native range input, 44 px tall for touch, with an ink
+   track filled up to the value (--fill, 0–100 %) over a hairline one, and a white thumb ringed in ink. */
 .range {
   appearance: none;
   -webkit-appearance: none;
@@ -1172,19 +1203,19 @@ body {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--color-forest) 0 var(--fill, 50%),
-    var(--color-line) var(--fill, 50%) 100%
+    var(--foreground) 0 var(--fill, 50%),
+    var(--border) var(--fill, 50%) 100%
   );
 }
 .range::-moz-range-track {
   height: 0.375rem;
   border-radius: 999px;
-  background: var(--color-line);
+  background: var(--border);
 }
 .range::-moz-range-progress {
   height: 0.375rem;
   border-radius: 999px;
-  background: var(--color-forest);
+  background: var(--foreground);
 }
 .range::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -1193,21 +1224,24 @@ body {
   height: 1.75rem;
   margin-top: -0.6875rem;
   border-radius: 999px;
-  background: var(--color-gold);
-  border: 3px solid var(--color-forest);
-  box-shadow: 0 1px 3px rgb(24 60 52 / 25%);
-  transition: scale var(--duration-fast) var(--ease-out-calm);
+  background: var(--card);
+  border: 2px solid var(--foreground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 4px 10px -4px rgb(0 0 0 / 30%);
+  transition: scale var(--duration-fast) var(--ease-spring);
 }
 .range::-moz-range-thumb {
   width: 1.375rem;
   height: 1.375rem;
   border-radius: 999px;
-  background: var(--color-gold);
-  border: 3px solid var(--color-forest);
-  box-shadow: 0 1px 3px rgb(24 60 52 / 25%);
+  background: var(--card);
+  border: 2px solid var(--foreground);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 4px 10px -4px rgb(0 0 0 / 30%);
 }
-.range:active::-webkit-slider-thumb {
-  scale: 1.12;
+/* The thumb grows a little under a finger; under reduced motion it keeps its size. */
+@media (prefers-reduced-motion: no-preference) {
+  .range:active::-webkit-slider-thumb {
+    scale: 1.12;
+  }
 }
 .range:focus-visible::-webkit-slider-thumb {
   outline: 2px solid var(--focus-ring);

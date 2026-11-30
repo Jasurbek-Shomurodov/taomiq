@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ArrowRight } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -69,11 +70,12 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           className={`container-page grid gap-10 py-16 md:items-center md:py-24 ${featuredVariant ? "md:grid-cols-[1.3fr_1fr]" : ""}`}
         >
           <div className="hero-enter">
-            <p className="label text-gold">{t.hero.eyebrow}</p>
-            <h1 className="mt-5 font-serif text-5xl leading-[1.05] sm:text-6xl md:text-7xl">
+            <p className="label text-ivory/70">{t.hero.eyebrow}</p>
+            {/* Two-tone headline: the accent line a step quieter than the first (gold stays for the ground's dots). */}
+            <h1 className="mt-5 display-xl">
               {t.hero.title}
               <br />
-              <span className="text-gold">{t.hero.titleAccent}</span>
+              <span className="text-ivory/60">{t.hero.titleAccent}</span>
             </h1>
             <p className="mt-5 max-w-xl text-lg font-semibold leading-snug text-ivory sm:text-xl">{t.hero.subtitle}</p>
             {/* The direct answer: what, where, the "from" price and how to order (src/lib/direct-answer.ts). */}
@@ -82,7 +84,10 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             </p>
             {/* .hero-cta: the phone call-to-action bar waits until these buttons scroll away. */}
             <div className="hero-cta mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <Link href={`/${locale}/order`} className="btn btn-gold w-full sm:w-auto">{t.hero.cta}</Link>
+              <Link href={`/${locale}/order`} className="btn btn-primary w-full sm:w-auto">
+                {t.hero.cta}
+                <ArrowRight aria-hidden className="cta-arrow" />
+              </Link>
               <Link href={`/${locale}/menu`} className="btn btn-outline btn-tracked w-full text-ivory sm:w-auto">
                 {t.hero.secondary}
               </Link>
@@ -91,14 +96,15 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
               {t.quiz.teaser}{" "}
               <Link
                 href={`/${locale}/quiz`}
-                className="link inline-flex min-h-11 items-center font-semibold text-gold sm:min-h-0"
+                className="link inline-flex min-h-11 items-center gap-1 font-semibold text-ivory sm:min-h-0"
               >
-                {t.quiz.teaserLink}&nbsp;<span aria-hidden className="nudge">→</span>
+                {t.quiz.teaserLink}
+                <ArrowRight aria-hidden className="cta-arrow size-4" />
               </Link>
             </p>
             {minPrice !== null && (
               <p className="mt-6 text-sm text-ivory/70">
-                {t.hero.from} <span className="font-semibold text-ivory">{formatSum(minPrice)}</span> {t.hero.perDay}
+                {t.hero.from} <span className="font-semibold text-ivory tabular-nums">{formatSum(minPrice)}</span> {t.hero.perDay}
               </p>
             )}
           </div>
@@ -147,7 +153,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         <ul className="container-page grid gap-px border-t border-ivory/10 sm:grid-cols-2 lg:grid-cols-4">
           {t.pillars.map((pillar) => (
             <li key={pillar.title} className="py-6 pr-6">
-              <p className="label text-gold">{pillar.title}</p>
+              <p className="label text-ivory">{pillar.title}</p>
               <p className="mt-2 text-sm leading-relaxed text-ivory/75">{pillar.text}</p>
             </li>
           ))}
@@ -170,13 +176,13 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       <HowItWorks t={t} id="how" />
 
       {/* Programs */}
-      <section id="programs" className="scroll-mt-20 lg:scroll-mt-28 bg-ivory-deep py-16 md:py-20">
+      <section id="programs" className="scroll-mt-20 lg:scroll-mt-28 bg-secondary py-16 md:py-20">
         <div className="container-page">
-          <h2 className="reveal font-serif text-4xl text-forest md:text-5xl">{t.programs.title}</h2>
-          <p className="mt-3 max-w-2xl text-muted">{t.programs.lead}</p>
+          <h2 className="reveal display-lg text-foreground">{t.programs.title}</h2>
+          <p className="mt-3 max-w-2xl text-muted-foreground">{t.programs.lead}</p>
 
           <ProgramCards programs={programs} locale={locale} t={t} />
-          <p className="mt-4 text-sm text-muted">{t.programs.priceNote}</p>
+          <p className="mt-4 text-sm text-muted-foreground">{t.programs.priceNote}</p>
         </div>
       </section>
 
@@ -185,17 +191,17 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         <section className="container-page py-16 md:py-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="label text-muted">
+              <p className="label label-wide tabular">
                 TAOMIQ {featured.name} / {featuredVariant.kcal}
               </p>
-              <h2 className="reveal mt-2 font-serif text-4xl text-forest md:text-5xl">{t.menu.today}</h2>
+              <h2 className="reveal mt-2 display-lg text-foreground">{t.menu.today}</h2>
             </div>
-            <Link href={`/${locale}/menu`} className="btn btn-outline text-forest">{t.menu.full}</Link>
+            <Link href={`/${locale}/menu`} className="btn btn-secondary">{t.menu.full}</Link>
           </div>
           <div className="mt-8">
             <MenuDay entries={preview} targetKcal={featuredVariant.kcal} locale={locale} t={t} />
           </div>
-          {isDemoCatalog && <p className="mt-4 text-sm text-muted">{t.menu.demoNote}</p>}
+          {isDemoCatalog && <p className="mt-4 text-sm text-muted-foreground">{t.menu.demoNote}</p>}
         </section>
       )}
 
@@ -204,26 +210,30 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       {/* FAQ */}
       {/* The FAQPage structured data lives on /faq, the page that owns the questions. */}
       <section id="faq" className="container-page scroll-mt-20 lg:scroll-mt-28 py-16 md:py-20">
-        <h2 className="reveal font-serif text-4xl text-forest md:text-5xl">{t.faq.title}</h2>
+        <h2 className="reveal display-lg text-foreground">{t.faq.title}</h2>
         <div className="mt-8">
           <FaqList items={t.faq.items} />
         </div>
-        <Link href={`/${locale}/faq`} className="btn btn-outline mt-8 text-forest">
-          {t.faq.all} <span aria-hidden className="nudge">→</span>
+        <Link href={`/${locale}/faq`} className="btn btn-secondary mt-8">
+          {t.faq.all}
+          <ArrowRight aria-hidden className="cta-arrow size-4" />
         </Link>
       </section>
 
       {/* Final call to action */}
-      <section className="bg-ivory-deep py-16 md:py-20">
+      <section className="bg-secondary py-16 md:py-20">
         <div className="container-page text-center">
-          <h2 className="reveal font-serif text-4xl text-forest md:text-5xl">{t.cta.title}</h2>
-          <p className="mx-auto mt-4 max-w-xl text-muted">
+          <h2 className="reveal display-lg text-foreground">{t.cta.title}</h2>
+          <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
             {t.cta.text}
             {trialNote && ` ${trialNote}`}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href={`/${locale}/order`} className="btn btn-forest">{t.cta.button}</Link>
-            <a href={site.telegram} className="btn btn-outline text-forest" rel="noopener">{t.cta.telegram}</a>
+            <Link href={`/${locale}/order`} className="btn btn-primary">
+              {t.cta.button}
+              <ArrowRight aria-hidden className="cta-arrow" />
+            </Link>
+            <a href={site.telegram} className="btn btn-secondary" rel="noopener">{t.cta.telegram}</a>
           </div>
         </div>
       </section>

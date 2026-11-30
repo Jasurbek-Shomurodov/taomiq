@@ -4,20 +4,20 @@
  */
 export function FaqList({ items }: { items: readonly { q: string; a: string }[] }) {
   return (
-    <div className="max-w-3xl divide-y divide-line border-y border-line">
+    <div className="max-w-3xl divide-y divide-border border-y border-border">
       {items.map((item) => (
         <details key={item.q} className="faq group">
           {/* Padding lives on the summary so the whole 56 px+ row is the tap target. */}
-          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-semibold text-forest">
+          <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-5 text-lg font-semibold text-foreground">
             {item.q}
             <span
-              className="text-gold-ink transition-transform duration-(--duration-base) ease-out-calm group-open:rotate-45"
+              className="text-xl font-normal text-muted-foreground transition-transform duration-(--duration-base) ease-out-calm group-open:rotate-45"
               aria-hidden
             >
               +
             </span>
           </summary>
-          <p className="pb-5 leading-relaxed text-muted">{item.a}</p>
+          <p className="pb-5 leading-relaxed text-muted-foreground">{item.a}</p>
         </details>
       ))}
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BodyFigure } from "@/components/BodyFigure";
@@ -230,18 +231,18 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
     const kg = side === "now" ? weight : goalWeight;
     return (
       <div className="min-w-0 leading-tight sm:mt-2 sm:text-center">
-        <p className="label text-forest">
+        <p className="label text-foreground">
           <span
             className={`mr-1.5 inline-block size-1.5 rounded-full align-middle ${side === "goal" ? "bg-gold" : "bg-sage"}`}
             aria-hidden
           />
           {side === "now" ? tool.now : tool.goal}
         </p>
-        <p className="mt-1 text-sm font-semibold text-forest tabular-nums">
+        <p className="mt-1 text-sm font-semibold text-foreground tabular-nums">
           {kg} {c.weightUnit}
-          <span className="block font-normal text-graphite">{fill(tool.fat, { fat: Math.round(fat) })}</span>
+          <span className="block font-normal text-foreground">{fill(tool.fat, { fat: Math.round(fat) })}</span>
         </p>
-        <p className="mt-0.5 text-xs text-muted">{tool.shapes[bodyLook(sex, fat, drawn[side])]}</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">{tool.shapes[bodyLook(sex, fat, drawn[side])]}</p>
       </div>
     );
   };
@@ -257,13 +258,13 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
         noValidate
       >
         {/* The numbers below are an example, so the result shows at once; the visitor changes them to their own. */}
-        <p className="-mb-3 flex items-start gap-2 text-sm leading-relaxed text-muted">
+        <p className="-mb-3 flex items-start gap-2 text-sm leading-relaxed text-muted-foreground">
           <span className="mt-2 inline-block size-1.5 shrink-0 rounded-full bg-gold" aria-hidden />
           {tool.example}
         </p>
 
         <fieldset>
-          <legend className="label text-muted">{c.sex}</legend>
+          <legend className="label text-muted-foreground">{c.sex}</legend>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:max-w-sm">
             {(
               [
@@ -280,11 +281,11 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
 
         <div className="grid items-start gap-8 lg:grid-cols-[15rem_minmax(0,1fr)]">
           {/* The two figures. On screens at least 40rem tall they stay in view under the header while the sliders
-              below move (a landscape phone scrolls them away); the ivory shadow above hides what scrolls under the
+              below move (a landscape phone scrolls them away); the canvas-coloured shadow above hides what scrolls under the
               panel's rounded top corners. */}
           <div
             data-pinned=""
-            className="body-figures top-[4.5rem] z-10 overflow-hidden rounded-3xl bg-ivory-deep px-3 pb-1.5 pt-1 shadow-[0_-1.25rem_0_0_var(--color-ivory),0_6px_16px_-12px_rgb(24_60_52/45%)] sm:pb-3 sm:pt-2 lg:top-24 lg:shadow-none [@media(min-height:40rem)]:sticky"
+            className="body-figures top-[4.5rem] z-10 overflow-hidden rounded-(--radius-card) bg-secondary px-3 pb-1.5 pt-1 shadow-[0_-1.25rem_0_0_var(--background),0_6px_16px_-12px_rgb(0_0_0/30%)] sm:pb-3 sm:pt-2 lg:top-24 lg:shadow-none [@media(min-height:40rem)]:sticky"
           >
             <div className="grid grid-cols-2 gap-2">
               {(["now", "goal"] as const).map((side) => (
@@ -307,7 +308,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
 
           <div className="grid min-w-0 gap-10">
             <div role="group" aria-labelledby="body-now-title" className="grid gap-6">
-              <h2 id="body-now-title" className="font-serif text-2xl text-forest">
+              <h2 id="body-now-title" className="display-md text-foreground">
                 {tool.nowTitle}
               </h2>
               <SliderField
@@ -344,7 +345,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
                 {...sliderLabels(c.weight)}
               />
               <fieldset>
-                <legend className="label text-muted">{tool.muscularity}</legend>
+                <legend className="label text-muted-foreground">{tool.muscularity}</legend>
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   {MUSCULARITY_LEVELS.map((level) => (
                     <Option
@@ -364,7 +365,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
             </div>
 
             <fieldset>
-              <legend className="label text-muted">{c.activity}</legend>
+              <legend className="label text-muted-foreground">{c.activity}</legend>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {ACTIVITIES.map((value) => (
                   <Option
@@ -382,7 +383,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
             </fieldset>
 
             <div role="group" aria-labelledby="body-goal-title" className="grid gap-6">
-              <h2 id="body-goal-title" className="font-serif text-2xl text-forest">
+              <h2 id="body-goal-title" className="display-md text-foreground">
                 {tool.goalTitle}
               </h2>
               <SliderField
@@ -397,7 +398,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
                 {...sliderLabels(tool.goalWeight)}
               />
               <fieldset>
-                <legend className="label text-muted">{tool.goalMuscularity}</legend>
+                <legend className="label text-muted-foreground">{tool.goalMuscularity}</legend>
                 <div className="mt-3 grid grid-cols-2 gap-3">
                   {MUSCULARITY_LEVELS.map((level) => (
                     <Option
@@ -423,42 +424,42 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
           {announcement}
         </p>
         {/* The result card, top to bottom: calories, protein, fat and carbs, water, BMI, fibre, the pace, the plan. */}
-        <div ref={card} className="rounded-3xl bg-forest p-6 text-ivory md:sticky md:top-24">
-          <p className="label text-gold">{tool.resultLabel}</p>
+        <div ref={card} className="card p-6 md:sticky md:top-24">
+          <p className="label">{tool.resultLabel}</p>
           {/* The counting figure and the macro bars are hidden from screen readers: the live region reads the result. */}
-          <p className="mt-3 font-serif text-5xl tabular-nums" aria-hidden>
-            {formatSum(shownKcal)} <span className="font-sans text-lg text-ivory/70">{c.kcal}</span>
+          <p className="mt-3 text-5xl font-bold tracking-[-0.035em] tabular-nums" aria-hidden>
+            {formatSum(shownKcal)} <span className="text-lg font-medium tracking-normal text-muted-foreground">{c.kcal}</span>
           </p>
 
-          <div className="mt-5 border-t border-ivory/15 pt-4">
+          <div className="mt-5 border-t border-border pt-4">
             <div aria-hidden>
               <div className="flex items-baseline justify-between gap-3">
-                <p className="text-sm text-ivory/70">{c.protein}</p>
-                <p className="font-serif text-3xl leading-none tabular-nums">
-                  {result.protein} <span className="font-sans text-base text-ivory/70">{c.grams}</span>
+                <p className="text-sm text-muted-foreground">{c.protein}</p>
+                <p className="font-bold tracking-tight text-3xl leading-none tabular-nums">
+                  {result.protein} <span className="text-base font-medium tracking-normal text-muted-foreground">{c.grams}</span>
                 </p>
               </div>
-              <div className="mt-2 h-1 overflow-hidden rounded-full bg-ivory/15">
+              <div className="mt-2 h-1 overflow-hidden rounded-full bg-secondary">
                 <span
-                  className="grow-x grow-live block h-full rounded-full bg-gold"
+                  className="grow-x grow-live block h-full rounded-full bg-foreground"
                   style={{ "--bar": Math.min(proteinShare, 1).toFixed(3) } as CSSProperties}
                 />
               </div>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-ivory/60">{proteinNote}</p>
+            <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{proteinNote}</p>
           </div>
 
           <div>
             <dl className="mt-4 grid grid-cols-2 gap-3" aria-hidden>
               {minorMacros.map(([term, grams, ratio]) => (
                 <div key={term}>
-                  <dt className="text-xs text-ivory/60">{term}</dt>
+                  <dt className="text-xs text-muted-foreground">{term}</dt>
                   <dd className="mt-1 text-lg font-semibold tabular-nums">
-                    {grams} <span className="text-sm font-normal text-ivory/70">{c.grams}</span>
+                    {grams} <span className="text-sm font-normal text-muted-foreground">{c.grams}</span>
                   </dd>
-                  <dd className="mt-2 h-1 overflow-hidden rounded-full bg-ivory/15">
+                  <dd className="mt-2 h-1 overflow-hidden rounded-full bg-secondary">
                     <span
-                      className="grow-x grow-live block h-full rounded-full bg-gold"
+                      className="grow-x grow-live block h-full rounded-full bg-foreground"
                       style={{ "--bar": Math.min(ratio, 1).toFixed(3) } as CSSProperties}
                     />
                   </dd>
@@ -466,65 +467,66 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
               ))}
             </dl>
 
-            <dl className="mt-5 divide-y divide-ivory/15 border-y border-ivory/15">
+            <dl className="mt-5 divide-y divide-border border-y border-border">
               <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-2.5">
-                <dt className="text-sm text-ivory/70">{tool.water}</dt>
+                <dt className="text-sm text-muted-foreground">{tool.water}</dt>
                 <dd className="text-right font-semibold tabular-nums">{water}</dd>
                 {/* Held at the 4-litre cap (src/lib/calculator.ts, WATER_CAP_L): more only on a doctor's advice. */}
                 {result.water.capped && (
-                  <dd className="col-span-2 mt-1 text-xs leading-relaxed text-ivory/60">{tool.waterCapNote}</dd>
+                  <dd className="col-span-2 mt-1 text-xs leading-relaxed text-muted-foreground">{tool.waterCapNote}</dd>
                 )}
               </div>
               <div className="grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-3 py-2.5">
-                <dt className="text-sm text-ivory/70">{tool.bmi}</dt>
+                <dt className="text-sm text-muted-foreground">{tool.bmi}</dt>
                 <dd className="text-right font-semibold tabular-nums">{bmiText}</dd>
-                <dd className="col-span-2 mt-1 text-xs leading-relaxed text-ivory/60 tabular-nums">{bmiNormal}</dd>
+                <dd className="col-span-2 mt-1 text-xs leading-relaxed text-muted-foreground tabular-nums">{bmiNormal}</dd>
               </div>
               <div className="flex items-baseline justify-between gap-3 py-2.5">
-                <dt className="text-sm text-ivory/70">{tool.fibre}</dt>
+                <dt className="text-sm text-muted-foreground">{tool.fibre}</dt>
                 <dd className="font-semibold tabular-nums">
-                  {result.fibre} <span className="text-sm font-normal text-ivory/70">{c.grams}</span>
+                  {result.fibre} <span className="text-sm font-normal text-muted-foreground">{c.grams}</span>
                 </dd>
               </div>
             </dl>
 
             <div className="mt-4">
-              <p className="text-xs text-ivory/60">{tool.direction}</p>
+              <p className="text-xs text-muted-foreground">{tool.direction}</p>
               <p className="mt-1 font-semibold">{tool.directions[result.direction]}</p>
-              {paceText && <p className="mt-1 text-sm text-ivory/80 tabular-nums">{paceText}</p>}
-              {timelineText && <p className="mt-1 text-sm text-ivory/80 tabular-nums">{timelineText}</p>}
-              {directionNote && <p className="mt-1 text-sm leading-relaxed text-ivory/75">{directionNote}</p>}
-              {flooredNote && <p className="mt-3 text-sm leading-relaxed text-ivory/75">{flooredNote}</p>}
+              {paceText && <p className="mt-1 text-sm text-muted-foreground tabular-nums">{paceText}</p>}
+              {timelineText && <p className="mt-1 text-sm text-muted-foreground tabular-nums">{timelineText}</p>}
+              {directionNote && <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{directionNote}</p>}
+              {flooredNote && <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{flooredNote}</p>}
             </div>
           </div>
 
-          <div className="mt-6 border-t border-ivory/15 pt-5">
+          <div className="mt-6 border-t border-border pt-5">
             {plan && orderHref ? (
               <>
-                <p className="label text-gold">{c.planLabel}</p>
+                <p className="label">{c.planLabel}</p>
                 <span className="mt-4 block h-1 w-8 rounded-full" style={{ background: plan.program.tagColor }} aria-hidden />
-                <p className="mt-3 font-serif text-3xl leading-tight">
-                  {plan.program.name} <span className="text-gold">/ {plan.variant.kcal}</span>
+                <p className="mt-3 font-bold tracking-tight text-3xl leading-tight">
+                  {plan.program.name} <span className="text-muted-foreground tabular-nums">/ {plan.variant.kcal}</span>
                 </p>
-                <p className="mt-2 text-sm text-ivory/70">
-                  {c.from} <span className="font-semibold text-ivory">{formatSum(plan.variant.fromPrice)}</span> {c.perDay}
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {c.from} <span className="font-semibold text-foreground">{formatSum(plan.variant.fromPrice)}</span> {c.perDay}
                 </p>
                 {largestNote ? (
-                  <p className="mt-3 text-sm leading-relaxed text-ivory/85">{largestNote}</p>
+                  <p className="mt-3 text-sm leading-relaxed text-muted-foreground">{largestNote}</p>
                 ) : (
-                  <p className="mt-3 text-xs leading-relaxed text-ivory/60">{c.planNote}</p>
+                  <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{c.planNote}</p>
                 )}
-                <Link href={orderHref} className="btn btn-gold mt-5 w-full">
+                <Link href={orderHref} className="btn btn-primary mt-5 w-full">
                   {c.order}
+                  <ArrowRight aria-hidden className="cta-arrow" />
                 </Link>
                 {largestNote ? (
-                  <a href={telegramUrl} className="btn btn-outline mt-3 w-full text-ivory" rel="noopener">
+                  <a href={telegramUrl} className="btn btn-secondary mt-3 w-full" rel="noopener">
                     {c.telegram}
                   </a>
                 ) : (
                   <Link
                     href={`/${locale}/menu?program=${plan.program.slug}&kcal=${plan.variant.kcal}`}
-                    className="btn btn-outline mt-3 w-full text-ivory"
+                    className="btn btn-secondary mt-3 w-full"
                   >
                     {c.menu}
                   </Link>
@@ -532,8 +534,8 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
               </>
             ) : (
               <>
-                <p className="text-sm leading-relaxed text-ivory/75">{c.noPlan}</p>
-                <a href={telegramUrl} className="btn btn-gold mt-4 w-full" rel="noopener">
+                <p className="text-sm leading-relaxed text-muted-foreground">{c.noPlan}</p>
+                <a href={telegramUrl} className="btn btn-primary mt-4 w-full" rel="noopener">
                   {c.telegram}
                 </a>
               </>
@@ -546,7 +548,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
 
       {/* Phones: mini result bar with the order button, while the result card is out of view below. */}
       <div
-        className={`calc-bar fixed inset-x-0 bottom-0 z-30 border-t border-ivory/10 bg-forest text-ivory transition-[translate] duration-[var(--duration-base)] ease-out-calm starting:translate-y-full md:hidden ${
+        className={`calc-bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 text-foreground backdrop-blur-md transition-[translate] duration-[var(--duration-base)] ease-out-calm starting:translate-y-full md:hidden ${
           barShown ? "" : "translate-y-full"
         }`}
         data-shown={barShown || undefined}
@@ -554,19 +556,19 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
       >
         <div className="container-page flex items-center justify-between gap-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           <div className="min-w-0">
-            <p className="font-serif text-xl leading-tight tabular-nums">
-              ≈ {formatSum(result.kcal)} <span className="font-sans text-sm text-ivory/70">{c.kcal}</span>
+            <p className="font-bold tracking-tight text-xl leading-tight tabular-nums">
+              ≈ {formatSum(result.kcal)} <span className="text-sm font-medium tracking-normal text-muted-foreground">{c.kcal}</span>
             </p>
-            <p className="label mt-0.5 truncate text-gold">
+            <p className="label mt-0.5 truncate">
               {plan ? `${plan.program.name} / ${plan.variant.kcal}` : tool.directions[result.direction]}
             </p>
           </div>
           {orderHref ? (
-            <Link href={orderHref} className="btn btn-gold min-h-12 shrink-0 !px-5">
+            <Link href={orderHref} className="btn btn-primary min-h-12 shrink-0 !px-5">
               {c.orderShort}
             </Link>
           ) : (
-            <a href={telegramUrl} className="btn btn-gold min-h-12 shrink-0 !px-5" rel="noopener">
+            <a href={telegramUrl} className="btn btn-primary min-h-12 shrink-0 !px-5" rel="noopener">
               {c.telegram}
             </a>
           )}
@@ -584,20 +586,20 @@ function Micronutrients({ sex, age, tool }: { sex: Sex; age: number; tool: Dicti
   const items: MicronutrientValue[] = micronutrients(sex, age);
   return (
     <section aria-labelledby="body-vitamins-title" className="min-w-0 md:col-start-1 md:row-start-2">
-      <h2 id="body-vitamins-title" className="font-serif text-3xl text-forest">
+      <h2 id="body-vitamins-title" className="display-lg text-foreground">
         {tool.vitaminsTitle}
       </h2>
-      <p className="mt-3 max-w-2xl leading-relaxed text-graphite">{tool.vitaminsLead}</p>
+      <p className="mt-3 max-w-2xl leading-relaxed text-foreground">{tool.vitaminsLead}</p>
       <ul className="mt-6 grid gap-x-8 sm:grid-cols-2">
         {items.map((item) => {
           const copy = tool.nutrients[item.key];
           const amount = `${formatAmount(item.amount)} ${tool.units[item.unit]}`;
           return (
-            <li key={item.key} className="border-b border-line py-3">
+            <li key={item.key} className="border-b border-border py-3">
               <div className="flex items-baseline justify-between gap-3">
-                <span className="font-semibold text-forest">{copy.name}</span>
-                <span className="shrink-0 text-right font-semibold text-forest tabular-nums">
-                  {item.kind === "limit" && <span className="font-normal text-muted">{tool.limit} </span>}
+                <span className="font-semibold text-foreground">{copy.name}</span>
+                <span className="shrink-0 text-right font-semibold text-foreground tabular-nums">
+                  {item.kind === "limit" && <span className="font-normal text-muted-foreground">{tool.limit} </span>}
                   {amount}
                   {item.kind === "ai" && (
                     <>
@@ -607,13 +609,13 @@ function Micronutrients({ sex, age, tool }: { sex: Sex; age: number; tool: Dicti
                   )}
                 </span>
               </div>
-              <p className="mt-1 text-sm leading-snug text-muted">{copy.foods}</p>
+              <p className="mt-1 text-sm leading-snug text-muted-foreground">{copy.foods}</p>
             </li>
           );
         })}
       </ul>
-      <p className="mt-5 text-xs leading-relaxed text-muted">{tool.driNote}</p>
-      <p className="mt-3 text-sm leading-relaxed text-graphite">{tool.healthNote}</p>
+      <p className="mt-5 text-xs leading-relaxed text-muted-foreground">{tool.driNote}</p>
+      <p className="mt-3 text-sm leading-relaxed text-foreground">{tool.healthNote}</p>
     </section>
   );
 }

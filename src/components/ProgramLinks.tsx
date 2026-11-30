@@ -1,3 +1,4 @@
+import { ArrowRight } from "./icons";
 import Link from "next/link";
 import type { Dictionary } from "@/i18n";
 import { formatSum, type Locale } from "@/i18n/config";
@@ -25,23 +26,23 @@ export function ProgramLinks({
 
   return (
     <section className="container-page py-14 md:py-16">
-      <h2 className="font-serif text-3xl text-forest md:text-4xl">{title}</h2>
+      <h2 className="display-lg text-foreground">{title}</h2>
       <ul className="mt-6 grid gap-3 sm:grid-cols-3">
         {listed.map((program) => (
           <li key={program.id}>
             <Link
               href={`/${locale}/programs/${program.slug}`}
-              className="press lift flex h-full flex-col rounded-2xl border border-line bg-white p-5 text-forest"
+              className="lift flex h-full flex-col card p-5 text-foreground"
             >
               <span className="h-1 w-8 rounded-full" style={{ background: program.tag_color }} aria-hidden />
               <span className="mt-3 flex items-baseline justify-between gap-3">
-                <span className="font-serif text-2xl">{program.name}</span>
-                <span aria-hidden className="nudge text-gold-ink">→</span>
+                <span className="text-2xl font-bold tracking-tight">{program.name}</span>
+                <ArrowRight aria-hidden className="cta-arrow size-5 text-muted-foreground" />
               </span>
-              <span className="mt-1 text-sm text-muted tabular-nums">
+              <span className="mt-1 text-sm text-muted-foreground tabular-nums">
                 {program.variants.map((v) => v.kcal).join(" · ")} {t.programs.kcal}
               </span>
-              <span className="mt-2 text-sm text-graphite">
+              <span className="mt-2 text-sm text-foreground">
                 {t.hero.from}{" "}
                 <span className="font-semibold tabular-nums">
                   {formatSum(Math.min(...program.variants.map((v) => v.price_per_day)))}

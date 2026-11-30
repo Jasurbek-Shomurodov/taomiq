@@ -41,8 +41,8 @@ export function RationAnatomy({
       className="anatomy scroll-mt-14 bg-forest-deep text-ivory lg:scroll-mt-16"
     >
       <div className="container-page pt-16 md:pt-24">
-        <p className="label text-gold">{copy.eyebrow}</p>
-        <h2 id="anatomy-title" className="reveal mt-4 max-w-2xl font-serif text-4xl leading-[1.1] md:text-5xl">
+        <p className="label text-ivory/70">{copy.eyebrow}</p>
+        <h2 id="anatomy-title" className="reveal mt-4 max-w-2xl display-lg">
           {copy.title}
         </h2>
         <p className="mt-5 max-w-xl text-lg leading-relaxed text-ivory/80">{copy.lead}</p>
@@ -66,11 +66,11 @@ export function RationAnatomy({
               <li key={chapter.eyebrow} className="anatomy-chapter">
                 <article className={`anatomy-card anatomy-card-${index + 1}`}>
                   <p className="flex items-baseline gap-3">
-                    <span className="font-serif text-lg italic text-gold tabular-nums">0{index + 1}</span>
+                    <span className="label tabular text-gold">0{index + 1}</span>
                     <span aria-hidden className="h-px w-8 translate-y-[-0.3em] bg-gold/60" />
-                    <span className="label text-gold">{chapter.eyebrow}</span>
+                    <span className="label text-ivory/70">{chapter.eyebrow}</span>
                   </p>
-                  <h3 className="mt-4 font-serif text-4xl leading-[1.1] 2xl:text-5xl">{chapter.title}</h3>
+                  <h3 className="mt-4 display-lg">{chapter.title}</h3>
                   <p className="mt-4 leading-relaxed text-ivory/80">{chapter.text}</p>
                   <hr aria-hidden className="mt-6 h-px border-0 bg-ivory/15" />
                   {withTotals ? (

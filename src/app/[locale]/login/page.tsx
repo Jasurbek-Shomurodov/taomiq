@@ -31,11 +31,11 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/[l
 
   return (
     <PageTransition>
-      <section className="bg-forest text-ivory">
+      <section>
         <div className="container-page py-10 md:py-14">
-          <p className="label text-gold">TAOMIQ</p>
-          <h1 className="mt-3 font-serif text-4xl md:text-6xl">{t.account.loginTitle}</h1>
-          <p className="mt-3 max-w-xl text-ivory/80">{t.account.loginLead}</p>
+          <p className="label">TAOMIQ</p>
+          <h1 className="mt-3 display-xl">{t.account.loginTitle}</h1>
+          <p className="mt-3 max-w-xl text-muted-foreground">{t.account.loginLead}</p>
         </div>
       </section>
 
@@ -78,9 +78,9 @@ function LoginSkeleton() {
   return (
     <div className="container-page max-w-md py-10 md:py-14" aria-hidden>
       <div className="grid gap-3">
-        <div className="h-12 animate-pulse rounded-full bg-ivory-deep" />
-        <div className="h-12 animate-pulse rounded-full bg-ivory-deep" />
-        <div className="mt-6 h-28 animate-pulse rounded-2xl bg-ivory-deep" />
+        <div className="h-12 animate-pulse rounded-full bg-secondary" />
+        <div className="h-12 animate-pulse rounded-full bg-secondary" />
+        <div className="mt-6 h-28 animate-pulse rounded-(--radius-card) bg-secondary" />
       </div>
     </div>
   );

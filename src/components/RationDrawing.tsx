@@ -212,7 +212,7 @@ export function RationDrawing({ className = "" }: { className?: string }) {
       <g className="ra-label">
         <rect x="178" y="327" width="164" height="38" rx="6" className="fill-ivory stroke-gold" strokeWidth="1.25" />
         <circle cx="198" cy="346" r="11" className="stroke-gold" strokeWidth="1.25" />
-        <text x="198" y="349.5" textAnchor="middle" className="fill-forest font-serif" fontSize="9" letterSpacing="0.4">
+        <text x="198" y="349.5" textAnchor="middle" className="fill-forest font-sans font-semibold" fontSize="9" letterSpacing="0.4">
           TQ
         </text>
         <text x="218" y="342" className="fill-forest font-sans" fontSize="9" fontWeight="600" letterSpacing="2.2">

@@ -1,3 +1,4 @@
+import { ArrowRight } from "./icons";
 import Image from "next/image";
 import Link from "next/link";
 import { ViewTransition } from "react";
@@ -7,7 +8,7 @@ import { localized } from "@/lib/data/localized";
 import type { Program } from "@/lib/data/types";
 
 /**
- * The program cards of the home page's Programs section and of /programs: forest cards with the cover photo, name,
+ * The program cards of the home page's Programs section and of /programs: white floating cards with the cover photo, name,
  * tagline, description, calorie levels and "from … per day". Phones: a snap row, each card 85 % wide so the next
  * one peeks in (dots where the browser draws ::scroll-marker). From md: the three-column grid. The whole card links
  * to the program page; the menu link sits above that. One list per page: the names carry the view-transition name
@@ -31,7 +32,7 @@ export function ProgramCards({
   const listed = programs.filter((p) => p.variants.length > 0);
   return (
     <ul
-      className={`program-row reveal -mx-5 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:grid md:snap-none md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0 ${className}`}
+      className={`program-row reveal -mx-5 -mb-6 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-8 pt-1 md:mx-0 md:mb-0 md:grid md:snap-none md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0 md:pt-0 ${className}`}
     >
       {listed.map((program) => {
         const from = Math.min(...program.variants.map((v) => v.price_per_day));
@@ -39,12 +40,12 @@ export function ProgramCards({
         return (
           <li
             key={program.id}
-            className="press lift relative flex w-[85%] shrink-0 snap-start flex-col rounded-3xl bg-forest p-7 text-ivory md:w-auto"
+            className="card lift relative flex w-[85%] shrink-0 snap-start flex-col p-6 md:w-auto md:p-7"
           >
             {/* The cover photo fills the top of the card, edge to edge, with the card's radius. Without one
                 the card is text only; cards stretch to one height in the row and the grid either way. */}
             {program.photo_url && (
-              <div className="zoom relative -mx-7 -mt-7 mb-7 aspect-[3/2] rounded-t-3xl">
+              <div className="zoom relative -mx-6 -mt-6 mb-6 aspect-[3/2] rounded-t-[calc(var(--radius-card)-1px)] md:-mx-7 md:-mt-7 md:mb-7">
                 <Image
                   src={program.photo_url}
                   alt={`${program.name} — ${tagline}`}
@@ -54,12 +55,12 @@ export function ProgramCards({
                 />
               </div>
             )}
-            <span className="h-1.5 w-12 rounded-full" style={{ background: program.tag_color }} />
-            <p className="label mt-5 text-ivory/60">TAOMIQ</p>
-            <Heading className="font-serif text-4xl">
+            <span className="h-1 w-10 rounded-full" style={{ background: program.tag_color }} />
+            <p className="label mt-5">TAOMIQ</p>
+            <Heading className="mt-1 text-4xl font-bold tracking-[-0.035em] text-foreground">
               <Link
                 href={`/${locale}/programs/${program.slug}`}
-                className="after:absolute after:inset-0 after:rounded-3xl after:content-['']"
+                className="after:absolute after:inset-0 after:rounded-(--radius-card) after:content-['']"
               >
                 {/* The name grows into the program page's h1 (globals.css, .program-morph). The span
                     is the named box, so the link's card-wide ::after stays out of the snapshot. */}
@@ -68,29 +69,32 @@ export function ProgramCards({
                 </ViewTransition>
               </Link>
             </Heading>
-            <p className="mt-1 text-gold">{tagline}</p>
-            <p className="mt-4 text-sm leading-relaxed text-ivory/75">{localized(program, "description", locale)}</p>
+            <p className="mt-1 font-medium text-foreground">{tagline}</p>
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{localized(program, "description", locale)}</p>
 
-            <p className="label mt-6 text-ivory/60">{t.programs.levels}</p>
+            <p className="label mt-6">{t.programs.levels}</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {program.variants.map((variant) => (
-                <span key={variant.id} className="rounded-full border border-ivory/25 px-3 py-1 text-sm tabular-nums">
+                <span key={variant.id} className="rounded-full bg-secondary px-3 py-1 text-sm font-medium text-foreground tabular-nums">
                   {variant.kcal} {t.programs.kcal}
                 </span>
               ))}
             </div>
 
-            <p className="mt-6 text-sm text-ivory/70">
-              {t.hero.from} <span className="font-serif text-2xl text-ivory">{formatSum(from)}</span> {t.hero.perDay}
+            <p className="mt-6 text-sm text-muted-foreground">
+              {t.hero.from}{" "}
+              <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">{formatSum(from)}</span>{" "}
+              {t.hero.perDay}
             </p>
             <div className="mt-auto flex flex-wrap gap-2 pt-6">
               {/* Looks like a button; the tap target is the whole card (the link on the name). */}
-              <span aria-hidden className="btn btn-gold min-h-11 !px-5 !py-2.5 !text-sm">
+              <span aria-hidden className="btn btn-primary min-h-11 !px-5 !py-2.5 !text-sm">
                 {t.programs.details}
+                <ArrowRight aria-hidden className="cta-arrow size-4" />
               </span>
               <Link
                 href={`/${locale}/menu?program=${program.slug}`}
-                className="btn btn-outline relative z-10 min-h-11 !px-5 !py-2.5 !text-sm text-ivory"
+                className="btn btn-secondary relative z-10 min-h-11 !px-5 !py-2.5 !text-sm"
               >
                 {t.programs.viewMenu}
               </Link>

@@ -29,17 +29,17 @@ export default async function NotFound() {
   return (
     <PageTransition>
       <section className="container-page py-16 text-center md:py-24">
-        <p className="label text-gold-ink">404</p>
-        <h1 className="mt-3 font-serif text-5xl text-forest md:text-6xl">{t.notFound.title}</h1>
-        <p className="mx-auto mt-6 max-w-xl text-lg text-muted">{t.notFound.text}</p>
+        <p className="label">404</p>
+        <h1 className="mt-3 display-xl text-foreground">{t.notFound.title}</h1>
+        <p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground">{t.notFound.text}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Link href={`/${locale}`} className="btn btn-forest">
+          <Link href={`/${locale}`} className="btn btn-primary">
             {t.notFound.home}
           </Link>
-          <Link href={`/${locale}/programs`} className="btn btn-outline text-forest">
+          <Link href={`/${locale}/programs`} className="btn btn-secondary">
             {t.nav.programs}
           </Link>
-          <Link href={`/${locale}/menu`} className="btn btn-outline text-forest">
+          <Link href={`/${locale}/menu`} className="btn btn-secondary">
             {t.nav.menu}
           </Link>
         </div>

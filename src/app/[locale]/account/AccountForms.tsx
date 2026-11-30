@@ -17,7 +17,7 @@ export function NameForm({ locale, name, t }: { locale: Locale; name: string; t:
     <form action={action} className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
       <input type="hidden" name="locale" value={locale} />
       <div>
-        <label htmlFor="account-name" className="label text-muted">
+        <label htmlFor="account-name" className="label text-muted-foreground">
           {t.name}
         </label>
         <input
@@ -30,13 +30,13 @@ export function NameForm({ locale, name, t }: { locale: Locale; name: string; t:
           className="field mt-2"
         />
       </div>
-      <button type="submit" disabled={pending} className="btn btn-forest min-h-12 disabled:opacity-60">
+      <button type="submit" disabled={pending} className="btn btn-primary min-h-12 disabled:opacity-60">
         {pending ? t.saving : t.save}
       </button>
       <p
         id="account-name-status"
         role={state.error ? "alert" : "status"}
-        className={`text-sm sm:col-span-2 ${state.error ? "font-semibold text-danger" : "text-muted"}`}
+        className={`text-sm sm:col-span-2 ${state.error ? "font-semibold text-danger" : "text-muted-foreground"}`}
       >
         {state.error ?? state.ok ?? ""}
       </p>
@@ -139,7 +139,7 @@ export function SignOutButton({ locale, t }: { locale: Locale; t: T }) {
 function SignOutSubmit({ t }: { t: T }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" disabled={pending} className="btn btn-outline min-h-12 w-full text-forest disabled:opacity-60 sm:w-auto">
+    <button type="submit" disabled={pending} className="btn btn-secondary min-h-12 w-full disabled:opacity-60 sm:w-auto">
       {pending ? t.signingOut : t.signOut}
     </button>
   );

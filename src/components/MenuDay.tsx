@@ -13,7 +13,7 @@ import { DISH_BODY, DISH_CARD, DISH_CARD_BARE, DISH_IMAGE, DISH_LIST } from "./m
 
 /** The card opens its sheet: the button's ::after covers it (relative), it reacts to a press and shows the focus ring. */
 const DISH_CARD_ACTION =
-  "press lift relative cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(color:--focus-ring)";
+  "lift relative cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(color:--focus-ring)";
 
 /** A dish holding a chosen allergen (the menu's ?allergens= filter): a red outline instead of the hairline border. */
 const DISH_CARD_FLAGGED = "!border-danger ring-1 ring-danger";
@@ -42,7 +42,7 @@ export function MenuDay({
 }) {
   if (entries.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-line bg-white/50 p-8 text-center text-muted">
+      <p className="rounded-(--radius-card) border border-dashed border-border bg-card/50 p-8 text-center text-muted-foreground">
         {t.menu.empty}
       </p>
     );
@@ -128,14 +128,14 @@ export function MenuDay({
                 {t.allergens.contains.replace("{names}", allergenWords(holds, locale))}
               </p>
             );
-            const slot = <p className="label text-muted">{dish.slot}</p>;
+            const slot = <p className="label text-muted-foreground">{dish.slot}</p>;
             const name = (
-              <h3 className="mt-1 font-serif text-lg leading-snug text-forest sm:mt-0 sm:text-xl">
+              <h3 className="mt-1 text-lg font-bold leading-snug tracking-tight text-foreground sm:mt-0 sm:text-xl">
                 <DishButton index={index}>{dish.name}</DishButton>
               </h3>
             );
             const ingredients = dish.ingredients && (
-              <p className="mt-1.5 line-clamp-2 text-sm text-muted">{dish.ingredients}</p>
+              <p className="mt-1.5 line-clamp-2 text-sm text-muted-foreground">{dish.ingredients}</p>
             );
             const dataLine = (
               <DishDataLine
@@ -175,7 +175,7 @@ export function MenuDay({
                     fetchPriority={eager ? "high" : undefined}
                     className="object-cover"
                   />
-                  <span className="label absolute left-3 top-3 hidden rounded-full bg-forest px-3 py-1.5 text-ivory sm:inline-block">
+                  <span className="label absolute left-3 top-3 hidden rounded-full bg-card/90 px-3 py-1.5 text-foreground shadow-sm backdrop-blur-sm sm:inline-block">
                     {dish.slot}
                   </span>
                 </div>
@@ -199,15 +199,15 @@ export function MenuDay({
       </DishSheet>
 
       <InViewGrow>
-        <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-2xl bg-forest-soft text-ivory sm:grid-cols-4">
+        <dl className="card mt-5 grid grid-cols-2 gap-px overflow-hidden bg-border sm:grid-cols-4">
           {cells.map((cell) => (
-            <div key={cell.label} className="bg-forest p-4">
-              <dt className="label text-gold">{cell.label}</dt>
-              <dd className="mt-1 font-serif text-2xl tabular-nums">{cell.value}</dd>
-              <dd className="text-xs tabular-nums text-ivory/60">{cell.hint}</dd>
-              <dd aria-hidden className="mt-3 h-1 overflow-hidden rounded-full bg-ivory/15">
+            <div key={cell.label} className="bg-card p-4">
+              <dt className="label">{cell.label}</dt>
+              <dd className="mt-1 text-2xl font-bold tracking-tight text-foreground tabular-nums">{cell.value}</dd>
+              <dd className="text-xs tabular-nums text-muted-foreground">{cell.hint}</dd>
+              <dd aria-hidden className="mt-3 h-1 overflow-hidden rounded-full bg-secondary">
                 <span
-                  className="grow-x block h-full rounded-full bg-gold"
+                  className="grow-x block h-full rounded-full bg-foreground"
                   style={{ "--bar": cell.ratio.toFixed(3) } as CSSProperties}
                 />
               </dd>

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ArrowRight } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -65,17 +66,17 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
 
   const intro = (
     <>
-      <span className="block h-1.5 w-12 rounded-full" style={{ background: program.tag_color }} />
-      <p className="label mt-5 text-ivory/60">TAOMIQ</p>
-      <h1 className="font-serif text-6xl md:text-7xl">
+      <span className="block h-1 w-10 rounded-full" style={{ background: program.tag_color }} />
+      <p className="label mt-5">TAOMIQ</p>
+      <h1 className="mt-1 display-xl">
         {/* The home card's program name grows into this heading (globals.css, .program-morph). */}
         <ViewTransition name={`program-name-${program.slug}`} share="program-morph" default="none">
           <span className="inline-block">{program.name}</span>
         </ViewTransition>
       </h1>
-      <p className="mt-2 text-xl text-gold">{tagline}</p>
+      <p className="mt-2 text-xl font-medium text-foreground">{tagline}</p>
       {/* The direct answer: what, where, levels, the "from" price and how to order (src/lib/direct-answer.ts). */}
-      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-ivory">
+      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-foreground">
         {directAnswer(
           t.answer,
           t.answer.program,
@@ -91,12 +92,13 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
           lowestPricePerDay([program]),
         )}
       </p>
-      <p className="mt-3 max-w-2xl text-lg leading-relaxed text-ivory/80">
+      <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted-foreground">
         {localized(program, "description", locale)}
       </p>
       {/* .hero-cta: the phone call-to-action bar waits until this button scrolls away. */}
-      <Link href={`/${locale}/order?program=${program.slug}`} className="hero-cta btn btn-gold mt-8">
+      <Link href={`/${locale}/order?program=${program.slug}`} className="hero-cta btn btn-primary mt-8">
         {t.nav.cta}
+        <ArrowRight aria-hidden className="cta-arrow" />
       </Link>
     </>
   );
@@ -104,7 +106,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
   return (
     <PageTransition>
       <JsonLd data={programProduct(program, durations, locale, t.programs.kcal)} />
-      <section className="bg-forest text-ivory">
+      <section>
         {/* Above the photo on phones too: the hero grid below orders the photo first. */}
         <Breadcrumbs
           locale={locale}
@@ -167,21 +169,21 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
 
       {/* Prices by calorie level and duration */}
       <section className="container-page py-14 md:py-16">
-        <h2 className="font-serif text-4xl text-forest">{t.durations.title}</h2>
+        <h2 className="display-lg text-foreground">{t.durations.title}</h2>
 
         <div className="mt-6">
           <ProgramPrices program={program} durations={durations} locale={locale} t={t} />
         </div>
 
         {/* The goal pages this program serves */}
-        <div className="mt-8 border-t border-line pt-6">
-          <p className="label text-muted">{t.goals.forProgram}</p>
+        <div className="mt-8 border-t border-border pt-6">
+          <p className="label text-muted-foreground">{t.goals.forProgram}</p>
           <ul className="mt-3 flex flex-wrap gap-2">
             {goalsForProgram(program.slug).map((goal) => (
               <li key={goal}>
                 <Link
                   href={`/${locale}/goals/${goal}`}
-                  className="press inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold text-forest hover:border-forest"
+                  className="press inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-foreground"
                 >
                   {t.goals.pages[goal].short}
                 </Link>
@@ -197,31 +199,31 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
         <section className="container-page pb-16">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <p className="label text-muted">
+              <p className="label label-wide tabular">
                 TAOMIQ {program.name} / {firstVariant.kcal} ·{" "}
                 {t.menu.dayOf.replace("{n}", "1").replace("{total}", String(CYCLE_DAYS))}
               </p>
-              <h2 className="mt-2 font-serif text-4xl text-forest">{t.menu.title}</h2>
+              <h2 className="mt-2 display-lg text-foreground">{t.menu.title}</h2>
             </div>
-            <Link href={`/${locale}/menu?program=${program.slug}`} className="btn btn-outline text-forest">
+            <Link href={`/${locale}/menu?program=${program.slug}`} className="btn btn-secondary">
               {t.menu.full}
             </Link>
           </div>
           <div className="mt-8">
             <MenuDay entries={sample} targetKcal={firstVariant.kcal} locale={locale} t={t} />
           </div>
-          {isDemoCatalog && <p className="mt-4 text-sm text-muted">{t.menu.demoNote}</p>}
+          {isDemoCatalog && <p className="mt-4 text-sm text-muted-foreground">{t.menu.demoNote}</p>}
         </section>
       ) : (
         <div className="container-page pb-16">
-          <Link href={`/${locale}/menu?program=${program.slug}`} className="btn btn-outline text-forest">
+          <Link href={`/${locale}/menu?program=${program.slug}`} className="btn btn-secondary">
             {t.menu.full}
           </Link>
         </div>
       )}
 
       {/* Wayfinding: the sibling programs, then the next steps for a visitor still choosing */}
-      <div className="bg-ivory-deep">
+      <div className="bg-secondary">
         <ProgramLinks
           programs={programs.filter((p) => p.id !== program.id)}
           locale={locale}
@@ -229,7 +231,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
           title={t.programs.others}
         />
         <nav aria-labelledby="program-more" className="container-page pb-14 md:pb-16">
-          <h2 id="program-more" className="label text-muted">
+          <h2 id="program-more" className="label text-muted-foreground">
             {t.goals.moreTitle}
           </h2>
           <ul className="mt-3 flex flex-wrap gap-2">
@@ -242,7 +244,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  className="press inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 text-sm font-semibold text-forest hover:border-forest"
+                  className="press inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-foreground"
                 >
                   {link.label}
                 </Link>

@@ -24,8 +24,8 @@ export function Option({
       <input type="radio" name={name} value={value} checked={checked} onChange={onChange} className="peer sr-only" />
       <span
         className={`block h-full border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(color:--focus-ring) ${
-          compact ? "rounded-xl px-3.5 py-2.5" : "rounded-2xl p-4"
-        } ${checked ? "border-forest bg-forest text-ivory" : "border-line bg-white text-forest hover:border-forest"}`}
+          compact ? "rounded-(--radius-control) px-3.5 py-2.5" : "rounded-(--radius-card) p-4"
+        } ${checked ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:border-foreground"}`}
       >
         {children}
       </span>
@@ -79,11 +79,11 @@ export function NumberField({
 }) {
   return (
     <div className="min-w-0">
-      <label htmlFor={id} className="label text-muted">
+      <label htmlFor={id} className="label text-muted-foreground">
         {label}
       </label>
       <div
-        className={`field mt-2 flex items-center gap-1 !p-0 focus-within:border-forest ${invalid ? "!border-danger" : ""}`}
+        className={`field mt-2 flex items-center gap-1 !p-0 focus-within:border-foreground ${invalid ? "!border-danger" : ""}`}
       >
         <input
           id={id}
@@ -97,9 +97,9 @@ export function NumberField({
           onBlur={onBlur}
           aria-invalid={invalid || undefined}
           aria-describedby={invalid ? `${id}-error` : undefined}
-          className="w-full min-w-0 rounded-l-[0.6rem] bg-transparent py-[0.6rem] pl-3 font-semibold text-forest tabular-nums outline-none"
+          className="w-full min-w-0 rounded-l-[0.6rem] bg-transparent py-[0.6rem] pl-3 font-semibold text-foreground tabular-nums outline-none"
         />
-        <span className="pr-3 text-sm text-muted" aria-hidden>
+        <span className="pr-3 text-sm text-muted-foreground" aria-hidden>
           {unit}
         </span>
       </div>
@@ -200,7 +200,7 @@ export function SliderField({
         onClick={(e) => {
           if (e.detail === 0) nudge(delta);
         }}
-        className="press flex size-11 shrink-0 select-none items-center justify-center rounded-full border border-line bg-white text-xl leading-none text-forest hover:border-forest disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-line"
+        className="press flex size-11 shrink-0 select-none items-center justify-center rounded-full border border-border bg-card text-xl leading-none text-foreground hover:border-foreground disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-border"
       >
         <span aria-hidden>{sign}</span>
       </button>
@@ -210,11 +210,11 @@ export function SliderField({
   return (
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="label text-muted">
+        <label htmlFor={id} className="label text-muted-foreground">
           {label}
         </label>
-        <p className="font-serif text-2xl leading-none text-forest tabular-nums" aria-hidden>
-          {value} <span className="font-sans text-sm text-muted">{unit}</span>
+        <p className="font-bold tracking-tight text-2xl leading-none text-foreground tabular-nums" aria-hidden>
+          {value} <span className="text-sm font-medium tracking-normal text-muted-foreground">{unit}</span>
         </p>
       </div>
       <div className="mt-1 flex items-center gap-2">
@@ -235,7 +235,7 @@ export function SliderField({
         {stepButton(step, increaseLabel, "+")}
       </div>
       {hint && (
-        <p id={hintId} className="mt-1 text-sm leading-relaxed text-muted">
+        <p id={hintId} className="mt-1 text-sm leading-relaxed text-muted-foreground">
           {hint}
         </p>
       )}

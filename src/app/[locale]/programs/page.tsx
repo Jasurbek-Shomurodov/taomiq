@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
@@ -48,11 +49,11 @@ export default async function ProgramsPage({ params }: PageProps<"/[locale]/prog
   return (
     <PageTransition>
       {programs.length > 0 && <JsonLd data={programList(programs, locale, t.programs.title)} />}
-      <section className="bg-forest text-ivory">
+      <section>
         <div className="container-page py-10 md:py-14">
           <Breadcrumbs locale={locale} t={t} trail={[{ name: t.nav.programs, path: "/programs" }]} />
-          <h1 className="hero-enter mt-5 font-serif text-4xl md:text-6xl">{t.programs.title}</h1>
-          <p className="mt-3 max-w-2xl text-lg text-ivory/80">
+          <h1 className="hero-enter mt-5 display-xl">{t.programs.title}</h1>
+          <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
             {directAnswer(
               t.answer,
               t.answer.programs,
@@ -65,41 +66,42 @@ export default async function ProgramsPage({ params }: PageProps<"/[locale]/prog
 
       {programs.length > 0 ? (
         <>
-          <section className="bg-ivory-deep py-12 md:py-16">
+          <section className="bg-secondary py-12 md:py-16">
             <div className="container-page">
               <ProgramCards programs={programs} locale={locale} t={t} className="" headingLevel="h2" />
-              <p className="mt-4 text-sm text-muted">{t.programs.priceNote}</p>
+              <p className="mt-4 text-sm text-muted-foreground">{t.programs.priceNote}</p>
             </div>
           </section>
 
           <section aria-labelledby="programs-compare" className="container-page py-14 md:py-16">
-            <h2 id="programs-compare" className="reveal font-serif text-4xl text-forest md:text-5xl">
+            <h2 id="programs-compare" className="reveal display-lg text-foreground">
               {t.programs.compareTitle}
             </h2>
             <div className="mt-8">
               <Comparison programs={programs} locale={locale} t={t} />
             </div>
-            <p className="mt-4 text-sm text-muted">{t.programs.priceNote}</p>
+            <p className="mt-4 text-sm text-muted-foreground">{t.programs.priceNote}</p>
           </section>
         </>
       ) : (
         <section className="container-page py-14 text-center md:py-20">
-          <p className="mx-auto max-w-xl text-lg text-muted">{t.order.empty}</p>
-          <a href={site.telegram} className="btn btn-forest mt-6" rel="noopener">
+          <p className="mx-auto max-w-xl text-lg text-muted-foreground">{t.order.empty}</p>
+          <a href={site.telegram} className="btn btn-primary mt-6" rel="noopener">
             {t.order.telegram}
           </a>
         </section>
       )}
 
       {/* Not sure yet: the 1-minute test or the calculator */}
-      <section className="bg-ivory-deep py-14 md:py-16">
+      <section className="bg-secondary py-14 md:py-16">
         <div className="container-page text-center">
-          <h2 className="font-serif text-3xl text-forest md:text-4xl">{t.quiz.teaser}</h2>
+          <h2 className="display-lg text-foreground">{t.quiz.teaser}</h2>
           <div className="mt-6 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
-            <Link href={`/${locale}/quiz`} className="btn btn-forest">
-              {t.quiz.teaserLink} <span aria-hidden className="nudge">→</span>
+            <Link href={`/${locale}/quiz`} className="btn btn-primary">
+              {t.quiz.teaserLink}
+              <ArrowRight aria-hidden className="cta-arrow" />
             </Link>
-            <Link href={`/${locale}/calculator`} className="btn btn-outline text-forest">
+            <Link href={`/${locale}/calculator`} className="btn btn-secondary">
               {t.nav.calculator}
             </Link>
           </div>
@@ -142,23 +144,24 @@ function Comparison({ programs, locale, t }: { programs: Program[]; locale: Loca
       {/* Phones: one card per program */}
       <ul className="grid gap-4 md:hidden">
         {programs.map((program, index) => (
-          <li key={program.id} className="rounded-2xl border border-line bg-white p-5">
+          <li key={program.id} className="card p-5">
             <span className="block h-1 w-8 rounded-full" style={{ background: program.tag_color }} aria-hidden />
-            <h3 className="mt-3 font-serif text-3xl text-forest">{program.name}</h3>
-            <dl className="mt-4 divide-y divide-line border-y border-line">
+            <h3 className="mt-3 text-3xl font-bold tracking-tight text-foreground">{program.name}</h3>
+            <dl className="mt-4 divide-y divide-border border-y border-border">
               {rows[index].map((row) => (
                 <div key={row.label} className="flex items-baseline justify-between gap-4 py-3">
-                  <dt className="shrink-0 text-sm text-muted">{row.label}</dt>
-                  <dd className="text-right text-sm font-semibold text-graphite tabular-nums">{row.value}</dd>
+                  <dt className="shrink-0 text-sm text-muted-foreground">{row.label}</dt>
+                  <dd className="text-right text-sm font-semibold text-foreground tabular-nums">{row.value}</dd>
                 </div>
               ))}
             </dl>
             <div className="mt-5 grid grid-cols-2 gap-3">
-              <Link href={menuHref(program)} className="btn btn-outline min-h-12 text-forest">
+              <Link href={menuHref(program)} className="btn btn-secondary min-h-12">
                 {t.nav.menu}
               </Link>
-              <Link href={orderHref(program)} className="btn btn-gold min-h-12">
+              <Link href={orderHref(program)} className="btn btn-primary min-h-12">
                 {t.programs.choose}
+                <ArrowRight aria-hidden className="cta-arrow size-4" />
               </Link>
             </div>
           </li>
@@ -166,17 +169,17 @@ function Comparison({ programs, locale, t }: { programs: Program[]; locale: Loca
       </ul>
 
       {/* From md: one column per program */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-line bg-white md:block">
+      <div className="hidden overflow-x-auto card md:block">
         <table className="w-full min-w-[40rem] table-fixed text-left">
           <thead>
-            <tr className="border-b border-line">
+            <tr className="border-b border-border">
               <td className="w-48 p-4" />
               {programs.map((program) => (
                 <th key={program.id} scope="col" className="p-4 align-bottom">
                   <span className="block h-1 w-8 rounded-full" style={{ background: program.tag_color }} aria-hidden />
                   <Link
                     href={`/${locale}/programs/${program.slug}`}
-                    className="link mt-3 inline-block font-serif text-3xl font-normal text-forest"
+                    className="link mt-3 inline-block text-3xl font-bold tracking-tight text-foreground"
                   >
                     {program.name}
                   </Link>
@@ -186,12 +189,12 @@ function Comparison({ programs, locale, t }: { programs: Program[]; locale: Loca
           </thead>
           <tbody>
             {rows[0].map((row, rowIndex) => (
-              <tr key={row.label} className="border-b border-line">
-                <th scope="row" className="label p-4 align-top text-muted">
+              <tr key={row.label} className="border-b border-border">
+                <th scope="row" className="label p-4 align-top text-muted-foreground">
                   {row.label}
                 </th>
                 {programs.map((program, index) => (
-                  <td key={program.id} className="p-4 align-top text-graphite tabular-nums">
+                  <td key={program.id} className="p-4 align-top text-foreground tabular-nums">
                     {rows[index][rowIndex].value}
                   </td>
                 ))}
@@ -202,10 +205,10 @@ function Comparison({ programs, locale, t }: { programs: Program[]; locale: Loca
               {programs.map((program) => (
                 <td key={program.id} className="p-4">
                   <div className="flex flex-wrap gap-2">
-                    <Link href={orderHref(program)} className="btn btn-gold !px-5 !py-2.5 !text-sm">
+                    <Link href={orderHref(program)} className="btn btn-primary !px-5 !py-2.5 !text-sm">
                       {t.programs.choose}
                     </Link>
-                    <Link href={menuHref(program)} className="btn btn-outline !px-5 !py-2.5 !text-sm text-forest">
+                    <Link href={menuHref(program)} className="btn btn-secondary !px-5 !py-2.5 !text-sm">
                       {t.nav.menu}
                     </Link>
                   </div>

@@ -92,14 +92,14 @@ export function LocationShare({
     <div className="mt-3 grid gap-2" data-order-location>
       {value ? (
         <div className="flex flex-wrap items-center gap-x-3">
-          <p role="status" data-ph-mask className="text-sm font-semibold text-forest">
+          <p role="status" data-ph-mask className="text-sm font-semibold text-foreground">
             {t.added.replace("{m}", String(value.accuracy))}
           </p>
           <button
             type="button"
             onClick={remove}
             aria-label={t.removeLabel}
-            className="-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-forest underline decoration-gold underline-offset-4"
+            className="-my-2 inline-flex min-h-11 items-center px-1 text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
           >
             {t.remove}
           </button>
@@ -115,7 +115,7 @@ export function LocationShare({
             onClick={share}
             disabled={locating}
             aria-describedby="order-location-note"
-            className={`btn btn-outline min-h-11 justify-self-start !px-4 !py-2 !text-sm text-forest ${locating ? "opacity-70" : ""}`}
+            className={`btn btn-secondary min-h-11 justify-self-start !px-4 !py-2 !text-sm ${locating ? "opacity-70" : ""}`}
           >
             {locating ? <Spinner /> : <Pin />}
             {t.share}
@@ -124,7 +124,7 @@ export function LocationShare({
           <p
             id="order-location-note"
             role="status"
-            className={`text-sm ${problem ? "rounded-xl bg-ivory-deep px-3 py-2 text-graphite" : "text-muted"}`}
+            className={`text-sm ${problem ? "rounded-xl bg-secondary px-3 py-2 text-foreground" : "text-muted-foreground"}`}
           >
             {locating ? t.locating : (problemText ?? t.hint)}
           </p>

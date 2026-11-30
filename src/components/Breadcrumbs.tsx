@@ -11,7 +11,7 @@ export type Crumb = {
 };
 
 /**
- * Where the page sits, for the forest heroes: Home › Programs › BALANCE. Small label type above the h1, each link
+ * Where the page sits, above a page title: Home › Programs › BALANCE. Small label type above the h1, each link
  * a 44 px tap target (its own vertical padding, inside the 44 px row), the last crumb is the page itself
  * (aria-current, not a link). Also states the BreadcrumbList structured data, from the crumbs that have a page, so
  * a page renders this instead of its own breadcrumbList.
@@ -35,20 +35,20 @@ export function Breadcrumbs({
     <>
       <JsonLd data={breadcrumbList(locale, linked)} />
       <nav aria-label={t.nav.breadcrumbs} className={className}>
-        <ol className="label -my-3 flex flex-wrap items-center gap-x-2 text-ivory/60">
+        <ol className="label -my-3 flex flex-wrap items-center gap-x-2">
           {crumbs.map((crumb, index) => (
             <li key={`${index}-${crumb.name}`} className="inline-flex min-h-11 items-center gap-x-2">
               {index > 0 && (
-                <span aria-hidden className="text-gold">
+                <span aria-hidden className="text-muted-foreground/50">
                   ›
                 </span>
               )}
               {index === crumbs.length - 1 ? (
-                <span aria-current="page" className="text-ivory">
+                <span aria-current="page" className="text-foreground">
                   {crumb.name}
                 </span>
               ) : crumb.path !== undefined ? (
-                <Link href={`/${locale}${crumb.path}`} className="link py-3.5 transition-colors hover:text-ivory">
+                <Link href={`/${locale}${crumb.path}`} className="link py-3.5 transition-colors hover:text-foreground">
                   {crumb.name}
                 </Link>
               ) : (

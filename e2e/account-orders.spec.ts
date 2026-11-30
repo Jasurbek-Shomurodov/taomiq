@@ -65,8 +65,8 @@ test("order cards say where each order stands, and offer Renew only near the end
     page.getByRole("listitem").filter({ hasText: t.account.orderNumber.replace("{n}", String(fixture.order.number)) }),
   ).toContainText(t.account.repeat);
 
-  // With a Renew on the page, Repeat and the general order button are outline: one gold order button per page.
-  await expect(repeat).toHaveClass(/btn-outline/);
-  await expect(page.getByRole("link", { name: t.account.orderCta, exact: true })).toHaveClass(/btn-outline/);
-  await expect(page.locator("section[aria-labelledby='my-orders'] a.btn-gold")).toHaveCount(1);
+  // With a Renew on the page, Repeat and the general order button are secondary: one primary order button per page.
+  await expect(repeat).toHaveClass(/btn-secondary/);
+  await expect(page.getByRole("link", { name: t.account.orderCta, exact: true })).toHaveClass(/btn-secondary/);
+  await expect(page.locator("section[aria-labelledby='my-orders'] a.btn-primary")).toHaveCount(1);
 });

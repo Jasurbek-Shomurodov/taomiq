@@ -1,3 +1,4 @@
+import { ArrowRight } from "./icons";
 import Link from "next/link";
 import type { Dictionary } from "@/i18n";
 import { formatSum, plural, type Locale } from "@/i18n/config";
@@ -30,22 +31,22 @@ export function ProgramPrices({
       {/* Phones: one card per calorie level, durations as a list, a full-width order button. */}
       <ul className="grid gap-4 md:hidden">
         {program.variants.map((variant) => (
-          <li key={variant.id} className="rounded-2xl border border-line bg-white p-5">
-            <h3 className="font-serif text-3xl text-forest tabular-nums">
-              {variant.kcal} <span className="text-base text-muted">{t.programs.kcal}</span>
+          <li key={variant.id} className="card p-5">
+            <h3 className="display-md text-foreground tabular-nums">
+              {variant.kcal} <span className="text-base text-muted-foreground">{t.programs.kcal}</span>
             </h3>
-            <p className="mt-1 text-xs text-muted">
+            <p className="mt-1 text-xs text-muted-foreground">
               {variant.meals_per_day} {plural(variant.meals_per_day, t.programs.mealForms)}
             </p>
-            <dl className="mt-4 divide-y divide-line border-y border-line tabular-nums">
+            <dl className="mt-4 divide-y divide-border border-y border-border tabular-nums">
               {durations.map((d) => {
                 const perDay = pricePerDay(variant.price_per_day, d.markup_pct);
                 return (
                   <div key={d.days} className="flex items-baseline justify-between gap-4 py-3">
-                    <dt className="text-sm text-graphite">{durationLabel(d)}</dt>
+                    <dt className="text-sm text-foreground">{durationLabel(d)}</dt>
                     <dd className="text-right">
-                      <span className="font-semibold text-graphite">{formatSum(perDay)}</span>
-                      <span className="block text-xs text-muted">
+                      <span className="font-semibold text-foreground">{formatSum(perDay)}</span>
+                      <span className="block text-xs text-muted-foreground">
                         {t.durations.perDay} · {formatSum(perDay * d.days)} {t.durations.total}
                       </span>
                     </dd>
@@ -53,21 +54,22 @@ export function ProgramPrices({
                 );
               })}
             </dl>
-            <Link href={orderHref(variant.kcal)} className="btn btn-gold mt-5 min-h-12 w-full">
+            <Link href={orderHref(variant.kcal)} className="btn btn-primary mt-5 min-h-12 w-full">
               {t.nav.cta}
+              <ArrowRight aria-hidden className="cta-arrow" />
             </Link>
           </li>
         ))}
       </ul>
 
       {/* From md: the full table. */}
-      <div className="hidden overflow-x-auto rounded-2xl border border-line bg-white md:block">
+      <div className="hidden overflow-x-auto card md:block">
         <table className="w-full min-w-[34rem] text-left tabular-nums">
           <thead>
-            <tr className="border-b border-line">
-              <th className="label p-4 text-muted">{t.programs.levels}</th>
+            <tr className="border-b border-border">
+              <th className="label p-4 text-muted-foreground">{t.programs.levels}</th>
               {durations.map((d) => (
-                <th key={d.days} className="label p-4 text-muted">
+                <th key={d.days} className="label p-4 text-muted-foreground">
                   {durationLabel(d)}
                 </th>
               ))}
@@ -75,15 +77,15 @@ export function ProgramPrices({
           </thead>
           <tbody>
             {program.variants.map((variant) => (
-              <tr key={variant.id} className="border-b border-line last:border-0">
-                <th className="p-4 font-serif text-2xl font-normal text-forest">
-                  {variant.kcal} <span className="text-base text-muted">{t.programs.kcal}</span>
-                  <span className="block font-sans text-xs text-muted">
+              <tr key={variant.id} className="border-b border-border last:border-0">
+                <th className="p-4 text-2xl font-bold tracking-tight text-foreground">
+                  {variant.kcal} <span className="text-base text-muted-foreground">{t.programs.kcal}</span>
+                  <span className="block text-xs font-normal tracking-normal text-muted-foreground">
                     {variant.meals_per_day} {plural(variant.meals_per_day, t.programs.mealForms)}
                   </span>
                   <Link
                     href={orderHref(variant.kcal)}
-                    className="mt-2 inline-block font-sans text-sm font-semibold text-forest underline decoration-gold underline-offset-4"
+                    className="mt-2 inline-block text-sm font-semibold tracking-normal text-foreground underline decoration-foreground/30 underline-offset-4"
                   >
                     {t.nav.cta}
                   </Link>
@@ -92,8 +94,8 @@ export function ProgramPrices({
                   const perDay = pricePerDay(variant.price_per_day, d.markup_pct);
                   return (
                     <td key={d.days} className="p-4">
-                      <span className="font-semibold text-graphite">{formatSum(perDay)}</span>
-                      <span className="block text-xs text-muted">
+                      <span className="font-semibold text-foreground">{formatSum(perDay)}</span>
+                      <span className="block text-xs text-muted-foreground">
                         {t.durations.perDay} · {formatSum(perDay * d.days)} {t.durations.total}
                       </span>
                     </td>

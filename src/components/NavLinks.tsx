@@ -17,7 +17,7 @@ export function isCurrentSection(pathname: string | null, link: NavLink) {
 }
 
 /**
- * The desktop header's section links. The current section gets aria-current="page", full ivory and a 2 px gold
+ * The desktop header's section links. The current section gets aria-current="page", full ink and a 2 px ink
  * bar 6 px under the word. A client component only for usePathname: the header around it stays on the server.
  */
 export function DesktopNavLinks({ links }: { links: NavLink[] }) {
@@ -29,12 +29,12 @@ export function DesktopNavLinks({ links }: { links: NavLink[] }) {
         key={link.href}
         href={link.href}
         aria-current={current ? "page" : undefined}
-        className={`inline-flex min-h-11 items-center transition-colors hover:text-ivory ${current ? "text-ivory" : ""}`}
+        className={`inline-flex min-h-11 items-center transition-colors hover:text-foreground ${current ? "text-foreground" : ""}`}
       >
         <span
           className={`relative ${
             current
-              ? "after:absolute after:inset-x-0 after:top-[calc(100%+6px)] after:h-0.5 after:rounded-full after:bg-gold"
+              ? "after:absolute after:inset-x-0 after:top-[calc(100%+6px)] after:h-0.5 after:rounded-full after:bg-foreground"
               : ""
           }`}
         >

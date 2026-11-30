@@ -33,12 +33,12 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
 
   return (
     <PageTransition>
-      <section className="bg-forest text-ivory">
+      <section>
         {/* Phones: a shorter band, so the form's first choice is on screen sooner. */}
         <div className="container-page py-8 md:py-14">
-          <p className="label text-gold">TAOMIQ</p>
-          <h1 className="mt-3 font-serif text-4xl md:text-6xl">{t.order.title}</h1>
-          <p className="mt-3 max-w-xl text-ivory/80">{t.order.lead}</p>
+          <p className="label">TAOMIQ</p>
+          <h1 className="mt-3 display-xl">{t.order.title}</h1>
+          <p className="mt-3 max-w-xl text-muted-foreground">{t.order.lead}</p>
         </div>
       </section>
 
@@ -208,8 +208,8 @@ function repeatChoice(
 function Unavailable({ t, message }: { t: Dictionary; message: string }) {
   return (
     <section className="container-page py-14 text-center md:py-20">
-      <p className="mx-auto max-w-xl text-lg text-muted">{message}</p>
-      <a href={site.telegram} className="btn btn-forest mt-6" rel="noopener">
+      <p className="mx-auto max-w-xl text-lg text-muted-foreground">{message}</p>
+      <a href={site.telegram} className="btn btn-primary mt-6" rel="noopener">
         {t.order.telegram}
       </a>
     </section>
@@ -220,11 +220,11 @@ function OrderSkeleton() {
   return (
     <div className="container-page grid gap-8 py-8 md:grid-cols-[minmax(0,1fr)_20rem] md:py-12" aria-hidden>
       <div className="grid gap-6">
-        <div className="h-40 animate-pulse rounded-2xl bg-ivory-deep" />
-        <div className="h-28 animate-pulse rounded-2xl bg-ivory-deep" />
-        <div className="h-28 animate-pulse rounded-2xl bg-ivory-deep" />
+        <div className="h-40 animate-pulse rounded-(--radius-card) bg-secondary" />
+        <div className="h-28 animate-pulse rounded-(--radius-card) bg-secondary" />
+        <div className="h-28 animate-pulse rounded-(--radius-card) bg-secondary" />
       </div>
-      <div className="hidden h-72 animate-pulse rounded-3xl bg-ivory-deep md:block" />
+      <div className="hidden h-72 animate-pulse rounded-(--radius-card) bg-secondary md:block" />
     </div>
   );
 }

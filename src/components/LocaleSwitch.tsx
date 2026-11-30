@@ -30,7 +30,7 @@ export function LocaleSwitch({ current }: { current: Locale }) {
           lang={htmlLang[locale]}
           aria-current={locale === current ? "true" : undefined}
           className={`press inline-flex min-h-11 min-w-10 items-center justify-center rounded-full px-2.5 ${
-            locale === current ? "bg-ivory/15 text-ivory" : "text-ivory/60 hover:text-ivory"
+            locale === current ? "bg-secondary font-semibold text-foreground" : "text-muted-foreground hover:text-foreground"
           }`}
         >
           {/* The accessible name starts with the visible label ("Рус (Русский)"), so voice control finds it by what

@@ -21,7 +21,7 @@ export function StepProgress({
   return (
     <div>
       <div className="flex min-h-11 items-center justify-between gap-3">
-        <p className="label text-muted tabular-nums" aria-hidden>
+        <p className="label text-muted-foreground tabular-nums" aria-hidden>
           {label}
         </p>
         {children}

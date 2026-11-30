@@ -68,7 +68,7 @@ export function DishSheet({
           if (event.target === event.currentTarget) event.currentTarget.close();
         }}
         onClose={() => trigger.current?.focus({ preventScroll: true })}
-        className="dish-sheet bg-ivory text-graphite"
+        className="dish-sheet bg-card text-foreground"
       >
         {dish && (
           <div className="pb-[max(1.25rem,env(safe-area-inset-bottom))]">
@@ -78,7 +78,7 @@ export function DishSheet({
                 type="button"
                 aria-label={labels.close}
                 onClick={() => dialog.current?.close()}
-                className="press mr-3 mt-3 inline-flex size-11 items-center justify-center rounded-full bg-ivory/90 text-forest shadow-sm"
+                className="press mr-3 mt-3 inline-flex size-11 items-center justify-center rounded-full bg-card/90 text-foreground shadow-sm backdrop-blur-sm"
               >
                 <svg aria-hidden width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
                   <path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" />
@@ -87,7 +87,7 @@ export function DishSheet({
             </div>
 
             {dish.photoUrl && (
-              <div className="relative aspect-[16/10] w-full overflow-hidden bg-ivory-deep">
+              <div className="relative aspect-[16/10] w-full overflow-hidden bg-secondary">
                 <Image
                   src={dish.photoUrl}
                   alt={dish.name}
@@ -100,10 +100,10 @@ export function DishSheet({
 
             <div className={`px-5 sm:px-6 ${dish.photoUrl ? "pt-5" : "pt-6"}`}>
               <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 ${clearClose}`}>
-                <p className="label text-muted">{dish.slot}</p>
+                <p className="label text-muted-foreground">{dish.slot}</p>
                 <DishBadges badges={dish.badges} />
               </div>
-              <h2 id={titleId} className={`mt-2 font-serif text-2xl leading-snug text-forest sm:text-3xl ${clearClose}`}>
+              <h2 id={titleId} className={`mt-2 display-md text-foreground ${clearClose}`}>
                 {dish.name}
               </h2>
               <DishDataLine
@@ -117,7 +117,7 @@ export function DishSheet({
               />
 
               {/* The detailed macros, in full words. */}
-              <dl className="mt-5 grid grid-cols-3 divide-x divide-line rounded-2xl border border-line bg-white">
+              <dl className="mt-5 grid grid-cols-3 divide-x divide-border rounded-(--radius-card) border border-border">
                 {(
                   [
                     [labels.proteinFull, dish.protein],
@@ -126,8 +126,8 @@ export function DishSheet({
                   ] as const
                 ).map(([label, grams]) => (
                   <div key={label} className="px-3 py-3 sm:px-4">
-                    <dt className="text-xs text-muted">{label}</dt>
-                    <dd className="mt-0.5 font-serif text-xl tabular-nums text-forest">
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd className="mt-0.5 text-xl font-bold tracking-tight text-foreground tabular-nums">
                       {grams} {labels.weight}
                     </dd>
                   </div>
@@ -135,17 +135,17 @@ export function DishSheet({
               </dl>
 
               {dish.ingredients && (
-                <section className="mt-6 border-t border-line pt-4">
-                  <h3 className="label text-muted">{labels.ingredients}</h3>
+                <section className="mt-6 border-t border-border pt-4">
+                  <h3 className="label text-muted-foreground">{labels.ingredients}</h3>
                   <p className="mt-2 leading-relaxed">{dish.ingredients}</p>
                 </section>
               )}
               {dish.allergens.length > 0 && (
-                <section className="mt-5 border-t border-line pt-4">
-                  <h3 className="label text-muted">{labels.allergens}</h3>
+                <section className="mt-5 border-t border-border pt-4">
+                  <h3 className="label text-muted-foreground">{labels.allergens}</h3>
                   <ul className="mt-2 flex flex-wrap gap-1.5">
                     {dish.allergens.map((allergen) => (
-                      <li key={allergen} className="rounded-full border border-line bg-white px-3 py-1 text-sm text-forest">
+                      <li key={allergen} className="rounded-full border border-border bg-card px-3 py-1 text-sm text-foreground">
                         {allergen}
                       </li>
                     ))}

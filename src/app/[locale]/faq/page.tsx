@@ -34,18 +34,18 @@ export default async function FaqPage({ params }: PageProps<"/[locale]/faq">) {
     <PageTransition>
       <JsonLd data={faqPage(t.faq.items, locale)} />
       <JsonLd data={breadcrumbList(locale, [{ name: t.faq.title, path: "/faq" }])} />
-      <section className="bg-forest text-ivory">
+      <section>
         <div className="container-page py-12 md:py-16">
-          <p className="label text-gold">TAOMIQ</p>
-          <h1 className="mt-3 font-serif text-4xl md:text-6xl">{t.faq.title}</h1>
-          <p className="mt-3 max-w-xl text-lg text-ivory/80">{t.faq.lead}</p>
+          <p className="label">TAOMIQ</p>
+          <h1 className="mt-3 display-xl">{t.faq.title}</h1>
+          <p className="mt-3 max-w-xl text-lg text-muted-foreground">{t.faq.lead}</p>
         </div>
       </section>
 
       <div className="container-page grid gap-12 py-12 md:gap-14 md:py-16">
         {topics.map((group) => (
           <section key={group.topic} aria-labelledby={`faq-${group.topic}`}>
-            <h2 id={`faq-${group.topic}`} className="font-serif text-3xl text-forest md:text-4xl">
+            <h2 id={`faq-${group.topic}`} className="display-lg text-foreground">
               {group.title}
             </h2>
             <div className="mt-4">
@@ -55,14 +55,14 @@ export default async function FaqPage({ params }: PageProps<"/[locale]/faq">) {
         ))}
       </div>
 
-      <section className="bg-ivory-deep py-14 md:py-16">
+      <section className="bg-secondary py-14 md:py-16">
         <div className="container-page text-center">
-          <h2 className="font-serif text-3xl text-forest md:text-4xl">{t.faq.more}</h2>
+          <h2 className="display-lg text-foreground">{t.faq.more}</h2>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <a href={site.telegram} className="btn btn-forest" rel="noopener">
+            <a href={site.telegram} className="btn btn-primary" rel="noopener">
               {t.cta.telegram}
             </a>
-            <Link href={`/${locale}/prices`} className="btn btn-outline text-forest">
+            <Link href={`/${locale}/prices`} className="btn btn-secondary">
               {t.nav.prices}
             </Link>
           </div>

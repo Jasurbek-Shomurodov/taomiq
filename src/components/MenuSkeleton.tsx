@@ -10,10 +10,10 @@ import { CHIP, DAY_CIRCLE, DAY_ROW, DISH_BODY, DISH_CARD, DISH_IMAGE, DISH_LIST 
  * for the stream, never sees a program other than the one asked for (docs/plans/customer-site-round-2.md, item 7).
  */
 export function MenuSkeleton({ t }: { t: Dictionary }) {
-  const block = "rounded-md bg-ivory-deep";
+  const block = "rounded-md bg-secondary";
   // Same height as a chip (padding + one line of text); the width stands in for the words.
   const chip = (width: string, key: number) => (
-    <span key={key} className={`${CHIP} ${width} animate-pulse border-line bg-ivory-deep`} aria-hidden>
+    <span key={key} className={`${CHIP} ${width} animate-pulse border-border bg-secondary`} aria-hidden>
       &nbsp;
     </span>
   );
@@ -22,13 +22,13 @@ export function MenuSkeleton({ t }: { t: Dictionary }) {
     <div aria-busy="true">
       <div className="grid gap-6 md:grid-cols-2">
         <div>
-          <p className="label text-muted">{t.menu.program}</p>
+          <p className="label text-muted-foreground">{t.menu.program}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {["w-20", "w-28", "w-28"].map(chip)}
           </div>
         </div>
         <div>
-          <p className="label text-muted">{t.menu.level}</p>
+          <p className="label text-muted-foreground">{t.menu.level}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {["w-24", "w-24"].map(chip)}
           </div>
@@ -36,21 +36,21 @@ export function MenuSkeleton({ t }: { t: Dictionary }) {
       </div>
 
       {/* The allergen filter row (one chip per allergen of src/lib/allergens.ts). */}
-      <p className="label mt-6 text-muted">{t.allergens.filter}</p>
+      <p className="label mt-6 text-muted-foreground">{t.allergens.filter}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {["w-20", "w-20", "w-16", "w-20", "w-20", "w-16", "w-32", "w-20", "w-16", "w-24"].map(chip)}
       </div>
-      <p className="mt-2 text-sm text-muted">{t.allergens.filterHint}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{t.allergens.filterHint}</p>
 
-      <p className="label mt-8 text-muted">{t.menu.cycleDay}</p>
+      <p className="label mt-8 text-muted-foreground">{t.menu.cycleDay}</p>
       <div className="mt-2">
         <div className={`${DAY_ROW} overflow-hidden`}>
           {Array.from({ length: CYCLE_DAYS }, (_, i) => (
-            <span key={i} className={`${DAY_CIRCLE} animate-pulse border-line bg-ivory-deep`} />
+            <span key={i} className={`${DAY_CIRCLE} animate-pulse border-border bg-secondary`} />
           ))}
         </div>
       </div>
-      <p className="mt-2 text-sm text-muted">{t.menu.cycleHint.replace("{total}", String(CYCLE_DAYS))}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{t.menu.cycleHint.replace("{total}", String(CYCLE_DAYS))}</p>
 
       <div className="mt-8">
         <p className="label mb-4" aria-hidden>

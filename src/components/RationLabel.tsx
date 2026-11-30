@@ -57,7 +57,7 @@ export function RationLabel({
         TAOMIQ
       </p>
       <p
-        className={`mt-1 break-words font-serif leading-none ${compact ? "text-3xl" : "text-4xl"}`}
+        className={`mt-1 break-words font-bold tracking-tight leading-none ${compact ? "text-3xl" : "text-4xl"}`}
       >
         {program.name}
       </p>

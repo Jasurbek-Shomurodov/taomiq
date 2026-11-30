@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowLeft, ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import {
   ViewTransition,
@@ -10,6 +11,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
+import { NumberedSteps } from "@/components/NumberedSteps";
 import type { Dictionary } from "@/i18n";
 import { formatSum, type Locale } from "@/i18n/config";
 import { track } from "@/lib/analytics/client";
@@ -159,7 +161,7 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
       : "";
 
   const orderHref = plan ? `/${locale}/order?program=${plan.program.slug}&kcal=${plan.variant.kcal}` : null;
-  const headingClass = "font-serif text-3xl leading-tight text-forest focus:outline-none md:text-4xl";
+  const headingClass = "display-md text-foreground focus:outline-none md:text-4xl";
 
   let content: ReactNode;
   if (step === 0) {
@@ -217,9 +219,9 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
         <h2 ref={heading} tabIndex={-1} className={headingClass}>
           {t.body}
         </h2>
-        <p className="mt-2 text-muted">{t.bodyHint}</p>
+        <p className="mt-2 text-muted-foreground">{t.bodyHint}</p>
         <fieldset className="mt-6">
-          <legend className="label text-muted">{c.sex}</legend>
+          <legend className="label text-muted-foreground">{c.sex}</legend>
           <div className="mt-3 grid grid-cols-2 gap-3">
             {(
               [
@@ -251,50 +253,50 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
     );
   } else {
     content = result && (
-      <div className="rounded-3xl bg-forest p-6 text-ivory md:p-8">
+      <div className="card p-6 md:p-8">
         {plan ? (
           <>
-            <h2 ref={heading} tabIndex={-1} className="label text-gold focus:outline-none">
+            <h2 ref={heading} tabIndex={-1} className="label focus:outline-none">
               {c.planLabel}
             </h2>
             <span className="mt-4 block h-1 w-8 rounded-full" style={{ background: plan.program.tagColor }} aria-hidden />
-            <p className="mt-3 font-serif text-4xl leading-tight md:text-5xl">
-              {plan.program.name} <span className="text-gold">/ {plan.variant.kcal}</span>
+            <p className="mt-3 text-4xl font-bold leading-tight tracking-[-0.035em] text-foreground md:text-5xl">
+              {plan.program.name} <span className="text-muted-foreground tabular-nums">/ {plan.variant.kcal}</span>
             </p>
-            <p className="mt-2 text-sm text-ivory/70">
-              {c.from} <span className="font-semibold text-ivory tabular-nums">{formatSum(plan.variant.fromPrice)}</span>{" "}
+            <p className="mt-2 text-sm text-muted-foreground">
+              {c.from} <span className="font-semibold text-foreground tabular-nums">{formatSum(plan.variant.fromPrice)}</span>{" "}
               {c.perDay}
             </p>
             {largestNote ? (
-              <p className="mt-3 text-sm leading-relaxed text-ivory/85">{largestNote}</p>
+              <p className="mt-3 text-sm leading-relaxed text-foreground">{largestNote}</p>
             ) : (
-              <p className="mt-3 text-xs leading-relaxed text-ivory/60">{c.planNote}</p>
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{c.planNote}</p>
             )}
           </>
         ) : (
           <>
-            <h2 ref={heading} tabIndex={-1} className="label text-gold focus:outline-none">
+            <h2 ref={heading} tabIndex={-1} className="label focus:outline-none">
               {t.resultTitle}
             </h2>
-            <p className="mt-3 leading-relaxed text-ivory/80">{c.noPlan}</p>
+            <p className="mt-3 leading-relaxed text-foreground">{c.noPlan}</p>
           </>
         )}
 
-        <div className="mt-6 border-t border-ivory/15 pt-5">
-          <p className="label text-gold">{t.kcalLabel}</p>
-          <p className="mt-3 font-serif text-5xl tabular-nums" aria-hidden>
-            {formatSum(shownKcal)} <span className="font-sans text-lg text-ivory/70">{c.kcal}</span>
+        <div className="mt-6 border-t border-border pt-5">
+          <p className="label">{t.kcalLabel}</p>
+          <p className="mt-3 text-5xl font-bold tracking-[-0.035em] text-foreground tabular-nums" aria-hidden>
+            {formatSum(shownKcal)} <span className="text-lg font-medium tracking-normal text-muted-foreground">{c.kcal}</span>
           </p>
           <dl className="mt-5 grid grid-cols-3 gap-3" aria-hidden>
             {macros.map(([term, grams, ratio]) => (
               <div key={term}>
-                <dt className="text-xs text-ivory/60">{term}</dt>
-                <dd className="mt-1 text-lg font-semibold tabular-nums">
-                  {grams} <span className="text-sm font-normal text-ivory/70">{c.grams}</span>
+                <dt className="text-xs text-muted-foreground">{term}</dt>
+                <dd className="mt-1 text-lg font-semibold text-foreground tabular-nums">
+                  {grams} <span className="text-sm font-normal text-muted-foreground">{c.grams}</span>
                 </dd>
-                <dd className="mt-2 h-1 overflow-hidden rounded-full bg-ivory/15">
+                <dd className="mt-2 h-1 overflow-hidden rounded-full bg-secondary">
                   <span
-                    className="grow-x grow-live block h-full rounded-full bg-gold"
+                    className="grow-x grow-live block h-full rounded-full bg-foreground"
                     style={{ "--bar": Math.min(ratio, 1).toFixed(3) } as CSSProperties}
                   />
                 </dd>
@@ -302,28 +304,28 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
             ))}
           </dl>
           {result.floored && (
-            <p className="mt-4 text-sm leading-relaxed text-ivory/75">{c.floored.replace("{min}", String(result.kcalFloor))}</p>
+            <p className="mt-4 text-sm leading-relaxed text-muted-foreground">{c.floored.replace("{min}", String(result.kcalFloor))}</p>
           )}
         </div>
 
-        <div className="mt-6 grid gap-3 border-t border-ivory/15 pt-5 sm:grid-cols-2">
+        <div className="mt-6 grid gap-3 border-t border-border pt-5 sm:grid-cols-2">
           {plan && (
             <Link
               href={`/${locale}/menu?program=${plan.program.slug}&kcal=${plan.variant.kcal}`}
-              className="btn btn-outline text-ivory"
+              className="btn btn-secondary"
             >
               {c.menu}
             </Link>
           )}
-          <a href={telegramUrl} className="btn btn-outline text-ivory" rel="noopener">
+          <a href={telegramUrl} className="btn btn-secondary" rel="noopener">
             {c.telegram}
           </a>
         </div>
-        <p className="mt-5 text-xs leading-relaxed text-ivory/60">{t.note}</p>
+        <p className="mt-5 text-xs leading-relaxed text-muted-foreground">{t.note}</p>
         <button
           type="button"
           onClick={restart}
-          className="press mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-gold underline-offset-4 hover:underline"
+          className="press mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4 hover:decoration-foreground"
         >
           {t.restart}
         </button>
@@ -343,15 +345,11 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
         {announcement}
       </p>
       <div>
-        <p className="label text-muted tabular-nums">
+        <p className="label text-muted-foreground tabular-nums">
           {step < 3 ? t.step.replace("{n}", String(step + 1)).replace("{total}", String(QUESTIONS)) : t.resultTitle}
         </p>
-        <div aria-hidden className="mt-2 h-1 overflow-hidden rounded-full bg-ivory-deep">
-          <span
-            className="block h-full origin-left rounded-full bg-gold transition-[scale] duration-[var(--duration-slow)] ease-out-calm"
-            style={{ scale: `${Math.min(step + 1, QUESTIONS) / QUESTIONS} 1` }}
-          />
-        </div>
+        {/* "01 02 03": the current question's line grows in; on the result every step is passed. */}
+        <NumberedSteps total={QUESTIONS} current={step} className="mt-3" />
       </div>
 
       <form
@@ -367,16 +365,16 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
           <div className="pb-8 pt-6 md:pt-8">{content}</div>
         </ViewTransition>
 
-        <div className="sticky bottom-0 z-20 -mx-5 mt-auto border-t border-line bg-ivory px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:mx-0 md:border-0 md:px-0 md:pb-12">
+        <div className="sticky bottom-0 z-20 -mx-5 mt-auto border-t border-border bg-background px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:mx-0 md:border-0 md:px-0 md:pb-12">
           <div className="flex gap-3">
             {step > 0 && (
               // Phones: an arrow-only circle (the word stays for screen readers), so the main button keeps its width.
               <button
                 type="button"
                 onClick={() => history.back()}
-                className="btn btn-outline min-h-12 shrink-0 text-forest max-sm:size-12 max-sm:!p-0"
+                className="btn btn-secondary min-h-12 shrink-0 max-sm:size-12 max-sm:!p-0"
               >
-                <span aria-hidden>←</span>
+                <ArrowLeft aria-hidden className="size-4" />
                 <span className="max-sm:sr-only">{t.back}</span>
               </button>
             )}
@@ -384,16 +382,17 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
               <button
                 type="submit"
                 disabled={!answered}
-                className="btn btn-forest min-h-12 flex-1 disabled:cursor-not-allowed disabled:opacity-40"
+                className="btn btn-primary min-h-12 flex-1 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {step === 2 ? t.showResult : t.next}
               </button>
             ) : orderHref ? (
-              <Link href={orderHref} className="btn btn-gold min-h-12 flex-1">
+              <Link href={orderHref} className="btn btn-primary min-h-12 flex-1">
                 {c.order}
+                <ArrowRight aria-hidden className="cta-arrow" />
               </Link>
             ) : (
-              <a href={telegramUrl} className="btn btn-gold min-h-12 flex-1" rel="noopener">
+              <a href={telegramUrl} className="btn btn-primary min-h-12 flex-1" rel="noopener">
                 {c.telegram}
               </a>
             )}
@@ -422,8 +421,8 @@ function Choice({
     <label className="relative block cursor-pointer">
       <input type="radio" name={name} checked={checked} onChange={onChange} className="peer sr-only" />
       <span
-        className={`flex min-h-14 items-center justify-between gap-4 rounded-2xl border px-4 py-3 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(color:--focus-ring) ${
-          checked ? "border-forest bg-forest text-ivory" : "border-line bg-white text-forest hover:border-forest"
+        className={`flex min-h-14 items-center justify-between gap-4 rounded-(--radius-control) border px-4 py-3 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(color:--focus-ring) ${
+          checked ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:border-foreground"
         }`}
       >
         <span className="min-w-0">
@@ -433,7 +432,7 @@ function Choice({
         <span
           aria-hidden
           className={`flex size-6 shrink-0 items-center justify-center rounded-full border ${
-            checked ? "border-gold bg-gold text-forest" : "border-line"
+            checked ? "border-background bg-background text-foreground" : "border-input"
           }`}
         >
           {checked && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowRight } from "./icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
@@ -61,7 +62,7 @@ export function MobileNav({
           dialog.current.showModal();
           setOpen(true);
         }}
-        className="press -mr-2 inline-flex size-11 items-center justify-center rounded-full text-ivory lg:hidden"
+        className="press -mr-2 inline-flex size-11 items-center justify-center rounded-full text-foreground lg:hidden"
       >
         <svg aria-hidden width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.6">
           <path d="M3 7h16M3 15h16" strokeLinecap="round" />
@@ -74,16 +75,16 @@ export function MobileNav({
         aria-label={labels.sections}
         onClick={onSheetClick}
         onClose={() => setOpen(false)}
-        className="nav-sheet bg-forest text-ivory"
+        className="nav-sheet bg-card text-foreground"
       >
         <div className="pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-          <div className="flex items-center justify-between gap-4 border-b border-ivory/10 px-5 pb-2 pt-3">
-            <p className="label text-ivory/60">{labels.sections}</p>
+          <div className="flex items-center justify-between gap-4 border-b border-border px-5 pb-2 pt-3">
+            <p className="label">{labels.sections}</p>
             <button
               type="button"
               aria-label={labels.close}
               onClick={() => dialog.current?.close()}
-              className="press -mr-2 inline-flex size-11 items-center justify-center rounded-full text-ivory"
+              className="press -mr-2 inline-flex size-11 items-center justify-center rounded-full text-foreground"
             >
               <svg aria-hidden width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
                 <path d="M5 5l10 10M15 5L5 15" strokeLinecap="round" />
@@ -92,22 +93,22 @@ export function MobileNav({
           </div>
 
           <nav className="px-5 py-2">
-            <ul className="divide-y divide-ivory/10">
+            <ul className="divide-y divide-border">
               {links.map((link) => {
                 const current = isCurrentSection(pathname, link);
                 return (
                   <li key={link.href}>
-                    {/* The current section: a gold dot in the gutter to the left of the word (no shift). */}
+                    {/* The current section: an ink dot in the gutter to the left of the word (no shift). */}
                     <Link
                       href={link.href}
                       aria-current={current ? "page" : undefined}
-                      className="press relative flex min-h-14 items-center justify-between gap-4 font-serif text-2xl text-ivory"
+                      className="press relative flex min-h-14 items-center justify-between gap-4 text-2xl font-bold tracking-tight text-foreground"
                     >
                       {current && (
-                        <span aria-hidden className="absolute -left-3.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-gold" />
+                        <span aria-hidden className="absolute -left-3.5 top-1/2 size-1.5 -translate-y-1/2 rounded-full bg-foreground" />
                       )}
                       {link.label}
-                      <span aria-hidden className="font-sans text-base text-gold">→</span>
+                      <ArrowRight aria-hidden className="cta-arrow size-5 text-muted-foreground" />
                     </Link>
                   </li>
                 );
@@ -115,10 +116,10 @@ export function MobileNav({
             </ul>
           </nav>
 
-          <div className="mx-5 mt-2 flex items-center justify-between gap-4 border-t border-ivory/10 pt-4">
+          <div className="mx-5 mt-2 flex items-center justify-between gap-4 border-t border-border pt-4">
             <div className="flex items-center gap-5">
               {account}
-              <a href={telegramUrl} rel="noopener" className="inline-flex min-h-11 items-center text-sm text-ivory/80 hover:text-ivory">
+              <a href={telegramUrl} rel="noopener" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground">
                 Telegram
               </a>
             </div>

@@ -1,3 +1,4 @@
+import { ArrowRight } from "./icons";
 import Link from "next/link";
 import type { Locale } from "@/i18n/config";
 import type { Dictionary } from "@/i18n";
@@ -34,14 +35,14 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
 
   // .site-header: named in view transitions, so it stays still while the page changes (globals.css).
   return (
-    <header className="site-header sticky top-0 z-40 border-b border-ivory/10 bg-forest/95 backdrop-blur">
+    <header className="site-header sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-md">
       {/* One row: 56 px on phones and tablets (sections in the MobileNav sheet), 64 px from lg. */}
       <div className="container-page flex h-14 items-center justify-between gap-3 lg:h-16 lg:gap-4">
         <Link href={`/${locale}`} className="inline-flex min-h-11 items-center text-xl">
-          <Lockup layout="inline" markSize={34} />
+          <Lockup layout="inline" markSize={34} onDark={false} />
         </Link>
 
-        <nav aria-label={t.nav.sections} className="hidden items-center gap-7 text-sm text-ivory/80 lg:flex">
+        <nav aria-label={t.nav.sections} className="hidden items-center gap-7 text-sm text-muted-foreground lg:flex">
           <DesktopNavLinks links={links} />
         </nav>
 
@@ -52,11 +53,12 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
             <AccountLink
               locale={locale}
               labels={accountLabels}
-              className="hidden min-h-11 items-center gap-2 text-sm text-ivory/80 transition-colors hover:text-ivory lg:inline-flex"
+              className="hidden min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
             />
           )}
-          <Link href={`/${locale}/order`} className="btn btn-gold hidden min-h-11 !px-5 !py-2.5 !text-sm sm:inline-flex">
+          <Link href={`/${locale}/order`} className="btn btn-primary hidden min-h-11 !px-5 !py-2.5 !text-sm sm:inline-flex">
             {t.nav.cta}
+            <ArrowRight aria-hidden className="cta-arrow size-4" />
           </Link>
           <MobileNav
             locale={locale}
@@ -68,7 +70,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
                 <AccountLink
                   locale={locale}
                   labels={accountLabels}
-                  className="inline-flex min-h-11 items-center gap-2 text-sm text-ivory/80 hover:text-ivory"
+                  className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
                 />
               ) : null
             }
@@ -84,7 +86,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
  * same rhythm (gap 0 instead of 8 px); from md the compact 20 px lines with an 8 px gap as before.
  */
 const FOOTER_LIST = "flex flex-col max-md:gap-0 md:gap-2";
-const FOOTER_LINK = "link self-start hover:text-ivory max-md:min-h-11 max-md:py-3";
+const FOOTER_LINK = "link self-start hover:text-foreground max-md:min-h-11 max-md:py-3";
 
 export function Footer({
   locale,
@@ -97,18 +99,18 @@ export function Footer({
   programs: Pick<Program, "slug" | "name">[];
 }) {
   return (
-    <footer className="bg-forest-deep text-ivory/70">
+    <footer className="border-t border-border bg-background text-muted-foreground">
       <div className="container-page grid grid-cols-2 gap-8 py-12 md:grid-cols-4">
         <div className="col-span-2 md:col-span-1">
           <Link href={`/${locale}`} className="inline-block">
-            <Lockup tagline width={208} />
+            <Lockup tagline width={208} onDark={false} />
           </Link>
           <p className="mt-5 text-sm">{t.footer.tagline}</p>
         </div>
         {/* Programs, then the goal pages under them: one column, so the footer stays two columns on phones. */}
         <div className="flex flex-col gap-6 text-sm">
           <nav aria-label={t.nav.programs} className={FOOTER_LIST}>
-            <Link href={`/${locale}/programs`} className={`label ${FOOTER_LINK} text-ivory/60`}>{t.nav.programs}</Link>
+            <Link href={`/${locale}/programs`} className={`label ${FOOTER_LINK} text-foreground`}>{t.nav.programs}</Link>
             {programs.map((program) => (
               <Link key={program.slug} href={`/${locale}/programs/${program.slug}`} className={FOOTER_LINK}>
                 {program.name}
@@ -116,7 +118,7 @@ export function Footer({
             ))}
           </nav>
           <nav aria-label={t.goals.label} className={FOOTER_LIST}>
-            <p className="label text-ivory/60">{t.goals.label}</p>
+            <p className="label text-foreground">{t.goals.label}</p>
             {GOAL_PAGES.map((goal) => (
               <Link key={goal} href={`/${locale}/goals/${goal}`} className={FOOTER_LINK}>
                 {t.goals.pages[goal].short}
@@ -137,11 +139,11 @@ export function Footer({
           <a href={site.telegram} className={FOOTER_LINK} rel="noopener">Telegram</a>
           <a href={site.instagram} className={FOOTER_LINK} rel="noopener">Instagram · @taom_iq</a>
           <Link href={`/${locale}/privacy`} className={FOOTER_LINK}>{t.footer.privacy}</Link>
-          <p className="mt-2 text-xs text-ivory/60">{t.footer.legal}</p>
+          <p className="mt-2 text-xs">{t.footer.legal}</p>
         </div>
       </div>
-      <div className="border-t border-ivory/10">
-        <p className="container-page py-5 text-xs text-ivory/60">
+      <div className="border-t border-border">
+        <p className="container-page py-5 text-xs">
           © 2026 TAOMIQ. {t.footer.rights}
         </p>
       </div>

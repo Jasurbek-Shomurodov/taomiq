@@ -62,7 +62,7 @@ export function DeliveryDetails({
   const status = (
     <p
       role={state.error ? "alert" : "status"}
-      className={`text-sm ${state.error ? "font-semibold text-danger" : "text-muted"}`}
+      className={`text-sm ${state.error ? "font-semibold text-danger" : "text-muted-foreground"}`}
       data-delivery-status
     >
       {state.error ?? state.ok ?? ""}
@@ -82,7 +82,7 @@ export function DeliveryDetails({
       >
         <input type="hidden" name="locale" value={locale} />
         <div>
-          <label htmlFor="delivery-address" className="label text-muted">
+          <label htmlFor="delivery-address" className="label text-muted-foreground">
             {t.address}
           </label>
           <textarea
@@ -102,7 +102,7 @@ export function DeliveryDetails({
           />
         </div>
         <div>
-          <label htmlFor="delivery-window" className="label text-muted">
+          <label htmlFor="delivery-window" className="label text-muted-foreground">
             {t.window}
           </label>
           <select
@@ -122,7 +122,7 @@ export function DeliveryDetails({
           </select>
         </div>
         <div>
-          <label htmlFor="delivery-note" className="label text-muted">
+          <label htmlFor="delivery-note" className="label text-muted-foreground">
             {t.note}
           </label>
           <input
@@ -137,7 +137,7 @@ export function DeliveryDetails({
         </div>
         {status}
         <div className="flex flex-col gap-3 sm:flex-row">
-          <button type="submit" disabled={saving} className="btn btn-forest min-h-12 disabled:opacity-60">
+          <button type="submit" disabled={saving} className="btn btn-primary min-h-12 disabled:opacity-60">
             {saving ? t.saving : t.save}
           </button>
           <button
@@ -147,7 +147,7 @@ export function DeliveryDetails({
               setLast(null);
               requestAnimationFrame(() => editButton.current?.focus());
             }}
-            className="btn btn-outline min-h-12 text-forest"
+            className="btn btn-secondary min-h-12"
           >
             {t.cancel}
           </button>
@@ -159,13 +159,13 @@ export function DeliveryDetails({
   if (!saved) {
     return (
       <div className="mt-4 grid gap-4">
-        <p className="text-muted">{t.empty}</p>
+        <p className="text-muted-foreground">{t.empty}</p>
         {status}
         <button
           ref={editButton}
           type="button"
           onClick={startEditing}
-          className="btn btn-outline min-h-12 w-full text-forest sm:w-auto sm:justify-self-start"
+          className="btn btn-secondary min-h-12 w-full sm:w-auto sm:justify-self-start"
         >
           {t.add}
         </button>
@@ -178,37 +178,37 @@ export function DeliveryDetails({
       <dl className="grid gap-4">
         {saved.address && (
           <div className="grid gap-1">
-            <dt className="label text-muted">{t.address}</dt>
-            <dd className="whitespace-pre-line break-words text-graphite" data-ph-mask data-delivery-address>
+            <dt className="label text-muted-foreground">{t.address}</dt>
+            <dd className="whitespace-pre-line break-words text-foreground" data-ph-mask data-delivery-address>
               {saved.address}
             </dd>
           </div>
         )}
         {saved.window && (
           <div className="grid gap-1">
-            <dt className="label text-muted">{t.window}</dt>
-            <dd className="font-semibold text-graphite tabular-nums" data-delivery-window>
+            <dt className="label text-muted-foreground">{t.window}</dt>
+            <dd className="font-semibold text-foreground tabular-nums" data-delivery-window>
               {saved.window}
             </dd>
           </div>
         )}
         {saved.note && (
           <div className="grid gap-1">
-            <dt className="label text-muted">{t.note}</dt>
-            <dd className="break-words text-graphite" data-ph-mask>
+            <dt className="label text-muted-foreground">{t.note}</dt>
+            <dd className="break-words text-foreground" data-ph-mask>
               {saved.note}
             </dd>
           </div>
         )}
       </dl>
-      <p className="text-sm text-muted">{t.hint}</p>
+      <p className="text-sm text-muted-foreground">{t.hint}</p>
       {status}
       <div className="flex flex-col gap-3 sm:flex-row">
         <button
           ref={editButton}
           type="button"
           onClick={startEditing}
-          className="btn btn-outline min-h-12 text-forest"
+          className="btn btn-secondary min-h-12"
         >
           {t.edit}
         </button>
