@@ -129,13 +129,13 @@ export function ConfirmDialog({
       <AlertDialogTrigger ref={triggerRef} disabled={disabled} className={triggerClassName}>
         {trigger}
       </AlertDialogTrigger>
-      {/* The panel kit's shapes and type: dialog radius 16, buttons 8, Manrope headings (admin.css, --adm-*). */}
+      {/* The panel kit's shapes and type: dialog radius 20, buttons 10, bold tight titles (admin.css, --adm-*). */}
       <AlertDialogContent
         onOverlayClick={() => changeOpen(false)}
         className="rounded-adm-dialog border border-adm-border bg-adm-surface text-adm-text"
       >
         <AlertDialogHeader>
-          <AlertDialogTitle className="font-sans text-lg font-semibold text-adm-text">{title}</AlertDialogTitle>
+          <AlertDialogTitle className="text-lg font-bold tracking-display text-adm-text">{title}</AlertDialogTitle>
           <AlertDialogDescription className="text-adm-muted">{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {children}

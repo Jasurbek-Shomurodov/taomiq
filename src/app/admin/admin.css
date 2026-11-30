@@ -1,7 +1,13 @@
 /* Back-office kit (docs/plans/admin-portal-upgrade.md): the app frame and the adm-* classes every panel screen uses.
    Imported by the admin root layout only, so none of it reaches the public site. Colours, radii and the shadow are
    the --adm-* tokens in globals.css (scoped to .admin), so the dark theme only swaps those variables.
-   Structure and behaviour follow the zarkebab workspace kit; the look is TAOMIQ's. */
+   Structure and behaviour follow the zarkebab workspace kit; the look is the shared premium minimal design language
+   (docs/plans/premium-minimal-redesign.md): white panels with a hairline and a soft card shadow on a neutral canvas,
+   black filled controls, micro-labels, bold tight titles. Motion uses the design language's tokens from globals.css
+   (--motion-fast 150 ms, --motion-base 250 ms, --motion-slow 400 ms, --ease-out, --ease-in, --ease-spring, --press,
+   --press-wide, --lift): presses give, clickable cards lift, markers slide (shell/MarkerMotion.tsx). Under reduced
+   motion the global switch in globals.css ends every animation and transition at once and sets --press to 1, so
+   nothing travels or scales. */
 
 /* Same order as Tailwind's own declaration, in case this sheet is parsed first. */
 @layer theme, base, components, utilities;
@@ -21,7 +27,7 @@
     font-size: 15px;
   }
 
-  /* Desktop rail: stays mounted and folds its width (300 ms) so collapsing animates. The sidebar inside keeps its
+  /* Desktop rail: stays mounted and folds its width (--motion-base) so collapsing animates. The sidebar inside keeps its
      own width, so nothing reflows while it folds. Collapsed is set on <html> by an inline script before the first
      paint (shell/rail.ts), so a folded rail never flashes open. Hidden, it is out of the tab order at once on
      expand and after the fold on collapse. */
@@ -33,7 +39,7 @@
     overflow: hidden;
     border-right: 1px solid var(--adm-hairline);
     transition:
-      width 300ms var(--adm-ease),
+      width var(--motion-base) var(--ease-out),
       visibility 0s linear 0s;
   }
   @media (min-width: 64rem) {
@@ -46,8 +52,8 @@
     visibility: hidden;
     border-right-width: 0;
     transition:
-      width 300ms var(--adm-ease),
-      visibility 0s linear 300ms;
+      width var(--motion-base) var(--ease-out),
+      visibility 0s linear var(--motion-base);
   }
 
   .adm-sidebar {
@@ -67,6 +73,8 @@
     }
   }
 
+  /* A sidebar row. The current page is a white marker with a hairline and a small shadow, the same look as the
+     pressed segment of a segmented switch; under the pointer a neutral tint; pressed, it gives a little. */
   .adm-nav-row {
     display: flex;
     align-items: center;
@@ -78,10 +86,18 @@
     color: var(--adm-text);
     font-size: 14px;
     font-weight: 500;
-    transition: background-color var(--duration-fast) var(--adm-ease);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-fast) var(--ease-out),
+      scale var(--duration-instant) var(--ease-out);
   }
   .adm-nav-row:hover {
     background: var(--adm-hover);
+  }
+  .adm-nav-row:active {
+    scale: var(--press-wide);
   }
   .adm-nav-row[aria-current="page"] {
     background: var(--adm-surface);
@@ -89,13 +105,13 @@
     font-weight: 600;
     box-shadow:
       inset 0 0 0 1px var(--adm-border),
-      var(--adm-shadow);
+      var(--adm-shadow-pill);
   }
   .adm-nav-row > svg {
     flex-shrink: 0;
     width: 18px;
     height: 18px;
-    opacity: 0.75;
+    opacity: 0.7;
   }
   .adm-nav-row[aria-current="page"] > svg {
     opacity: 1;
@@ -169,8 +185,9 @@
     align-items: center;
     gap: 10px;
     min-width: 0;
-    font-size: 15px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: var(--weight-display);
+    letter-spacing: -0.015em;
     line-height: 1.25;
   }
   .adm-topbar-title > * {
@@ -203,8 +220,9 @@
     }
   }
 
-  /* Phone drawer: stays mounted so it can slide (300 ms); hidden from clicks, focus and screen readers once the
-     slide has finished. */
+  /* Phone drawer: stays mounted so it can slide; hidden from clicks, focus and screen readers once the slide has
+     finished. It comes in over --motion-slow on the settling curve and leaves sooner (--motion-base, accelerating
+     away), as overlays do in the design language. */
   .adm-drawer {
     position: fixed;
     inset: 0;
@@ -213,7 +231,7 @@
     height: 100dvh;
     visibility: hidden;
     pointer-events: none;
-    transition: visibility 0s linear 300ms;
+    transition: visibility 0s linear var(--motion-base);
   }
   .adm-drawer[data-open] {
     visibility: visible;
@@ -230,22 +248,25 @@
     inset: 0;
     background: var(--adm-scrim);
     opacity: 0;
-    transition: opacity 300ms var(--adm-ease);
+    transition: opacity var(--motion-base) var(--ease-in);
   }
   .adm-drawer[data-open] .adm-drawer-backdrop {
     opacity: 1;
+    transition: opacity var(--motion-slow) var(--ease-out);
   }
   .adm-drawer-panel {
     position: relative;
     height: 100dvh;
     max-width: 85vw;
+    border-right: 1px solid var(--adm-hairline);
     box-shadow: var(--adm-shadow-pop);
     outline: none;
     translate: -100% 0;
-    transition: translate 300ms var(--adm-ease);
+    transition: translate var(--motion-base) var(--ease-in);
   }
   .adm-drawer[data-open] .adm-drawer-panel {
     translate: 0 0;
+    transition: translate var(--motion-slow) var(--ease-out);
   }
 
   /* ---------- Page and surfaces ---------- */
@@ -303,11 +324,41 @@
     padding: 16px 20px;
     border-bottom: 1px solid var(--adm-border);
   }
-  .adm-heading {
-    font-size: 16px;
-    font-weight: 600;
-    line-height: 1.3;
+  /* A panel's title (kit/Panel.tsx): the design language's card title, bold and tight. */
+  .adm-title {
     color: var(--adm-text);
+    font-size: var(--type-display);
+    font-weight: var(--weight-display);
+    letter-spacing: var(--tracking-display);
+    line-height: 1.2;
+    text-wrap: balance;
+  }
+  /* A smaller heading inside a panel or a form (a field group, a side block). */
+  .adm-heading {
+    color: var(--adm-text);
+    font-size: 16px;
+    font-weight: var(--weight-display);
+    letter-spacing: -0.015em;
+    line-height: 1.3;
+  }
+  /* Micro-label: a key figure's label, a sidebar group, an eyebrow. 11 px, uppercase, wide-tracked, muted. */
+  .adm-micro {
+    color: var(--adm-text-muted);
+    font-size: var(--type-label);
+    font-weight: 600;
+    letter-spacing: var(--tracking-label);
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+  /* A key figure (kit/StatTile.tsx): the stat size, bold and tight, digits lined up. */
+  .adm-stat {
+    color: var(--adm-text);
+    font-size: var(--type-stat);
+    font-weight: var(--weight-display);
+    letter-spacing: var(--tracking-display);
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
   .adm-caption {
     color: var(--adm-text-muted);
@@ -320,10 +371,13 @@
     line-height: 1.55;
   }
 
-  /* Rows inside a flush panel: dividers, never a card inside a card. */
+  /* Rows inside a flush panel: dividers, never a card inside a card. A row that is a link or a button gives a little
+     under a press (not when the press is on a control inside it). */
   .adm-row {
     border-bottom: 1px solid var(--adm-hairline);
-    transition: background-color var(--duration-fast) var(--adm-ease);
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      scale var(--duration-instant) var(--ease-out);
   }
   .adm-row:last-child {
     border-bottom: 0;
@@ -332,19 +386,51 @@
   .adm-row:focus-within {
     background: color-mix(in srgb, var(--adm-surface-muted) 70%, transparent);
   }
-  /* A whole card that opens a record (the dish cards): the border darkens on hover, the focus ring sits inside. */
+  :is(a, button).adm-row:active:not(:has(:is(a, button, input, select, textarea, label):active)) {
+    scale: var(--press-wide);
+  }
+  /* A whole card that opens a record (a stat tile with a link, the dish cards): under the pointer or keyboard focus it
+     lifts by --lift onto the float shadow and its hairline darkens a step; pressed, it gives a little. The movement
+     only exists for people who allow motion (below); the shadow and the border change for everyone. */
   .adm-card-link {
     color: inherit;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
     transition:
-      border-color var(--duration-fast) var(--adm-ease),
-      box-shadow var(--duration-fast) var(--adm-ease);
-  }
-  .adm-card-link:hover {
-    border-color: color-mix(in srgb, var(--adm-border) 50%, var(--adm-text-muted));
-    box-shadow: var(--adm-shadow-lift);
+      border-color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-fast) var(--ease-out),
+      translate var(--motion-fast) var(--ease-out),
+      scale var(--duration-instant) var(--ease-out);
   }
   .adm-card-link:focus-visible {
     outline-offset: 2px;
+  }
+  .adm-card-link:focus-visible,
+  .adm-card-link:has(:focus-visible) {
+    border-color: color-mix(in srgb, var(--adm-border) 60%, var(--adm-text-muted));
+    box-shadow: var(--adm-shadow-lift);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .adm-card-link:hover {
+      border-color: color-mix(in srgb, var(--adm-border) 60%, var(--adm-text-muted));
+      box-shadow: var(--adm-shadow-lift);
+      transition-duration: var(--motion-base);
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @media (hover: hover) and (pointer: fine) {
+      .adm-card-link:hover {
+        translate: 0 var(--lift);
+      }
+    }
+    .adm-card-link:focus-visible,
+    .adm-card-link:has(:focus-visible) {
+      translate: 0 var(--lift);
+    }
+  }
+  .adm-card-link:active:not(:has(:is(a, button, input, select, textarea, label):active)) {
+    scale: var(--press-wide);
+    transition-duration: var(--duration-instant);
   }
 
   .adm-table-head {
@@ -372,8 +458,8 @@
     font-weight: 400;
     outline: none;
     transition:
-      border-color var(--duration-fast) var(--adm-ease),
-      box-shadow var(--duration-fast) var(--adm-ease);
+      border-color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-fast) var(--ease-out);
   }
   .adm-input::placeholder {
     color: var(--adm-text-muted);
@@ -384,7 +470,7 @@
   .adm-input:focus,
   .adm-input:focus-visible {
     border-color: var(--adm-accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--adm-ring) 35%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--adm-ring) 16%, transparent);
     outline: none;
   }
   select.adm-input {
@@ -452,13 +538,16 @@
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     transition:
-      background-color var(--duration-fast) var(--adm-ease),
-      color var(--duration-fast) var(--adm-ease),
-      border-color var(--duration-fast) var(--adm-ease),
-      translate var(--duration-instant) var(--adm-ease);
+      background-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out),
+      border-color var(--motion-fast) var(--ease-out),
+      box-shadow var(--motion-fast) var(--ease-out),
+      scale var(--motion-fast) var(--ease-out);
   }
+  /* Press: the control gives by --press (1 under reduced motion). */
   .adm-btn:active:not(:disabled, [aria-disabled="true"]) {
-    translate: 0 1px;
+    scale: var(--press);
+    transition-duration: var(--duration-instant);
   }
   .adm-btn:disabled,
   .adm-btn[aria-disabled="true"] {
@@ -499,13 +588,15 @@
   .adm-btn-primary:hover:not(:disabled) {
     background: var(--adm-accent-hover);
   }
+  /* Secondary: a white control with a hairline and a small, crisp shadow (the card shadow is for cards). */
   .adm-btn-outline {
     border-color: var(--adm-border);
     background: var(--adm-surface);
     color: var(--adm-text);
-    box-shadow: var(--adm-shadow);
+    box-shadow: var(--adm-shadow-pill);
   }
   .adm-btn-outline:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--adm-border) 70%, var(--adm-text-muted));
     background: var(--adm-surface-muted);
   }
   .adm-btn-ghost {
@@ -524,8 +615,13 @@
     background: color-mix(in srgb, var(--adm-negative) 8%, transparent);
   }
 
-  /* A switch between views of the same data: buttons (aria-pressed) or links (aria-current). */
+  /* A switch between views of the same data: buttons (aria-pressed) or links (aria-current). The pressed option
+     carries a white marker (its ::before), which shell/MarkerMotion.tsx slides from the option pressed before. The
+     markers sit at z-index -1 in the switch's own stacking context (isolation on the switch, never on an option), so
+     every label paints above a travelling marker whichever way it moves. For the same reason an option has no press
+     scale: a transform would make it a stacking context of its own and put its marker over the labels before it. */
   .adm-segmented {
+    isolation: isolate;
     display: inline-flex;
     gap: 2px;
     max-width: 100%;
@@ -541,6 +637,7 @@
     display: none;
   }
   .adm-segmented > :is(a, button) {
+    position: relative;
     display: inline-flex;
     flex: 1 0 auto;
     align-items: center;
@@ -554,23 +651,37 @@
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
-    transition:
-      background-color var(--duration-fast) var(--adm-ease),
-      color var(--duration-fast) var(--adm-ease);
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition: color var(--motion-fast) var(--ease-out);
+  }
+  .adm-segmented > :is(a, button)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: var(--adm-surface);
+    box-shadow: var(--adm-shadow-pill);
+    opacity: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
   }
   .adm-segmented > :is(a, button):hover {
     color: var(--adm-text);
   }
   .adm-segmented > :is([aria-pressed="true"], [aria-current]) {
-    background: var(--adm-surface);
     color: var(--adm-text);
-    box-shadow: var(--adm-shadow-pill);
+  }
+  .adm-segmented > :is([aria-pressed="true"], [aria-current])::before {
+    opacity: 1;
   }
   .adm-segmented > :is(a, button):focus-visible {
     outline-offset: 1px;
   }
 
-  /* A page's sections as underlined tabs (links with aria-current). */
+  /* A page's sections as underlined tabs (links with aria-current). The current tab's ink line is its ::after, which
+     shell/MarkerMotion.tsx slides from the tab current before. */
   .adm-tabs {
     display: flex;
     gap: 16px;
@@ -583,26 +694,45 @@
     display: none;
   }
   .adm-tabs > :is(a, button) {
+    position: relative;
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
     gap: 6px;
-    padding: 6px 2px 4px;
-    border-bottom: 2px solid transparent;
+    padding: 6px 2px;
     color: var(--adm-text-muted);
     font-size: 14px;
     font-weight: 500;
     white-space: nowrap;
-    transition:
-      color var(--duration-fast) var(--adm-ease),
-      border-color var(--duration-fast) var(--adm-ease);
+    transition: color var(--motion-fast) var(--ease-out);
+  }
+  .adm-tabs > :is(a, button)::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--adm-accent);
+    opacity: 0;
+    transform-origin: 0 0;
+    pointer-events: none;
   }
   .adm-tabs > :is(a, button):hover {
     color: var(--adm-text);
   }
   .adm-tabs > :is([aria-current], [aria-pressed="true"]) {
-    border-bottom-color: var(--adm-accent);
     color: var(--adm-accent-ink);
+  }
+  .adm-tabs > :is([aria-current], [aria-pressed="true"])::after {
+    opacity: 1;
+  }
+  /* Forced colours drop the backgrounds the markers are drawn with: the current option keeps a system-coloured line. */
+  @media (forced-colors: active) {
+    .adm-tabs > :is([aria-current], [aria-pressed="true"]),
+    .adm-segmented > :is([aria-pressed="true"], [aria-current]) {
+      text-decoration: underline 2px;
+      text-underline-offset: 4px;
+    }
   }
   .adm-tabs > :is(a, button):focus-visible {
     outline-offset: -2px;
@@ -624,10 +754,21 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
   }
-  /* The new-orders count: gold with forest figures. */
+  /* The new-orders count: gold with forest figures. It pops in with the spring when it appears. */
   .adm-count-highlight {
     background: var(--adm-highlight);
     color: var(--adm-on-highlight);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .adm-count-highlight {
+      animation: adm-pop var(--motion-base) var(--ease-spring) both;
+    }
+  }
+  @keyframes adm-pop {
+    from {
+      opacity: 0;
+      scale: 0.6;
+    }
   }
   .adm-badge {
     display: inline-flex;
@@ -713,21 +854,25 @@
     font-size: 14px;
     text-align: center;
   }
+  /* The icon sits in a white chip with a hairline and the small shadow, like a control on the panel. */
   .adm-empty > svg {
     box-sizing: content-box;
-    width: 22px;
-    height: 22px;
-    margin-bottom: 8px;
+    width: 20px;
+    height: 20px;
+    margin-bottom: 10px;
     padding: 12px;
-    border-radius: 50%;
-    background: var(--adm-accent-tint);
-    color: var(--adm-accent-ink);
+    border: 1px solid var(--adm-border);
+    border-radius: var(--adm-radius-card);
+    background: var(--adm-surface);
+    box-shadow: var(--adm-shadow-pill);
+    color: var(--adm-text);
   }
   .adm-empty h2,
   .adm-empty h3 {
     color: var(--adm-text);
     font-size: 16px;
-    font-weight: 600;
+    font-weight: var(--weight-display);
+    letter-spacing: -0.015em;
   }
   .adm-empty p {
     max-width: 46ch;
@@ -816,22 +961,24 @@
     height: 18px;
     color: var(--adm-accent-ink);
   }
+  /* It arrives on the settling curve: up 8 px from 0.97, in --motion-base. */
   @media (prefers-reduced-motion: no-preference) {
     .adm-toast[data-open] {
-      animation: adm-toast-in var(--duration-base) var(--adm-ease) both;
+      animation: adm-toast-in var(--motion-base) var(--ease-out) both;
     }
   }
   @keyframes adm-toast-in {
     from {
       opacity: 0;
       translate: 0 8px;
+      scale: 0.97;
     }
   }
 
   /* Content-shaped loading blocks with a slow shimmer. */
   .adm-skeleton {
     display: block;
-    border-radius: 6px;
+    border-radius: 8px;
     background: linear-gradient(90deg, transparent 0%, var(--adm-shimmer) 50%, transparent 100%)
       0 0 / 200% 100% no-repeat,
       var(--adm-surface-muted);
@@ -843,6 +990,34 @@
     }
     to {
       background-position: -50% 0, 0 0;
+    }
+  }
+
+  /* ---------- Figures arriving ----------
+     A bar's fill grows from its start, and a chart column from its foot, a lead after the block it sits in
+     (--motion-lead, then --motion-slow on the settling curve). Only when it is first drawn: a fill that changes later
+     takes its new size at once. Transform only, so nothing around it moves. */
+  @media (prefers-reduced-motion: no-preference) {
+    .adm-fill {
+      transform-origin: left center;
+      animation: adm-grow-x var(--motion-slow) var(--ease-out) var(--motion-lead) backwards;
+    }
+    [dir="rtl"] .adm-fill {
+      transform-origin: right center;
+    }
+    .adm-column {
+      transform-origin: center bottom;
+      animation: adm-grow-y var(--motion-slow) var(--ease-out) var(--motion-lead) backwards;
+    }
+  }
+  @keyframes adm-grow-x {
+    from {
+      scale: 0 1;
+    }
+  }
+  @keyframes adm-grow-y {
+    from {
+      scale: 1 0;
     }
   }
 
@@ -921,6 +1096,9 @@ body.admin {
     --adm-text-muted: #333;
     --adm-accent-ink: #000;
     --adm-shadow: none;
+    --adm-shadow-pill: none;
+    --adm-shadow-lift: none;
+    --adm-shadow-pop: none;
     background: #fff;
     color: #000;
   }
@@ -971,8 +1149,9 @@ body.admin {
     border: 0;
     break-after: avoid;
   }
-  .adm-sheet .adm-heading {
+  .adm-sheet :is(.adm-title, .adm-heading) {
     font-size: 13pt;
+    letter-spacing: 0;
   }
   .adm-sheet .adm-caption {
     font-size: 10pt;

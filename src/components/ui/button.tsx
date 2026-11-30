@@ -13,7 +13,10 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-adm-accent text-adm-on-accent hover:bg-(--adm-accent-hover)",
-        outline: "btn-outline text-adm-accent-ink",
+        // Secondary: a white control with a hairline (the border takes a pixel of the padding, so it is as tall as a
+        // filled button beside it).
+        outline:
+          "btn-outline border-adm-border bg-adm-surface py-[calc(0.85rem-1px)] text-adm-text hover:bg-adm-surface-muted",
         destructive: "bg-adm-negative text-adm-on-accent hover:bg-adm-negative/90",
       },
     },

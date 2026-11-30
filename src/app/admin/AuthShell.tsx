@@ -36,7 +36,7 @@ export function AuthCard({ locale, children }: { locale: Locale; children: React
   return (
     <div lang={htmlLang[locale]} className="flex w-full flex-col items-center">
       <div className="absolute right-4 top-4 sm:right-6 sm:top-6">
-        <LanguageSwitch locale={locale} label={t.switcher.label} onLight />
+        <LanguageSwitch locale={locale} label={t.switcher.label} />
       </div>
       <div className="w-full max-w-md rounded-adm-dialog border border-adm-border bg-adm-surface p-8 shadow-adm motion-safe:animate-rise sm:p-10">
         {children}

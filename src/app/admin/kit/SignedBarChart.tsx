@@ -68,7 +68,7 @@ export function SignedBarChart({
               </span>
               <span
                 aria-hidden="true"
-                className={`pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-md bg-adm-text px-2 py-1 text-xs font-medium tabular-nums text-adm-surface opacity-0 shadow-adm transition-opacity group-hover:opacity-100 group-focus:opacity-100 ${align(i, bars.length)}`}
+                className={`pointer-events-none absolute top-0 z-10 whitespace-nowrap rounded-lg bg-adm-text px-2 py-1 text-xs font-semibold tabular-nums text-adm-surface opacity-0 shadow-(--adm-shadow-pill) transition-opacity group-hover:opacity-100 group-focus:opacity-100 ${align(i, bars.length)}`}
               >
                 {bar.label}: {bar.display}
               </span>

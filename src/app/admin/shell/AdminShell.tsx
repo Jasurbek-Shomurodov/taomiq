@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
 import { ConnectionNotice, LiveToast, LiveUpdates } from "./live";
+import { MarkerMotion } from "./MarkerMotion";
 import { MobileDrawer } from "./MobileDrawer";
 import type { NavItemView } from "./nav";
 import { setRailCollapsed, syncRailFromStorage, useRailCollapsed } from "./rail";
@@ -15,6 +16,7 @@ import { TopBar } from "./TopBar";
  * The back-office frame: grouped sidebar on the left (a 256 px rail from lg, folded away and remembered per
  * device; a drawer below lg), the top bar, and <main>, the only part that scrolls. Live updates (live.tsx) keep
  * the sidebar counts current for the roles that see them, with a toast for new orders and a connection notice.
+ * MarkerMotion slides the marker of every segmented switch and tab row when the pressed option changes.
  */
 export function AdminShell({
   lang,
@@ -110,6 +112,7 @@ export function AdminShell({
         </div>
 
         <LiveToast locale={locale} />
+        <MarkerMotion />
       </div>
     </LiveUpdates>
   );

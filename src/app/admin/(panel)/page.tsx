@@ -27,7 +27,9 @@ export default async function AdminHome({ searchParams }: PageProps<"/admin">) {
 
   return (
     <div className="adm-page">
-      <p className="adm-muted">{t.home.hello(staff.name)}</p>
+      <p className="text-(length:--type-display) font-bold leading-tight tracking-display text-adm-text">
+        {t.home.hello(staff.name)}
+      </p>
 
       {staff.role === "owner" && (
         <Suspense fallback={<DashboardOrdersSkeleton />}>

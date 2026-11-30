@@ -79,14 +79,14 @@ export function Sidebar({
       </div>
 
       {/* Rows scroll inside the sidebar when the window is short. */}
-      <nav aria-label={labels.mainNav} className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4 pt-0.5">
+      <nav aria-label={labels.mainNav} className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4 pt-1">
         {NAV_GROUPS.map((group) => {
           const rows = NAV.filter((entry) => entry.group === group && allowed.has(entry.key));
           if (rows.length === 0) return null;
           const heading = group === "overview" ? null : labels.groups[group];
           return (
-            <div key={group} role="group" aria-label={heading ?? undefined} className="mb-4 last:mb-0">
-              {heading && <p className="px-2.5 pb-1.5 pt-1 text-[13px] font-medium text-adm-muted">{heading}</p>}
+            <div key={group} role="group" aria-label={heading ?? undefined} className="mb-5 last:mb-0">
+              {heading && <p className="adm-micro px-2.5 pb-2 pt-1">{heading}</p>}
               <ul className="flex flex-col gap-1">
                 {rows.map((entry) => {
                   const Icon = entry.icon;
@@ -120,7 +120,7 @@ export function Sidebar({
           <div className="flex min-w-0 flex-1 items-center gap-2.5 p-1.5">
             <span
               aria-hidden="true"
-              className="grid size-8 shrink-0 place-items-center rounded-full bg-adm-accent-tint text-sm font-semibold text-adm-accent-ink"
+              className="grid size-8 shrink-0 place-items-center rounded-full bg-adm-accent text-sm font-bold text-adm-on-accent"
             >
               {initial}
             </span>

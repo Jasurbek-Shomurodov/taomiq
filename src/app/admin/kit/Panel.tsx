@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 /**
- * A white card on the page. `flush` drops the padding for divider rows and tables (.adm-row inside): never a card
+ * A white card on the page: a hairline and the soft card shadow, a bold tight title. `flush` drops the padding for divider rows and tables (.adm-row inside): never a card
  * inside a card. `title` and `actions` make a heading line (in a flush panel, a bordered header).
  */
 export function Panel({
@@ -26,8 +26,8 @@ export function Panel({
     title || actions ? (
       <div className="adm-panel-head">
         <div className="min-w-0">
-          {title && <h2 className="adm-heading">{title}</h2>}
-          {description && <p className="adm-caption mt-0.5">{description}</p>}
+          {title && <h2 className="adm-title">{title}</h2>}
+          {description && <p className="adm-caption mt-1">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
       </div>

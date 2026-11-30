@@ -4,7 +4,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { CircleHelp } from "lucide-react";
 
 const enterExit =
-  "transition-[opacity,scale] duration-(--duration-base) ease-out-calm data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-(--duration-fast) data-ending-style:ease-exit";
+  "transition-[opacity,scale] duration-(--duration-base) ease-out-calm data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-(--motion-exit) data-ending-style:ease-exit";
 
 /**
  * The "?" beside a finance figure: a dialog that says in plain words what the figure is, how it is counted and what
@@ -35,9 +35,9 @@ export function HelpButton({
       <Dialog.Portal>
         <Dialog.Backdrop className={`fixed inset-0 isolate z-50 bg-adm-scrim ${enterExit}`} />
         <Dialog.Popup
-          className={`fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-[28rem] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-adm-dialog border border-adm-border bg-adm-surface p-6 text-adm-text shadow-xl outline-none data-starting-style:scale-[0.97] data-ending-style:scale-[0.97] ${enterExit}`}
+          className={`fixed top-1/2 left-1/2 z-50 grid w-[calc(100%-2rem)] max-w-[28rem] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-adm-dialog border border-adm-border bg-adm-surface p-6 text-adm-text shadow-(--adm-shadow-pop) outline-none data-starting-style:scale-[0.97] data-ending-style:scale-[0.97] ${enterExit}`}
         >
-          <Dialog.Title className="font-sans text-lg font-semibold text-adm-text">{title}</Dialog.Title>
+          <Dialog.Title className="text-lg font-bold tracking-display text-adm-text">{title}</Dialog.Title>
           <Dialog.Description className="text-sm leading-relaxed text-pretty text-adm-muted">{body}</Dialog.Description>
           <div className="flex justify-end">
             <Dialog.Close className="adm-btn adm-btn-outline">{close}</Dialog.Close>

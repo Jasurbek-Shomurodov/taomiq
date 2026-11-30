@@ -36,7 +36,7 @@ export function ProgressRow({
         <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-adm-text">{value}</span>
       </div>
       <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-adm-surface-muted">
-        <span className={`block h-full rounded-full ${TONE_FILL[tone]}`} style={{ width: `${width}%` }} />
+        <span className={`adm-fill block h-full rounded-full ${TONE_FILL[tone]}`} style={{ width: `${width}%` }} />
       </span>
       {detail && <div className="adm-caption flex flex-wrap justify-between gap-x-3 tabular-nums">{detail}</div>}
     </div>

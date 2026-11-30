@@ -106,7 +106,7 @@ export async function CatalogueOverview({ locale }: { locale: Locale }) {
                   className="order-last h-2 min-w-full flex-1 overflow-hidden rounded-full bg-adm-surface-muted sm:order-none sm:min-w-0"
                 >
                   <span
-                    className="block h-full rounded-full bg-adm-accent"
+                    className="adm-fill block h-full rounded-full bg-adm-accent"
                     style={{ width: `${Math.min(done / CYCLE_DAYS, 1) * 100}%` }}
                   />
                 </span>

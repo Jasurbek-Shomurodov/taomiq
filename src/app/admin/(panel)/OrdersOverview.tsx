@@ -207,7 +207,7 @@ function OrderBreakdowns({
       {chartPanel}
 
       <Panel title={t.home.byStatus} description={t.home.byStatusLead}>
-        <div aria-hidden="true" className="flex h-3 gap-[2px] overflow-hidden rounded-full bg-adm-surface-muted">
+        <div aria-hidden="true" className="adm-fill flex h-3 gap-[2px] overflow-hidden rounded-full bg-adm-surface-muted">
           {statuses
             .filter(({ count }) => count > 0)
             .map(({ status, count }) => (
@@ -224,7 +224,7 @@ function OrderBreakdowns({
               <Badge status tone={ORDER_STATUS_TONES[status]}>
                 {t.orders.tabs[status]}
               </Badge>
-              <span className="text-xl font-semibold tabular-nums text-adm-text">{count}</span>
+              <span className="text-xl font-bold leading-tight tracking-display tabular-nums text-adm-text">{count}</span>
               <span className="adm-caption tabular-nums">{formatPercent(count / total, locale)}</span>
             </li>
           ))}

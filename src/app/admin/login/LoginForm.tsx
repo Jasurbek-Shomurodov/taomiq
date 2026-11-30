@@ -149,7 +149,7 @@ function Notice({ text, tone = "error" }: { text: string; tone?: "error" | "info
   return (
     <p
       role={info ? "status" : "alert"}
-      className={`flex items-start gap-2.5 rounded-xl p-3 text-sm ${info ? "bg-adm-accent/8 text-adm-accent-ink" : "bg-adm-negative/10 text-adm-negative"}`}
+      className={`flex items-start gap-2.5 rounded-adm-control p-3 text-sm ${info ? "bg-adm-accent/8 text-adm-accent-ink" : "bg-adm-negative/10 text-adm-negative"}`}
     >
       <svg aria-hidden width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="mt-px shrink-0">
         <circle cx="12" cy="12" r="9.5" />

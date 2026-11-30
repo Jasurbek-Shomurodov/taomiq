@@ -142,7 +142,7 @@ export function IngredientPicker({
           id={listId}
           role="listbox"
           aria-label={label}
-          className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-adm-control border border-adm-border bg-adm-surface py-1 shadow-adm"
+          className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-adm-control border border-adm-border bg-adm-surface py-1 shadow-(--adm-shadow-pop)"
         >
           {matches.map((item, index) => (
             <li

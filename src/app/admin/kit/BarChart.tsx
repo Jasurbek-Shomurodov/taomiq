@@ -21,7 +21,8 @@ function align(index: number, count: number): string {
 /**
  * A hand-built column chart (no chart library): one column per bar, scaled to the largest, a tooltip on hover or focus, and
  * the same figures as a visually hidden table for screen readers. Colours come from the --adm-* tokens, so the dark
- * theme only swaps variables. An empty bar is a short stub, so a quiet day still reads as a day.
+ * theme only swaps variables: the current bar in solid ink, the rest a tint of it. An empty bar is a short stub, so a
+ * quiet day still reads as a day. Columns grow from their foot when first drawn (.adm-column, admin.css).
  */
 export function BarChart({
   bars,
@@ -82,12 +83,12 @@ export function BarChart({
               tabIndex={0}
               role="img"
               aria-label={`${bar.label}: ${bar.display}`}
-              className="group flex h-full min-w-0 flex-1 items-end rounded-t-[3px] outline-offset-1"
+              className="group flex h-full min-w-0 flex-1 items-end rounded-t-[4px] outline-offset-1"
             >
-              <span className={`relative block w-full rounded-t-[3px] transition-colors ${fill}`} style={{ height }}>
+              <span className={`adm-column relative block w-full rounded-t-[4px] transition-colors ${fill}`} style={{ height }}>
                 <span
                   aria-hidden="true"
-                  className={`pointer-events-none absolute bottom-full z-10 mb-1.5 whitespace-nowrap rounded-md bg-adm-text px-2 py-1 text-xs font-medium tabular-nums text-adm-surface opacity-0 shadow-adm transition-opacity group-hover:opacity-100 group-focus:opacity-100 ${align(i, bars.length)}`}
+                  className={`pointer-events-none absolute bottom-full z-10 mb-1.5 whitespace-nowrap rounded-lg bg-adm-text px-2 py-1 text-xs font-semibold tabular-nums text-adm-surface opacity-0 shadow-(--adm-shadow-pill) transition-opacity group-hover:opacity-100 group-focus:opacity-100 ${align(i, bars.length)}`}
                 >
                   {bar.label}: {bar.display}
                 </span>
