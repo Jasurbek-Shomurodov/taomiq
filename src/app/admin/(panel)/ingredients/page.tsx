@@ -5,7 +5,14 @@ import { getAdminDictionary } from "@/i18n/admin";
 import { formatSum, htmlLang, locales } from "@/i18n/config";
 import { requireStaff, requireStockAccess } from "@/lib/admin/auth";
 import { foldSearchText } from "@/lib/admin/dish-status";
-import { isIngredientStatus, type Ingredient, type IngredientCategory } from "@/lib/admin/ingredients";
+import {
+  countedInPieces,
+  hasNutrition,
+  isIngredientStatus,
+  nutritionBasis,
+  type Ingredient,
+  type IngredientCategory,
+} from "@/lib/admin/ingredients";
 import { listCategories, listIngredients } from "@/lib/admin/stock-queries";
 import { localized } from "@/lib/data/localized";
 import { Notice } from "../../kit/Notice";
@@ -25,7 +32,9 @@ function one(value: string | string[] | undefined): string {
 /**
  * Ingredients (owners and managers; docs/plans/zarkebab-feature-port.md, slice 6): the catalogue the purchases pick
  * from. Loaded whole (a kitchen buys a few hundred things) and filtered in the browser: `?q=` searches the names in
- * any language, `?category=` and `?status=active|archived` filter. The owner also sees the categories underneath.
+ * any language, `?category=`, `?status=active|archived` and `?nutrition=missing` filter. Each row shows the
+ * ingredient's nutrition per 100 g or says that it has none yet (docs/plans/nutrition-from-tech-cards.md, slice 1).
+ * The owner also sees the categories underneath.
  */
 export default async function IngredientsPage({ searchParams }: PageProps<"/admin/ingredients">) {
   const { supabase, staff } = await requireStockAccess();
@@ -66,6 +75,8 @@ export default async function IngredientsPage({ searchParams }: PageProps<"/admi
 
   const categoryName = new Map(categories.map((c) => [c.id, localized(c, "name", locale)]));
   const collator = new Intl.Collator(htmlLang[locale]);
+  // One decimal at most, as the columns hold it, written the reader's way ("3,6").
+  const decimal = new Intl.NumberFormat(htmlLang[locale], { maximumFractionDigits: 1 });
   const items: IngredientListItem[] = ingredients
     .map((ingredient) => ({
       id: ingredient.id,
@@ -80,6 +91,23 @@ export default async function IngredientsPage({ searchParams }: PageProps<"/admi
           ? null
           : ti.priceText(`${formatSum(ingredient.usual_price)} ${t.common.currency}`, ti.units[ingredient.unit]),
       pieces: ingredient.pieces_per_unit,
+      nutrition: hasNutrition(ingredient)
+        ? {
+            kcal: `${decimal.format(ingredient.kcal_100 ?? 0)} ${t.common.kcal}`,
+            macros: [
+              `${t.common.p} ${decimal.format(ingredient.protein_100 ?? 0)}`,
+              `${t.common.f} ${decimal.format(ingredient.fat_100 ?? 0)}`,
+              `${t.common.c} ${decimal.format(ingredient.carbs_100 ?? 0)}`,
+            ].join(" · "),
+            perMl: nutritionBasis(ingredient.unit) === "ml",
+          }
+        : null,
+      pieceWeight:
+        countedInPieces(ingredient.unit) && ingredient.piece_weight_g !== null
+          ? ti.nutrition.pieceWeightText(decimal.format(ingredient.piece_weight_g))
+          : null,
+      needsPieceWeight:
+        countedInPieces(ingredient.unit) && hasNutrition(ingredient) && ingredient.piece_weight_g === null,
       archived: ingredient.archived_at !== null,
     }))
     .sort((a, b) => collator.compare(a.title, b.title));
@@ -103,6 +131,7 @@ export default async function IngredientsPage({ searchParams }: PageProps<"/admi
           q: one(params.q).slice(0, 80),
           category: categoryName.has(one(params.category)) ? one(params.category) : "",
           status: isIngredientStatus(statusParam) ? statusParam : "active",
+          missing: one(params.nutrition) === "missing",
         }}
         locale={locale}
       />

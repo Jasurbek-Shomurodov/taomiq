@@ -2,9 +2,10 @@ import { FINANCE_LIMITS } from "./finance/categories";
 
 /*
  * The ingredient catalogue (docs/plans/zarkebab-feature-port.md, slice 6; migration 0022, public.ingredients and
- * public.ingredient_categories). Pure and not server-only: the editor and the purchase form (client components) check
- * with these rules, the actions check again, and the table's checks are the authority. Keep the limits in step with
- * the migration.
+ * public.ingredient_categories), with each ingredient's nutrition per 100 g and the weight of one piece
+ * (docs/plans/nutrition-from-tech-cards.md, slice 1; migration 0033). Pure and not server-only: the editor and the
+ * purchase form (client components) check with these rules, the actions check again, and the table's checks are the
+ * authority. Keep the limits in step with the migrations.
  */
 
 /** How an ingredient is bought and priced. The table's unit check holds the same list. */
@@ -21,7 +22,30 @@ export const INGREDIENT_LIMITS = {
   /** The largest usual price per unit, in UZS (the ledger's largest amount). */
   priceMax: FINANCE_LIMITS.amountMax,
   piecesMax: 100_000,
+  /** Nutrition per 100 g (per 100 ml for what is bought by the litre), as the checks of 0033 hold it. */
+  kcalMax: 900,
+  /** Protein, fat or carbs per 100 g, each and all three together. */
+  macroMax: 100,
+  /** Each of the three per 100 ml (unit l): 100 ml of a dense liquid weighs more than 100 g. Their sum is not limited. */
+  macroMaxPerMl: 150,
+  /** The weight of one piece, grams. */
+  pieceWeightMin: 0.1,
+  pieceWeightMax: 100_000,
 } as const;
+
+/** The four nutrition values of an ingredient: all set or all empty. */
+export const NUTRITION_FIELDS = ["kcal_100", "protein_100", "fat_100", "carbs_100"] as const;
+export type NutritionField = (typeof NUTRITION_FIELDS)[number];
+
+/** Bought by the piece or the pack: a recipe counts it in pieces, so it carries the weight of one piece. */
+export function countedInPieces(unit: string): boolean {
+  return unit === "pcs" || unit === "pack";
+}
+
+/** What the nutrition values are per: 100 ml for what is bought by the litre, 100 g for everything else. */
+export function nutritionBasis(unit: string): "g" | "ml" {
+  return unit === "l" ? "ml" : "g";
+}
 
 /** The catalogue's two lists: in use (shown in the pickers) and archived (kept for old receipts). */
 export const INGREDIENT_STATUSES = ["active", "archived"] as const;
@@ -49,12 +73,35 @@ export type Ingredient = {
   /** Whole UZS per unit; null when not known. */
   usual_price: number | null;
   pieces_per_unit: number | null;
+  /** Per 100 g of the product as bought (per 100 ml for unit l). All four null: no nutrition entered yet. */
+  kcal_100: number | null;
+  protein_100: number | null;
+  fat_100: number | null;
+  carbs_100: number | null;
+  /** Grams in one piece, for units pcs and pack; null when not known. */
+  piece_weight_g: number | null;
   archived_at: string | null;
   updated_at: string;
 };
 
-export type IngredientField = "name_ru" | "name_uz" | "name_uzc" | "category" | "unit" | "usual_price" | "pieces_per_unit";
-export type IngredientProblem = "required" | "too_long" | "invalid" | "duplicate";
+/** Whether the ingredient's nutrition has been entered (the four values are set together). */
+export function hasNutrition(ingredient: Pick<Ingredient, "kcal_100">): boolean {
+  return ingredient.kcal_100 !== null;
+}
+
+/** "nutrition" is the four values together: some filled and some empty, or protein + fat + carbs above 100. */
+export type IngredientField =
+  | "name_ru"
+  | "name_uz"
+  | "name_uzc"
+  | "category"
+  | "unit"
+  | "usual_price"
+  | "pieces_per_unit"
+  | NutritionField
+  | "nutrition"
+  | "piece_weight_g";
+export type IngredientProblem = "required" | "too_long" | "invalid" | "duplicate" | "incomplete" | "sum";
 export type IngredientErrors = Partial<Record<IngredientField, IngredientProblem>>;
 
 export type IngredientInput = {
@@ -67,7 +114,17 @@ export type IngredientInput = {
   usual_price: string;
   /** As typed; empty means not counted in pieces. */
   pieces_per_unit: string;
+  /** As typed ("12,5" or "12.5"); the four all empty mean no nutrition yet. */
+  kcal_100: string;
+  protein_100: string;
+  fat_100: string;
+  carbs_100: string;
+  /** As typed, grams; kept only for units pcs and pack. */
+  piece_weight_g: string;
 };
+
+/** What the purchase form's "not in the catalogue" asks for: nutrition is entered later, in the catalogue. */
+export type QuickIngredientInput = Omit<IngredientInput, NutritionField | "piece_weight_g">;
 
 /** Length as Postgres char_length counts it: code points, not UTF-16 units. */
 const length = (value: string) => [...value].length;
@@ -82,6 +139,19 @@ export function readWholeNumber(raw: string): number | null | "invalid" {
   if (!/^\d+$/.test(value)) return "invalid";
   const n = Number(value);
   return Number.isSafeInteger(n) ? n : "invalid";
+}
+
+/**
+ * A number typed with at most one decimal, comma or point ("12,5", "12.5", "1 200"): the value in tenths (125), null
+ * for an empty field, or "invalid". Tenths, so sums and limits are compared without floating point. The columns hold
+ * one decimal; a second one is refused here instead of being rounded silently.
+ */
+export function readTenths(raw: string): number | null | "invalid" {
+  const value = raw.replace(/\s/g, "");
+  if (value === "") return null;
+  const match = /^(\d{1,7})(?:[.,](\d))?$/.exec(value);
+  if (!match) return "invalid";
+  return Number(match[1]) * 10 + Number(match[2] ?? 0);
 }
 
 export function checkIngredient(input: IngredientInput, categoryIds: readonly string[] | null): IngredientErrors {
@@ -103,6 +173,37 @@ export function checkIngredient(input: IngredientInput, categoryIds: readonly st
   if (pieces === "invalid" || (pieces !== null && (pieces < 1 || pieces > INGREDIENT_LIMITS.piecesMax))) {
     errors.pieces_per_unit = "invalid";
   }
+
+  // Nutrition: each value in its range, the four together or not at all, protein + fat + carbs at most 100 g in
+  // 100 g. Per 100 ml (unit l) a dense liquid holds more (honey: about 116 g of carbs), so each of the three may reach
+  // 150 there and their sum is not limited. The unit is read from the same input, so changing it rechecks the values.
+  const perMl = nutritionBasis(input.unit) === "ml";
+  const macroMax = perMl ? INGREDIENT_LIMITS.macroMaxPerMl : INGREDIENT_LIMITS.macroMax;
+  const values = NUTRITION_FIELDS.map((field) => readTenths(input[field]));
+  NUTRITION_FIELDS.forEach((field, index) => {
+    const value = values[index];
+    const max = (field === "kcal_100" ? INGREDIENT_LIMITS.kcalMax : macroMax) * 10;
+    if (value === "invalid" || (value !== null && value > max)) errors[field] = "invalid";
+  });
+  const filled = values.filter((value) => value !== null).length;
+  if (filled > 0 && filled < NUTRITION_FIELDS.length) {
+    errors.nutrition = "incomplete";
+  } else if (!perMl && values.every((value) => typeof value === "number")) {
+    const [, protein, fat, carbs] = values as number[];
+    if (protein + fat + carbs > INGREDIENT_LIMITS.macroMax * 10) errors.nutrition = "sum";
+  }
+
+  // The weight of one piece: only for what is counted in pieces (the form hides it otherwise, ingredientRow drops it).
+  if (countedInPieces(input.unit)) {
+    const weight = readTenths(input.piece_weight_g);
+    if (
+      weight === "invalid" ||
+      (weight !== null &&
+        (weight < INGREDIENT_LIMITS.pieceWeightMin * 10 || weight > INGREDIENT_LIMITS.pieceWeightMax * 10))
+    ) {
+      errors.piece_weight_g = "invalid";
+    }
+  }
   return errors;
 }
 
@@ -114,6 +215,10 @@ export function hasIngredientErrors(errors: IngredientErrors): boolean {
 export function ingredientRow(input: IngredientInput) {
   const price = readWholeNumber(input.usual_price);
   const pieces = readWholeNumber(input.pieces_per_unit);
+  const nutrition = NUTRITION_FIELDS.map((field) => readTenths(input[field]));
+  const known = nutrition.every((value) => typeof value === "number");
+  const [kcal, protein, fat, carbs] = nutrition.map((value) => (known && typeof value === "number" ? value / 10 : null));
+  const weight = countedInPieces(input.unit) ? readTenths(input.piece_weight_g) : null;
   return {
     name_ru: input.name_ru.trim(),
     name_uz: input.name_uz.trim(),
@@ -123,6 +228,12 @@ export function ingredientRow(input: IngredientInput) {
     unit: input.unit as IngredientUnit,
     usual_price: typeof price === "number" ? price : null,
     pieces_per_unit: typeof pieces === "number" ? pieces : null,
+    kcal_100: kcal,
+    protein_100: protein,
+    fat_100: fat,
+    carbs_100: carbs,
+    // Meaningless for what is bought by the kilogram or the litre: cleared when the unit is changed to one of those.
+    piece_weight_g: typeof weight === "number" ? weight / 10 : null,
   };
 }
 
