@@ -35,8 +35,10 @@ function names(raw: Record<string, unknown>): Names {
   return { name_ru: str(raw.name_ru), name_uz: str(raw.name_uz), name_uzc: str(raw.name_uzc) };
 }
 
+// kcal_100 … piece_weight_g: migration 0033 (applied before this code is deployed). One literal: the client reads the
+// column list from the string's type.
 const INGREDIENT_COLUMNS =
-  "id, name_ru, name_uz, name_uzc, category_id, unit, usual_price, pieces_per_unit, archived_at, updated_at";
+  "id, name_ru, name_uz, name_uzc, category_id, unit, usual_price, pieces_per_unit, kcal_100, protein_100, fat_100, carbs_100, piece_weight_g, archived_at, updated_at";
 
 function toIngredient(raw: Record<string, unknown>): Ingredient {
   return {
@@ -46,6 +48,11 @@ function toIngredient(raw: Record<string, unknown>): Ingredient {
     unit: isIngredientUnit(raw.unit) ? raw.unit : "pcs",
     usual_price: numOrNull(raw.usual_price),
     pieces_per_unit: numOrNull(raw.pieces_per_unit),
+    kcal_100: numOrNull(raw.kcal_100),
+    protein_100: numOrNull(raw.protein_100),
+    fat_100: numOrNull(raw.fat_100),
+    carbs_100: numOrNull(raw.carbs_100),
+    piece_weight_g: numOrNull(raw.piece_weight_g),
     archived_at: typeof raw.archived_at === "string" ? raw.archived_at : null,
     updated_at: str(raw.updated_at),
   };

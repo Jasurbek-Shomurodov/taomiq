@@ -9,8 +9,11 @@ import { saveIngredient, setIngredientArchived, type IngredientFormState } from 
 import {
   INGREDIENT_LIMITS,
   INGREDIENT_UNITS,
+  NUTRITION_FIELDS,
   checkIngredient,
+  countedInPieces,
   hasIngredientErrors,
+  nutritionBasis,
   type Ingredient,
   type IngredientErrors,
   type IngredientField,
@@ -37,12 +40,21 @@ export function ingredientProblem(
       return null;
     case "duplicate":
       return e.duplicate;
+    case "incomplete":
+      return e.nutritionIncomplete;
+    case "sum":
+      return e.nutritionSum;
     case "too_long":
       return e.tooLong(INGREDIENT_LIMITS.nameMax);
     case "required":
       return field === "category" ? e.category : field === "unit" ? e.unit : e.required;
     case "invalid":
-      return field === "usual_price" ? e.price : field === "pieces_per_unit" ? e.pieces : e.required;
+      if (field === "usual_price") return e.price;
+      if (field === "pieces_per_unit") return e.pieces;
+      if (field === "kcal_100") return e.kcal;
+      if (field === "protein_100" || field === "fat_100" || field === "carbs_100") return e.macro;
+      if (field === "piece_weight_g") return e.pieceWeight;
+      return e.required;
   }
 }
 
@@ -61,6 +73,9 @@ function Field({ label, hint, error, children }: { label: ReactNode; hint?: Reac
   );
 }
 
+/** A stored number as the field shows it; empty for "not set". */
+const shown = (value: number | null | undefined) => (value === null || value === undefined ? "" : String(value));
+
 function initialInput(ingredient: Ingredient | null, defaultCategory: string): IngredientInput {
   return {
     name_ru: ingredient?.name_ru ?? "",
@@ -71,6 +86,11 @@ function initialInput(ingredient: Ingredient | null, defaultCategory: string): I
     usual_price: ingredient?.usual_price === null || ingredient?.usual_price === undefined ? "" : String(ingredient.usual_price),
     pieces_per_unit:
       ingredient?.pieces_per_unit === null || ingredient?.pieces_per_unit === undefined ? "" : String(ingredient.pieces_per_unit),
+    kcal_100: shown(ingredient?.kcal_100),
+    protein_100: shown(ingredient?.protein_100),
+    fat_100: shown(ingredient?.fat_100),
+    carbs_100: shown(ingredient?.carbs_100),
+    piece_weight_g: shown(ingredient?.piece_weight_g),
   };
 }
 
@@ -85,6 +105,12 @@ function readForm(form: HTMLFormElement): IngredientInput {
     unit: get("unit"),
     usual_price: get("usual_price"),
     pieces_per_unit: get("pieces_per_unit"),
+    kcal_100: get("kcal_100"),
+    protein_100: get("protein_100"),
+    fat_100: get("fat_100"),
+    carbs_100: get("carbs_100"),
+    // Hidden while the unit is not counted in pieces; it is then neither checked nor saved (ingredientRow).
+    piece_weight_g: get("piece_weight_g"),
   };
 }
 
@@ -92,8 +118,9 @@ const same = (a: IngredientInput, b: IngredientInput) =>
   (Object.keys(a) as (keyof IngredientInput)[]).every((key) => a[key].trim() === b[key].trim());
 
 /**
- * The ingredient editor: names (with "fill Cyrillic from Latin"), category, unit, usual price, pieces per unit. Save in
- * the top bar, disabled until something changed. A new ingredient goes back to the list when saved.
+ * The ingredient editor: names (with "fill Cyrillic from Latin"), category, unit, usual price, pieces per unit, then
+ * nutrition per 100 g (per 100 ml for what is bought by the litre) and, for what is counted in pieces, the weight of
+ * one piece. Save in the top bar, disabled until something changed. A new ingredient goes back to the list when saved.
  */
 export function IngredientForm({
   ingredient,
@@ -110,6 +137,8 @@ export function IngredientForm({
   const lang = t.common.fieldLang;
   const formRef = useRef<HTMLFormElement>(null);
   const [initial] = useState(() => initialInput(ingredient, ""));
+  // The unit decides what the nutrition is per (100 g or 100 ml) and whether the piece weight is asked for.
+  const [unit, setUnit] = useState(initial.unit);
   const [dirty, setDirty] = useState(ingredient === null);
   const [local, setLocal] = useState<IngredientErrors>({});
   const [server, setServer] = useState<IngredientErrors>({});
@@ -223,7 +252,13 @@ export function IngredientForm({
                 </select>
               </Field>
               <Field label={ti.unit} hint={ti.unitHint} error={problem("unit")}>
-                <select name="unit" required defaultValue={initial.unit} className="adm-input font-normal">
+                <select
+                  name="unit"
+                  required
+                  value={unit}
+                  onChange={(event) => setUnit(event.target.value)}
+                  className="adm-input font-normal"
+                >
                   {INGREDIENT_UNITS.map((unit) => (
                     <option key={unit} value={unit}>
                       {ti.unitNames[unit]}
@@ -253,6 +288,45 @@ export function IngredientForm({
                   className="adm-input font-normal tabular-nums"
                 />
               </Field>
+            </div>
+          </Panel>
+
+          <Panel title={ti.nutrition.title(ti.nutrition.per[nutritionBasis(unit)])} description={ti.nutrition.lead}>
+            <div className="grid gap-4">
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {NUTRITION_FIELDS.map((field) => (
+                  <Field key={field} label={ti.nutrition.fields[field]} error={problem(field)}>
+                    <input
+                      name={field}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      maxLength={8}
+                      defaultValue={initial[field]}
+                      aria-invalid={Boolean(errors[field] || errors.nutrition) || undefined}
+                      className="adm-input font-normal tabular-nums"
+                    />
+                  </Field>
+                ))}
+              </div>
+              {errors.nutrition && (
+                <p role="alert" className="text-[13px] font-medium text-adm-negative">
+                  {problem("nutrition")}
+                </p>
+              )}
+              {/* Kept in the form and only hidden for kg and l, so switching the unit back and forth loses nothing. */}
+              <div className={countedInPieces(unit) ? "grid gap-4 sm:grid-cols-2" : "hidden"}>
+                <Field label={ti.nutrition.pieceWeight} hint={ti.nutrition.pieceWeightHint} error={problem("piece_weight_g")}>
+                  <input
+                    name="piece_weight_g"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    maxLength={9}
+                    defaultValue={initial.piece_weight_g}
+                    aria-invalid={Boolean(errors.piece_weight_g) || undefined}
+                    className="adm-input font-normal tabular-nums"
+                  />
+                </Field>
+              </div>
             </div>
           </Panel>
         </div>

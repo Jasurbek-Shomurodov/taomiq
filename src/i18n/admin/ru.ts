@@ -2,7 +2,7 @@ import { plural, type Locale } from "@/i18n/config";
 import type { AuditArea } from "@/lib/admin/audit";
 import type { CustomerFilter, CustomerState } from "@/lib/admin/customers";
 import type { EquipmentStatus } from "@/lib/admin/equipment";
-import type { IngredientStatus, IngredientUnit } from "@/lib/admin/ingredients";
+import type { IngredientStatus, IngredientUnit, NutritionField } from "@/lib/admin/ingredients";
 import type { LineProblem, PurchaseTab } from "@/lib/admin/purchases";
 import type { DishStatusFilter } from "@/lib/admin/dish-status";
 import type { EntryCategory, EntryKind, PaymentMethod } from "@/lib/admin/finance/categories";
@@ -2426,7 +2426,7 @@ const ru = {
   /** Ingredients (owners and managers): docs/plans/zarkebab-feature-port.md, slice 6. */
   ingredients: {
     title: "Ингредиенты",
-    lead: "Всё, что покупает кухня: единица покупки и обычная цена. Ингредиент из архива не предлагается в новых закупках, но остаётся в старых чеках.",
+    lead: "Всё, что покупает кухня: единица покупки, обычная цена и КБЖУ на 100 г. Ингредиент из архива не предлагается в новых закупках, но остаётся в старых чеках.",
     add: "Добавить ингредиент",
     searchLabel: "Поиск ингредиента",
     searchPlaceholder: "Название на любом языке",
@@ -2466,6 +2466,40 @@ const ru = {
     usualPriceHint: "С ней сравниваются цены в чеках. Можно оставить пустым.",
     pieces: "Штук в одной единице",
     piecesHint: "Например, 30 яиц в лотке. Можно оставить пустым.",
+    /** Nutrition per 100 g and the weight of one piece: docs/plans/nutrition-from-tech-cards.md, slice 1. */
+    nutrition: {
+      /** per: "100 г" or "100 мл". */
+      title: (per: string) => `Пищевая ценность на ${per}`,
+      per: { g: "100 г", ml: "100 мл" } satisfies Record<"g" | "ml", string>,
+      lead: "Для продукта в том виде, в каком его покупают, а не для готового блюда. По этим числам считаются калории и БЖУ блюд в техкартах. Заполните все четыре поля или оставьте все пустыми; для упаковки и всего несъедобного поставьте нули.",
+      fields: {
+        kcal_100: "Калории, ккал",
+        protein_100: "Белки, г",
+        fat_100: "Жиры, г",
+        carbs_100: "Углеводы, г",
+      } satisfies Record<NutritionField, string>,
+      pieceWeight: "Вес одной штуки, г",
+      pieceWeightHint: "Например, яйцо весит около 55 г. Нужен, чтобы считать рецепты, где ингредиент указан в штуках.",
+      /** The list's column. */
+      column: "КБЖУ на 100 г",
+      /** Beside the values of an ingredient bought by the litre. */
+      perMl: "на 100 мл",
+      missing: "нет КБЖУ",
+      missingPieceWeight: "нет веса штуки",
+      pieceWeightText: (grams: string) => `1 шт ≈ ${grams} г`,
+      filterAria: "Все ингредиенты или только без КБЖУ",
+      filterAll: "Все",
+      filterMissing: "Без КБЖУ",
+      tiles: {
+        ready: "С КБЖУ",
+        readyOf: (all: number) => `из ${all} в работе`,
+        missing: "Без КБЖУ",
+        missingHint: "Блюда с ними не считаются по техкарте.",
+        show: "Показать",
+        allReady: "У всех ингредиентов в работе есть КБЖУ.",
+      },
+      emptyMissing: "У всех ингредиентов в этом списке есть КБЖУ.",
+    },
     problems: "Проверьте отмеченные поля.",
     fieldErrors: {
       required: "Заполните это поле.",
@@ -2475,6 +2509,11 @@ const ru = {
       unit: "Выберите единицу.",
       price: "Целое число больше нуля, без копеек.",
       pieces: "Целое число от 1 до 100 000.",
+      kcal: "Число от 0 до 900, не больше одного знака после запятой.",
+      macro: "Число от 0 до 100 (на 100 мл — до 150), не больше одного знака после запятой.",
+      nutritionIncomplete: "Заполните все четыре значения или оставьте все пустыми.",
+      nutritionSum: "Белки, жиры и углеводы вместе не могут быть больше 100 г на 100 г.",
+      pieceWeight: "Число от 0,1 до 100 000, не больше одного знака после запятой.",
     },
     archiveTitle: "Архив",
     archiveLead: "Ингредиент из архива не предлагается в новых закупках. Чеки, где он уже есть, не меняются.",

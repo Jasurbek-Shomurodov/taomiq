@@ -6,6 +6,7 @@ import { getAdminDictionary } from "@/i18n/admin";
 import type { FormState } from "./actions";
 import { requireOwner, requireStockAccess } from "./auth";
 import {
+  NUTRITION_FIELDS,
   checkCategoryName,
   checkIngredient,
   hasIngredientErrors,
@@ -14,6 +15,7 @@ import {
   type Ingredient,
   type IngredientErrors,
   type IngredientInput,
+  type QuickIngredientInput,
 } from "./ingredients";
 
 /*
@@ -21,6 +23,10 @@ import {
  * and edit ingredients (requireStockAccess; the table's policies check the same role); only the owner adds and renames
  * categories. Ingredients are archived, never deleted. Database errors are logged with their code and shown as a
  * sentence in the staff member's language.
+ *
+ * An ingredient's nutrition per 100 g and piece weight (docs/plans/nutrition-from-tech-cards.md, slice 1; migration
+ * 0033) are saved with the rest of the form. The database recalculates the dishes whose tech card uses the ingredient
+ * and that are switched to "from the card" (the triggers of 0033); nothing here writes a dish.
  */
 
 export type IngredientFormState = { fields?: IngredientErrors; error?: string; ok?: string };
@@ -38,15 +44,34 @@ function readInput(form: FormData): IngredientInput {
     unit: text(form, "unit"),
     usual_price: text(form, "usual_price"),
     pieces_per_unit: text(form, "pieces_per_unit"),
+    kcal_100: text(form, "kcal_100"),
+    protein_100: text(form, "protein_100"),
+    fat_100: text(form, "fat_100"),
+    carbs_100: text(form, "carbs_100"),
+    piece_weight_g: text(form, "piece_weight_g"),
   };
 }
 
-/** A refused write → the field it is about, or null. 23505: an active ingredient has the name; 23503: no such category. */
+/**
+ * A refused write → the field it is about, or null. 23505: an active ingredient has the name; 23503: no such category;
+ * 23514: one of the nutrition checks of 0033 (the form checks the same rules first, so this is a stale or bypassed form).
+ */
 function dbFieldError(error: { code?: string; message: string }): IngredientErrors | null {
   if (error.code === "23505") {
     return error.message.includes("name_uz") ? { name_uz: "duplicate" } : { name_ru: "duplicate" };
   }
   if (error.code === "23503") return { category: "required" };
+  if (error.code === "23514") {
+    if (error.message.includes("ingredients_nutrition_all_or_none")) return { nutrition: "incomplete" };
+    if (error.message.includes("ingredients_nutrition_sum")) return { nutrition: "sum" };
+    if (error.message.includes("ingredients_piece_weight_range")) return { piece_weight_g: "invalid" };
+    const field = NUTRITION_FIELDS.find((key) => error.message.includes(`ingredients_${key}_range`));
+    if (field) {
+      const fields: IngredientErrors = {};
+      fields[field] = "invalid";
+      return fields;
+    }
+  }
   return null;
 }
 
@@ -101,10 +126,10 @@ export async function setIngredientArchived(_prev: FormState, form: FormData): P
 
 /**
  * Adds an ingredient from the purchase form ("not in the catalogue"), and returns it so the form can pick it at once.
- * Called directly from the client (not through a form).
+ * Called directly from the client (not through a form). Its nutrition is entered later, in the catalogue.
  */
 export async function quickAddIngredient(
-  input: IngredientInput,
+  input: QuickIngredientInput,
 ): Promise<{ ingredient?: Ingredient; fields?: IngredientErrors; error?: string }> {
   const { supabase, staff } = await requireStockAccess();
   const t = getAdminDictionary(staff.locale).ingredients;
@@ -116,6 +141,11 @@ export async function quickAddIngredient(
     unit: String(input?.unit ?? "").trim(),
     usual_price: String(input?.usual_price ?? "").trim(),
     pieces_per_unit: "",
+    kcal_100: "",
+    protein_100: "",
+    fat_100: "",
+    carbs_100: "",
+    piece_weight_g: "",
   };
   const fields = checkIngredient(clean, null);
   if (hasIngredientErrors(fields)) return { fields };
@@ -142,6 +172,11 @@ export async function quickAddIngredient(
       unit: isIngredientUnit(raw.unit) ? raw.unit : "pcs",
       usual_price: raw.usual_price === null ? null : Number(raw.usual_price),
       pieces_per_unit: raw.pieces_per_unit === null ? null : Number(raw.pieces_per_unit),
+      kcal_100: null,
+      protein_100: null,
+      fat_100: null,
+      carbs_100: null,
+      piece_weight_g: null,
       archived_at: null,
       updated_at: String(raw.updated_at ?? ""),
     },
