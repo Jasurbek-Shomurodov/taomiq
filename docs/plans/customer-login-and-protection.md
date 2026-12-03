@@ -189,3 +189,28 @@ requires an account.
   by the owner, never by an agent.
 - Resend's free tier and Supabase's free custom-provider allowance (3) are enough now; both are
   limits to watch, not costs.
+
+## Status (24 Nov 2026)
+
+| Slice | State |
+|---|---|
+| 1 Accounts and sign-in | Shipped (`1c4725a`) |
+| 2 Orders on the account | Shipped (`c74778f`) |
+| 3 Turnstile | Shipped (`ccb36a4`, hardened in `4204cd2`) |
+| 4 Outside the repo | Partly done, waits for the owner's secrets |
+
+Slice 4 in detail:
+
+- Done: Supabase Site URL `https://taomiq.uz`; redirect allow-list (`https://taomiq.uz/auth/callback**`,
+  `http://localhost:5555/auth/callback**`); Confirm email on; email code length 6, valid 600 s. Vercel Firewall
+  rate-limit rule active (POST to order, login, account and `/auth/`, 20 per 60 s per IP, both hosts).
+- Waits for a Vercel login that may edit the firewall: switch on the saved rule "Challenge POST without
+  User-Agent"; set Bot Protection from Log to Challenge. Then re-check pages, sitemap, robots and `llms.txt`.
+- Waits for the owner's secrets: Turnstile site (keys into Vercel, then the secret into Supabase Attack
+  Protection, in that order, or the staff login breaks); Google OAuth client; Telegram login in @BotFather as a
+  Supabase custom OIDC provider; Resend SMTP in Supabase. The code-only email template can be edited only after
+  custom SMTP is on, and the built-in mailer sends 2 emails per hour, so `email` stays out of
+  `NEXT_PUBLIC_AUTH_METHODS` until then.
+- Not available: leaked-password protection needs the Supabase Pro plan.
+- The provider callback is `https://cysswfmzntmhfpcymhdf.supabase.co/auth/v1/callback` (built from the project
+  ref; confirm it in the Google provider panel).
