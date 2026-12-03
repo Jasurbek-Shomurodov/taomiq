@@ -1,0 +1,717 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>TAOMIQ Scan — концепция приложения</title>
+<style>
+@font-face { font-family: "Noto Serif Display"; src: url("../../src/assets/fonts/NotoSerifDisplay-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Manrope"; src: url("../../src/assets/fonts/Manrope-Regular.ttf"); font-weight: 400; }
+@font-face { font-family: "Manrope"; src: url("../../src/assets/fonts/Manrope-Bold.ttf"); font-weight: 700; }
+@font-face { font-family: "Manrope"; src: url("../../src/assets/fonts/Manrope-ExtraBold.ttf"); font-weight: 800; }
+
+:root {
+  --forest:#183C34; --forest-deep:#122E28; --forest-soft:#23493F;
+  --ivory:#F6F1E8; --ivory-deep:#ECE5D7; --gold:#C7A86B; --sage:#A8B8A3;
+  --graphite:#2D2D2A; --muted:#6B6B63; --line:#D9D2C2; --danger:#A4442F; --ok:#2C6E4F;
+}
+@page { size: A4; margin: 0; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: #fff; }
+body { font-family: "Manrope", -apple-system, "Helvetica Neue", Arial, sans-serif; color: var(--graphite); font-size: 9.6pt; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { width: 210mm; height: 297mm; padding: 16mm 16mm 14mm; position: relative; overflow: hidden; page-break-after: always; background: var(--ivory); }
+.page:last-child { page-break-after: auto; }
+.page.dark { background: var(--forest); color: var(--ivory); }
+
+h1, h2, h3 { font-family: "Noto Serif Display", Georgia, serif; font-weight: 500; color: var(--forest); line-height: 1.15; }
+.dark h1, .dark h2, .dark h3 { color: var(--ivory); }
+h2 { font-size: 22pt; margin-bottom: 3mm; }
+h3 { font-size: 12.5pt; margin-bottom: 1.5mm; }
+.kicker { font-size: 7.5pt; letter-spacing: .22em; text-transform: uppercase; font-weight: 700; color: var(--muted); margin-bottom: 2mm; }
+.dark .kicker { color: var(--gold); }
+.lead { font-size: 10.6pt; color: var(--graphite); max-width: 160mm; margin-bottom: 6mm; }
+.dark .lead { color: #DCE3DA; }
+p + p { margin-top: 2mm; }
+.muted { color: var(--muted); }
+b, strong { font-weight: 700; }
+
+.foot { position: absolute; left: 16mm; right: 16mm; bottom: 8mm; display: flex; justify-content: space-between; font-size: 7pt; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.dark .foot { color: var(--sage); }
+.foot .iq { color: var(--gold); }
+
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4mm; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3.5mm; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 4mm; padding: 4.5mm; }
+.card.forest { background: var(--forest); color: var(--ivory); border-color: var(--forest); }
+.card.forest h3 { color: var(--ivory); }
+.card.gold { background: #FBF5E8; border-color: var(--gold); }
+.tag { display: inline-block; font-size: 6.8pt; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; padding: .6mm 2mm; border-radius: 10mm; background: var(--ivory-deep); color: var(--forest); }
+.tag.g { background: var(--gold); color: var(--forest-deep); }
+.tag.s { background: var(--sage); color: var(--forest-deep); }
+.num { font-family: "Noto Serif Display", Georgia, serif; font-size: 26pt; color: var(--gold); line-height: 1; }
+
+ul.clean { list-style: none; }
+ul.clean li { padding-left: 4.5mm; position: relative; margin: 1.2mm 0; }
+ul.clean li::before { content: ""; position: absolute; left: 0; top: 2.1mm; width: 1.8mm; height: 1.8mm; border-radius: 50%; background: var(--gold); }
+
+table { width: 100%; border-collapse: collapse; font-size: 8.2pt; }
+th { text-align: left; font-size: 6.8pt; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 2mm 2mm; border-bottom: 1.5px solid var(--forest); }
+td { padding: 2.1mm 2mm; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.name { font-weight: 700; color: var(--forest); white-space: nowrap; }
+tr.us td { background: #FBF5E8; }
+.matrix td, .matrix th { text-align: center; }
+.matrix td:first-child, .matrix th:first-child { text-align: left; }
+.y { color: var(--ok); font-weight: 800; }
+.n { color: #B9B2A2; font-weight: 800; }
+.p { color: #8A5A12; font-weight: 700; font-size: 7.2pt; }
+
+/* Phone mockup */
+.phone { width: 60mm; height: 124mm; border-radius: 9mm; background: #1B1B19; padding: 2mm; box-shadow: 0 6mm 12mm rgba(24,60,52,.18); position: relative; flex: none; }
+.screen { width: 100%; height: 100%; border-radius: 7.2mm; overflow: hidden; background: var(--ivory); position: relative; font-size: 6.6pt; line-height: 1.35; }
+.notch { position: absolute; top: 1.6mm; left: 50%; transform: translateX(-50%); width: 17mm; height: 4.2mm; background: #1B1B19; border-radius: 3mm; z-index: 5; }
+.status { height: 8mm; display: flex; justify-content: space-between; align-items: flex-end; padding: 0 5mm 1mm; font-size: 6pt; font-weight: 700; }
+.appbar { padding: 1.5mm 4mm 2mm; display: flex; justify-content: space-between; align-items: center; }
+.appbar .t { font-family: "Noto Serif Display", Georgia, serif; font-size: 10pt; color: var(--forest); }
+.sc-body { padding: 0 3.5mm; }
+.mini { background: #fff; border: 1px solid var(--line); border-radius: 2.6mm; padding: 2.2mm 2.6mm; margin-bottom: 1.8mm; }
+.btn { display: block; text-align: center; background: var(--forest); color: var(--ivory); border-radius: 3mm; padding: 2.2mm; font-weight: 700; font-size: 7pt; }
+.btn.ghost { background: transparent; color: var(--forest); border: 1px solid var(--forest); }
+.tabbar { position: absolute; bottom: 0; left: 0; right: 0; height: 11mm; background: #fff; border-top: 1px solid var(--line); display: flex; justify-content: space-around; align-items: center; font-size: 5.4pt; color: var(--muted); }
+.tabbar div { text-align: center; }
+.tabbar .on { color: var(--forest); font-weight: 800; }
+.tabbar i { display: block; width: 3.6mm; height: 3.6mm; border-radius: 1mm; margin: 0 auto .6mm; background: var(--line); }
+.tabbar .on i { background: var(--forest); }
+.tabbar .plus i { background: var(--gold); border-radius: 50%; width: 6mm; height: 6mm; }
+.bar { height: 1.4mm; border-radius: 1mm; background: var(--ivory-deep); overflow: hidden; }
+.bar > span { display: block; height: 100%; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 2mm; }
+.dot { display: inline-block; width: 1.8mm; height: 1.8mm; border-radius: 50%; margin-right: 1mm; vertical-align: middle; }
+
+.phones { display: flex; gap: 9mm; justify-content: center; align-items: flex-start; zoom: 1.22; margin-top: 2mm; }
+.phone-cap { width: 60mm; margin-top: 4mm; }
+.phone-cap h3 { font-size: 11pt; }
+.phone-cap p { font-size: 8.3pt; color: var(--muted); }
+
+/* Flow */
+.flow { display: flex; align-items: stretch; gap: 0; }
+.flow .step { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 3.5mm; padding: 3.5mm; text-align: center; font-size: 8pt; }
+.flow .step svg { display: block; margin: 0 auto 2mm; }
+.flow .arrow { width: 6mm; display: flex; align-items: center; justify-content: center; color: var(--gold); font-size: 13pt; font-weight: 800; }
+
+/* timeline */
+.tl { position: relative; padding-left: 10mm; }
+.tl::before { content: ""; position: absolute; left: 3.2mm; top: 2mm; bottom: 2mm; width: 1.2mm; background: var(--sage); border-radius: 1mm; }
+.tl .it { position: relative; margin-bottom: 3.6mm; }
+.tl .it::before { content: ""; position: absolute; left: -8.6mm; top: 1mm; width: 4.4mm; height: 4.4mm; border-radius: 50%; background: var(--ivory); border: 1.4mm solid var(--forest); }
+.tl .it.later::before { border-color: var(--sage); }
+.tl .wk { font-size: 7pt; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.tl .it h3 { font-size: 11pt; margin: .5mm 0 .6mm; }
+.tl .it p { font-size: 8.4pt; color: var(--muted); }
+
+.src { font-size: 7.4pt; color: var(--muted); columns: 2; column-gap: 8mm; }
+.src li { margin-bottom: 1mm; break-inside: avoid; }
+.src a { color: var(--forest); text-decoration: none; }
+</style>
+</head>
+<body>
+
+<!-- ============ 1. COVER ============ -->
+<section class="page dark" style="padding:18mm 16mm">
+  <div class="kicker">Концепция продукта · ноябрь 2026</div>
+  <div style="font-family:'Manrope';font-weight:800;letter-spacing:.32em;font-size:11pt;color:var(--ivory);margin-top:6mm">TAOM<span style="color:var(--gold)">IQ</span></div>
+  <h1 style="font-size:40pt;margin-top:4mm;max-width:150mm">TAOMIQ Scan</h1>
+  <p class="lead" style="font-size:13pt;margin-top:4mm;max-width:130mm">Мобильное приложение для iOS и Android: фото блюда — калории и КБЖУ за 3 секунды, советы на каждый день, push-напоминания и тренировки. На узбекском и русском.</p>
+  <div style="display:flex;gap:3mm;margin-top:2mm">
+    <span style="display:inline-flex;align-items:center;gap:2mm;border:1px solid var(--sage);border-radius:3mm;padding:1.6mm 3.5mm;font-size:8.5pt;color:var(--ivory)"><svg width="12" height="14" viewBox="0 0 12 14"><path d="M6 4.2 C3.2 2.6 .6 4.4 .9 7.6 C1.2 10.8 3.4 13.6 6 12.6 C8.6 13.6 10.8 10.8 11.1 7.6 C11.4 4.4 8.8 2.6 6 4.2 Z" fill="#F6F1E8"/><path d="M6.2 3.6 C6.2 1.8 7.4 .6 9 .4 C9 2.2 7.8 3.4 6.2 3.6 Z" fill="#C7A86B"/></svg>App Store</span>
+    <span style="display:inline-flex;align-items:center;gap:2mm;border:1px solid var(--sage);border-radius:3mm;padding:1.6mm 3.5mm;font-size:8.5pt;color:var(--ivory)"><svg width="12" height="13" viewBox="0 0 12 13"><path d="M1 .5 L7.4 6.5 L1 12.5 Z" fill="#A8B8A3"/><path d="M1 .5 L9.6 5.3 L7.4 6.5 Z" fill="#C7A86B"/><path d="M1 12.5 L9.6 7.7 L7.4 6.5 Z" fill="#7CC0A3"/><path d="M9.6 5.3 L11.4 6.5 L9.6 7.7 L7.4 6.5 Z" fill="#F6F1E8"/></svg>Google Play</span>
+  </div>
+
+  <div style="position:absolute;left:16mm;right:16mm;bottom:24mm;display:flex;align-items:flex-end;justify-content:space-between">
+    <div style="max-width:88mm">
+      <div class="grid2" style="gap:4mm">
+        <div><div class="num">3 сек</div><div style="font-size:8pt;color:var(--sage)">от фото до КБЖУ</div></div>
+        <div><div class="num">~150</div><div style="font-size:8pt;color:var(--sage)">узбекских блюд в своей таблице</div></div>
+        <div><div class="num">100%</div><div style="font-size:8pt;color:var(--sage)">точные данные рациона TAOMIQ</div></div>
+        <div><div class="num">uz · ru</div><div style="font-size:8pt;color:var(--sage)">с первого дня</div></div>
+      </div>
+    </div>
+    <!-- cover phone -->
+    <div class="phone" style="transform:rotate(-4deg);margin-right:6mm;box-shadow:0 10mm 20mm rgba(0,0,0,.35)">
+      <div class="notch"></div>
+      <div class="screen" style="background:#0E1311">
+        <div class="status" style="color:#fff"><span>9:41</span><span>●●●</span></div>
+        <svg viewBox="0 0 200 250" style="width:100%;display:block;margin-top:3mm">
+          <defs><radialGradient id="pl1" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#F3E2B8"/><stop offset="1" stop-color="#D9B56E"/></radialGradient></defs>
+          <ellipse cx="100" cy="128" rx="82" ry="70" fill="#EEE7DA"/>
+          <ellipse cx="100" cy="124" rx="64" ry="53" fill="url(#pl1)"/>
+          <g fill="#FFF7E3" opacity=".9">
+            <ellipse cx="70" cy="110" rx="5" ry="2.2"/><ellipse cx="82" cy="98" rx="5" ry="2.2" transform="rotate(30 82 98)"/><ellipse cx="120" cy="104" rx="5" ry="2.2" transform="rotate(-20 120 104)"/><ellipse cx="132" cy="130" rx="5" ry="2.2"/><ellipse cx="64" cy="138" rx="5" ry="2.2" transform="rotate(40 64 138)"/><ellipse cx="100" cy="150" rx="5" ry="2.2"/><ellipse cx="118" cy="150" rx="5" ry="2.2" transform="rotate(25 118 150)"/><ellipse cx="86" cy="140" rx="5" ry="2.2" transform="rotate(-30 86 140)"/>
+          </g>
+          <g fill="#E0782F"><rect x="88" y="104" width="22" height="4" rx="2" transform="rotate(-25 99 106)"/><rect x="104" y="122" width="24" height="4" rx="2" transform="rotate(15 116 124)"/><rect x="72" y="122" width="20" height="4" rx="2" transform="rotate(50 82 124)"/><rect x="110" y="138" width="18" height="4" rx="2" transform="rotate(-40 119 140)"/></g>
+          <g fill="#7A4A2C"><rect x="92" y="114" width="14" height="11" rx="3"/><rect x="74" y="98" width="12" height="10" rx="3"/><rect x="118" y="112" width="13" height="10" rx="3"/></g>
+          <circle cx="104" cy="96" r="7" fill="#F1E6C8" stroke="#D8C49A"/>
+          <g stroke="#C7A86B" stroke-width="3" fill="none" stroke-linecap="round">
+            <path d="M24 46 V30 H40"/><path d="M160 30 H176 V46"/><path d="M176 206 V222 H160"/><path d="M40 222 H24 V206"/>
+          </g>
+          <rect x="44" y="190" width="112" height="22" rx="11" fill="#183C34" opacity=".92"/>
+          <text x="100" y="205" text-anchor="middle" font-family="Manrope" font-size="9" fill="#F6F1E8" font-weight="700">Ош · 350 г · 620 ккал</text>
+        </svg>
+        <div style="position:absolute;bottom:8mm;left:0;right:0;display:flex;justify-content:center"><div style="width:13mm;height:13mm;border-radius:50%;border:1.2mm solid #fff;background:var(--gold)"></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan · концепция</span><span>taomiq.uz</span></div>
+</section>
+
+<!-- ============ 2. ИДЕЯ ============ -->
+<section class="page">
+  <div class="kicker">01 · Идея</div>
+  <h2>Зачем это приложение</h2>
+  <p class="lead">Люди хотят худеть, держать форму и питаться правильно, но считать калории вручную скучно, а узбекская кухня — плов, самса, лагман — почти не представлена в мировых приложениях. Мы делаем помощника, который сам считает, сам напоминает и сам подсказывает, что делать дальше.</p>
+
+  <div class="grid3" style="margin-bottom:6mm">
+    <div class="card">
+      <span class="tag">Проблема</span>
+      <h3 style="margin-top:2mm">Считать — долго</h3>
+      <p>Ручной ввод каждого продукта бросают за 2–3 недели. Даже в MyFitnessPal ежедневно ведут дневник лишь около трети пользователей через 12 недель (по одному обзору).</p>
+    </div>
+    <div class="card">
+      <span class="tag">Проблема</span>
+      <h3 style="margin-top:2mm">Мировые базы не знают нашу еду</h3>
+      <p>Плов по-самаркандски, нарын, шашлык по шампурам, порция «коса» — в западных базах этого нет или цифры случайные.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Проблема</span>
+      <h3 style="margin-top:2mm">Фото-ИИ ошибается</h3>
+      <p>Исследование Nutrition 2026: фото-приложения занижают калории на 250–345 ккал на приём пищи — в основном из-за невидимого масла.</p>
+    </div>
+  </div>
+
+  <div class="card forest" style="margin-bottom:6mm">
+    <div class="kicker" style="color:var(--gold)">Наше решение</div>
+    <h3 style="font-size:15pt">Одно приложение: еда + тренировки + привычки</h3>
+    <div class="grid3" style="margin-top:3mm;color:#DCE3DA">
+      <div><b style="color:var(--ivory)">Сфотографировал — записано.</b><br>ИИ узнаёт блюдо и вес, калории берутся из нашей проверенной таблицы узбекских блюд.</div>
+      <div><b style="color:var(--ivory)">Подсказки каждый день.</b><br>«Не хватает 40 г белка — добавьте творог», «вы перебрали жиров 3 дня подряд».</div>
+      <div><b style="color:var(--ivory)">Напоминания и тренировки.</b><br>Push-уведомления о воде, еде и вечернем итоге; короткие тренировки дома и в зале.</div>
+    </div>
+  </div>
+
+  <h3>Для кого · iOS и Android, один код на обе платформы</h3>
+  <div class="grid2">
+    <div class="card gold">
+      <span class="tag g">Клиенты TAOMIQ</span>
+      <p style="margin-top:2mm">Бесплатно. Блюда из рациона уже в дневнике с <b>точными</b> КБЖУ от кухни — сканировать нужно только то, что съели вне программы. Безлимитные сканы.</p>
+    </div>
+    <div class="card">
+      <span class="tag s">Все в Узбекистане</span>
+      <p style="margin-top:2mm">Бесплатно 3 фото-скана в день, текст и поиск без лимита. Через неделю — честный совет: «вы в среднем едите 2 400 ккал; программа BALANCE 1800 сделает это за вас».</p>
+    </div>
+  </div>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan</span><span>2</span></div>
+</section>
+
+<!-- ============ 3. ФУНКЦИИ ============ -->
+<section class="page">
+  <div class="kicker">02 · Что будет в приложении</div>
+  <h2>Восемь модулей</h2>
+  <p class="lead">Каждый модуль решает одну задачу. Вместе они закрывают весь день человека: что съесть, сколько двигаться и как не бросить.</p>
+
+  <div class="grid2" style="gap:4.5mm">
+    <div class="card" style="display:flex;gap:4mm">
+      <svg width="46" height="46" viewBox="0 0 46 46" style="flex:none"><rect width="46" height="46" rx="12" fill="#183C34"/><rect x="11" y="15" width="24" height="18" rx="4" fill="none" stroke="#C7A86B" stroke-width="2.4"/><circle cx="23" cy="24" r="5" fill="none" stroke="#F6F1E8" stroke-width="2.4"/><rect x="18" y="11" width="10" height="5" rx="2" fill="#C7A86B"/></svg>
+      <div><h3>1. Фото-сканер еды</h3><p>Фото → список блюд, граммы, ккал, белки, жиры, углеводы за 3–5 секунд. Ползунок порции и переключатель «жирно / обычно / легко».</p></div>
+    </div>
+    <div class="card" style="display:flex;gap:4mm">
+      <svg width="46" height="46" viewBox="0 0 46 46" style="flex:none"><rect width="46" height="46" rx="12" fill="#183C34"/><circle cx="23" cy="23" r="12" fill="none" stroke="#23493F" stroke-width="5"/><path d="M23 11 A12 12 0 1 1 12.6 29" fill="none" stroke="#C7A86B" stroke-width="5" stroke-linecap="round"/></svg>
+      <div><h3>2. Дневник и цели</h3><p>Кольцо калорий на день, полоски КБЖУ, приёмы пищи. Цель считает наш калькулятор по полу, весу, росту, возрасту и активности.</p></div>
+    </div>
+    <div class="card" style="display:flex;gap:4mm">
+      <svg width="46" height="46" viewBox="0 0 46 46" style="flex:none"><rect width="46" height="46" rx="12" fill="#183C34"/><path d="M23 10 l3.6 8 8.4 1 -6.3 5.8 1.8 8.4 -7.5 -4.3 -7.5 4.3 1.8 -8.4 -6.3 -5.8 8.4 -1z" fill="#C7A86B"/></svg>
+      <div><h3>3. Рекомендации</h3><p>Персональные советы по итогам дня и недели: чего не хватает, что заменить, какой ужин подойдёт. Простые правила + ИИ-объяснение на родном языке.</p></div>
+    </div>
+    <div class="card" style="display:flex;gap:4mm">
+      <svg width="46" height="46" viewBox="0 0 46 46" style="flex:none"><rect width="46" height="46" rx="12" fill="#183C34"/><path d="M15 30 V21 a8 8 0 0 1 16 0 V30 l2.5 3 H12.5z" fill="none" stroke="#F6F1E8" stroke-width="2.4" stroke-linejoin="round"/><circle cx="23" cy="35.5" r="2.6" fill="#C7A86B"/><circle cx="32" cy="13" r="4" fill="#C7A86B"/></svg>
+      <div><h3>4. Напоминания</h3><p>Push-уведомления на iPhone и Android: завтрак, вода, «не забудьте записать обед», вечерний итог. Умные: молчим, если человек уже всё записал.</p></div>
+    </div>
+    <div class="card" style="display:flex;gap:4mm">
+      <svg width="46" height="46" viewBox="0 0 46 46" style="flex:none"><rect width="46" height="46" rx="12" fill="#183C34"/><rect x="9" y="19" width="5" height="8" rx="1.5" fill="#C7A86B"/><rect x="32" y="19" width="5" height="8" rx="1.5" fill="#C7A86B"/><rect x="14" y="16" width="4" height="14" rx="1.5" fill="#F6F1E8"/><rect x="28" y="16" width="4" height="14" rx="1.5" fill="#F6F1E8"/><rect x="18" y="21.6" width="10" height="2.8" fill="#F6F1E8"/></svg>
+      <div><h3>5. Тренировки</h3><p>Библиотека упражнений с анимацией, готовые программы 10–30 минут: дом без инвентаря, зал, ходьба. Таймер, подходы, сожжённые калории идут в дневник.</p></div>
+    </div>
+    <div class="card" style="display:flex;gap:4mm">
+      <svg width="46" height="46" viewBox="0 0 46 46" style="flex:none"><rect width="46" height="46" rx="12" fill="#183C34"/><path d="M23 10 C 17 19 14 23 14 28 a9 9 0 0 0 18 0 c0-5 -3-9 -9-18z" fill="none" stroke="#F6F1E8" stroke-width="2.4"/><path d="M17.5 28 a5.5 5.5 0 0 0 5.5 5.5" fill="none" stroke="#C7A86B" stroke-width="2.4" stroke-linecap="round"/></svg>
+      <div><h3>6. Вода, шаги, вес</h3><p>Стаканы воды одним касанием, шаги и активность из Apple Health и Health Connect (Android), взвешивание и график.</p></div>
+    </div>
+    <div class="card" style="display:flex;gap:4mm">
+      <svg width="46" height="46" viewBox="0 0 46 46" style="flex:none"><rect width="46" height="46" rx="12" fill="#183C34"/><path d="M11 32 L19 24 L25 28 L35 15" fill="none" stroke="#C7A86B" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="35" cy="15" r="2.6" fill="#F6F1E8"/></svg>
+      <div><h3>7. Прогресс и серии</h3><p>Неделя против цели, серия дней подряд, маленькие награды. Без стыда за «плохой» день — только следующий шаг.</p></div>
+    </div>
+    <div class="card gold" style="display:flex;gap:4mm">
+      <svg width="46" height="46" viewBox="0 0 46 46" style="flex:none"><rect width="46" height="46" rx="12" fill="#C7A86B"/><text x="23" y="28" text-anchor="middle" font-family="Manrope" font-weight="800" font-size="11" fill="#183C34" letter-spacing="1">IQ</text></svg>
+      <div><h3>8. Связь с рационом TAOMIQ</h3><p><b>Наше главное отличие.</b> Доставленные блюда уже в дневнике с точными КБЖУ кухни — «съел / пропустил» одним касанием. Этого не может ни один конкурент.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan</span><span>3</span></div>
+</section>
+
+<!-- ============ 4. ЭКРАНЫ: СКАН ============ -->
+<section class="page">
+  <div class="kicker">03 · Экраны</div>
+  <h2>Сканирование еды</h2>
+  <p class="lead">Главный сценарий занимает три касания: открыть камеру, сфотографировать, сохранить. Если ИИ не уверен — он честно говорит об этом и предлагает поправить.</p>
+
+  <div class="phones">
+    <!-- camera -->
+    <div>
+      <div class="phone"><div class="notch"></div>
+        <div class="screen" style="background:#0E1311;color:#fff">
+          <div class="status"><span>12:30</span><span>●●●</span></div>
+          <div class="row" style="padding:2mm 4mm"><span style="font-size:7pt">✕</span><span style="font-size:7pt;font-weight:700">Сканировать блюдо</span><span style="font-size:7pt">⚡</span></div>
+          <svg viewBox="0 0 200 230" style="width:100%;display:block">
+            <defs><radialGradient id="pl2" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#F3E2B8"/><stop offset="1" stop-color="#D9B56E"/></radialGradient></defs>
+            <rect x="0" y="0" width="200" height="230" fill="#3A2E24"/>
+            <ellipse cx="100" cy="118" rx="80" ry="68" fill="#EEE7DA"/>
+            <ellipse cx="100" cy="114" rx="62" ry="51" fill="url(#pl2)"/>
+            <g fill="#E0782F"><rect x="86" y="96" width="22" height="4" rx="2" transform="rotate(-25 97 98)"/><rect x="104" y="114" width="24" height="4" rx="2" transform="rotate(15 116 116)"/><rect x="70" y="114" width="20" height="4" rx="2" transform="rotate(50 80 116)"/><rect x="110" y="130" width="18" height="4" rx="2" transform="rotate(-40 119 132)"/></g>
+            <g fill="#7A4A2C"><rect x="92" y="106" width="14" height="11" rx="3"/><rect x="72" y="92" width="12" height="10" rx="3"/><rect x="118" y="104" width="13" height="10" rx="3"/></g>
+            <ellipse cx="170" cy="40" rx="18" ry="14" fill="#C98B3E"/><ellipse cx="170" cy="38" rx="14" ry="9" fill="#E0B067"/>
+            <g stroke="#C7A86B" stroke-width="3" fill="none" stroke-linecap="round"><path d="M22 40 V24 H38"/><path d="M162 24 H178 V40"/><path d="M178 196 V212 H162"/><path d="M38 212 H22 V196"/></g>
+          </svg>
+          <div style="text-align:center;font-size:6.4pt;color:#DCE3DA;margin-top:1mm">Наведите на тарелку целиком</div>
+          <div class="row" style="position:absolute;bottom:7mm;left:6mm;right:6mm">
+            <div style="width:8mm;height:8mm;border-radius:2mm;background:#555"></div>
+            <div style="width:14mm;height:14mm;border-radius:50%;border:1.2mm solid #fff;background:var(--gold)"></div>
+            <div style="font-size:6pt;text-align:center;width:8mm">Аа<br>текст</div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-cap"><h3>1 · Камера</h3><p>Рамка подсказывает, как снять. Можно выбрать фото из галереи или ввести текстом: «2 ta somsa, choy».</p></div>
+    </div>
+
+    <!-- result -->
+    <div>
+      <div class="phone"><div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>12:30</span><span>●●●</span></div>
+          <div class="appbar"><span>‹</span><span class="t">Результат</span><span style="font-size:6pt;color:var(--muted)">обед</span></div>
+          <div class="sc-body">
+            <div style="background:var(--forest);color:var(--ivory);border-radius:3mm;padding:2.6mm;margin-bottom:2mm">
+              <div style="font-size:5.8pt;letter-spacing:.14em;color:var(--gold)">ИТОГО</div>
+              <div style="font-family:'Noto Serif Display';font-size:15pt;line-height:1.1">795 <span style="font-size:8pt">ккал</span></div>
+              <div style="font-size:6pt;letter-spacing:.06em;color:#DCE3DA">Б 27 · Ж 36 · У 88</div>
+            </div>
+            <div class="mini">
+              <div class="row"><b>Ош (плов)</b><b>620 ккал</b></div>
+              <div class="row muted"><span>350 г · из таблицы TAOMIQ</span><span style="color:var(--ok)">● точно</span></div>
+              <div style="margin-top:1.6mm;font-size:5.8pt" class="muted">Порция</div>
+              <div class="row" style="margin-top:.6mm">
+                <span class="tag" style="font-size:5.6pt">½</span><span class="tag g" style="font-size:5.6pt">1</span><span class="tag" style="font-size:5.6pt">1½</span><span class="tag" style="font-size:5.6pt">2</span>
+              </div>
+              <div style="margin-top:1.6mm;font-size:5.8pt" class="muted">Масло</div>
+              <div class="row" style="margin-top:.6mm;background:var(--ivory-deep);border-radius:2mm;padding:.5mm">
+                <span style="flex:1;text-align:center;font-size:5.8pt">легко</span><span style="flex:1;text-align:center;font-size:5.8pt;background:#fff;border-radius:1.6mm;padding:.5mm;font-weight:700">обычно</span><span style="flex:1;text-align:center;font-size:5.8pt">жирно</span>
+              </div>
+            </div>
+            <div class="mini">
+              <div class="row"><b>Салат ачичук</b><b>45 ккал</b></div>
+              <div class="row muted"><span>120 г</span><span style="color:var(--ok)">● точно</span></div>
+            </div>
+            <div class="mini">
+              <div class="row"><b>Лепёшка (non), ¼</b><b>130 ккал</b></div>
+              <div class="row muted"><span>~50 г</span><span style="color:#8A5A12">● примерно</span></div>
+            </div>
+            <div class="row" style="gap:1.6mm;margin-top:2mm"><span class="btn ghost" style="flex:1">+ блюдо</span><span class="btn" style="flex:2">Сохранить</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-cap"><h3>2 · Результат</h3><p>Каждое блюдо — отдельно, с меткой уверенности. Калории узбекских блюд — из нашей таблицы, а не «на глаз» от ИИ.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan</span><span>4</span></div>
+</section>
+
+<!-- ============ 5. ЭКРАНЫ: ДНЕВНИК + СОВЕТЫ ============ -->
+<section class="page">
+  <div class="kicker">03 · Экраны</div>
+  <h2>Дневник и рекомендации</h2>
+  <p class="lead">Один взгляд — и понятно, сколько осталось на сегодня. Советы приходят не абстрактные, а с конкретным блюдом и количеством.</p>
+
+  <div class="phones">
+    <!-- diary -->
+    <div>
+      <div class="phone"><div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>19:05</span><span>●●●</span></div>
+          <div class="appbar"><span class="t">Сегодня</span><span style="font-size:6pt" class="tag g">🔥 12 дней</span></div>
+          <div class="sc-body">
+            <div class="mini" style="display:flex;gap:2.6mm;align-items:center">
+              <svg width="84" height="84" viewBox="0 0 84 84" style="flex:none">
+                <circle cx="42" cy="42" r="34" fill="none" stroke="#ECE5D7" stroke-width="9"/>
+                <circle cx="42" cy="42" r="34" fill="none" stroke="#183C34" stroke-width="9" stroke-linecap="round" stroke-dasharray="153 214" transform="rotate(-90 42 42)"/>
+                <text x="42" y="41" text-anchor="middle" font-family="Noto Serif Display" font-size="15" fill="#183C34">520</text>
+                <text x="42" y="52" text-anchor="middle" font-family="Manrope" font-size="6.4" fill="#6B6B63">ккал осталось</text>
+              </svg>
+              <div style="flex:1">
+                <div style="font-size:5.8pt" class="muted">Белки 78 / 110 г</div><div class="bar"><span style="width:71%;background:var(--forest)"></span></div>
+                <div style="font-size:5.8pt;margin-top:1mm" class="muted">Жиры 52 / 60 г</div><div class="bar"><span style="width:86%;background:var(--gold)"></span></div>
+                <div style="font-size:5.8pt;margin-top:1mm" class="muted">Углеводы 160 / 200 г</div><div class="bar"><span style="width:80%;background:var(--sage)"></span></div>
+              </div>
+            </div>
+            <div style="font-size:5.8pt;letter-spacing:.12em;font-weight:700;color:var(--muted);margin:2mm 0 1mm">РАЦИОН TAOMIQ · BALANCE 1800</div>
+            <div class="mini"><div class="row"><span><span class="dot" style="background:var(--ok)"></span><b>Завтрак</b> · сырники</span><span>420</span></div></div>
+            <div class="mini"><div class="row"><span><span class="dot" style="background:var(--ok)"></span><b>Обед</b> · курица, булгур</span><span>560</span></div></div>
+            <div class="mini" style="border-style:dashed"><div class="row"><span><span class="dot" style="background:var(--line)"></span><b>Ужин</b> · рыба, овощи</span><span style="color:var(--forest);font-weight:700">съел?</span></div></div>
+            <div style="font-size:5.8pt;letter-spacing:.12em;font-weight:700;color:var(--muted);margin:2mm 0 1mm">ВНЕ ПРОГРАММЫ</div>
+            <div class="mini"><div class="row"><span>📷 <b>Самса</b> · 1 шт</span><span>300</span></div></div>
+          </div>
+          <div class="tabbar"><div class="on"><i></i>Дневник</div><div><i></i>Тренировки</div><div class="plus"><i></i></div><div><i></i>Прогресс</div><div><i></i>Профиль</div></div>
+        </div>
+      </div>
+      <div class="phone-cap"><h3>3 · Дневник</h3><p>Клиент TAOMIQ видит рацион уже внесённым. Сканировать нужно только «самсу с работы».</p></div>
+    </div>
+
+    <!-- tips -->
+    <div>
+      <div class="phone"><div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>19:06</span><span>●●●</span></div>
+          <div class="appbar"><span class="t">Советы</span><span style="font-size:6pt;color:var(--muted)">ср, 24 нояб</span></div>
+          <div class="sc-body">
+            <div class="mini" style="border-left:1.2mm solid var(--forest)">
+              <b style="color:var(--forest)">Не хватает 32 г белка</b>
+              <div class="muted" style="margin-top:.6mm">На ужин добавьте 150 г творога или 2 яйца — уложитесь в калории.</div>
+              <div class="row" style="margin-top:1.4mm"><span class="tag">+ в дневник</span><span style="font-size:5.6pt" class="muted">почему?</span></div>
+            </div>
+            <div class="mini" style="border-left:1.2mm solid var(--gold)">
+              <b style="color:#8A5A12">Жиры выше нормы 3 дня</b>
+              <div class="muted" style="margin-top:.6mm">Чаще всего — плов и самса. Выбирайте «легко» в ресторане или шашлык из курицы.</div>
+            </div>
+            <div class="mini" style="border-left:1.2mm solid var(--sage)">
+              <b>Вода: 4 из 8 стаканов</b>
+              <div class="row" style="margin-top:1.2mm;gap:1mm">
+                <svg width="120" height="16" viewBox="0 0 120 16"><g fill="#183C34"><rect x="0" y="2" width="10" height="13" rx="2"/><rect x="15" y="2" width="10" height="13" rx="2"/><rect x="30" y="2" width="10" height="13" rx="2"/><rect x="45" y="2" width="10" height="13" rx="2"/></g><g fill="none" stroke="#A8B8A3" stroke-width="1.4"><rect x="60" y="2" width="10" height="13" rx="2"/><rect x="75" y="2" width="10" height="13" rx="2"/><rect x="90" y="2" width="10" height="13" rx="2"/><rect x="105" y="2" width="10" height="13" rx="2"/></g></svg>
+              </div>
+            </div>
+            <div class="mini" style="background:var(--forest);color:var(--ivory);border-color:var(--forest)">
+              <div style="font-size:5.6pt;letter-spacing:.14em;color:var(--gold)">ИТОГ НЕДЕЛИ</div>
+              <div style="margin-top:.6mm">В среднем <b>2 380 ккал</b> при цели 1 800. Программа <b>BALANCE 1800</b> сделает это за вас.</div>
+              <div style="margin-top:1.4mm"><span class="tag g">Посмотреть программу</span></div>
+            </div>
+          </div>
+          <div class="tabbar"><div><i></i>Дневник</div><div><i></i>Тренировки</div><div class="plus"><i></i></div><div class="on"><i></i>Прогресс</div><div><i></i>Профиль</div></div>
+        </div>
+      </div>
+      <div class="phone-cap"><h3>4 · Рекомендации</h3><p>Правила + ИИ: что добавить, что заменить, где ошибка повторяется. Мягкий путь к покупке программы.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan</span><span>5</span></div>
+</section>
+
+<!-- ============ 6. ЭКРАНЫ: НАПОМИНАНИЯ + ТРЕНИРОВКИ ============ -->
+<section class="page">
+  <div class="kicker">03 · Экраны</div>
+  <h2>Напоминания и тренировки</h2>
+  <p class="lead">Напоминания приходят как обычные push-уведомления на телефон — их видно даже без открытия приложения. Тренировки — короткие и понятные, с рисованной анимацией.</p>
+
+  <div class="phones">
+    <!-- push lock screen -->
+    <div>
+      <div class="phone"><div class="notch"></div>
+        <div class="screen" style="background:linear-gradient(170deg,#23493F 0%,#183C34 45%,#122E28 100%);color:#fff">
+          <div class="status"><span></span><span>●●●</span></div>
+          <div style="text-align:center;margin-top:3mm">
+            <div style="font-size:6.6pt;color:#DCE3DA">среда, 25 ноября</div>
+            <div style="font-family:'Noto Serif Display';font-size:30pt;line-height:1;color:var(--ivory)">21:00</div>
+          </div>
+          <div style="padding:5mm 3mm 0">
+            <div style="background:rgba(246,241,232,.9);border-radius:3mm;padding:2.2mm 2.4mm;margin-bottom:1.8mm;color:var(--graphite)">
+              <div class="row" style="margin-bottom:.6mm"><span style="display:flex;align-items:center;gap:1.4mm"><span style="width:4.4mm;height:4.4mm;border-radius:1.2mm;background:var(--forest);color:var(--gold);font-size:4.2pt;font-weight:800;display:flex;align-items:center;justify-content:center">IQ</span><b style="font-size:5.8pt;letter-spacing:.06em">TAOMIQ SCAN</b></span><span class="muted" style="font-size:5.4pt">сейчас</span></div>
+              <b>🌙 Итог дня</b><div>1 760 из 1 800 ккал, белок 104 г. Отличный день! Серия — 12 дней 🔥</div>
+            </div>
+            <div style="background:rgba(246,241,232,.9);border-radius:3mm;padding:2.2mm 2.4mm;margin-bottom:1.8mm;color:var(--graphite)">
+              <div class="row" style="margin-bottom:.6mm"><span style="display:flex;align-items:center;gap:1.4mm"><span style="width:4.4mm;height:4.4mm;border-radius:1.2mm;background:var(--forest);color:var(--gold);font-size:4.2pt;font-weight:800;display:flex;align-items:center;justify-content:center">IQ</span><b style="font-size:5.8pt;letter-spacing:.06em">TAOMIQ SCAN</b></span><span class="muted" style="font-size:5.4pt">16:30</span></div>
+              <b>📷 Перекусили вне программы?</b><div>Сфотографируйте — посчитаю за 3 секунды.</div>
+            </div>
+            <div style="background:rgba(246,241,232,.9);border-radius:3mm;padding:2.2mm 2.4mm;margin-bottom:1.8mm;color:var(--graphite)">
+              <div class="row" style="margin-bottom:.6mm"><span style="display:flex;align-items:center;gap:1.4mm"><span style="width:4.4mm;height:4.4mm;border-radius:1.2mm;background:var(--forest);color:var(--gold);font-size:4.2pt;font-weight:800;display:flex;align-items:center;justify-content:center">IQ</span><b style="font-size:5.8pt;letter-spacing:.06em">TAOMIQ SCAN</b></span><span class="muted" style="font-size:5.4pt">14:00</span></div>
+              <b>💧 Вода: 4 из 8 стаканов</b><div>Самое время выпить стакан.</div>
+            </div>
+            <div style="background:rgba(246,241,232,.9);border-radius:3mm;padding:2.2mm 2.4mm;margin-bottom:1.8mm;color:var(--graphite)">
+              <div class="row" style="margin-bottom:.6mm"><span style="display:flex;align-items:center;gap:1.4mm"><span style="width:4.4mm;height:4.4mm;border-radius:1.2mm;background:var(--forest);color:var(--gold);font-size:4.2pt;font-weight:800;display:flex;align-items:center;justify-content:center">IQ</span><b style="font-size:5.8pt;letter-spacing:.06em">TAOMIQ SCAN</b></span><span class="muted" style="font-size:5.4pt">08:00</span></div>
+              <b>☀️ Доброе утро!</b><div>Завтрак уже в дневнике — сырники, 420 ккал.</div>
+            </div>
+          </div>
+          <div style="position:absolute;bottom:3mm;left:50%;transform:translateX(-50%);width:20mm;height:1mm;border-radius:1mm;background:#fff;opacity:.8"></div>
+        </div>
+      </div>
+      <div class="phone-cap"><h3>5 · Push-напоминания</h3><p>Утро, вода, перекус, вечерний итог — на экране блокировки iPhone и Android. Время и частоту выбирает сам человек; приложение молчит, если всё уже записано.</p></div>
+    </div>
+
+    <!-- workout -->
+    <div>
+      <div class="phone"><div class="notch"></div>
+        <div class="screen">
+          <div class="status"><span>07:15</span><span>●●●</span></div>
+          <div class="appbar"><span>‹</span><span class="t">Утро · 15 мин</span><span style="font-size:6pt" class="muted">3 / 8</span></div>
+          <div class="sc-body">
+            <div style="background:#fff;border:1px solid var(--line);border-radius:3mm;padding:2mm">
+              <svg viewBox="0 0 200 150" style="width:100%;display:block">
+                <rect x="0" y="0" width="200" height="150" rx="10" fill="#F6F1E8"/>
+                <line x1="20" y1="132" x2="180" y2="132" stroke="#D9D2C2" stroke-width="3" stroke-linecap="round"/>
+                <!-- standing ghost -->
+                <g stroke="#A8B8A3" stroke-width="6" stroke-linecap="round" fill="none" opacity=".55">
+                  <circle cx="62" cy="28" r="10" fill="#A8B8A3" stroke="none"/>
+                  <line x1="62" y1="40" x2="62" y2="84"/><line x1="62" y1="84" x2="54" y2="130"/><line x1="62" y1="84" x2="70" y2="130"/><line x1="62" y1="50" x2="48" y2="74"/><line x1="62" y1="50" x2="76" y2="74"/>
+                </g>
+                <!-- squat -->
+                <g stroke="#183C34" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none">
+                  <circle cx="128" cy="50" r="11" fill="#183C34" stroke="none"/>
+                  <path d="M126 62 L112 96"/><path d="M112 96 L144 98 L142 130"/><path d="M122 72 L160 70"/><path d="M142 130 L152 130"/>
+                </g>
+                <path d="M100 40 q10 -14 22 -4" fill="none" stroke="#C7A86B" stroke-width="3" stroke-linecap="round" marker-end="url(#ar)"/>
+                <defs><marker id="ar" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto"><path d="M0 0 L6 3 L0 6z" fill="#C7A86B"/></marker></defs>
+              </svg>
+            </div>
+            <div style="text-align:center;margin-top:2mm">
+              <div style="font-family:'Noto Serif Display';font-size:12pt;color:var(--forest)">Приседания</div>
+              <div class="muted">Спина прямая, колени над носками</div>
+            </div>
+            <div class="row" style="margin:2.4mm 0">
+              <div class="mini" style="flex:1;text-align:center;margin:0"><div class="muted" style="font-size:5.6pt">ПОДХОД</div><b style="font-size:9pt">2 / 3</b></div>
+              <div class="mini" style="flex:1;text-align:center;margin:0 0 0 1.6mm"><div class="muted" style="font-size:5.6pt">ПОВТОРЫ</div><b style="font-size:9pt">15</b></div>
+              <div class="mini" style="flex:1;text-align:center;margin:0 0 0 1.6mm"><div class="muted" style="font-size:5.6pt">ОТДЫХ</div><b style="font-size:9pt">0:30</b></div>
+            </div>
+            <div class="bar" style="height:2mm;margin-bottom:2.4mm"><span style="width:38%;background:var(--gold)"></span></div>
+            <div class="row" style="gap:1.6mm"><span class="btn ghost" style="flex:1">Пауза</span><span class="btn" style="flex:2">Готово ✓</span></div>
+            <div class="muted" style="text-align:center;margin-top:1.6mm;font-size:5.8pt">≈ 95 ккал за тренировку — добавится в дневник</div>
+          </div>
+        </div>
+      </div>
+      <div class="phone-cap"><h3>6 · Тренировка</h3><p>Программы на дом и зал, 10–30 минут, по уровню. Анимация вместо видео — быстро грузится и легко переводится.</p></div>
+    </div>
+  </div>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan</span><span>6</span></div>
+</section>
+
+<!-- ============ 7. КАК РАБОТАЕТ ============ -->
+<section class="page">
+  <div class="kicker">04 · Технология</div>
+  <h2>Как работает сканер</h2>
+  <p class="lead">ИИ хорошо узнаёт блюдо, но плохо считает масло и вес. Поэтому мы разделяем задачи: модель отвечает «что это и сколько примерно», а калории берутся из нашей проверенной таблицы.</p>
+
+  <div class="flow" style="margin-bottom:7mm">
+    <div class="step"><svg width="40" height="40" viewBox="0 0 40 40"><rect x="5" y="10" width="30" height="22" rx="5" fill="none" stroke="#183C34" stroke-width="2.6"/><circle cx="20" cy="21" r="6" fill="none" stroke="#C7A86B" stroke-width="2.6"/></svg><b>Фото</b><br><span class="muted">сжимается на телефоне до ~1024 px</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><svg width="40" height="40" viewBox="0 0 40 40"><rect x="8" y="8" width="24" height="24" rx="6" fill="#183C34"/><text x="20" y="24" text-anchor="middle" font-family="Manrope" font-weight="800" font-size="9" fill="#C7A86B">AI</text></svg><b>ИИ-модель</b><br><span class="muted">называет блюда и примерный вес</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><svg width="40" height="40" viewBox="0 0 40 40"><rect x="7" y="8" width="26" height="24" rx="3" fill="none" stroke="#183C34" stroke-width="2.4"/><line x1="7" y1="16" x2="33" y2="16" stroke="#183C34" stroke-width="2"/><line x1="7" y1="24" x2="33" y2="24" stroke="#A8B8A3" stroke-width="2"/><line x1="17" y1="8" x2="17" y2="32" stroke="#A8B8A3" stroke-width="2"/></svg><b>Таблица блюд</b><br><span class="muted">~150 узбекских блюд, КБЖУ на 100 г</span></div>
+    <div class="arrow">→</div>
+    <div class="step"><svg width="40" height="40" viewBox="0 0 40 40"><line x1="8" y1="20" x2="32" y2="20" stroke="#D9D2C2" stroke-width="4" stroke-linecap="round"/><line x1="8" y1="20" x2="22" y2="20" stroke="#183C34" stroke-width="4" stroke-linecap="round"/><circle cx="22" cy="20" r="5" fill="#C7A86B"/></svg><b>Коррекция</b><br><span class="muted">порция и масло — одним касанием</span></div>
+    <div class="arrow">→</div>
+    <div class="step" style="background:var(--forest);color:var(--ivory);border-color:var(--forest)"><svg width="40" height="40" viewBox="0 0 40 40"><circle cx="20" cy="20" r="12" fill="none" stroke="#23493F" stroke-width="5"/><path d="M20 8 A12 12 0 1 1 9 25" fill="none" stroke="#C7A86B" stroke-width="5" stroke-linecap="round"/></svg><b>Дневник</b><br><span style="color:#DCE3DA">фото удаляется, хранится только результат</span></div>
+  </div>
+
+  <div class="grid2" style="margin-bottom:6mm">
+    <div class="card">
+      <h3>Стек</h3>
+      <ul class="clean">
+        <li><b>Приложение:</b> React Native (Expo) — один код для iOS и Android</li>
+        <li><b>Сервер:</b> тот же, что у taomiq.uz — Vercel, Франкфурт</li>
+        <li><b>База и вход:</b> Supabase (RLS); вход через Apple и Google</li>
+        <li><b>ИИ:</b> Vercel AI Gateway — модель меняется одной строкой</li>
+        <li><b>Push:</b> Expo Notifications (Apple APNs, Google FCM)</li>
+        <li><b>Здоровье:</b> Apple HealthKit, Android Health Connect</li>
+        <li><b>Позже:</b> штрихкоды (Open Food Facts), виджеты, часы</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3>Стоимость работы</h3>
+      <table>
+        <tr><td>Хостинг, база, вход</td><td style="text-align:right"><b>0</b> доп.</td></tr>
+        <tr><td>Один фото-скан (Claude Haiku 5.5)</td><td style="text-align:right">≈ $0,0005</td></tr>
+        <tr><td>300 клиентов × 3 скана × 30 дней</td><td style="text-align:right"><b>$14–55</b> / мес</td></tr>
+        <tr><td>Push-уведомления</td><td style="text-align:right">0</td></tr>
+        <tr><td>Apple Developer Program</td><td style="text-align:right"><b>$99</b> / год</td></tr>
+        <tr><td>Google Play Console</td><td style="text-align:right"><b>$25</b> один раз</td></tr>
+        <tr><td>Сборки в облаке (Expo EAS)</td><td style="text-align:right">бесплатный план</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="card gold">
+    <h3>Честно о точности</h3>
+    <p>Независимых тестов точности ни один конкурент не публикует. Исследование Nutrition 2026 показало занижение на треть у всех проверенных фото-приложений. Наш ответ: <b>(1)</b> до разработки — тест на 40 взвешенных блюдах и 3 моделях, меньше $1; <b>(2)</b> для местной еды — своя таблица; <b>(3)</b> слово «примерно» там, где мы не уверены; <b>(4)</b> для рациона TAOMIQ — 100% точные данные кухни.</p>
+  </div>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan</span><span>7</span></div>
+</section>
+
+<!-- ============ 8. КОНКУРЕНТЫ: МИР ============ -->
+<section class="page">
+  <div class="kicker">05 · Конкуренты</div>
+  <h2>Мировые лидеры</h2>
+  <p class="lead">Что делают лучшие приложения мира, сколько берут и чему у них учиться. Цены — из открытых источников на ноябрь 2026, зависят от региона и акций.</p>
+  <table>
+    <tr><th style="width:24mm">Приложение</th><th>Как работает</th><th style="width:30mm">Цена</th><th>Чему учимся</th></tr>
+    <tr><td class="name">Cal AI</td><td>Фото → ИИ → калории и БЖУ; штрихкод, текст</td><td>~$15 / мес, ~$40 / год</td><td>Простой сценарий «сначала фото» выиграл категорию. Был временно удалён из App Store за навязчивый пейвол — не повторять</td></tr>
+    <tr><td class="name">MyFitnessPal</td><td>Огромная база + штрихкод; Meal Scan</td><td>Premium $19,99 / мес или $79,99 / год</td><td>База и штрихкод всё ещё точнее фото. Фото-скан только в платной версии</td></tr>
+    <tr><td class="name">Yazio</td><td>Дневник, рецепты, интервальное голодание</td><td>Pro ~$24–48 / год</td><td>ИИ-фото только в Pro. Сильные планы питания и голодания</td></tr>
+    <tr><td class="name">Lifesum</td><td>Дневник, планы диет, оценка еды</td><td>Premium, цены по акциям</td><td>Красивый дизайн, «оценка» блюда понятнее цифр</td></tr>
+    <tr><td class="name">FatSecret</td><td>Сильная бесплатная база, штрихкод, сообщество</td><td>Premium ~$39–60 / год</td><td>Популярен в русскоязычном мире; ИИ-фото платно</td></tr>
+    <tr><td class="name">Noom</td><td>Психология привычек, 16 недель, ИИ-помощник</td><td>около $70 / мес</td><td>Напоминания «полезные, но не навязчивые» — эталон тона</td></tr>
+    <tr><td class="name">SnapCalorie</td><td>Фото + датчик глубины для объёма порции</td><td>бесплатно с лимитом</td><td>Главная сложность — размер порции, а не название блюда</td></tr>
+    <tr><td class="name">Nike Training Club</td><td>Сотни бесплатных тренировок 5–60 мин</td><td>бесплатно</td><td>Тренировки должны быть короткими и бесплатными</td></tr>
+    <tr><td class="name">Fitbod / Freeletics</td><td>ИИ-программы силовых / HIIT без инвентаря</td><td>подписка</td><td>Программа подстраивается под прогресс человека</td></tr>
+    <tr><td class="name">Trifecta, Calo</td><td>Доставка еды + своё приложение-трекер</td><td>бесплатно с планом</td><td><b>Наша модель.</b> Доставленные блюда вносятся автоматически, трекер удерживает клиента</td></tr>
+  </table>
+  <div class="card forest" style="margin-top:6mm">
+    <h3>Вывод</h3>
+    <p style="color:#DCE3DA">Лидеры берут $40–240 в год, и почти у всех фото-скан — платный. Никто из них не знает узбекскую кухню и не связан с кухней в Узбекистане. Мы даём фото-скан бесплатно клиентам и окупаемся продажей программ питания.</p>
+  </div>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan</span><span>8</span></div>
+</section>
+
+<!-- ============ 9. КОНКУРЕНТЫ: УЗ + СНГ ============ -->
+<section class="page">
+  <div class="kicker">05 · Конкуренты</div>
+  <h2>Узбекистан и СНГ</h2>
+  <p class="lead">Местный рынок уже не пустой. Почти все используют общую ИИ-модель с подсказкой и многие работают только через Telegram-бот. Ни у кого нет точных данных по реальной еде — а полноценное приложение с тренировками есть лишь у единиц.</p>
+  <table style="margin-bottom:6mm">
+    <tr><th style="width:34mm">Продукт</th><th style="width:28mm">Формат</th><th>Что умеет (по их сайтам)</th></tr>
+    <tr><td class="name">Osh Tracker</td><td>Telegram-бот</td><td>Фото, голос или название; заявляет, что знает ош, самсу, манты</td></tr>
+    <tr><td class="name">Eda AI</td><td>Приложение / веб</td><td>Калории по фото; заявляет 10 000 пользователей</td></tr>
+    <tr><td class="name">Calora</td><td>Мобильное приложение</td><td>Фото-скан, вода, шаги, упражнения — ближайший к нам по набору функций</td></tr>
+    <tr><td class="name">kaloriya.uz</td><td>Telegram-бот</td><td>Без фото; узбекские блюда с местными мерами (коса, дона)</td></tr>
+    <tr><td class="name">UzFIT</td><td>Фитнес-приложение</td><td>БЖУ по фото внутри приложения для зала; плов и лагман в базе</td></tr>
+    <tr><td class="name">Yeb-Ich</td><td>Стартап</td><td>Штрихкод + фото; искал инвестиции $50 000</td></tr>
+    <tr><td class="name">FitPlate, NutriBird, Foody</td><td>Боты / Mini App (РФ)</td><td>Фото, голос, текст; бесплатно с дневным лимитом, выше — подписка</td></tr>
+  </table>
+
+  <h3 style="margin-bottom:3mm">Сравнение функций</h3>
+  <table class="matrix">
+    <tr><th>Функция</th><th>TAOMIQ Scan</th><th>Cal AI</th><th>MyFitnessPal</th><th>FatSecret</th><th>Osh Tracker</th><th>Calora</th></tr>
+    <tr><td>Фото-скан ИИ</td><td class="y">✓ бесплатно*</td><td class="p">платно</td><td class="p">платно</td><td class="p">платно</td><td class="y">✓</td><td class="y">✓</td></tr>
+    <tr><td>Узбекские блюда с проверенными КБЖУ</td><td class="y">✓ своя таблица</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="p">заявлено</td><td class="p">?</td></tr>
+    <tr><td>Точные КБЖУ готового рациона</td><td class="y">✓</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td><td class="n">✗</td></tr>
+    <tr><td>Коррекция порции и масла</td><td class="y">✓</td><td class="p">частично</td><td class="p">частично</td><td class="p">частично</td><td class="p">?</td><td class="p">?</td></tr>
+    <tr><td>Рекомендации на каждый день</td><td class="y">✓</td><td class="p">частично</td><td class="p">базовые</td><td class="p">частично</td><td class="p">?</td><td class="p">?</td></tr>
+    <tr><td>Приложение iOS и Android</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="y">✓</td><td class="p">бот</td><td class="y">✓</td></tr>
+    <tr><td>Умные напоминания (молчат, если всё записано)</td><td class="y">✓</td><td class="p">?</td><td class="p">базовые</td><td class="p">?</td><td class="p">?</td><td class="p">?</td></tr>
+    <tr><td>Тренировки</td><td class="y">✓</td><td class="n">✗</td><td class="p">учёт</td><td class="p">учёт</td><td class="n">✗</td><td class="y">✓</td></tr>
+    <tr><td>Узбекский и русский</td><td class="y">✓</td><td class="p">?</td><td class="p">рус</td><td class="p">рус</td><td class="y">✓</td><td class="y">✓</td></tr>
+  </table>
+  <p class="muted" style="font-size:7.4pt;margin-top:2mm">* бесплатно и без лимита для клиентов TAOMIQ; для остальных — 3 фото в день. «?» — на сайте продукта нет данных; проверим при тестировании. «Учёт» — можно записать тренировку, но готовых программ нет.</p>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan</span><span>9</span></div>
+</section>
+
+<!-- ============ 10. КАК СТАТЬ ЛУЧШИМИ ============ -->
+<section class="page dark">
+  <div class="kicker">06 · Стратегия</div>
+  <h2>Как сделать лучшее приложение</h2>
+  <p class="lead">Мы не победим Cal AI деньгами на рекламу. Мы побеждаем тем, чего у них не может быть: собственной кухней, местной едой и родным языком.</p>
+
+  <div class="grid2" style="gap:4mm">
+    <div class="card" style="background:var(--forest-soft);border-color:#2F5A4E;color:#DCE3DA"><div class="num">01</div><h3 style="margin-top:1.4mm">Точность там, где можем</h3><p>Рацион TAOMIQ — 100% точно. Узбекская еда — из своей таблицы. Остальное — честное «примерно».</p></div>
+    <div class="card" style="background:var(--forest-soft);border-color:#2F5A4E;color:#DCE3DA"><div class="num">02</div><h3 style="margin-top:1.4mm">Три касания до записи</h3><p>Камера открывается сразу. Без анкет на 20 экранов — цель задаём за 30 секунд.</p></div>
+    <div class="card" style="background:var(--forest-soft);border-color:#2F5A4E;color:#DCE3DA"><div class="num">03</div><h3 style="margin-top:1.4mm">Настоящее приложение</h3><p>iOS и Android: быстрая камера, push на экране блокировки, шаги из Apple Health и Health Connect, вход через Apple или Google в одно касание.</p></div>
+    <div class="card" style="background:var(--forest-soft);border-color:#2F5A4E;color:#DCE3DA"><div class="num">04</div><h3 style="margin-top:1.4mm">Без навязчивого пейвола</h3><p>Главная функция бесплатна. Урок Cal AI: агрессивная подписка стоила им места в App Store.</p></div>
+    <div class="card" style="background:var(--forest-soft);border-color:#2F5A4E;color:#DCE3DA"><div class="num">05</div><h3 style="margin-top:1.4mm">Советы, а не цифры</h3><p>Не «у вас 2 380 ккал», а «замените самсу на шашлык из курицы — минус 200 ккал».</p></div>
+    <div class="card" style="background:var(--forest-soft);border-color:#2F5A4E;color:#DCE3DA"><div class="num">06</div><h3 style="margin-top:1.4mm">Тёплые напоминания</h3><p>Как у Noom — полезно, но не грубо. Бот молчит, если всё уже записано. Частоту выбирает человек.</p></div>
+    <div class="card" style="background:var(--forest-soft);border-color:#2F5A4E;color:#DCE3DA"><div class="num">07</div><h3 style="margin-top:1.4mm">Короткие тренировки</h3><p>10–30 минут, дома и в зале, бесплатно — как у Nike Training Club. Калории сразу идут в дневник.</p></div>
+    <div class="card" style="background:var(--forest-soft);border-color:#2F5A4E;color:#DCE3DA"><div class="num">08</div><h3 style="margin-top:1.4mm">Свой язык и свои меры</h3><p>Узбекский и русский с первого дня. Порции — «коса», «дона», «шампур», а не только граммы.</p></div>
+    <div class="card" style="background:var(--forest-soft);border-color:#2F5A4E;color:#DCE3DA"><div class="num">09</div><h3 style="margin-top:1.4mm">Приватность</h3><p>Фото не храним. Данные в Европе (Франкфурт), доступ к дневнику — только у владельца.</p></div>
+    <div class="card" style="background:var(--forest-soft);border-color:#2F5A4E;color:#DCE3DA"><div class="num">10</div><h3 style="margin-top:1.4mm">Безопасно для здоровья</h3><p>Без медицинских обещаний и без целей ниже 1 200 ккал. Забота, а не голодание.</p></div>
+  </div>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan</span><span>10</span></div>
+</section>
+
+<!-- ============ 11. ДОРОЖНАЯ КАРТА ============ -->
+<section class="page">
+  <div class="kicker">07 · План запуска</div>
+  <h2>Дорожная карта</h2>
+  <p class="lead">Приложение в App Store и Google Play — примерно за <b>3–3,5 месяца</b>. Сервер и база общие с taomiq.uz, поэтому всё, что сделано для сайта, работает и в приложении.</p>
+
+  <div class="grid2" style="grid-template-columns:1.25fr 1fr;gap:7mm">
+    <div class="tl">
+      <div class="it"><div class="wk">Недели 1–2</div><h3>Тест точности, таблица блюд, основа</h3><p>40 взвешенных блюд через 3 ИИ-модели. Таблица ~150 узбекских блюд. Проект Expo, дизайн экранов, аккаунты разработчика.</p></div>
+      <div class="it"><div class="wk">Недели 3–5</div><h3>Сканер, вход, дневник, цели</h3><p>Камера и результат, вход через Apple и Google, сохранение записей, день и неделя, лимиты.</p></div>
+      <div class="it"><div class="wk">Недели 6–7</div><h3>Рекомендации и push</h3><p>Советы по итогам дня и недели, настройка времени напоминаний, вечерний итог.</p></div>
+      <div class="it"><div class="wk">Недели 8–10</div><h3>Тренировки и здоровье</h3><p>Упражнения с анимацией, 5–6 программ, таймер. Шаги из Apple Health и Health Connect, вода, вес.</p></div>
+      <div class="it"><div class="wk">Недели 11–12</div><h3>Рацион TAOMIQ и бета-тест</h3><p>Клиенты видят свой рацион. TestFlight на iPhone; на Google Play новый личный аккаунт требует закрытый тест: 12 тестировщиков, 14 дней.</p></div>
+      <div class="it"><div class="wk">Недели 13–14</div><h3>Публикация</h3><p>Проверка Apple и Google, страницы в магазинах на uz и ru, скриншоты, политика конфиденциальности.</p></div>
+      <div class="it later"><div class="wk" style="color:var(--muted)">Потом</div><h3>Штрихкоды, голос, Premium, виджеты и часы</h3><p>Telegram-бот как дополнительный канал напоминаний.</p></div>
+    </div>
+    <div>
+      <div class="card" style="margin-bottom:4mm">
+        <h3>Что дольше всего</h3>
+        <p>Не код, а <b>контент</b>: проверенные КБЖУ 150 блюд (технолог кухни) и анимации упражнений с текстами на двух языках.</p>
+      </div>
+      <div class="card" style="margin-bottom:4mm">
+        <h3>Что блокирует</h3>
+        <p>Вход по SMS-коду ждёт юрлица — поэтому начинаем со <b>входа через Apple и Google</b>. Аккаунты разработчика лучше сразу оформить на компанию: имя владельца видно в магазине.</p>
+      </div>
+      <div class="card gold">
+        <h3>Как мерить успех</h3>
+        <ul class="clean">
+          <li>Доля пользователей, записавших еду 5 из 7 дней</li>
+          <li>Удержание через 30 дней</li>
+          <li>Ошибка калорий на тестовых блюдах</li>
+          <li>Сколько пользователей купили программу</li>
+          <li>Стоимость ИИ на одного пользователя</li>
+        <li>Рейтинг в App Store и Google Play</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan</span><span>11</span></div>
+</section>
+
+<!-- ============ 12. РИСКИ + ИСТОЧНИКИ ============ -->
+<section class="page">
+  <div class="kicker">08 · Риски и решения</div>
+  <h2>Риски и открытые вопросы</h2>
+  <div class="grid2" style="margin-bottom:5mm">
+    <div class="card">
+      <h3>Риски</h3>
+      <table>
+        <tr><td class="name">Точность</td><td>Тест до разработки, своя таблица, слово «примерно»</td></tr>
+        <tr><td class="name">Здоровье</td><td>Без медицинских советов, минимум 1 200 ккал</td></tr>
+        <tr><td class="name">Расходы на ИИ</td><td>3 скана в день бесплатно, защита от ботов</td></tr>
+        <tr><td class="name">Время команды</td><td>Конкурирует с онлайн-оплатой и аккаунтами на сайте</td></tr>
+        <tr><td class="name">Конкуренты</td><td>Отдельно мы — ещё один бот; с кухней — уникальны</td></tr>
+        <tr><td class="name">Цены ИИ</td><td>Gateway позволяет сменить модель за минуту</td></tr>
+        <tr><td class="name">Проверка магазинов</td><td>Apple и Google могут отклонить сборку — закладываем 1–2 недели</td></tr>
+        <tr><td class="name">Комиссия</td><td>Подписка Premium внутри приложения — 15–30% магазину; программы питания (реальная еда) продаются без комиссии</td></tr>
+      </table>
+    </div>
+    <div class="card gold">
+      <h3>Нужны решения владельца</h3>
+      <ul class="clean">
+        <li><b>Аккаунты App Store и Google Play:</b> на компанию или на физлицо?</li>
+        <li><b>Вход:</b> Apple и Google сразу, SMS-код — после юрлица?</li>
+        <li><b>Бесплатный лимит:</b> 3 фото в день — ок? Premium позже или никогда?</li>
+        <li><b>Бренд:</b> часть TAOMIQ или отдельное имя и домен?</li>
+        <li><b>Приоритет:</b> до или после онлайн-оплаты?</li>
+        <li><b>Таблица блюд:</b> заполняет технолог кухни или начинаем со справочных данных?</li>
+        <li><b>Тренировки:</b> рисуем анимации сами или берём лицензионную библиотеку?</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3 style="margin-bottom:2mm">Источники</h3>
+  <ul class="src clean">
+    <li>Cal AI — <a href="https://www.eesel.ai/blog/cal-ai-pricing">обзор цен</a>, <a href="https://apps.apple.com/us/app/-/id6480417616">App Store</a></li>
+    <li>MyFitnessPal, Noom — <a href="https://thenextweb.com/news/nnovative-calorie-tracking-apps-2026">The Next Web 2026</a>, <a href="https://fortune.com/article/best-weight-loss-apps/">Fortune</a>, <a href="https://www.garagegymreviews.com/best-weight-loss-app">Garage Gym Reviews</a></li>
+    <li>Yazio, Lifesum, FatSecret — <a href="https://www.bgr.com/2246095/best-food-apps-to-track-your-calories/">BGR</a>, <a href="https://www.yazio.com/en/best-calorie-counter-app">Yazio</a>, <a href="https://apps.apple.com/us/app/lifesum-diet-macro-tracker/id286906691">Lifesum App Store</a>, <a href="https://fitia.app/learn/article/top-12-nutrition-tracking-apps-2026/">Fitia</a></li>
+    <li>Тренировки — <a href="https://www.digitaltrends.com/best-of/best-fitness-apps-in-2026-top-apps/">Digital Trends</a>, <a href="https://www.jefit.com/blog/best-workout-apps-for-2026-top-7-options-tested-and-reviewed">Jefit</a>, <a href="https://www.fortune.com/article/best-workout-apps/">Fortune</a></li>
+    <li>SnapCalorie — <a href="https://macaron.im/en/blog/snapcalorie-vs-myfitnesspal">сравнение</a>; Trifecta, Calo — App Store</li>
+    <li>Точность — <a href="https://www.news-medical.net/news/20260726/Photo-based-calorie-tracking-apps-fall-short-in-estimating-meal-nutrition.aspx">Nutrition 2026</a>, <a href="https://www.healthday.com/healthday-tv/nutrition/how-accurate-are-photo-based-calorie-apps-nih-puts-4-to-the-test">HealthDay</a></li>
+    <li>Узбекистан — <a href="https://oshtracker.uz/">Osh Tracker</a>, <a href="https://edaai.uz/app">Eda AI</a>, <a href="https://calora.uz/">Calora</a>, <a href="https://kaloriya.uz/">kaloriya.uz</a>, <a href="https://uzfit.uz/en">UzFIT</a>, <a href="https://startupbase.uz/en/startups/303">Yeb-Ich</a></li>
+    <li>СНГ — <a href="https://fitplate.ru/">FitPlate</a>, <a href="https://nutribirdapp.ru/">NutriBird</a>, <a href="https://foody.itab.pro/">Foody</a></li>
+    <li>Цены ИИ — <a href="https://ai.google.dev/gemini-api/docs/pricing">Gemini API</a>, таблица моделей Anthropic; штрихкоды — <a href="https://openfoodfacts.github.io/documentation/docs/Product-Opener/api/">Open Food Facts</a></li>
+  </ul>
+  <p class="muted" style="font-size:7pt;margin-top:3mm">Цены и данные конкурентов взяты с их сайтов и из обзоров (часть обзоров написана конкурирующими приложениями) на 23–24 ноября 2026 и могут меняться. Экраны в документе — иллюстрации концепции, не финальный дизайн.</p>
+  <div class="foot"><span>TAOM<span class="iq">IQ</span> Scan</span><span>12</span></div>
+</section>
+
+</body>
+</html>
