@@ -832,6 +832,12 @@
     background: color-mix(in srgb, var(--adm-info) 10%, transparent);
     color: color-mix(in srgb, var(--adm-info) 85%, var(--adm-text));
   }
+  /* Warm: "new" and "needs action" counts. The warm tint with the warm ink (6:1 and up on it, both themes). */
+  .adm-tone-warm {
+    border-color: transparent;
+    background: var(--adm-warm-tint);
+    color: var(--adm-warm-ink);
+  }
   .adm-tone-accent {
     border-color: transparent;
     background: var(--adm-accent-tint);
@@ -910,6 +916,9 @@
   }
   .adm-notice.adm-tone-info {
     border-color: color-mix(in srgb, var(--adm-info) 30%, transparent);
+  }
+  .adm-notice.adm-tone-warm {
+    border-color: color-mix(in srgb, var(--adm-warm-ink) 30%, transparent);
   }
 
   /* A message about something that happened in the background (kit/Toast.tsx): bottom centre on phones, bottom

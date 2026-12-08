@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 
-export type Tone = "positive" | "negative" | "caution" | "info" | "accent" | "neutral";
+/** `warm`: "new" and "needs action" counts (warm tint, warm ink); the sidebar's new-orders count stays gold. */
+export type Tone = "positive" | "negative" | "caution" | "info" | "warm" | "accent" | "neutral";
 
 /**
  * A small pill. `status` adds the dot (.adm-status) for a state of a record (order, dish); the plain badge is for

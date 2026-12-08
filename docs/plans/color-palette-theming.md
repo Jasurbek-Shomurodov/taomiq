@@ -258,3 +258,18 @@ Done when the contrast script passes for the admin pairs and the pages above rea
 - Dish and program photos are not adjusted for dark. Real photos on a near-black page usually look better, not
   worse, but check once photos exist.
 - The Telegram alert image, Open Graph image and printed sheets keep their own fixed colours (not themed).
+
+## Status (8 December 2026)
+
+All four slices are on `main`: slices 1 and 2 in `6ae333a`, slice 3 in `e323017`, slice 4 in the commit after it.
+
+- Built differently from the text above: the layout sets no `themeColor` (the theme script owns the one
+  `theme-color` tag); the forest bands and the ration label keep light roles in dark through `.surface-light`;
+  Turnstile follows the theme on screen; the toggle icons are drawn in `components/icons.tsx`; the admin's current
+  chart bar uses the warm *ink* (the apricot fill is 2.3:1 on a white panel, under the 3:1 a chart mark needs).
+- Order buttons left ink on purpose: the per-kcal buttons in `ProgramPrices`, the order buttons on `/programs`
+  and `/goals`, and the closing bands on `/delivery` and the unpublished menu (several sit side by side).
+- Not yet seen by eye: the signed-in admin screens (dashboard, orders, team, menu editor, dishes, charts) in both
+  themes, and the public account, login and order-success pages in dark. The demo build cannot sign in.
+- Open: program colour dots in admin lists that only hold the order's saved program name (needs the catalogue
+  colour in those queries).

@@ -9,6 +9,7 @@ import { CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { Badge } from "../../kit/Badge";
 import { BeforeHydration } from "../../kit/BeforeHydration";
+import { MacroLine } from "../../kit/MacroLine";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { TopBarActions } from "../../shell/TopBarSlot";
@@ -236,7 +237,7 @@ export function DayEditor({
                           <b className="font-semibold text-adm-text">
                             {n.kcal} {t.common.kcal}
                           </b>{" "}
-                          · {t.common.p} {n.protein} · {t.common.f} {n.fat} · {t.common.c} {n.carbs}
+                          · <MacroLine protein={n.protein} fat={n.fat} carbs={n.carbs} labels={t.common} />
                         </>
                       ) : (
                         "—"
@@ -288,7 +289,7 @@ export function DayEditor({
                 </span>
               </p>
               <p className="text-sm text-adm-muted">
-                {t.common.p} {total.protein} · {t.common.f} {total.fat} · {t.common.c} {total.carbs}
+                <MacroLine protein={total.protein} fat={total.fat} carbs={total.carbs} labels={t.common} />
               </p>
             </div>
             <Badge

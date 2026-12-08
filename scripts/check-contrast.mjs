@@ -1,6 +1,7 @@
 // Checks the colour pairs of the palette (docs/plans/color-palette-theming.md) against WCAG 2.x contrast, in the light
 // and the dark theme. The values are read from src/app/globals.css itself (the light :root and @theme tokens, then the
-// :root[data-theme="dark"] overrides), so the check always tests what ships.
+// :root[data-theme="dark"] overrides, and the back office's .admin tokens with their dark overrides), so the check always
+// tests what ships.
 // Usage: node scripts/check-contrast.mjs   (exits 1 when a pair is under 4.5:1 for text or 3:1 for a non-text mark)
 // Run by hand while changing colours; not part of the gate.
 import { readFileSync } from "node:fs";
@@ -57,6 +58,24 @@ const PAIRS = [
   ["--macro-protein", "--color-ivory", "ui", ["light"]],
   ["--macro-fat", "--color-ivory", "ui", ["light"]],
   ["--macro-carbs", "--color-ivory", "ui", ["light"]],
+
+  // Back office (the .admin tokens, slice 4). The warm ink as text (the new-orders hint, the current bar's axis label),
+  // as the current bar of the kit's BarChart and as the .adm-tone-warm pill's text on its tint.
+  ...["--adm-page", "--adm-surface", "--adm-surface-muted"].flatMap((bg) => [
+    ["--adm-warm-ink", bg, "text"],
+    ["--adm-text", bg, "text"],
+    ["--adm-text-muted", bg, "text"],
+  ]),
+  ["--adm-warm-ink", "--adm-warm-tint", "text"],
+  // The sidebar's new-orders count: forest figures on gold.
+  ["--adm-on-highlight", "--adm-highlight", "text"],
+  // Macro dots in the menu editor, the dish list and the dish form: on the panel, the page (the day total) and the
+  // muted panel (the portion line).
+  ...["--adm-page", "--adm-surface", "--adm-surface-muted"].flatMap((bg) => [
+    ["--macro-protein", bg, "ui"],
+    ["--macro-fat", bg, "ui"],
+    ["--macro-carbs", bg, "ui"],
+  ]),
 ];
 
 // ---------- reading the tokens ----------
@@ -78,11 +97,20 @@ function blocks(source) {
 
 const light = {};
 const dark = {};
+// The back office's kit tokens (--adm-*): .admin, then its dark overrides. Their var() references resolve against the
+// shared tokens of the same theme, as they do in the browser (.admin is the <body>, under <html data-theme>).
+const adminLight = {};
+const adminDark = {};
 for (const { selectors, declarations } of blocks(css)) {
   if (selectors.includes(":root") || selectors.includes("@theme")) Object.assign(light, declarations);
   if (selectors.includes(':root[data-theme="dark"]')) Object.assign(dark, declarations);
+  if (selectors.includes(".admin")) Object.assign(adminLight, declarations);
+  if (selectors.includes(':root[data-theme="dark"] .admin')) Object.assign(adminDark, declarations);
 }
-const themes = { light, dark: { ...light, ...dark } };
+const themes = {
+  light: { ...light, ...adminLight },
+  dark: { ...light, ...dark, ...adminLight, ...adminDark },
+};
 
 function resolve(tokens, name, seen = new Set()) {
   if (seen.has(name)) throw new Error(`circular token ${name}`);

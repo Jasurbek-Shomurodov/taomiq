@@ -7,7 +7,7 @@ export type ChartBar = {
   label: string;
   /** A short axis label under the bar; most bars have none. */
   axis?: string;
-  /** The bar to look at first (today): solid, the rest are a 35 % tint. */
+  /** The bar to look at first (today): solid warm, the rest a 35 % tint of the ink. */
   current?: boolean;
 };
 
@@ -21,7 +21,8 @@ function align(index: number, count: number): string {
 /**
  * A hand-built column chart (no chart library): one column per bar, scaled to the largest, a tooltip on hover or focus, and
  * the same figures as a visually hidden table for screen readers. Colours come from the --adm-* tokens, so the dark
- * theme only swaps variables: the current bar in solid ink, the rest a tint of it. An empty bar is a short stub, so a
+ * theme only swaps variables: the current bar in the warm ink (--adm-warm-ink: 3:1 and up on the panel in both themes,
+ * which the lighter --adm-warm fill is not on white), the rest a tint of the ink. An empty bar is a short stub, so a
  * quiet day still reads as a day. Columns grow from their foot when first drawn (.adm-column, admin.css).
  */
 export function BarChart({
@@ -75,7 +76,7 @@ export function BarChart({
             bar.value <= 0
               ? "bg-adm-surface-muted"
               : bar.current
-                ? "bg-adm-accent"
+                ? "bg-adm-warm-ink"
                 : "bg-adm-accent/35 group-hover:bg-adm-accent/60 group-focus:bg-adm-accent/60";
           return (
             <span
@@ -103,7 +104,7 @@ export function BarChart({
             {bar.axis && (
               <span
                 className={`absolute top-0 whitespace-nowrap text-xs tabular-nums ${
-                  bar.current ? "font-semibold text-adm-accent-ink" : "text-adm-muted"
+                  bar.current ? "font-semibold text-adm-warm-ink" : "text-adm-muted"
                 } ${align(i, bars.length)}`}
               >
                 {bar.axis}

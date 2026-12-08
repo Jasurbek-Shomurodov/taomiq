@@ -72,10 +72,10 @@ export function OrdersOverviewView({ stats, locale, chart }: { stats: OrderStats
           value={stats.waiting ?? DASH}
           icon={Inbox}
           href="/orders?status=new"
-          tone={(stats.waiting ?? 0) > 0 ? "caution" : "accent"}
+          tone={(stats.waiting ?? 0) > 0 ? "warm" : "accent"}
           footer={
             (stats.waiting ?? 0) > 0 ? (
-              <span className="font-medium text-adm-caution">{t.home.waitingHint}</span>
+              <span className="font-medium text-adm-warm-ink">{t.home.waitingHint}</span>
             ) : undefined
           }
         />

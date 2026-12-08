@@ -305,6 +305,13 @@
   --adm-negative: var(--danger);
   --adm-caution: var(--warning);
   --adm-info: var(--info);
+  /* Warm accent: "new" and "needs action" counts and the chart's current bar (docs/plans/color-palette-theming.md,
+     slice 4). The shared --warm tokens, so the dark values come from :root too. --adm-warm is a fill under a dark
+     label only (2.3:1 on white); text, icons and marks on a surface use --adm-warm-ink. Gold stays the new-orders
+     count in the sidebar. */
+  --adm-warm: var(--warm);
+  --adm-warm-ink: var(--warm-ink);
+  --adm-warm-tint: var(--warm-tint);
   --adm-radius-btn: 10px;
   --adm-radius-control: 10px;
   --adm-radius-card: 12px;
@@ -377,6 +384,9 @@
   --color-adm-negative: var(--adm-negative);
   --color-adm-caution: var(--adm-caution);
   --color-adm-info: var(--adm-info);
+  --color-adm-warm: var(--adm-warm);
+  --color-adm-warm-ink: var(--adm-warm-ink);
+  --color-adm-warm-tint: var(--adm-warm-tint);
   --color-adm-scrim: var(--adm-scrim);
   --color-adm-brand-ink: var(--adm-brand-ink);
   --radius-adm-btn: var(--adm-radius-btn);

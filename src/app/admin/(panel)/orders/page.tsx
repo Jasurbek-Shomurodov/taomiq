@@ -79,6 +79,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           active={status === s}
           label={t.orders.tabs[s]}
           count={result ? result.counts[s] : null}
+          warm={s === "new"}
         />
       ))}
     </nav>
@@ -185,17 +186,20 @@ function Tab({
   active,
   label,
   count,
+  warm = false,
 }: {
   href: string;
   active: boolean;
   label: string;
   /** null when the counts could not be read: no pill rather than a made-up 0. */
   count: number | null;
+  /** The new orders' tab: its count is in the warm tone while any are waiting. */
+  warm?: boolean;
 }) {
   return (
     <Link href={href} aria-current={active ? "page" : undefined} scroll={false}>
       {label}
-      {count !== null && <span className="adm-count">{count}</span>}
+      {count !== null && <span className={`adm-count${warm && count > 0 ? " adm-tone-warm" : ""}`}>{count}</span>}
     </Link>
   );
 }

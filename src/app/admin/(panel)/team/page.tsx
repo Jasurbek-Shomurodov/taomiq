@@ -70,7 +70,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/admin/team"
       )}
       <Notice tone="info">{t.team.grants}</Notice>
 
-      <Panel flush title={t.team.waiting} actions={waiting.length > 0 ? <Badge tone="accent">{waiting.length}</Badge> : null}>
+      <Panel flush title={t.team.waiting} actions={waiting.length > 0 ? <Badge tone="warm" className="tabular-nums">{waiting.length}</Badge> : null}>
         {waiting.length === 0 ? (
           <EmptyState icon={UserCheck} title={t.team.waitingEmpty}>
             {t.team.waitingEmptyText}

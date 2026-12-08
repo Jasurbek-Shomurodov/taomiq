@@ -6,12 +6,14 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { saveDish, setDishArchived, type FormState } from "@/lib/admin/actions";
+import { MacroDot } from "@/components/dish-parts";
 import { ALLERGEN_KEYS, allergenName, isAllergenKey } from "@/lib/allergens";
 import { localized } from "@/lib/data/localized";
 import type { Dish } from "@/lib/data/types";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { BeforeHydration } from "../../kit/BeforeHydration";
+import { MacroLine } from "../../kit/MacroLine";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { TopBarActions } from "../../shell/TopBarSlot";
@@ -156,14 +158,21 @@ export function DishForm({ dish, locale }: { dish: Dish | null; locale: Locale }
                 </label>
                 {(
                   [
-                    ["kcal_100", t.dish.kcal],
-                    ["protein_100", t.dish.protein],
-                    ["fat_100", t.dish.fat],
-                    ["carbs_100", t.dish.carbs],
+                    ["kcal_100", t.dish.kcal, null],
+                    ["protein_100", t.dish.protein, "protein"],
+                    ["fat_100", t.dish.fat, "fat"],
+                    ["carbs_100", t.dish.carbs, "carbs"],
                   ] as const
-                ).map(([key, title]) => (
+                ).map(([key, title, macro]) => (
                   <label key={key} className={label}>
-                    {title}
+                    {macro ? (
+                      <span className="flex items-center gap-1.5">
+                        <MacroDot macro={macro} />
+                        {title}
+                      </span>
+                    ) : (
+                      title
+                    )}
                     <input
                       name={key} type="number" min="0" step="0.1" required inputMode="decimal"
                       value={per100[key]} onChange={(e) => setPer100({ ...per100, [key]: e.target.value })}
@@ -177,8 +186,13 @@ export function DishForm({ dish, locale }: { dish: Dish | null; locale: Locale }
                 <b>
                   {portion(per100.kcal_100)} {t.common.kcal}
                 </b>{" "}
-                · {t.common.p} {portion(per100.protein_100)} · {t.common.f} {portion(per100.fat_100)} · {t.common.c}{" "}
-                {portion(per100.carbs_100)}
+                ·{" "}
+                <MacroLine
+                  protein={portion(per100.protein_100)}
+                  fat={portion(per100.fat_100)}
+                  carbs={portion(per100.carbs_100)}
+                  labels={t.common}
+                />
               </p>
               {/* The fixed list the order form and the menu filter use (src/lib/allergens.ts). A code an older dish carries
                   that is no longer on the list (honey) stays ticked below it, so a save never drops it silently. */}

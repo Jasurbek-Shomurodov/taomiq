@@ -7,6 +7,8 @@ export const TONE_FILL: Record<Tone, string> = {
   negative: "bg-adm-negative",
   caution: "bg-adm-caution",
   info: "bg-adm-info",
+  // The warm ink, not the --adm-warm fill: a bar on a light track needs 3:1, which the fill does not reach.
+  warm: "bg-adm-warm-ink",
   accent: "bg-adm-accent",
   neutral: "bg-adm-muted",
 };

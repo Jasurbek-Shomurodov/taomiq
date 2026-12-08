@@ -19,6 +19,7 @@ import {
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { Badge } from "../../kit/Badge";
 import { EmptyState } from "../../kit/EmptyState";
+import { MacroLine } from "../../kit/MacroLine";
 import { Panel } from "../../kit/Panel";
 import { SearchInput } from "../../kit/SearchField";
 
@@ -274,7 +275,7 @@ export function DishesBrowser({
                     </b>{" "}
                     <span className="text-adm-muted">{t.dishes.per100}</span>
                     <span className="block text-adm-muted">
-                      {t.common.p} {dish.protein} · {t.common.f} {dish.fat} · {t.common.c} {dish.carbs}
+                      <MacroLine protein={dish.protein} fat={dish.fat} carbs={dish.carbs} labels={t.common} />
                     </span>
                   </span>
                   <DishBadges dish={dish} locale={locale} className="mt-2" />
@@ -314,7 +315,7 @@ export function DishesBrowser({
                   <td className="px-4 py-3 text-right tabular-nums">{dish.weight}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{dish.kcal}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-adm-muted">
-                    {dish.protein} / {dish.fat} / {dish.carbs}
+                    <MacroLine protein={dish.protein} fat={dish.fat} carbs={dish.carbs} />
                   </td>
                   <td className="px-4 py-3">
                     <DishBadges dish={dish} locale={locale} />
