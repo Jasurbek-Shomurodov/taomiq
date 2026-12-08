@@ -80,7 +80,7 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    min-height: 36px;
+    min-height: 32px;
     padding: 0 10px;
     border-radius: var(--adm-radius-btn);
     color: var(--adm-text);
@@ -118,6 +118,79 @@
   }
   .adm-nav-row:focus-visible {
     outline-offset: -2px;
+  }
+
+  /* A section's parent row (shell/nav.ts NAV_SECTIONS): a chevron at the end, right while closed and down while open.
+     Open, the current page is one of its children, so the parent is only bold and its icon full strength. */
+  .adm-nav-parent[aria-expanded="true"] {
+    font-weight: 600;
+  }
+  .adm-nav-parent[aria-expanded="true"] > svg {
+    opacity: 1;
+  }
+  .adm-nav-chevron {
+    flex-shrink: 0;
+    width: 14px;
+    height: 14px;
+    opacity: 0.45;
+  }
+  .adm-nav-parent[aria-expanded="true"] .adm-nav-chevron {
+    rotate: 90deg;
+  }
+
+  /* An open section's children: 28 px, no icon, 13 px, indented to the parent's label (10 px padding + 18 px icon + 10 px
+     gap = 38 px), with a hairline guide under the parent's icon centre (19 px). The rows start at 28 px so the
+     current child's marker never covers the guide. */
+  .adm-nav-children {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding-top: 2px;
+  }
+  .adm-nav-children::before {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 19px;
+    width: 1px;
+    background: var(--adm-hairline);
+    content: "";
+  }
+  .adm-nav-row.adm-nav-child {
+    width: auto;
+    min-height: 28px;
+    margin-left: 28px;
+    font-size: 13px;
+  }
+
+  /* Sidebar groups: 8 px apart, each under a micro-label heading. On the desktop rail in a short window (up to
+     800 px) the headings give way to a hairline between groups (6 px either side), so the owner's rows with any one
+     section open fit 720 px without the nav scrolling. The group keeps its aria-label, so its name is still read. The
+     phone drawer and taller windows keep the headings. */
+  .adm-nav-group {
+    margin-bottom: 8px;
+  }
+  .adm-nav-group:last-child {
+    margin-bottom: 0;
+  }
+  .adm-nav-heading {
+    padding: 0 10px 4px;
+  }
+  @media (min-width: 64rem) and (max-height: 800px) {
+    .adm-rail .adm-nav-group {
+      margin-bottom: 6px;
+    }
+    .adm-rail .adm-nav-group:last-child {
+      margin-bottom: 0;
+    }
+    .adm-rail .adm-nav-group + .adm-nav-group {
+      padding-top: 6px;
+      border-top: 1px solid var(--adm-hairline);
+    }
+    .adm-rail .adm-nav-heading {
+      display: none;
+    }
   }
 
   /* Top bar: 60 px, translucent page colour with a blur. Grid areas so the page tabs sit beside the title from md
@@ -1046,6 +1119,7 @@
       font-size: 16px;
     }
     .adm-nav-row,
+    .adm-nav-row.adm-nav-child,
     .adm-segmented > :is(a, button),
     .adm-tabs > :is(a, button) {
       min-height: 44px;

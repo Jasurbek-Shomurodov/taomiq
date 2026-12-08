@@ -83,6 +83,8 @@ const ru = {
     ingredients: "Ингредиенты",
     purchases: "Закупки",
     equipment: "Инвентарь",
+    // The sidebar section over ingredients, purchases and equipment (shell/nav.ts NAV_SECTIONS).
+    stock: "Склад",
     techCards: "Техкарты",
     programs: "Программы и цены",
     team: "Команда",

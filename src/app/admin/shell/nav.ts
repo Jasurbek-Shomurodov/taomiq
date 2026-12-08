@@ -16,6 +16,7 @@ import {
   Users,
   UtensilsCrossed,
   Wallet,
+  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 import { ORDERS_ROLES, STAFF_ROLES, STOCK_ROLES, type StaffRole } from "@/lib/admin/roles";
@@ -46,9 +47,9 @@ export const NAV = [
   { key: "programs", href: "/programs", icon: Tags, group: "business", roles: OWNER },
   { key: "finance", href: "/finance", icon: Wallet, group: "business", roles: OWNER },
   { key: "reports", href: "/reports", icon: ChartNoAxesCombined, group: "business", roles: OWNER },
+  { key: "settings", href: "/settings", icon: Settings, group: "business", roles: OWNER },
   { key: "team", href: "/team", icon: Users, group: "business", roles: OWNER },
   { key: "audit", href: "/audit", icon: History, group: "business", roles: OWNER },
-  { key: "settings", href: "/settings", icon: Settings, group: "business", roles: OWNER },
 ] as const satisfies readonly {
   key: string;
   href: string;
@@ -58,6 +59,27 @@ export const NAV = [
 }[];
 
 export type NavKey = (typeof NAV)[number]["key"];
+
+/**
+ * Sidebar sections: a parent row that stands for a few neighbouring rows (its children, in NAV order and next to each
+ * other in NAV). The parent links to the first child the role may open and the children show under it only while
+ * the current page is one of them. `key` is also the parent's label key in the admin dictionary's `nav`. Only the
+ * sidebar reads this: page titles, role checks and badges keep using the rows in NAV. Flat rows again = delete the
+ * section here.
+ */
+export const NAV_SECTIONS = [
+  { key: "dishes", icon: UtensilsCrossed, children: ["dishes", "techCards"] },
+  { key: "stock", icon: Warehouse, children: ["ingredients", "purchases", "equipment"] },
+  { key: "settings", icon: Settings, children: ["settings", "team", "audit"] },
+] as const satisfies readonly { key: string; icon: LucideIcon; children: readonly NavKey[] }[];
+
+export type NavSection = (typeof NAV_SECTIONS)[number];
+export type NavSectionKey = NavSection["key"];
+
+/** The section a row belongs to, if any. */
+export function navSectionOf(key: NavKey): NavSection | null {
+  return NAV_SECTIONS.find((section) => (section.children as readonly NavKey[]).includes(key)) ?? null;
+}
 
 /** The rows this role sees, in sidebar order. */
 export function navFor(role: StaffRole) {

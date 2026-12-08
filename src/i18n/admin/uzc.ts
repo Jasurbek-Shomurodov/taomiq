@@ -60,6 +60,8 @@ const uzc: AdminDictionary = {
     ingredients: "Масаллиқлар",
     purchases: "Харидлар",
     equipment: "Инвентар",
+    // The sidebar section over ingredients, purchases and equipment (shell/nav.ts NAV_SECTIONS).
+    stock: "Омбор",
     techCards: "Технологик карталар",
     programs: "Дастурлар ва нархлар",
     team: "Жамоа",

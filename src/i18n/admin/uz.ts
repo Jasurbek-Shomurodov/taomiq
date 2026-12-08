@@ -60,6 +60,8 @@ const uz: AdminDictionary = {
     ingredients: "Masalliqlar",
     purchases: "Xaridlar",
     equipment: "Inventar",
+    // The sidebar section over ingredients, purchases and equipment (shell/nav.ts NAV_SECTIONS).
+    stock: "Ombor",
     techCards: "Texnologik kartalar",
     programs: "Dasturlar va narxlar",
     team: "Jamoa",

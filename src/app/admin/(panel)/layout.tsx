@@ -35,6 +35,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
           </Suspense>
         ) : null,
         // People waiting for access (emails are personal data): owner only, its own boundary like the orders count.
+        // Team sits in the Settings section: the sidebar shows this on the Settings row while the section is closed.
         team: isOwner ? (
           <Suspense fallback={null}>
             <TeamRequestsBadge />
@@ -53,6 +54,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
         signOut: t.nav.signOut,
         switcher: t.switcher.label,
         groups: t.shell.groups,
+        sections: { dishes: t.nav.dishes, stock: t.nav.stock, settings: t.nav.settings },
         theme: t.shell.theme,
       }}
     >
