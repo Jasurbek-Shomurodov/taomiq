@@ -1054,12 +1054,13 @@ body.admin {
   color: var(--adm-text);
 }
 
-/* The TAOMIQ lockup (components/Logo.tsx, shared with the public site) is drawn for a light background with forest
-   TAOM and TQ: inside the admin, .adm-logo gives them the theme's ink (--adm-brand-ink). IQ and the ring stay gold. */
-.adm-logo .fill-forest {
+/* The TAOMIQ lockup (components/Logo.tsx, shared with the public site) draws TAOM and TQ in the page's brand ink
+   (--brand-ink: forest, ivory in the public dark theme): inside the admin, .adm-logo gives them the theme's ink
+   (--adm-brand-ink) instead. IQ and the ring stay gold. */
+.adm-logo .fill-brand-ink {
   fill: var(--adm-brand-ink);
 }
-.adm-logo .text-forest {
+.adm-logo .text-brand-ink {
   color: var(--adm-brand-ink);
 }
 

@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } f
 import type { Locale } from "@/i18n/config";
 import { LocaleSwitch } from "./LocaleSwitch";
 import { isCurrentSection, type NavLink } from "./NavLinks";
+import { ThemeToggle, type ThemeLabels } from "./ThemeToggle";
 
 /**
  * Phones and tablets: a 44 px menu button that opens the site sections as a bottom sheet. The sheet is a
@@ -20,12 +21,15 @@ export function MobileNav({
   links,
   telegramUrl,
   labels,
+  themeLabels,
   account,
 }: {
   locale: Locale;
   links: NavLink[];
   telegramUrl: string;
   labels: { sections: string; close: string };
+  /** The light/dark switch, a row under the sections (the header shows it as an icon from lg only). */
+  themeLabels: ThemeLabels;
   /** The sign-in / account link (AccountLink), when sign-in is switched on. */
   account?: ReactNode;
 }) {
@@ -116,7 +120,11 @@ export function MobileNav({
             </ul>
           </nav>
 
-          <div className="mx-5 mt-2 flex items-center justify-between gap-4 border-t border-border pt-4">
+          <div className="mx-5 border-t border-border">
+            <ThemeToggle labels={themeLabels} variant="row" />
+          </div>
+
+          <div className="mx-5 flex items-center justify-between gap-4 border-t border-border pt-4">
             <div className="flex items-center gap-5">
               {account}
               <a href={telegramUrl} rel="noopener" className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground">

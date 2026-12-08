@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/JsonLd";
 import { MobileCtaBar } from "@/components/MobileCtaBar";
 import { Footer, Header } from "@/components/SiteChrome";
+import { ThemeScript } from "@/components/theme";
 import { getDictionary } from "@/i18n";
 import { htmlLang, isLocale, locales, ogLocale, type Locale } from "@/i18n/config";
 import { getPrograms } from "@/lib/data/catalog";
@@ -52,8 +53,11 @@ export function generateStaticParams() {
 }
 
 // viewport-fit=cover lets the page use the full screen on notched phones; .container-page
-// pads by the safe-area insets so nothing sits under the notch.
-export const viewport: Viewport = { themeColor: "#fafafa", viewportFit: "cover" };
+// pads by the safe-area insets so nothing sits under the notch. No themeColor here: the theme script
+// (components/theme.tsx) writes the one <meta name="theme-color"> itself, for the theme actually on screen (the person's
+// choice included). A tag stated here would be hydrated by React, which matches head tags by their attributes and adds a
+// second copy once the script has changed its colour.
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export async function generateMetadata({ params }: LayoutProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
@@ -105,12 +109,18 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
     // data-scroll-behavior: globals.css scrolls smoothly (in-page anchors); this tells Next to jump, not glide,
     // to the top of a new page. Without it the new page lands 1–2 screens of smooth scrolling later, after the
     // page transition has measured it, and the program-name morph finds no heading on screen to pair with.
+    // suppressHydrationWarning: the theme script sets data-theme on <html> before the first paint (light or dark, from
+    // the person's choice or the device), which React would otherwise report as a mismatch.
     <html
       data-scroll-behavior="smooth"
       lang={htmlLang[locale]}
       className={`${sans.variable} antialiased`}
       style={sansOverride(locale)}
+      suppressHydrationWarning
     >
+      <head>
+        <ThemeScript />
+      </head>
       <body className="flex min-h-dvh flex-col">
         <JsonLd data={organizationAndWebsite(locale, t.meta.description)} />
         <Header locale={locale} t={t} />

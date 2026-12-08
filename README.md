@@ -28,6 +28,9 @@ npm run dev -- -p 5555
 Logo: the approved source is `src/assets/brand/taomiq-logo.jpg`; `node scripts/build-brand-assets.mjs` rebuilds the
 favicon, share image and other raster crops from it, and `src/components/Logo.tsx` draws the live logo.
 
+Colours: every token (light and dark) lives in `src/app/globals.css`; `node scripts/check-contrast.mjs` checks the
+palette's pairs from that file against WCAG contrast (`docs/plans/color-palette-theming.md`).
+
 ### Supabase
 
 Until the keys are set, the client site shows demonstration data from `src/lib/data/demo.ts` and the admin shows

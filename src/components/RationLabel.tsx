@@ -10,7 +10,8 @@ import { Monogram } from "./Logo";
  * when the caller has a complete day of the menu; nothing is made up. Gold stays decoration here (border, rule, ring):
  * on ivory it is never text.
  *
- * `compact` is the smaller sticker that overlaps a cover photo's corner.
+ * `compact` is the smaller sticker that overlaps a cover photo's corner. It is a printed product, so it stays ivory in the
+ * dark theme: .surface-light keeps the light colour roles inside it (the data line, the logo's forest TQ).
  */
 export function RationLabel({
   program,
@@ -43,7 +44,7 @@ export function RationLabel({
   return (
     <figure
       aria-label={t.programs.rationLabel}
-      className={`rounded-[1.5rem] border border-gold bg-ivory text-forest shadow-[0_24px_48px_-24px_rgb(0_0_0/0.5)] ${
+      className={`surface-light rounded-[1.5rem] border border-gold bg-ivory text-forest shadow-[0_24px_48px_-24px_rgb(0_0_0/0.5)] ${
         compact ? "p-5" : "p-6 sm:p-7"
       } ${className}`}
     >

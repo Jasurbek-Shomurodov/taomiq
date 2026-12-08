@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useSyncExternalStore } from "react";
-import { InlineScript } from "./InlineScript";
+import { InlineScript } from "@/components/InlineScript";
 
 /**
  * The back office's light or dark theme, on <html data-theme>. The person's choice lives in the admin_theme cookie

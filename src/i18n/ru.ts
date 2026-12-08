@@ -19,6 +19,12 @@ const ru = {
     home: "Главная",
     breadcrumbs: "Навигационная цепочка",
   },
+  /** The light/dark switch (components/ThemeToggle.tsx): its name, and the tooltip saying what a press does. */
+  theme: {
+    dark: "Тёмная тема",
+    toDark: "Включить тёмную тему",
+    toLight: "Включить светлую тему",
+  },
   hero: {
     eyebrow: "Правильное питание каждый день · Ташкент",
     title: "Умное питание.",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
-import { InlineScript } from "./InlineScript";
+import { InlineScript } from "@/components/InlineScript";
 
 /**
  * The desktop sidebar's folded state, remembered per device in localStorage. The flag also lives on <html>

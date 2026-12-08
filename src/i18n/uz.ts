@@ -21,6 +21,11 @@ const uz: Dictionary = {
     home: "Bosh sahifa",
     breadcrumbs: "Sahifa yoʻli",
   },
+  theme: {
+    dark: "Tungi rejim",
+    toDark: "Tungi rejimni yoqish",
+    toLight: "Kunduzgi rejimni yoqish",
+  },
   hero: {
     eyebrow: "Har kuni sogʻlom ovqatlanish · Toshkent",
     title: "Aqlli ovqatlanish.",

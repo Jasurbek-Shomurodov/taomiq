@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import type { Locale } from "@/i18n/config";
 import { TURNSTILE_FIELD, type TurnstileAction } from "@/lib/turnstile/shared";
+import { themeOnScreen } from "./theme";
 
 /** The part of Cloudflare's window.turnstile this component uses. */
 type TurnstileApi = {
@@ -107,7 +108,8 @@ export function Turnstile({
             sitekey: siteKey,
             action,
             language,
-            theme: "light",
+            // The site's theme on screen when the widget appears (components/theme.tsx), not the device's.
+            theme: themeOnScreen(),
             size: "flexible",
             appearance: "interaction-only",
             "response-field-name": TURNSTILE_FIELD,

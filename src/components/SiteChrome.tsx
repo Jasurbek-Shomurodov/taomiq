@@ -10,6 +10,7 @@ import { AccountLink } from "./AccountLink";
 import { Lockup } from "./Logo";
 import { LocaleSwitch } from "./LocaleSwitch";
 import { MobileNav } from "./MobileNav";
+import { ThemeToggle } from "./ThemeToggle";
 import { DesktopNavLinks, type NavLink } from "./NavLinks";
 
 export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
@@ -32,6 +33,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
   ];
 
   const accountLabels = { login: t.account.login, account: t.account.account };
+  const themeLabels = { dark: t.theme.dark, toDark: t.theme.toDark, toLight: t.theme.toLight };
 
   // .site-header: named in view transitions, so it stays still while the page changes (globals.css).
   return (
@@ -48,6 +50,10 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
 
         <div className="flex items-center gap-1 sm:gap-3">
           <LocaleSwitch current={locale} />
+          {/* Light/dark: from lg here; on phones and tablets a row in the MobileNav sheet. */}
+          <div className="hidden lg:block">
+            <ThemeToggle labels={themeLabels} />
+          </div>
           {/* Sign-in: only when NEXT_PUBLIC_AUTH_METHODS switches it on. Phones and tablets: in the MobileNav sheet. */}
           {isAccountEnabled && (
             <AccountLink
@@ -65,6 +71,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
             links={sheetLinks}
             telegramUrl={site.telegram}
             labels={{ sections: t.nav.sections, close: t.nav.close }}
+            themeLabels={themeLabels}
             account={
               isAccountEnabled ? (
                 <AccountLink

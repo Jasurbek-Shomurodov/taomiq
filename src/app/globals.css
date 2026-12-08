@@ -9,14 +9,15 @@
   --color-ivory-deep: #ece5d7;
   --color-gold: #c7a86b;
   /* Gold for text on light surfaces (ivory, ivory-deep, white): #c7a86b is only 1.8–2.3:1 there. This one is 5.05:1 on
-     ivory, 4.54:1 on ivory-deep and 5.69:1 on white. Gold on forest stays --color-gold (5.3:1). */
+     ivory, 4.54:1 on ivory-deep and 5.69:1 on white. Gold on forest stays --color-gold (5.3:1). The dark theme
+     lightens it (#d2b578, below). */
   --color-gold-ink: #806226;
   --color-sage: #a8b8a3;
   --color-graphite: #2d2d2a;
   /* Secondary text: 5.72:1 on ivory, 5.14:1 on ivory-deep, 6.44:1 on white (#6b6b63 was 4.29:1 on ivory-deep). */
   --color-muted: #5f5f57;
   --color-line: #d9d2c2;
-  --color-danger: #a4442f;
+  /* --color-danger (text-danger, border-danger, bg-danger/10) is the shared danger tone now: @theme inline below. */
 
   /* The serif's next/font variable is defined only where a layout loads it (the admin); the fallback keeps the stack
      valid everywhere else. */
@@ -44,10 +45,21 @@
    Design language (premium minimal; the shared spec is finance-app/docs/design-language.md, how it lands here is
    docs/plans/premium-minimal-redesign.md). One set of roles, type, space, radius, shadow and motion tokens; components
    read these instead of literal values. The brand tokens above keep their brandbook values and become accents
-   (forest for the two editorial bands, gold for small highlights). The public site has no dark theme.
+   (forest for the two editorial bands, gold for small highlights). Light and dark themes: docs/plans/
+   color-palette-theming.md (the palette tables there are the contrast-checked source; scripts/check-contrast.mjs
+   verifies them from this file).
    --------------------------------------------------------------------------------------- */
-:root {
-  /* Colour roles (light). */
+
+/* Colour roles, light. Also declared on the surfaces that stay light-themed in the dark theme: the forest bands (they
+   are the brand and carry their own ivory text; their inverted primary button reads --card and --foreground) and
+   .surface-light (the ivory ration label). In the light theme that repeats the same values, so nothing changes. */
+:root,
+.hero-ground,
+.anatomy,
+.bg-forest,
+.bg-forest-deep,
+.bg-forest-soft,
+.surface-light {
   --background: #fafafa;
   --card: #ffffff;
   --popover: #ffffff;
@@ -65,9 +77,49 @@
   --ring: #0a0a0a;
   --mark-bg: #0a0a0a;
   --mark-fg: #ffffff;
-  --positive: #1d7a52;
-  --negative: #c4262c;
-  --caution: #9a5a00;
+  /* The logo's TAOM and TQ on a page surface (components/Logo.tsx, onDark={false}): forest here, ivory in dark. */
+  --brand-ink: #183c34;
+  --color-gold-ink: #806226;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 4%), 0 20px 40px -20px rgb(0 0 0 / 18%);
+  --shadow-float: 0 2px 6px rgb(0 0 0 / 5%), 0 28px 48px -20px rgb(0 0 0 / 26%);
+  /* Behind the sheets (MobileNav, DishSheet). */
+  --scrim: rgb(10 10 10 / 0.45);
+}
+:root {
+  color-scheme: light;
+
+  /* Warm accent (apricot): the one colour for ordering. --warm is a fill only, always under an --on-warm label
+     (7.65:1); #f08a4b on white is 2.3:1, so text, icons and thin marks in the warm colour use --warm-ink. */
+  --warm: #f08a4b;
+  --warm-hover: #f39a62;
+  --on-warm: #1a0d05;
+  --warm-ink: #a63c0b;
+  --warm-tint: #fff1e8;
+
+  /* Semantic tones, one definition for the public site and the back office: an ink (text and icons, 4.5:1 and up on
+     the page, card, panel and its own tint), a tint (a pale surface) and a line (a border, the ink at 30 %). */
+  --success: #1d7a52;
+  --success-tint: #e7f4ec;
+  --warning: #8a5100;
+  --warning-tint: #fcf1dc;
+  --danger: #b4232a;
+  --danger-tint: #fcecec;
+  --info: #2a5b88;
+  --info-tint: #e8f1fa;
+  --success-line: color-mix(in srgb, var(--success) 30%, transparent);
+  --warning-line: color-mix(in srgb, var(--warning) 30%, transparent);
+  --danger-line: color-mix(in srgb, var(--danger) 30%, transparent);
+  --info-line: color-mix(in srgb, var(--info) 30%, transparent);
+  /* The older names, kept so no call site breaks. */
+  --positive: var(--success);
+  --negative: var(--danger);
+  --caution: var(--warning);
+
+  /* Macro colours (data marks: always with their label next to them). 3:1 and up on the page and card. */
+  --macro-protein: #1d7a52;
+  --macro-fat: #b7791f;
+  --macro-carbs: #c4501a;
+  --macro-kcal: var(--foreground);
 
   /* Type scale. Display headings use the sans at --weight-display with --tracking-display (the theme's
      tracking-display; the largest use -0.035em). Micro-labels are --type-label, uppercase, --tracking-label. */
@@ -101,10 +153,8 @@
   --radius-control: 10px;
   --radius-chip: 999px;
 
-  /* Floating cards: a hairline plus a soft, wide, low shadow; a card that answers a press lifts by --lift to
-     --shadow-float. In a class: shadow-(--shadow-card). */
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 4%), 0 20px 40px -20px rgb(0 0 0 / 18%);
-  --shadow-float: 0 2px 6px rgb(0 0 0 / 5%), 0 28px 48px -20px rgb(0 0 0 / 26%);
+  /* Floating cards: a hairline plus a soft, wide, low shadow (--shadow-card, with the colour roles above); a card that
+     answers a press lifts by --lift to --shadow-float. In a class: shadow-(--shadow-card). */
   --lift: -2px;
   /* Press: controls give by 3 %, wide rows and cards by half that. 1 under reduced motion (below). */
   --press: 0.97;
@@ -119,10 +169,58 @@
   --motion-lead: 120ms;
 }
 
+/* Dark theme. data-theme on <html> comes from an inline script before the first paint: components/theme.tsx on the
+   public site (the person's choice in localStorage, else the device), admin/shell/theme.tsx in the back office (its
+   own cookie). Screens only, so paper prints light. The neutral near-black family of the back office: a black page,
+   surfaces raised by getting lighter (plus the hairline), near-white text and filled controls; accents and tones
+   lightened so every pair keeps its ratio (scripts/check-contrast.mjs). The forest bands and .surface-light keep the
+   light roles (above), so they look the same in both themes. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+
+    --background: #0a0a0a;
+    --card: #141414;
+    --popover: #141414;
+    --muted: #1c1c1f;
+    --secondary: #1c1c1f;
+    --accent: #232326;
+    --foreground: #fafafa;
+    --muted-foreground: #a1a1aa;
+    --primary: #fafafa;
+    --primary-foreground: #0a0a0a;
+    --primary-hover: #e4e4e7;
+    --border: #27272a;
+    --input: #3f3f46;
+    --ring: #d4d4d8;
+    --mark-bg: #fafafa;
+    --mark-fg: #0a0a0a;
+    --brand-ink: #f6f1e8;
+    --color-gold-ink: #d2b578;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 30%), 0 20px 40px -20px rgb(0 0 0 / 70%);
+    --shadow-float: 0 2px 4px rgb(0 0 0 / 30%), 0 28px 48px -20px rgb(0 0 0 / 80%);
+    --scrim: rgb(0 0 0 / 0.6);
+
+    --warm-ink: #f5a673;
+    --warm-tint: #2b180d;
+    --success: #4cc38a;
+    --success-tint: #0f2a1d;
+    --warning: #e2b866;
+    --warning-tint: #2c2110;
+    --danger: #f2a097;
+    --danger-tint: #301614;
+    --info: #8fbbea;
+    --info-tint: #11202f;
+    --macro-protein: #4cc38a;
+    --macro-fat: #e0b252;
+    --macro-carbs: #f08a4b;
+  }
+}
+
 /* The roles as Tailwind colours (bg-background, bg-card, bg-secondary, text-foreground, text-muted-foreground,
    border-border, bg-primary text-primary-foreground, ring-ring, text-positive …). Inline, so a utility reads the role
-   itself. Deliberately left out: `--color-muted` (it already is the brand's text colour, text-muted across the site;
-   the panel role is the same value as bg-secondary), a radius scale (see above) and a dark theme. */
+   itself and follows the theme. Deliberately left out: `--color-muted` (it already is the brand's text colour,
+   text-muted on the ration label; the panel role is the same value as bg-secondary) and a radius scale (see above). */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -146,6 +244,35 @@
   --color-positive: var(--positive);
   --color-negative: var(--negative);
   --color-caution: var(--caution);
+  --color-brand-ink: var(--brand-ink);
+
+  /* Warm accent: bg-warm text-on-warm (a fill under a dark label), text-warm-ink, bg-warm-tint. */
+  --color-warm: var(--warm);
+  --color-warm-hover: var(--warm-hover);
+  --color-on-warm: var(--on-warm);
+  --color-warm-ink: var(--warm-ink);
+  --color-warm-tint: var(--warm-tint);
+
+  /* Semantic tones: text-success, bg-success-tint, border-success-line, and the same for warning, danger, info.
+     --color-danger keeps the older utilities (text-danger, border-danger, bg-danger/10) on the one danger red. */
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-success-line: var(--success-line);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-warning-line: var(--warning-line);
+  --color-danger: var(--danger);
+  --color-danger-tint: var(--danger-tint);
+  --color-danger-line: var(--danger-line);
+  --color-info: var(--info);
+  --color-info-tint: var(--info-tint);
+  --color-info-line: var(--info-line);
+
+  /* Macro data marks: bg-macro-protein, bg-macro-fat, bg-macro-carbs, bg-macro-kcal. */
+  --color-macro-protein: var(--macro-protein);
+  --color-macro-fat: var(--macro-fat);
+  --color-macro-carbs: var(--macro-carbs);
+  --color-macro-kcal: var(--macro-kcal);
 }
 
 /* Back-office kit tokens (docs/plans/admin-portal-upgrade.md). Defined only under .admin (the admin <body>), so the
@@ -172,10 +299,11 @@
   --adm-highlight: var(--color-gold);
   --adm-on-highlight: var(--color-forest);
   --adm-ring: #0a0a0a;
-  --adm-positive: #1d7a52;
-  --adm-negative: #c4262c;
-  --adm-caution: #9a5a00;
-  --adm-info: #2f5f8a;
+  /* Status tones: the shared semantic inks (:root above), so the dark theme's values come from there too. */
+  --adm-positive: var(--success);
+  --adm-negative: var(--danger);
+  --adm-caution: var(--warning);
+  --adm-info: var(--info);
   --adm-radius-btn: 10px;
   --adm-radius-control: 10px;
   --adm-radius-card: 12px;
@@ -198,8 +326,8 @@
 
 /* Dark theme (shell/theme.tsx sets data-theme on <html>). Screens only: printed sheets keep the light tokens and
    admin.css's print rules. The design language's neutral near-black: a black page, raised grey surfaces, near-white
-   text and near-white filled controls with black labels, gold highlight; the status tones are re-tuned so text and
-   controls keep at least 4.5:1 (every text/background pair, tones on their tints included). */
+   text and near-white filled controls with black labels, gold highlight. The status tones (--adm-positive …) read the
+   shared semantic tokens, whose dark values (:root[data-theme="dark"]) keep text and controls at 4.5:1 and up. */
 @media screen {
   :root[data-theme="dark"] .admin {
     --adm-page: #0a0a0a;
@@ -218,10 +346,6 @@
     --adm-highlight: #d2b578;
     --adm-on-highlight: #13201b;
     --adm-ring: #d4d4d8;
-    --adm-positive: #4cc38a;
-    --adm-negative: #f0a096;
-    --adm-caution: #dfb883;
-    --adm-info: #8fbbea;
     --adm-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 20px 40px -20px rgb(0 0 0 / 70%);
     --adm-shadow-pill: 0 1px 2px rgb(0 0 0 / 45%);
     --adm-shadow-lift: 0 2px 4px rgb(0 0 0 / 30%), 0 28px 48px -20px rgb(0 0 0 / 80%);
@@ -341,6 +465,44 @@ body {
 /* Text highlight: a light gold tint, the text keeps its own colour (no solid gold block). */
 ::selection {
   background: color-mix(in srgb, var(--color-gold) 35%, transparent);
+}
+
+/* The theme toggle (components/ThemeToggle.tsx) shows its state from the theme on <html>, right from the first paint:
+   a moon on light, a sun on dark, and in the phone sheet a switch whose knob sits at the end in dark. The theme itself
+   changes at once: no colour transition anywhere follows it. */
+.theme-sun,
+html[data-theme="dark"] .theme-moon {
+  display: none;
+}
+html[data-theme="dark"] .theme-sun {
+  display: block;
+}
+.theme-switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--input);
+}
+.theme-switch::after {
+  content: "";
+  position: absolute;
+  top: 0.1875rem;
+  left: 0.1875rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  transition: translate var(--motion-base) var(--ease-spring);
+}
+html[data-theme="dark"] .theme-switch {
+  background: var(--foreground);
+}
+html[data-theme="dark"] .theme-switch::after {
+  translate: 1rem 0;
+  background: var(--background);
 }
 
 /* Keyboard focus ring: ink (--ring) on light surfaces, gold inside the forest ones (header, footer, heroes, the
@@ -1073,7 +1235,9 @@ details.faq > summary::-webkit-details-marker {
 }
 .nav-sheet[open]::backdrop,
 .dish-sheet[open]::backdrop {
-  background-color: rgb(10 10 10 / 0.45);
+  /* rgb(10 10 10 / 0.45) in light, rgb(0 0 0 / 0.6) in dark. The fallback: browsers where ::backdrop does not yet
+     inherit from its dialog. */
+  background-color: var(--scrim, rgb(10 10 10 / 0.45));
   transition-duration: var(--duration-base);
   transition-timing-function: var(--ease-out-calm);
 }
@@ -1105,6 +1269,12 @@ details.faq > summary::-webkit-details-marker {
       translate: 0 var(--distance-sm);
       opacity: 0;
     }
+  }
+}
+/* Dark theme: the sheet (#141414) is barely lighter than the dimmed page under it, so a hairline draws its edge. */
+@media screen {
+  :root[data-theme="dark"] :is(.nav-sheet, .dish-sheet) {
+    border: 1px solid var(--border);
   }
 }
 /* Closed for a page change (MobileNav.tsx, closeForNavigation): gone at once, the page transition plays alone. */

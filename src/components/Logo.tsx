@@ -42,7 +42,7 @@ function MonogramShapes({ onDark, strokeWidth }: { onDark: boolean; strokeWidth:
   return (
     <>
       <circle r={RING_OUTER - strokeWidth / 2} fill="none" className="stroke-gold" strokeWidth={strokeWidth} />
-      <path d={TQ_PATH} className={onDark ? "fill-ivory" : "fill-forest"} />
+      <path d={TQ_PATH} className={onDark ? "fill-ivory" : "fill-brand-ink"} />
     </>
   );
 }
@@ -71,7 +71,10 @@ export function Monogram({
   );
 }
 
-/** Wordmark: TAOM in ivory (dark background) or forest (light background), IQ always gold. */
+/**
+ * Wordmark: TAOM in ivory on a dark (forest) background, else in the page's brand ink (--brand-ink: forest on the light
+ * theme, ivory on the dark one; forest again on .surface-light, the ivory ration label). IQ always gold.
+ */
 export function Logo({ onDark = false, className = "" }: { onDark?: boolean; className?: string }) {
   return (
     <span role="img" aria-label="TAOMIQ" className={`inline-block whitespace-nowrap ${className}`}>
@@ -85,7 +88,7 @@ function Wordmark({ onDark }: { onDark: boolean }) {
     <span
       aria-hidden
       // Tracking from the source (0.154 em); the negative margin cancels the spacing after the Q.
-      className={`-mr-[0.154em] font-sans font-bold tracking-[0.154em] ${onDark ? "text-ivory" : "text-forest"}`}
+      className={`-mr-[0.154em] font-sans font-bold tracking-[0.154em] ${onDark ? "text-ivory" : "text-brand-ink"}`}
     >
       TAOM<span className="text-gold">IQ</span>
     </span>
@@ -145,7 +148,7 @@ export function Lockup({
         fontSize={WORDMARK.size}
         fontWeight={WORDMARK.weight}
         letterSpacing={WORDMARK.tracking}
-        className={`font-sans ${onDark ? "fill-ivory" : "fill-forest"}`}
+        className={`font-sans ${onDark ? "fill-ivory" : "fill-brand-ink"}`}
       >
         TAOM<tspan className="fill-gold">IQ</tspan>
       </text>

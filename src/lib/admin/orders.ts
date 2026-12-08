@@ -39,9 +39,9 @@ export function canMove(from: OrderStatus, to: OrderStatus): boolean {
 }
 
 export const STATUS_TONES: Record<OrderStatus, string> = {
-  new: "bg-gold/25 text-forest",
-  confirmed: "bg-sage/40 text-forest",
-  paid: "bg-forest/15 text-forest",
+  new: "bg-gold/25 text-brand-ink",
+  confirmed: "bg-sage/40 text-brand-ink",
+  paid: "bg-brand-ink/15 text-brand-ink",
   active: "bg-forest text-ivory",
   completed: "bg-ivory-deep text-muted",
   cancelled: "bg-danger/10 text-danger",
