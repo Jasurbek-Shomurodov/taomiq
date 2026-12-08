@@ -172,7 +172,9 @@ async function MenuBrowser({
           <p className="label text-muted-foreground">{t.menu.program}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {programs.map((p) => (
-              <Link key={p.id} href={href({ program: p.slug })} scroll={false} className={chip(p.id === program.id)}>
+              <Link key={p.id} href={href({ program: p.slug })} scroll={false} className={`${chip(p.id === program.id)} gap-2`}>
+                {/* The program's catalogue colour, decoration beside its name. */}
+                <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: p.tag_color }} />
                 {p.name}
               </Link>
             ))}
@@ -263,7 +265,7 @@ async function MenuBrowser({
                     {day === todayDay && ` · ${t.menu.todayMark}`}
                   </h2>
                   {flagged.length > 0 && entries.length > 0 && (
-                    <p className="mb-4 rounded-(--radius-card) bg-secondary px-4 py-3 text-sm text-foreground" data-allergen-summary>
+                    <p className="mb-4 rounded-(--radius-card) bg-warning-tint px-4 py-3 text-sm text-foreground" data-allergen-summary>
                       {flaggedLine}
                     </p>
                   )}
@@ -319,7 +321,7 @@ async function MenuBrowser({
           </div>
         </div>
       )}
-      {isDemoCatalog && <p className="mt-4 text-sm text-muted-foreground">{t.menu.demoNote}</p>}
+      {isDemoCatalog && <p className="mt-4 rounded-(--radius-card) bg-info-tint px-4 py-3 text-sm text-foreground">{t.menu.demoNote}</p>}
     </div>
   );
 }

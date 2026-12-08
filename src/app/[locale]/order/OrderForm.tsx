@@ -858,7 +858,7 @@ function OrderFormBody({
           />
         )}
         {notice && (
-          <p role="status" className="rounded-(--radius-card) bg-secondary px-4 py-3 text-sm text-foreground" data-order-notice>
+          <p role="status" className="rounded-(--radius-card) bg-info-tint px-4 py-3 text-sm text-foreground" data-order-notice>
             {notice}
           </p>
         )}
@@ -964,9 +964,9 @@ function OrderFormBody({
                         remember();
                       }}
                     >
-                      {/* The micro-label's muted grey on the white card, the label's own colour softened on the chosen (ink) one. */}
+                      {/* A warm-tint tag with warm ink: its own surface, so it reads the same on the white card and the chosen (ink) one. */}
                       {d.is_trial && (
-                        <span className={`label block ${d.days === duration.days ? "text-background/70" : "text-muted-foreground"}`}>{t.trial}</span>
+                        <span className="label mb-1 inline-block rounded-full bg-warm-tint px-2 py-0.5 text-warm-ink">{t.trial}</span>
                       )}
                       <span className="block text-2xl font-bold leading-tight tracking-tight tabular-nums">
                         {d.days} <span className="text-base font-semibold tracking-normal">{daysWord(d.days)}</span>
@@ -1049,7 +1049,7 @@ function OrderFormBody({
                     );
                   })}
                 </div>
-                <p id="order-start-hint" className="mt-1 text-sm text-muted-foreground">
+                <p id="order-start-hint" className="mt-1 rounded-(--radius-control) bg-info-tint px-3 py-2 text-sm text-foreground">
                   {t.startHint.replace("{hour}", String(cutoffHour))}
                 </p>
                 <FieldError id={fieldId("start")} text={errorText("start")} />
@@ -1305,7 +1305,7 @@ function OrderFormBody({
                   </div>
                   {/* A calm note, never an error: the operator list may lag behind a new code, and it blocks nothing. */}
                   {codeHint && (
-                    <p id="order-phone-code" className="mt-1.5 text-sm font-semibold text-caution" data-order-phone-code>
+                    <p id="order-phone-code" className="mt-1.5 text-sm font-semibold text-warning" data-order-phone-code>
                       {t.phoneCodeHint}
                     </p>
                   )}
@@ -1357,7 +1357,7 @@ function OrderFormBody({
                 ref={alertRef}
                 tabIndex={-1}
                 role="alert"
-                className="rounded-(--radius-card) border border-danger/30 bg-danger/10 p-5 outline-none"
+                className="rounded-(--radius-card) border border-danger-line bg-danger-tint p-5 outline-none"
               >
                 <p className="text-foreground">{generalError}</p>
                 {/* Offline the Telegram link would not open either: the message says to tap again instead. */}
@@ -1377,7 +1377,11 @@ function OrderFormBody({
         <div className="sticky top-24">
           <div className="card p-6">
             <p className="label">{t.summary}</p>
-            <p className="mt-3 text-3xl font-bold tracking-[-0.03em] text-foreground">{program.name}</p>
+            <p className="mt-3 flex items-center gap-2.5 text-3xl font-bold tracking-[-0.03em] text-foreground">
+              {/* The program's catalogue colour: decoration beside its name, as on the program cards. */}
+              <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: program.tagColor }} />
+              {program.name}
+            </p>
             <dl className="mt-4 grid gap-2 text-sm">
               <SummaryRow term={t.level} value={`${variant.kcal} ${t.kcal}`} />
               <SummaryRow
@@ -1403,7 +1407,7 @@ function OrderFormBody({
             <button
               type="submit"
               disabled={pending}
-              className={`btn btn-primary relative mt-5 w-full ${pending ? "opacity-60" : ""}`}
+              className={`btn btn-accent relative mt-5 w-full ${pending ? "opacity-60" : ""}`}
             >
               <ButtonLabel label={t.submit} pending={pending} pendingLabel={t.pending} />
             </button>
@@ -1417,7 +1421,10 @@ function OrderFormBody({
       <div className="sticky bottom-0 z-30 -mx-5 border-t border-border bg-card/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-xs text-muted-foreground">{summaryLine}</p>
+            <p className="truncate text-xs text-muted-foreground">
+              <span aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full align-middle" style={{ background: program.tagColor }} />
+              {summaryLine}
+            </p>
             <PerDay amount={money(perDay)} unit={t.dayForms[0]} label={t.perDay} className="text-xl text-foreground" />
             <p className="truncate text-xs text-muted-foreground tabular-nums" data-order-total>
               {totalLine}
@@ -1432,7 +1439,7 @@ function OrderFormBody({
               type="button"
               onClick={next}
               disabled={settling}
-              className="btn btn-primary shrink-0 !px-5"
+              className="btn btn-accent shrink-0 !px-5"
             >
               {t.next}
               <ArrowRight aria-hidden className="cta-arrow size-4" />
@@ -1442,7 +1449,7 @@ function OrderFormBody({
               key="submit"
               type="submit"
               disabled={pending || settling}
-              className={`btn btn-primary relative shrink-0 !px-5 ${pending ? "opacity-60" : ""}`}
+              className={`btn btn-accent relative shrink-0 !px-5 ${pending ? "opacity-60" : ""}`}
             >
               <ButtonLabel label={t.submit} pending={pending} pendingLabel={t.pending} arrow={false} />
             </button>
@@ -1576,7 +1583,7 @@ function Reassurance({ lines, help }: { lines: string[]; help: ReactNode }) {
               viewBox="0 0 16 16"
               fill="none"
               aria-hidden
-              className="mt-0.5 size-4 shrink-0 text-positive"
+              className="mt-0.5 size-4 shrink-0 text-success"
             >
               <path d="M3 8.5 6.5 12 13 4.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" />
             </svg>

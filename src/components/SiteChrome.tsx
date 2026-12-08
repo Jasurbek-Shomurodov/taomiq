@@ -62,7 +62,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
               className="hidden min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
             />
           )}
-          <Link href={`/${locale}/order`} className="btn btn-primary hidden min-h-11 !px-5 !py-2.5 !text-sm sm:inline-flex">
+          <Link href={`/${locale}/order`} className="btn btn-accent hidden min-h-11 !px-5 !py-2.5 !text-sm sm:inline-flex">
             {t.nav.cta}
             <ArrowRight aria-hidden className="cta-arrow size-4" />
           </Link>

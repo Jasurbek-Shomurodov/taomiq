@@ -17,9 +17,25 @@ export type NutritionLabels = {
 /** `weight` is the portion's net weight; leave it out for a whole day's totals (the ration label). */
 type Nutrition = { kcal: number; protein: number; fat: number; carbs: number; weight?: number };
 
+export type Macro = "protein" | "fat" | "carbs" | "kcal";
+
+/** The macro colours as fills (globals.css, --macro-*): bars and dots only, never text. Figures stay ink. */
+export const MACRO_FILL: Record<Macro, string> = {
+  protein: "bg-macro-protein",
+  fat: "bg-macro-fat",
+  carbs: "bg-macro-carbs",
+  kcal: "bg-macro-kcal",
+};
+
+/** The 6 px dot before a macro's label: its colour, which the label next to it always names in words. */
+export function MacroDot({ macro, className = "" }: { macro: Macro; className?: string }) {
+  return <span aria-hidden className={`inline-block size-1.5 shrink-0 rounded-full ${MACRO_FILL[macro]} ${className}`} />;
+}
+
 /**
  * The brandbook's data line: `297 ккал · Б 11 · Ж 8 · У 46 · 270 г`, tracked sans, kcal in forest and the rest muted.
- * Screen readers get the full macro words; the line wraps between items, never inside one.
+ * Screen readers get the full macro words; the line wraps between items, never inside one. `dots`: a macro colour dot
+ * before Б, Ж and У (the ration label's day totals).
  */
 export function DishDataLine({
   kcal,
@@ -28,12 +44,13 @@ export function DishDataLine({
   carbs,
   weight,
   labels,
+  dots = false,
   className = "",
-}: Nutrition & { labels: NutritionLabels; className?: string }) {
+}: Nutrition & { labels: NutritionLabels; dots?: boolean; className?: string }) {
   const macros = [
-    [labels.protein, labels.proteinFull, protein],
-    [labels.fat, labels.fatFull, fat],
-    [labels.carbs, labels.carbsFull, carbs],
+    ["protein", labels.protein, labels.proteinFull, protein],
+    ["fat", labels.fat, labels.fatFull, fat],
+    ["carbs", labels.carbs, labels.carbsFull, carbs],
   ] as const;
   // The space after the dot is the line's only break opportunity: a narrow card wraps between items, never inside one.
   const dot = (
@@ -48,10 +65,11 @@ export function DishDataLine({
       <span className="whitespace-nowrap font-semibold text-foreground">
         {kcal} {labels.kcal}
       </span>
-      {macros.map(([short, long, grams]) => (
+      {macros.map(([macro, short, long, grams]) => (
         <span key={long}>
           {dot}
           <span className="whitespace-nowrap">
+            {dots && <MacroDot macro={macro} className="mr-[0.35em] align-middle" />}
             <span aria-hidden>
               {short} {grams}
             </span>
@@ -73,7 +91,7 @@ export function DishDataLine({
   );
 }
 
-/** Data badges ("High protein", "Up to 350 kcal"): small grey pills. */
+/** Data badges ("High protein", "Up to 350 kcal"): small pills in the warm tint, the words in warm ink (6:1 and up). */
 export function DishBadges({ badges, className = "" }: { badges: readonly string[]; className?: string }) {
   if (badges.length === 0) return null;
   return (
@@ -81,7 +99,7 @@ export function DishBadges({ badges, className = "" }: { badges: readonly string
       {badges.map((badge) => (
         <li
           key={badge}
-          className="inline-flex h-5 items-center rounded-full bg-secondary px-2 text-[0.7rem] font-semibold leading-none text-foreground"
+          className="inline-flex h-5 items-center rounded-full bg-warm-tint px-2 text-[0.7rem] font-semibold leading-none text-warm-ink"
         >
           {badge}
         </li>

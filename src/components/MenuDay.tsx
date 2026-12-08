@@ -8,20 +8,21 @@ import { localized } from "@/lib/data/localized";
 import { portionNutrition, sumNutrition, type MenuEntry } from "@/lib/data/types";
 import { DishButton, DishSheet, type DishDetail, type DishSheetLabels } from "./DishSheet";
 import { InViewGrow } from "./InViewGrow";
-import { DishBadges, DishDataLine, type NutritionLabels } from "./dish-parts";
+import { DishBadges, DishDataLine, MACRO_FILL, MacroDot, type Macro, type NutritionLabels } from "./dish-parts";
 import { DISH_BODY, DISH_CARD, DISH_CARD_BARE, DISH_IMAGE, DISH_LIST } from "./menu-styles";
 
 /** The card opens its sheet: the button's ::after covers it (relative), it reacts to a press and shows the focus ring. */
 const DISH_CARD_ACTION =
   "lift relative cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-(color:--focus-ring)";
 
-/** A dish holding a chosen allergen (the menu's ?allergens= filter): a red outline instead of the hairline border. */
-const DISH_CARD_FLAGGED = "!border-danger ring-1 ring-danger";
+/** A dish holding a chosen allergen (the menu's ?allergens= filter): a warning outline instead of the hairline border. */
+const DISH_CARD_FLAGGED = "!border-warning ring-1 ring-warning";
 
 /**
  * One day's meals as cards (the kcal · Б · Ж · У · weight data line, data badges), plus the day total. All dish text is in
  * the server-rendered card; a tap on a card opens its detail sheet (DishSheet). With `flagged` allergens (the menu's
- * filter), a dish that holds any of them is outlined and says which.
+ * filter), a dish that holds any of them is outlined and says which, in the warning tone. The day total's bars take the
+ * macro colours, each with a dot before its label.
  */
 export function MenuDay({
   entries,
@@ -93,8 +94,9 @@ export function MenuDay({
   const share = (kcal: number) => (energy > 0 ? kcal / energy : 0);
   const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
 
-  const cells = [
+  const cells: { macro: Macro; label: string; value: string; hint: string; ratio: number }[] = [
     {
+      macro: "kcal",
       label: t.menu.total,
       value: `${total.kcal} ${t.programs.kcal}`,
       hint: `${t.menu.target} ${targetKcal}`,
@@ -102,11 +104,12 @@ export function MenuDay({
     },
     ...(
       [
-        [t.menu.proteinFull, total.protein, share(total.protein * 4)],
-        [t.menu.fatFull, total.fat, share(total.fat * 9)],
-        [t.menu.carbsFull, total.carbs, share(total.carbs * 4)],
+        ["protein", t.menu.proteinFull, total.protein, share(total.protein * 4)],
+        ["fat", t.menu.fatFull, total.fat, share(total.fat * 9)],
+        ["carbs", t.menu.carbsFull, total.carbs, share(total.carbs * 4)],
       ] as const
-    ).map(([label, grams, ratio]) => ({
+    ).map(([macro, label, grams, ratio]) => ({
+      macro,
       label,
       value: `${grams} ${t.menu.weight}`,
       hint: percent(ratio),
@@ -124,7 +127,10 @@ export function MenuDay({
             const holds = allergensIn(entry.dish.allergens, flagged);
             const flag = holds.length > 0 ? DISH_CARD_FLAGGED : "";
             const contains = holds.length > 0 && (
-              <p className="mt-1.5 text-sm font-semibold text-danger" data-allergen-match={holds.join(",")}>
+              <p
+                className="mt-1.5 self-start rounded-(--radius-control) bg-warning-tint px-2 py-1 text-sm font-semibold text-warning"
+                data-allergen-match={holds.join(",")}
+              >
                 {t.allergens.contains.replace("{names}", allergenWords(holds, locale))}
               </p>
             );
@@ -202,12 +208,15 @@ export function MenuDay({
         <dl className="card mt-5 grid grid-cols-2 gap-px overflow-hidden bg-border sm:grid-cols-4">
           {cells.map((cell) => (
             <div key={cell.label} className="bg-card p-4">
-              <dt className="label">{cell.label}</dt>
+              <dt className="label flex items-center gap-1.5">
+                <MacroDot macro={cell.macro} />
+                {cell.label}
+              </dt>
               <dd className="mt-1 text-2xl font-bold tracking-tight text-foreground tabular-nums">{cell.value}</dd>
               <dd className="text-xs tabular-nums text-muted-foreground">{cell.hint}</dd>
               <dd aria-hidden className="mt-3 h-1 overflow-hidden rounded-full bg-secondary">
                 <span
-                  className="grow-x block h-full rounded-full bg-foreground"
+                  className={`grow-x block h-full rounded-full ${MACRO_FILL[cell.macro]}`}
                   style={{ "--bar": cell.ratio.toFixed(3) } as CSSProperties}
                 />
               </dd>

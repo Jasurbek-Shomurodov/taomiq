@@ -387,7 +387,7 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
                 {step === 2 ? t.showResult : t.next}
               </button>
             ) : orderHref ? (
-              <Link href={orderHref} className="btn btn-primary min-h-12 flex-1">
+              <Link href={orderHref} className="btn btn-accent min-h-12 flex-1">
                 {c.order}
                 <ArrowRight aria-hidden className="cta-arrow" />
               </Link>

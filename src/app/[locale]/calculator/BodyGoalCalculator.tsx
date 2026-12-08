@@ -4,6 +4,7 @@ import { ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BodyFigure } from "@/components/BodyFigure";
+import { MACRO_FILL, MacroDot } from "@/components/dish-parts";
 import type { Dictionary } from "@/i18n";
 import { formatSum, type Locale } from "@/i18n/config";
 import { track } from "@/lib/analytics/client";
@@ -156,8 +157,8 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
 
   // Fat and carbs side by side; protein, the number visitors ask about most, gets a row of its own above them.
   const minorMacros = [
-    [c.fat, result.fat, (result.fat * 9) / result.kcal],
-    [c.carbs, result.carbs, (result.carbs * 4) / result.kcal],
+    ["fat", c.fat, result.fat, (result.fat * 9) / result.kcal],
+    ["carbs", c.carbs, result.carbs, (result.carbs * 4) / result.kcal],
   ] as const;
   const proteinShare = (result.protein * 4) / result.kcal;
   const proteinNote = fill(tool.proteinPerKg, {
@@ -434,14 +435,17 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
           <div className="mt-5 border-t border-border pt-4">
             <div aria-hidden>
               <div className="flex items-baseline justify-between gap-3">
-                <p className="text-sm text-muted-foreground">{c.protein}</p>
+                <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                  <MacroDot macro="protein" />
+                  {c.protein}
+                </p>
                 <p className="font-bold tracking-tight text-3xl leading-none tabular-nums">
                   {result.protein} <span className="text-base font-medium tracking-normal text-muted-foreground">{c.grams}</span>
                 </p>
               </div>
               <div className="mt-2 h-1 overflow-hidden rounded-full bg-secondary">
                 <span
-                  className="grow-x grow-live block h-full rounded-full bg-foreground"
+                  className={`grow-x grow-live block h-full rounded-full ${MACRO_FILL.protein}`}
                   style={{ "--bar": Math.min(proteinShare, 1).toFixed(3) } as CSSProperties}
                 />
               </div>
@@ -451,15 +455,18 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
 
           <div>
             <dl className="mt-4 grid grid-cols-2 gap-3" aria-hidden>
-              {minorMacros.map(([term, grams, ratio]) => (
+              {minorMacros.map(([macro, term, grams, ratio]) => (
                 <div key={term}>
-                  <dt className="text-xs text-muted-foreground">{term}</dt>
+                  <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                    <MacroDot macro={macro} />
+                    {term}
+                  </dt>
                   <dd className="mt-1 text-lg font-semibold tabular-nums">
                     {grams} <span className="text-sm font-normal text-muted-foreground">{c.grams}</span>
                   </dd>
                   <dd className="mt-2 h-1 overflow-hidden rounded-full bg-secondary">
                     <span
-                      className="grow-x grow-live block h-full rounded-full bg-foreground"
+                      className={`grow-x grow-live block h-full rounded-full ${MACRO_FILL[macro]}`}
                       style={{ "--bar": Math.min(ratio, 1).toFixed(3) } as CSSProperties}
                     />
                   </dd>
@@ -515,7 +522,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
                 ) : (
                   <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{c.planNote}</p>
                 )}
-                <Link href={orderHref} className="btn btn-primary mt-5 w-full">
+                <Link href={orderHref} className="btn btn-accent mt-5 w-full">
                   {c.order}
                   <ArrowRight aria-hidden className="cta-arrow" />
                 </Link>
@@ -564,7 +571,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
             </p>
           </div>
           {orderHref ? (
-            <Link href={orderHref} className="btn btn-primary min-h-12 shrink-0 !px-5">
+            <Link href={orderHref} className="btn btn-accent min-h-12 shrink-0 !px-5">
               {c.orderShort}
             </Link>
           ) : (

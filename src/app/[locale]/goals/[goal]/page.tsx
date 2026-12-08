@@ -196,7 +196,7 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
           <div className="mt-8">
             <MenuDay entries={sample} targetKcal={featuredVariant.kcal} locale={locale} t={t} />
           </div>
-          {isDemoCatalog && <p className="mt-4 text-sm text-muted-foreground">{t.menu.demoNote}</p>}
+          {isDemoCatalog && <p className="mt-4 rounded-(--radius-card) bg-info-tint px-4 py-3 text-sm text-foreground">{t.menu.demoNote}</p>}
         </section>
       )}
 

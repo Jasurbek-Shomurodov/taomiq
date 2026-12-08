@@ -84,6 +84,13 @@
   --shadow-float: 0 2px 6px rgb(0 0 0 / 5%), 0 28px 48px -20px rgb(0 0 0 / 26%);
   /* Behind the sheets (MobileNav, DishSheet). */
   --scrim: rgb(10 10 10 / 0.45);
+
+  /* Macro colours (data marks: always with their label next to them). 3:1 and up on the page, card and panel. Here,
+     so the ivory ration label (.surface-light) keeps the light ones in the dark theme. */
+  --macro-protein: #1d7a52;
+  --macro-fat: #b7791f;
+  --macro-carbs: #c4501a;
+  --macro-kcal: var(--foreground);
 }
 :root {
   color-scheme: light;
@@ -114,12 +121,6 @@
   --positive: var(--success);
   --negative: var(--danger);
   --caution: var(--warning);
-
-  /* Macro colours (data marks: always with their label next to them). 3:1 and up on the page and card. */
-  --macro-protein: #1d7a52;
-  --macro-fat: #b7791f;
-  --macro-carbs: #c4501a;
-  --macro-kcal: var(--foreground);
 
   /* Type scale. Display headings use the sans at --weight-display with --tracking-display (the theme's
      tracking-display; the largest use -0.035em). Micro-labels are --type-label, uppercase, --tracking-label. */
@@ -650,6 +651,17 @@ h2[tabindex="-1"]:focus-visible {
   }
   :is(.hero-ground, .anatomy, .bg-forest, .bg-forest-deep, .bg-forest-soft) :is(.btn-primary, .btn-forest):hover {
     background: var(--accent);
+  }
+  /* Accent: the order call to action only (header, phone bar, home hero and closing band, program page, order form
+     submit, calculator and quiz result). Apricot under a dark label (7.65:1), the same on page surfaces, in dark and
+     inside the forest bands (it is not inverted there). Every other primary stays ink. Pointing these two rules back
+     at --primary / --primary-foreground reverts the warm order button. */
+  .btn-accent {
+    background: var(--warm);
+    color: var(--on-warm);
+  }
+  .btn-accent:hover {
+    background: var(--warm-hover);
   }
   /* Secondary: white card fill, a hairline, ink. The border takes a pixel of the block padding, so it is exactly as
      tall as a primary beside it. */

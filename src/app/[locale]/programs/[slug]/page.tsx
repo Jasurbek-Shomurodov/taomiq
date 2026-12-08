@@ -96,7 +96,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
         {localized(program, "description", locale)}
       </p>
       {/* .hero-cta: the phone call-to-action bar waits until this button scrolls away. */}
-      <Link href={`/${locale}/order?program=${program.slug}`} className="hero-cta btn btn-primary mt-8">
+      <Link href={`/${locale}/order?program=${program.slug}`} className="hero-cta btn btn-accent mt-8">
         {t.nav.cta}
         <ArrowRight aria-hidden className="cta-arrow" />
       </Link>
@@ -212,7 +212,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
           <div className="mt-8">
             <MenuDay entries={sample} targetKcal={firstVariant.kcal} locale={locale} t={t} />
           </div>
-          {isDemoCatalog && <p className="mt-4 text-sm text-muted-foreground">{t.menu.demoNote}</p>}
+          {isDemoCatalog && <p className="mt-4 rounded-(--radius-card) bg-info-tint px-4 py-3 text-sm text-foreground">{t.menu.demoNote}</p>}
         </section>
       ) : (
         <div className="container-page pb-16">

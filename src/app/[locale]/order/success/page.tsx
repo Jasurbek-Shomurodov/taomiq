@@ -41,9 +41,10 @@ export default async function OrderSuccessPage({ params, searchParams }: PagePro
       <ClearOrderDraft />
       <section className="container-page py-16 text-center md:py-24">
         <Lockup onDark={false} width={120} className="mx-auto" />
-        {/* Decorative: the check draws itself in 400 ms (globals.css, .check-draw); static with reduced motion. */}
+        {/* Decorative: the check draws itself in 400 ms (globals.css, .check-draw); static with reduced motion. The
+            success tone, the page's words say the same. */}
         <svg viewBox="0 0 56 56" className="mx-auto mt-8 size-14" aria-hidden>
-          <circle cx="28" cy="28" r="28" className="fill-foreground" />
+          <circle cx="28" cy="28" r="28" className="fill-success" />
           <path
             d="M17 29l7.5 7.5L39 21"
             fill="none"

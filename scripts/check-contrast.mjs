@@ -41,12 +41,22 @@ const PAIRS = [
   ["--warning", "--warning-tint", "text"],
   ["--danger", "--danger-tint", "text"],
   ["--info", "--info-tint", "text"],
-  // Macro marks (always labelled) on the page and card.
-  ...["--background", "--card"].flatMap((bg) => [
+  // Body text on the tints (the order form's error box, the start-date and demo-menu notes, the allergen summary).
+  ["--foreground", "--danger-tint", "text"],
+  ["--foreground", "--warning-tint", "text"],
+  ["--foreground", "--info-tint", "text"],
+  // The order-received check: the page colour drawn over the success fill.
+  ["--background", "--success", "ui"],
+  // Macro marks (always labelled) on the page, the card and the bar track (panel).
+  ...["--background", "--card", "--secondary"].flatMap((bg) => [
     ["--macro-protein", bg, "ui"],
     ["--macro-fat", bg, "ui"],
     ["--macro-carbs", bg, "ui"],
   ]),
+  // The ration label's macro dots: it is an ivory card in both themes (.surface-light keeps the light macro colours).
+  ["--macro-protein", "--color-ivory", "ui", ["light"]],
+  ["--macro-fat", "--color-ivory", "ui", ["light"]],
+  ["--macro-carbs", "--color-ivory", "ui", ["light"]],
 ];
 
 // ---------- reading the tokens ----------

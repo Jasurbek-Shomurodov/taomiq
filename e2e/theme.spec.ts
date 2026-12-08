@@ -117,14 +117,16 @@ test.describe("with a light device theme", () => {
     await page.goto("/ru");
     const hero = await page.evaluate(() => {
       const ground = document.querySelector(".hero-ground")!;
-      const primary = ground.querySelector(".btn-primary");
+      const order = ground.querySelector(".btn-accent");
       return {
         theme: document.documentElement.getAttribute("data-theme"),
-        primary: primary ? getComputedStyle(primary).backgroundColor : null,
+        order: order ? getComputedStyle(order).backgroundColor : null,
+        label: order ? getComputedStyle(order).color : null,
       };
     });
     expect(hero.theme).toBe("dark");
-    // The hero's primary inverts to a white fill on forest in both themes.
-    if (hero.primary) expect(hero.primary).toBe("rgb(255, 255, 255)");
+    // The hero's order button is the apricot accent under its dark label, as on the page surfaces (slice 3).
+    expect(hero.order).toBe("rgb(240, 138, 75)");
+    expect(hero.label).toBe("rgb(26, 13, 5)");
   });
 });

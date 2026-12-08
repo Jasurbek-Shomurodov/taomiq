@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { createContext, useContext, useId, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { DishBadges, DishDataLine, type NutritionLabels } from "./dish-parts";
+import { DishBadges, DishDataLine, MacroDot, type NutritionLabels } from "./dish-parts";
 
 /** What the sheet shows for one dish: only fields the catalogue actually has. */
 export type DishDetail = {
@@ -116,17 +116,20 @@ export function DishSheet({
                 className="mt-2"
               />
 
-              {/* The detailed macros, in full words. */}
+              {/* The detailed macros, in full words, each with its colour dot (the day total's bars use the same). */}
               <dl className="mt-5 grid grid-cols-3 divide-x divide-border rounded-(--radius-card) border border-border">
                 {(
                   [
-                    [labels.proteinFull, dish.protein],
-                    [labels.fatFull, dish.fat],
-                    [labels.carbsFull, dish.carbs],
+                    ["protein", labels.proteinFull, dish.protein],
+                    ["fat", labels.fatFull, dish.fat],
+                    ["carbs", labels.carbsFull, dish.carbs],
                   ] as const
-                ).map(([label, grams]) => (
+                ).map(([macro, label, grams]) => (
                   <div key={label} className="px-3 py-3 sm:px-4">
-                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dt className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <MacroDot macro={macro} />
+                      {label}
+                    </dt>
                     <dd className="mt-0.5 text-xl font-bold tracking-tight text-foreground tabular-nums">
                       {grams} {labels.weight}
                     </dd>

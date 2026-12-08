@@ -11,7 +11,8 @@ import { Monogram } from "./Logo";
  * on ivory it is never text.
  *
  * `compact` is the smaller sticker that overlaps a cover photo's corner. It is a printed product, so it stays ivory in the
- * dark theme: .surface-light keeps the light colour roles inside it (the data line, the logo's forest TQ).
+ * dark theme: .surface-light keeps the light colour roles inside it (the data line and its macro dots, the logo's
+ * forest TQ).
  */
 export function RationLabel({
   program,
@@ -85,7 +86,7 @@ export function RationLabel({
       {totals && (
         <div className="mt-2">
           <span className="sr-only">{t.menu.total}:</span>
-          <DishDataLine {...totals} labels={labels} />
+          <DishDataLine {...totals} labels={labels} dots />
         </div>
       )}
     </figure>

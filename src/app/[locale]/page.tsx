@@ -84,7 +84,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             </p>
             {/* .hero-cta: the phone call-to-action bar waits until these buttons scroll away. */}
             <div className="hero-cta mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-              <Link href={`/${locale}/order`} className="btn btn-primary w-full sm:w-auto">
+              <Link href={`/${locale}/order`} className="btn btn-accent w-full sm:w-auto">
                 {t.hero.cta}
                 <ArrowRight aria-hidden className="cta-arrow" />
               </Link>
@@ -201,7 +201,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           <div className="mt-8">
             <MenuDay entries={preview} targetKcal={featuredVariant.kcal} locale={locale} t={t} />
           </div>
-          {isDemoCatalog && <p className="mt-4 text-sm text-muted-foreground">{t.menu.demoNote}</p>}
+          {isDemoCatalog && <p className="mt-4 rounded-(--radius-card) bg-info-tint px-4 py-3 text-sm text-foreground">{t.menu.demoNote}</p>}
         </section>
       )}
 
@@ -229,7 +229,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             {trialNote && ` ${trialNote}`}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href={`/${locale}/order`} className="btn btn-primary">
+            <Link href={`/${locale}/order`} className="btn btn-accent">
               {t.cta.button}
               <ArrowRight aria-hidden className="cta-arrow" />
             </Link>

@@ -16,7 +16,7 @@ const GOAL_PAGE = /^\/[^/]+\/goals\/([^/]+)\/?$/;
 
 /**
  * Phones: the primary action stays within thumb reach. A fixed bar with "from X so'm per day" and the
- * black "Choose plan" button, above the home indicator (safe-area inset).
+ * apricot "Choose plan" button (.btn-accent, the order call to action), above the home indicator (safe-area inset).
  *
  * The bar sits in an in-flow box of its own height after the footer, so the page can always scroll the
  * footer's last line above it. While a page's own hero call to action (.hero-cta) is on screen the bar
@@ -60,7 +60,7 @@ export function MobileCtaBar({
           ) : (
             <span />
           )}
-          <Link href={href} className="btn btn-primary h-12 shrink-0 !px-5 !py-0">
+          <Link href={href} className="btn btn-accent h-12 shrink-0 !px-5 !py-0">
             {labels.cta}
             <ArrowRight aria-hidden className="cta-arrow size-4" />
           </Link>
