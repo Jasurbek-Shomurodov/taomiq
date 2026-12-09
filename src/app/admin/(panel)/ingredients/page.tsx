@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Banknote, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getAdminDictionary } from "@/i18n/admin";
@@ -15,10 +15,11 @@ import {
 } from "@/lib/admin/ingredients";
 import { listCategories, listIngredients } from "@/lib/admin/stock-queries";
 import { localized } from "@/lib/data/localized";
+import { ingredientIconKey, ingredientIconTone } from "@/lib/ingredient-icons";
 import { Notice } from "../../kit/Notice";
 import { TopBarActions } from "../../shell/TopBarSlot";
 import { CategoriesPanel, type CategoryRow } from "./CategoriesPanel";
-import { IngredientsBrowser, type IngredientListItem } from "./IngredientsBrowser";
+import { IngredientsBrowser, type IngredientGroup, type IngredientListItem, type MissingFilter } from "./IngredientsBrowser";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { staff } = await requireStaff();
@@ -32,9 +33,10 @@ function one(value: string | string[] | undefined): string {
 /**
  * Ingredients (owners and managers; docs/plans/zarkebab-feature-port.md, slice 6): the catalogue the purchases pick
  * from. Loaded whole (a kitchen buys a few hundred things) and filtered in the browser: `?q=` searches the names in
- * any language, `?category=`, `?status=active|archived` and `?nutrition=missing` filter. Each row shows the
- * ingredient's nutrition per 100 g or says that it has none yet (docs/plans/nutrition-from-tech-cards.md, slice 1).
- * The owner also sees the categories underneath.
+ * any language, `?category=`, `?status=active|archived`, `?nutrition=missing` and `?price=missing` filter. Each row
+ * shows the ingredient's nutrition per 100 g or says that it has none yet (docs/plans/nutrition-from-tech-cards.md,
+ * slice 1); the list is grouped by category with icons, and "Enter prices" opens the price sheet
+ * (docs/plans/ingredient-catalogue-program-cards.md, slice 2). The owner also sees the categories underneath.
  */
 export default async function IngredientsPage({ searchParams }: PageProps<"/admin/ingredients">) {
   const { supabase, staff } = await requireStockAccess();
@@ -56,10 +58,16 @@ export default async function IngredientsPage({ searchParams }: PageProps<"/admi
   else console.error("ingredient categories failed", errorText(categoriesResult.reason));
 
   const addLink = (
-    <Link href="/ingredients/new" className="adm-btn adm-btn-primary">
-      <Plus aria-hidden="true" />
-      <span className="max-[400px]:sr-only">{ti.add}</span>
-    </Link>
+    <>
+      <Link href="/ingredients/prices" className="adm-btn adm-btn-outline">
+        <Banknote aria-hidden="true" />
+        <span className="max-sm:sr-only">{ti.enterPrices}</span>
+      </Link>
+      <Link href="/ingredients/new" className="adm-btn adm-btn-primary">
+        <Plus aria-hidden="true" />
+        <span className="max-[400px]:sr-only">{ti.add}</span>
+      </Link>
+    </>
   );
 
   if (!ingredients || !categories) {
@@ -74,17 +82,20 @@ export default async function IngredientsPage({ searchParams }: PageProps<"/admi
   }
 
   const categoryName = new Map(categories.map((c) => [c.id, localized(c, "name", locale)]));
+  const categoryIcon = new Map(categories.map((c) => [c.id, c.icon]));
   const collator = new Intl.Collator(htmlLang[locale]);
   // One decimal at most, as the columns hold it, written the reader's way ("3,6").
   const decimal = new Intl.NumberFormat(htmlLang[locale], { maximumFractionDigits: 1 });
   const items: IngredientListItem[] = ingredients
     .map((ingredient) => ({
       id: ingredient.id,
+      icon: ingredientIconKey(ingredient.icon, categoryIcon.get(ingredient.category_id) ?? null),
       title: localized(ingredient, "name", locale),
       subtitle: locale === "ru" ? ingredient.name_uz : ingredient.name_ru,
       search: foldSearchText(locales.map((l) => localized(ingredient, "name", l)).join(" ")),
       categoryId: ingredient.category_id,
-      category: categoryName.get(ingredient.category_id) ?? "—",
+      iconTone: ingredientIconTone(ingredientIconKey(ingredient.icon, categoryIcon.get(ingredient.category_id) ?? null)),
+      onSite: ingredient.show_on_site,
       unit: ti.units[ingredient.unit],
       price:
         ingredient.usual_price === null
@@ -119,6 +130,14 @@ export default async function IngredientsPage({ searchParams }: PageProps<"/admi
     }
   }
   const categoryRows: CategoryRow[] = categories.map((c) => ({ ...c, used: usedBy.get(c.id) ?? 0 }));
+  const groups: IngredientGroup[] = categories.map((c) => ({
+    id: c.id,
+    name: categoryName.get(c.id) ?? c.name_ru,
+    icon: c.icon,
+    iconTone: ingredientIconTone(c.icon),
+  }));
+  const missing: MissingFilter =
+    one(params.nutrition) === "missing" ? "nutrition" : one(params.price) === "missing" ? "price" : "";
 
   return (
     <div className="adm-page">
@@ -126,12 +145,12 @@ export default async function IngredientsPage({ searchParams }: PageProps<"/admi
       <p className="adm-muted">{ti.lead}</p>
       <IngredientsBrowser
         items={items}
-        categories={categories.map((c) => ({ id: c.id, name: categoryName.get(c.id) ?? c.name_ru }))}
+        groups={groups}
         initial={{
           q: one(params.q).slice(0, 80),
           category: categoryName.has(one(params.category)) ? one(params.category) : "",
           status: isIngredientStatus(statusParam) ? statusParam : "active",
-          missing: one(params.nutrition) === "missing",
+          missing,
         }}
         locale={locale}
       />

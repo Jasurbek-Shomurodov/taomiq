@@ -20,7 +20,9 @@ import {
   type IngredientInput,
 } from "@/lib/admin/ingredients";
 import { localized } from "@/lib/data/localized";
+import { DEFAULT_CATEGORY_ICON, isIngredientIconKey, type IngredientIconKey } from "@/lib/ingredient-icons";
 import { BeforeHydration } from "../../kit/BeforeHydration";
+import { IconPicker } from "../../kit/IconPicker";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { TopBarActions } from "../../shell/TopBarSlot";
@@ -54,6 +56,7 @@ export function ingredientProblem(
       if (field === "kcal_100") return e.kcal;
       if (field === "protein_100" || field === "fat_100" || field === "carbs_100") return e.macro;
       if (field === "piece_weight_g") return e.pieceWeight;
+      if (field === "icon") return e.icon;
       return e.required;
   }
 }
@@ -91,6 +94,9 @@ function initialInput(ingredient: Ingredient | null, defaultCategory: string): I
     fat_100: shown(ingredient?.fat_100),
     carbs_100: shown(ingredient?.carbs_100),
     piece_weight_g: shown(ingredient?.piece_weight_g),
+    icon: ingredient?.icon ?? "",
+    // A new ingredient is on the site until switched off (the column's default, 0034).
+    show_on_site: ingredient && !ingredient.show_on_site ? "0" : "1",
   };
 }
 
@@ -111,6 +117,8 @@ function readForm(form: HTMLFormElement): IngredientInput {
     carbs_100: get("carbs_100"),
     // Hidden while the unit is not counted in pieces; it is then neither checked nor saved (ingredientRow).
     piece_weight_g: get("piece_weight_g"),
+    icon: get("icon"),
+    show_on_site: data.get("show_on_site") === "1" ? "1" : "0",
   };
 }
 
@@ -120,7 +128,9 @@ const same = (a: IngredientInput, b: IngredientInput) =>
 /**
  * The ingredient editor: names (with "fill Cyrillic from Latin"), category, unit, usual price, pieces per unit, then
  * nutrition per 100 g (per 100 ml for what is bought by the litre) and, for what is counted in pieces, the weight of
- * one piece. Save in the top bar, disabled until something changed. A new ingredient goes back to the list when saved.
+ * one piece. Beside them (under them on a phone): the icon ("as the category" first, drawn with the chosen category's
+ * icon) and whether the public site may name it. Save in the top bar, disabled until something changed. A new
+ * ingredient goes back to the list when saved.
  */
 export function IngredientForm({
   ingredient,
@@ -128,7 +138,7 @@ export function IngredientForm({
   locale,
 }: {
   ingredient: Ingredient | null;
-  categories: { id: string; name: string }[];
+  categories: { id: string; name: string; icon: IngredientIconKey }[];
   locale: Locale;
 }) {
   const [state, action, pending] = useActionState<IngredientFormState, FormData>(saveIngredient, {});
@@ -139,6 +149,9 @@ export function IngredientForm({
   const [initial] = useState(() => initialInput(ingredient, ""));
   // The unit decides what the nutrition is per (100 g or 100 ml) and whether the piece weight is asked for.
   const [unit, setUnit] = useState(initial.unit);
+  // The "as the category" choice shows the icon of the category chosen right now.
+  const [categoryId, setCategoryId] = useState(initial.category_id);
+  const categoryIcon = categories.find((c) => c.id === categoryId)?.icon ?? DEFAULT_CATEGORY_ICON;
   const [dirty, setDirty] = useState(ingredient === null);
   const [local, setLocal] = useState<IngredientErrors>({});
   const [server, setServer] = useState<IngredientErrors>({});
@@ -238,6 +251,7 @@ export function IngredientForm({
                   name="category_id"
                   required
                   defaultValue={initial.category_id}
+                  onChange={(event) => setCategoryId(event.target.value)}
                   aria-invalid={Boolean(errors.category) || undefined}
                   className="adm-input font-normal"
                 >
@@ -328,6 +342,39 @@ export function IngredientForm({
                 </Field>
               </div>
             </div>
+          </Panel>
+        </div>
+
+        <div className="grid min-w-0 content-start gap-5">
+          <Panel title={ti.site.title}>
+            <label className="flex items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                name="show_on_site"
+                value="1"
+                defaultChecked={initial.show_on_site === "1"}
+                className="mt-0.5 size-4 shrink-0"
+              />
+              <span>
+                <span className="font-medium text-adm-text">{ti.site.label}</span>
+                <span className="adm-caption mt-1 block">{ti.site.hint}</span>
+              </span>
+            </label>
+          </Panel>
+          <Panel>
+            <IconPicker
+              name="icon"
+              legend={ti.icon.title}
+              description={ti.icon.lead}
+              locale={locale}
+              defaultValue={isIngredientIconKey(initial.icon) ? initial.icon : ""}
+              inherit={{ label: ti.icon.asCategory, icon: categoryIcon }}
+            />
+            {errors.icon && (
+              <p role="alert" className="mt-2 text-[13px] font-medium text-adm-negative">
+                {problem("icon")}
+              </p>
+            )}
           </Panel>
         </div>
 

@@ -14,6 +14,10 @@
 //    POST /rest/v1/rpc/my_order_for_repeat answers the fixture's orders and its retiredLevelOrder (e2e/account-delivery.spec.ts).
 //  - Catalogue (read by the build too, e.g. generateStaticParams of /[locale]/programs/[slug]): one program with one
 //    calorie level, the durations and a small 30-day menu. Every other table is empty.
+//  - Back office (e2e/admin-prices.spec.ts, migration 0034): a session whose id starts with "staff-" is also a staff
+//    member, the owner (GET /rest/v1/staff); every other session is not. GET /rest/v1/ingredient_categories and
+//    /rest/v1/ingredients answer a small catalogue, kept per staff session like the pauses, and
+//    POST /rest/v1/rpc/ingredient_prices_save writes its prices with the database's checks.
 // The customer is made up (e2e/account-fixture.json). Nothing here is a real key or a real person.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -255,6 +259,100 @@ async function repeatRpc(req, send) {
   ]);
 }
 
+/** The back office's staff row for a "staff-" session: the owner, Russian panel. Made up. */
+const staffRow = { user_id: fixture.user.id, name: "E2E Owner", role: "owner", locale: "ru" };
+const isStaffSession = (session) => session.startsWith("staff-");
+
+/** Two ingredient categories with their icons (0034). */
+const ingredientCategories = [
+  { id: "e2e00000-0000-4000-8000-0000000000c1", name_ru: "Мясо и птица", name_uz: "Goʻsht va parranda", name_uzc: "Гўшт ва парранда", sort: 10, icon: "meat" },
+  { id: "e2e00000-0000-4000-8000-0000000000c2", name_ru: "Овощи", name_uz: "Sabzavotlar", name_uzc: "Сабзавотлар", sort: 40, icon: "vegetable" },
+];
+
+const ingredient = (n, category, name_ru, name_uz, unit, usual_price, extra = {}) => ({
+  id: `e2e00000-0000-4000-8000-00000000000${n}`,
+  name_ru,
+  name_uz,
+  name_uzc: "",
+  category_id: ingredientCategories[category].id,
+  unit,
+  usual_price,
+  pieces_per_unit: null,
+  kcal_100: null,
+  protein_100: null,
+  fat_100: null,
+  carbs_100: null,
+  piece_weight_g: null,
+  icon: null,
+  show_on_site: true,
+  archived_at: null,
+  updated_at: "2026-11-24T10:00:00Z",
+  ...extra,
+});
+
+/** A staff session's catalogue, fresh per session: two without a price, one archived (not on the price sheet). */
+function freshIngredients() {
+  return [
+    ingredient(1, 0, "Куриное филе", "Tovuq filesi", "kg", 52000, { icon: "poultry", kcal_100: 113, protein_100: 23.6, fat_100: 1.9, carbs_100: 0.4 }),
+    ingredient(2, 0, "Говядина", "Mol goʻshti", "kg", null),
+    ingredient(3, 1, "Морковь", "Sabzi", "kg", 8000),
+    ingredient(4, 1, "Огурцы", "Bodring", "kg", null, { show_on_site: false }),
+    ingredient(5, 1, "Свёкла", "Lavlagi", "kg", null, { archived_at: "2026-11-01T10:00:00Z" }),
+  ];
+}
+
+/** session id → that staff session's ingredients. */
+const ingredientsBySession = new Map();
+
+function sessionIngredients(sessionId) {
+  let list = ingredientsBySession.get(sessionId);
+  if (!list) {
+    list = freshIngredients();
+    ingredientsBySession.set(sessionId, list);
+  }
+  return list;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** ingredient_prices_save (0034) with its checks: all or nothing, the number of prices that changed. */
+async function pricesRpc(req, session, send) {
+  const body = await readBody(req);
+  const fail = (status, code, message, details = null) => send(status, { code, details, hint: null, message });
+  const items = body.p_prices;
+  if (!Array.isArray(items) || items.length > 500) return fail(400, "22023", "bad_request");
+  const list = sessionIngredients(session);
+  const seen = new Set();
+  const changes = [];
+  for (const item of items) {
+    if (!item || typeof item !== "object" || !("id" in item) || !("price" in item)) return fail(400, "22023", "bad_request");
+    const id = String(item.id);
+    if (!UUID.test(id) || seen.has(id)) return fail(400, "22023", "bad_request");
+    seen.add(id);
+    const price = item.price;
+    if (price !== null && !(typeof price === "number" && Number.isInteger(price) && price > 0 && price <= 100_000_000_000)) {
+      return fail(400, "22023", "bad_price", id);
+    }
+    const row = list.find((r) => r.id === id);
+    if (!row) return fail(404, "P0002", "not_found", id);
+    changes.push([row, price]);
+  }
+  let changed = 0;
+  for (const [row, price] of changes) {
+    if (row.usual_price === price) continue;
+    row.usual_price = price;
+    changed++;
+  }
+  return send(200, changed);
+}
+
+/** A page of PostgREST's offset/limit (supabase-js .range()). */
+function paged(list, params) {
+  const offset = Number(params.get("offset") ?? 0);
+  const limit = params.has("limit") ? Number(params.get("limit")) : list.length;
+  return list.slice(offset, offset + limit);
+}
+
 /** PostgREST "eq." filters from the query string, e.g. ?variant_id=eq.x&cycle_day=eq.1. */
 function matches(row, params) {
   for (const [key, value] of params) {
@@ -316,6 +414,20 @@ export function startMockSupabase(port) {
       case "/rest/v1/rpc/cancel_my_pause":
         if (!signedIn) return send(401, { code: "42501", details: null, hint: null, message: "permission denied" });
         return pauseRpc(req, url.pathname.slice("/rest/v1/rpc/".length), sessionOf(token), send);
+      case "/rest/v1/staff":
+        return rows(signedIn && isStaffSession(sessionOf(token)) ? [staffRow] : []);
+      case "/rest/v1/ingredient_categories":
+        return rows(signedIn && isStaffSession(sessionOf(token)) ? ingredientCategories : []);
+      case "/rest/v1/ingredients": {
+        if (!signedIn || !isStaffSession(sessionOf(token))) return rows([]);
+        const list = sessionIngredients(sessionOf(token))
+          .filter((row) => matches(row, url.searchParams))
+          .sort((a, b) => a.name_ru.localeCompare(b.name_ru, "ru") || a.id.localeCompare(b.id));
+        return rows(paged(list, url.searchParams));
+      }
+      case "/rest/v1/rpc/ingredient_prices_save":
+        if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
+        return pricesRpc(req, sessionOf(token), send);
       case "/rest/v1/programs":
         return rows([program]);
       case "/rest/v1/durations":

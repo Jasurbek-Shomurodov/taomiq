@@ -8,14 +8,17 @@ import type { FormState } from "@/lib/admin/actions";
 import { saveCategory } from "@/lib/admin/ingredient-actions";
 import type { IngredientCategory } from "@/lib/admin/ingredients";
 import { localized } from "@/lib/data/localized";
+import { DEFAULT_CATEGORY_ICON, ingredientIconTone } from "@/lib/ingredient-icons";
+import { IconPicker, IngredientIconChip } from "../../kit/IconPicker";
 import { Panel } from "../../kit/Panel";
 import { CyrillicField } from "../CyrillicField";
 
 export type CategoryRow = IngredientCategory & { used: number };
 
 /**
- * The owner's category list under the catalogue: each category with how many ingredients in use it holds, a rename
- * form that opens in place, and a form for a new one. Categories are never deleted (ingredients point at them).
+ * The owner's category list under the catalogue: each category with its icon and how many ingredients in use it holds,
+ * a rename form (names and icon) that opens in place, and a form for a new one. Categories are never deleted
+ * (ingredients point at them).
  */
 export function CategoriesPanel({ categories, locale }: { categories: CategoryRow[]; locale: Locale }) {
   const t = getAdminDictionary(locale);
@@ -62,6 +65,7 @@ function CategoryItem({ category, locale }: { category: CategoryRow; locale: Loc
         <CategoryForm category={category} locale={locale} onDone={() => setEditing(false)} />
       ) : (
         <div className="flex items-center gap-3">
+          <IngredientIconChip icon={category.icon} tone={ingredientIconTone(category.icon)} />
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-adm-text">{name}</p>
             <p className="adm-caption">{tc.used(category.used)}</p>
@@ -119,6 +123,7 @@ function CategoryForm({
           t={t.cyrillic}
         />
       </div>
+      <IconPicker name="icon" legend={tc.icon} locale={locale} defaultValue={category?.icon ?? DEFAULT_CATEGORY_ICON} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={pending} aria-busy={pending || undefined} className="adm-btn adm-btn-outline adm-btn-sm">
           {pending ? t.common.saving : t.common.save}

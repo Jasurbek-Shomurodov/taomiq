@@ -1,3 +1,4 @@
+import { isIngredientIconKey, type IngredientIconKey } from "@/lib/ingredient-icons";
 import { FINANCE_LIMITS } from "./finance/categories";
 
 /*
@@ -6,6 +7,9 @@ import { FINANCE_LIMITS } from "./finance/categories";
  * (docs/plans/nutrition-from-tech-cards.md, slice 1; migration 0033). Pure and not server-only: the editor and the
  * purchase form (client components) check with these rules, the actions check again, and the table's checks are the
  * authority. Keep the limits in step with the migrations.
+ *
+ * Icons and the "show on the site" switch (docs/plans/ingredient-catalogue-program-cards.md, slice 2; migration 0034):
+ * a category has an icon key of src/lib/ingredient-icons.ts, an ingredient may have its own (null: the category's).
  */
 
 /** How an ingredient is bought and priced. The table's unit check holds the same list. */
@@ -61,6 +65,7 @@ export type IngredientCategory = {
   name_uz: string;
   name_uzc: string;
   sort: number;
+  icon: IngredientIconKey;
 };
 
 export type Ingredient = {
@@ -80,6 +85,10 @@ export type Ingredient = {
   carbs_100: number | null;
   /** Grams in one piece, for units pcs and pack; null when not known. */
   piece_weight_g: number | null;
+  /** Its own icon; null shows the category's. */
+  icon: IngredientIconKey | null;
+  /** Whether the public site may name it among a program's ingredients (never its price). */
+  show_on_site: boolean;
   archived_at: string | null;
   updated_at: string;
 };
@@ -100,7 +109,8 @@ export type IngredientField =
   | "pieces_per_unit"
   | NutritionField
   | "nutrition"
-  | "piece_weight_g";
+  | "piece_weight_g"
+  | "icon";
 export type IngredientProblem = "required" | "too_long" | "invalid" | "duplicate" | "incomplete" | "sum";
 export type IngredientErrors = Partial<Record<IngredientField, IngredientProblem>>;
 
@@ -121,10 +131,17 @@ export type IngredientInput = {
   carbs_100: string;
   /** As typed, grams; kept only for units pcs and pack. */
   piece_weight_g: string;
+  /** An icon key, or empty for the category's icon. */
+  icon: string;
+  /** "1" on the site, "0" off. */
+  show_on_site: string;
 };
 
-/** What the purchase form's "not in the catalogue" asks for: nutrition is entered later, in the catalogue. */
-export type QuickIngredientInput = Omit<IngredientInput, NutritionField | "piece_weight_g">;
+/**
+ * What the purchase form's "not in the catalogue" asks for: nutrition, the icon and the site switch are set later, in
+ * the catalogue (until then: the category's icon, on the site).
+ */
+export type QuickIngredientInput = Omit<IngredientInput, NutritionField | "piece_weight_g" | "icon" | "show_on_site">;
 
 /** Length as Postgres char_length counts it: code points, not UTF-16 units. */
 const length = (value: string) => [...value].length;
@@ -193,6 +210,8 @@ export function checkIngredient(input: IngredientInput, categoryIds: readonly st
     if (protein + fat + carbs > INGREDIENT_LIMITS.macroMax * 10) errors.nutrition = "sum";
   }
 
+  if (input.icon !== "" && !isIngredientIconKey(input.icon)) errors.icon = "invalid";
+
   // The weight of one piece: only for what is counted in pieces (the form hides it otherwise, ingredientRow drops it).
   if (countedInPieces(input.unit)) {
     const weight = readTenths(input.piece_weight_g);
@@ -234,6 +253,8 @@ export function ingredientRow(input: IngredientInput) {
     carbs_100: carbs,
     // Meaningless for what is bought by the kilogram or the litre: cleared when the unit is changed to one of those.
     piece_weight_g: typeof weight === "number" ? weight / 10 : null,
+    icon: isIngredientIconKey(input.icon) ? input.icon : null,
+    show_on_site: input.show_on_site !== "0",
   };
 }
 
@@ -243,4 +264,24 @@ export function checkCategoryName(name: string): IngredientProblem | null {
   if (!value) return "required";
   if (length(value) > INGREDIENT_LIMITS.categoryNameMax) return "too_long";
   return null;
+}
+
+/**
+ * The price sheet (/ingredients/prices): at most this many changes per save, as public.ingredient_prices_save (0034)
+ * takes them.
+ */
+export const PRICE_SHEET_MAX = 500;
+
+/** One change of the price sheet: a whole number of UZS per purchase unit, or null to clear the price. */
+export type PriceChange = { id: string; price: number | null };
+
+/**
+ * A price typed on the sheet: the number, null for an empty field, or "invalid" (not a whole number, zero, or above
+ * the largest price).
+ */
+export function readPrice(raw: string): number | null | "invalid" {
+  const price = readWholeNumber(raw);
+  if (price === "invalid") return price;
+  if (price !== null && (price <= 0 || price > INGREDIENT_LIMITS.priceMax)) return "invalid";
+  return price;
 }

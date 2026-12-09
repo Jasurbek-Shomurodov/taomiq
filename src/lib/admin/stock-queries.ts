@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { DEFAULT_CATEGORY_ICON, iconKeyOr, isIngredientIconKey } from "@/lib/ingredient-icons";
 import { isIngredientUnit, type Ingredient, type IngredientCategory } from "./ingredients";
 import { readCapped } from "./stats";
 import {
@@ -35,10 +36,10 @@ function names(raw: Record<string, unknown>): Names {
   return { name_ru: str(raw.name_ru), name_uz: str(raw.name_uz), name_uzc: str(raw.name_uzc) };
 }
 
-// kcal_100 … piece_weight_g: migration 0033 (applied before this code is deployed). One literal: the client reads the
-// column list from the string's type.
+// kcal_100 … piece_weight_g: migration 0033; icon and show_on_site: migration 0034 (each applied before the code that
+// reads it is deployed). One literal: the client reads the column list from the string's type.
 const INGREDIENT_COLUMNS =
-  "id, name_ru, name_uz, name_uzc, category_id, unit, usual_price, pieces_per_unit, kcal_100, protein_100, fat_100, carbs_100, piece_weight_g, archived_at, updated_at";
+  "id, name_ru, name_uz, name_uzc, category_id, unit, usual_price, pieces_per_unit, kcal_100, protein_100, fat_100, carbs_100, piece_weight_g, icon, show_on_site, archived_at, updated_at";
 
 function toIngredient(raw: Record<string, unknown>): Ingredient {
   return {
@@ -53,6 +54,8 @@ function toIngredient(raw: Record<string, unknown>): Ingredient {
     fat_100: numOrNull(raw.fat_100),
     carbs_100: numOrNull(raw.carbs_100),
     piece_weight_g: numOrNull(raw.piece_weight_g),
+    icon: isIngredientIconKey(raw.icon) ? raw.icon : null,
+    show_on_site: raw.show_on_site !== false,
     archived_at: typeof raw.archived_at === "string" ? raw.archived_at : null,
     updated_at: str(raw.updated_at),
   };
@@ -97,7 +100,7 @@ export async function getIngredient(supabase: SupabaseClient, id: string): Promi
 export async function listCategories(supabase: SupabaseClient): Promise<IngredientCategory[]> {
   const { data, error } = await supabase
     .from("ingredient_categories")
-    .select("id, name_ru, name_uz, name_uzc, sort")
+    .select("id, name_ru, name_uz, name_uzc, sort, icon")
     .order("sort", { ascending: true })
     .order("name_ru", { ascending: true });
   if (error) throw new Error(`ingredient_categories: ${error.code} ${error.message}`);
@@ -105,6 +108,7 @@ export async function listCategories(supabase: SupabaseClient): Promise<Ingredie
     id: String(raw.id),
     ...names(raw),
     sort: num(raw.sort),
+    icon: iconKeyOr(raw.icon, DEFAULT_CATEGORY_ICON),
   }));
 }
 

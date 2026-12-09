@@ -56,7 +56,7 @@ export default async function IngredientPage({ params }: PageProps<"/admin/ingre
           {ingredient?.archived_at && <Notice tone="info">{ti.archivedNotice}</Notice>}
           <IngredientForm
             ingredient={ingredient}
-            categories={categories.map((c) => ({ id: c.id, name: localized(c, "name", locale) }))}
+            categories={categories.map((c) => ({ id: c.id, name: localized(c, "name", locale), icon: c.icon }))}
             locale={locale}
           />
           {ingredient && <IngredientArchive ingredient={ingredient} locale={locale} />}

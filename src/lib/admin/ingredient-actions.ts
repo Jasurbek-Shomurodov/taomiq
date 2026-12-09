@@ -3,18 +3,22 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
+import { DEFAULT_CATEGORY_ICON, isIngredientIconKey } from "@/lib/ingredient-icons";
 import type { FormState } from "./actions";
 import { requireOwner, requireStockAccess } from "./auth";
 import {
   NUTRITION_FIELDS,
+  PRICE_SHEET_MAX,
   checkCategoryName,
   checkIngredient,
   hasIngredientErrors,
   ingredientRow,
   isIngredientUnit,
+  readPrice,
   type Ingredient,
   type IngredientErrors,
   type IngredientInput,
+  type PriceChange,
   type QuickIngredientInput,
 } from "./ingredients";
 
@@ -27,6 +31,10 @@ import {
  * An ingredient's nutrition per 100 g and piece weight (docs/plans/nutrition-from-tech-cards.md, slice 1; migration
  * 0033) are saved with the rest of the form. The database recalculates the dishes whose tech card uses the ingredient
  * and that are switched to "from the card" (the triggers of 0033); nothing here writes a dish.
+ *
+ * Icons, the "show on the site" switch and the price sheet (docs/plans/ingredient-catalogue-program-cards.md, slice 2;
+ * migration 0034): the icon and the switch are saved with the ingredient form, a category's icon with the category,
+ * and the price sheet saves all its changed prices at once through public.ingredient_prices_save.
  */
 
 export type IngredientFormState = { fields?: IngredientErrors; error?: string; ok?: string };
@@ -49,6 +57,8 @@ function readInput(form: FormData): IngredientInput {
     fat_100: text(form, "fat_100"),
     carbs_100: text(form, "carbs_100"),
     piece_weight_g: text(form, "piece_weight_g"),
+    icon: text(form, "icon"),
+    show_on_site: text(form, "show_on_site") === "1" ? "1" : "0",
   };
 }
 
@@ -65,6 +75,7 @@ function dbFieldError(error: { code?: string; message: string }): IngredientErro
     if (error.message.includes("ingredients_nutrition_all_or_none")) return { nutrition: "incomplete" };
     if (error.message.includes("ingredients_nutrition_sum")) return { nutrition: "sum" };
     if (error.message.includes("ingredients_piece_weight_range")) return { piece_weight_g: "invalid" };
+    if (error.message.includes("ingredients_icon_key")) return { icon: "invalid" };
     const field = NUTRITION_FIELDS.find((key) => error.message.includes(`ingredients_${key}_range`));
     if (field) {
       const fields: IngredientErrors = {};
@@ -146,6 +157,8 @@ export async function quickAddIngredient(
     fat_100: "",
     carbs_100: "",
     piece_weight_g: "",
+    icon: "",
+    show_on_site: "1",
   };
   const fields = checkIngredient(clean, null);
   if (hasIngredientErrors(fields)) return { fields };
@@ -153,7 +166,9 @@ export async function quickAddIngredient(
   const { data, error } = await supabase
     .from("ingredients")
     .insert(ingredientRow(clean))
-    .select("id, name_ru, name_uz, name_uzc, category_id, unit, usual_price, pieces_per_unit, archived_at, updated_at")
+    .select(
+      "id, name_ru, name_uz, name_uzc, category_id, unit, usual_price, pieces_per_unit, icon, show_on_site, archived_at, updated_at",
+    )
     .single();
   if (error || !data) {
     const field = error ? dbFieldError(error) : null;
@@ -177,22 +192,26 @@ export async function quickAddIngredient(
       fat_100: null,
       carbs_100: null,
       piece_weight_g: null,
+      icon: isIngredientIconKey(raw.icon) ? raw.icon : null,
+      show_on_site: raw.show_on_site !== false,
       archived_at: null,
       updated_at: String(raw.updated_at ?? ""),
     },
   };
 }
 
-/** Adds (no id) or renames a category. Owner only. */
+/** Adds (no id) or renames a category, with its icon. Owner only. */
 export async function saveCategory(_prev: FormState, form: FormData): Promise<FormState> {
   const { supabase, staff } = await requireOwner();
   const t = getAdminDictionary(staff.locale).ingredients.categories;
   const id = text(form, "id");
   if (id && !UUID_RE.test(id)) return { error: t.failed };
-  const row = { name_ru: text(form, "name_ru"), name_uz: text(form, "name_uz"), name_uzc: text(form, "name_uzc") };
+  const icon = text(form, "icon") || DEFAULT_CATEGORY_ICON;
+  const row = { name_ru: text(form, "name_ru"), name_uz: text(form, "name_uz"), name_uzc: text(form, "name_uzc"), icon };
   if (checkCategoryName(row.name_ru) || checkCategoryName(row.name_uz) || [...row.name_uzc].length > 60) {
     return { error: t.required };
   }
+  if (!isIngredientIconKey(icon)) return { error: t.failed };
 
   const { data, error } = id
     ? await supabase.from("ingredient_categories").update(row).eq("id", id).select("id")
@@ -205,4 +224,49 @@ export async function saveCategory(_prev: FormState, form: FormData): Promise<Fo
   if (!data?.length) return { error: t.failed };
   refresh();
   return { ok: t.saved };
+}
+
+export type PriceSheetResult = {
+  /** How many prices changed (the same prices saved again change nothing). */
+  changed?: number;
+  error?: string;
+  /** Ingredients whose price was refused: the sheet marks their rows. */
+  invalid?: string[];
+};
+
+/**
+ * Saves the price sheet's changes in one transaction (public.ingredient_prices_save, 0034): each a whole number of UZS
+ * per purchase unit, or null to clear it. Called directly from the client. Checked here as the sheet checks them and
+ * again by the database; on any error nothing is written and the sheet keeps what was typed.
+ */
+export async function savePrices(changes: PriceChange[]): Promise<PriceSheetResult> {
+  const { supabase, staff } = await requireStockAccess();
+  const t = getAdminDictionary(staff.locale).ingredients.prices;
+  if (!Array.isArray(changes) || changes.length === 0 || changes.length > PRICE_SHEET_MAX) return { error: t.failed };
+
+  const seen = new Set<string>();
+  const invalid: string[] = [];
+  const clean: PriceChange[] = [];
+  for (const change of changes) {
+    const id = typeof change?.id === "string" ? change.id : "";
+    if (!UUID_RE.test(id) || seen.has(id)) return { error: t.failed };
+    seen.add(id);
+    const price = change.price;
+    if (price !== null && (typeof price !== "number" || readPrice(String(price)) !== price)) {
+      invalid.push(id);
+      continue;
+    }
+    clean.push({ id, price });
+  }
+  if (invalid.length) return { error: t.invalid, invalid };
+
+  const { data, error } = await supabase.rpc("ingredient_prices_save", { p_prices: clean });
+  if (error) {
+    console.error("ingredients: price sheet save failed", error.code);
+    if (error.message === "bad_price" && typeof error.details === "string") return { error: t.invalid, invalid: [error.details] };
+    if (error.code === "P0002") return { error: t.notFound };
+    return { error: t.failed };
+  }
+  refresh();
+  return { changed: typeof data === "number" ? data : clean.length };
 }

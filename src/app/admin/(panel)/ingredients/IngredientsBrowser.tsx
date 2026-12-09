@@ -1,14 +1,16 @@
 "use client";
 
-import { Archive, Carrot, CircleCheck, Filter, Plus, TriangleAlert, X } from "lucide-react";
+import { Archive, Banknote, Carrot, CircleCheck, Filter, Globe, Plus, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { foldSearchText } from "@/lib/admin/dish-status";
 import { INGREDIENT_STATUSES, type IngredientStatus } from "@/lib/admin/ingredients";
+import type { IngredientIconKey, IngredientIconTone } from "@/lib/ingredient-icons";
 import { Badge } from "../../kit/Badge";
 import { EmptyState } from "../../kit/EmptyState";
+import { IngredientIconChip } from "../../kit/IconPicker";
 import { Panel } from "../../kit/Panel";
 import { SearchInput } from "../../kit/SearchField";
 import { StatTile } from "../../kit/StatTile";
@@ -23,7 +25,11 @@ export type IngredientListItem = {
   /** The names in all three languages, folded (foldSearchText). */
   search: string;
   categoryId: string;
-  category: string;
+  /** Its own icon, else its category's (migration 0034). */
+  icon: IngredientIconKey;
+  iconTone: IngredientIconTone;
+  /** Whether the public site may name it among a program's ingredients. */
+  onSite: boolean;
   /** The unit's short label ("кг"). */
   unit: string;
   /** "5 000 сум / кг", or null without a usual price. */
@@ -41,8 +47,12 @@ export type IngredientListItem = {
   archived: boolean;
 };
 
-/** missing: only the ingredients without nutrition (?nutrition=missing). */
-type Filters = { q: string; category: string; status: IngredientStatus; missing: boolean };
+export type IngredientGroup = { id: string; name: string; icon: IngredientIconKey; iconTone: IngredientIconTone };
+
+/** What is missing: nothing (all), the nutrition (?nutrition=missing) or the usual price (?price=missing). */
+export type MissingFilter = "" | "nutrition" | "price";
+
+type Filters = { q: string; category: string; status: IngredientStatus; missing: MissingFilter };
 
 /** Puts the filters in the address (history.replaceState: no server round trip), so a reload shows the same list. */
 function writeAddress({ q, category, status, missing }: Filters) {
@@ -51,23 +61,31 @@ function writeAddress({ q, category, status, missing }: Filters) {
   set("q", q);
   set("category", category);
   set("status", status === "active" ? "" : status);
-  set("nutrition", missing ? "missing" : "");
+  set("nutrition", missing === "nutrition" ? "missing" : "");
+  set("price", missing === "price" ? "missing" : "");
   window.history.replaceState(null, "", `${url.pathname}${url.search}`);
 }
 
+const lacks = (item: IngredientListItem, missing: MissingFilter) =>
+  missing === "nutrition" ? item.nutrition === null : missing === "price" ? item.price === null : true;
+
 /**
- * The catalogue: how many ingredients in use have their nutrition entered and how many do not, search over the names
- * in any language, a category filter, In use / Archive and All / Without nutrition, then a table (a stacked list on a
- * phone). Filtered here; the whole catalogue comes from the server.
+ * The catalogue: tiles for how many ingredients in use have their nutrition and how many have no price yet (each with
+ * a one-tap filter), search over the names in any language, a category filter, In use / Archive and All / Without
+ * nutrition / Without price, then the ingredients grouped by category (in the categories' order), each group a card
+ * with the category's icon, name and count. A category with nothing in it stays as its heading alone while no filter
+ * is on. Each row: the ingredient's icon, names, an "on the site" mark, unit, nutrition and price. Filtered here; the
+ * whole catalogue comes from the server.
  */
 export function IngredientsBrowser({
   items,
-  categories,
+  groups,
   initial,
   locale,
 }: {
   items: IngredientListItem[];
-  categories: { id: string; name: string }[];
+  /** The categories in their order. */
+  groups: IngredientGroup[];
   initial: Filters;
   locale: Locale;
 }) {
@@ -76,7 +94,7 @@ export function IngredientsBrowser({
   const [query, setQuery] = useState(initial.q);
   const [category, setCategory] = useState(initial.category);
   const [status, setStatus] = useState<IngredientStatus>(initial.status);
-  const [missing, setMissing] = useState(initial.missing);
+  const [missing, setMissing] = useState<MissingFilter>(initial.missing);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -93,38 +111,65 @@ export function IngredientsBrowser({
   const shown = ofStatus.filter(
     (item) =>
       (!category || item.categoryId === category) &&
-      (!missing || item.nutrition === null) &&
+      lacks(item, missing) &&
       words.every((word) => item.search.includes(word)),
   );
-  const filtering = category !== "" || words.length > 0 || missing;
+  const filtering = category !== "" || words.length > 0 || missing !== "";
   const counts = {
     active: items.filter((item) => !item.archived).length,
     archived: items.filter((item) => item.archived).length,
   };
-  // The tiles count the ingredients in use: those are the ones recipes are written with.
+  // The tiles count the ingredients in use: those are the ones recipes are written with and prices are typed for.
   const activeMissing = items.filter((item) => !item.archived && item.nutrition === null).length;
-  const statusMissing = ofStatus.filter((item) => item.nutrition === null).length;
+  const activeNoPrice = items.filter((item) => !item.archived && item.price === null).length;
+  const statusMissing = { nutrition: 0, price: 0 };
+  for (const item of ofStatus) {
+    if (item.nutrition === null) statusMissing.nutrition++;
+    if (item.price === null) statusMissing.price++;
+  }
+
+  // Groups in the categories' order; an ingredient whose category is not in the list (never expected) goes last.
+  const known = new Set(groups.map((group) => group.id));
+  const byGroup = new Map<string, IngredientListItem[]>();
+  for (const item of shown) {
+    const key = known.has(item.categoryId) ? item.categoryId : "";
+    byGroup.set(key, [...(byGroup.get(key) ?? []), item]);
+  }
+  const visibleGroups = [
+    ...groups
+      .filter((group) => (!category || group.id === category) && (!filtering || byGroup.has(group.id)))
+      .map((group) => ({ ...group, items: byGroup.get(group.id) ?? [] })),
+    ...(byGroup.has("")
+      ? [{ id: "", name: "—", icon: "basket" as const, iconTone: "neutral" as const, items: byGroup.get("") ?? [] }]
+      : []),
+  ];
 
   function clear() {
     setQuery("");
     setCategory("");
-    setMissing(false);
-    update({ q: "", category: "", missing: false });
+    setMissing("");
+    update({ q: "", category: "", missing: "" });
   }
 
-  /** The tile's button: the ingredients in use that still need their nutrition, with no other filter in the way. */
-  function showMissing() {
+  /** A tile's button: the ingredients in use that lack this, with no other filter in the way. */
+  function showMissing(kind: Exclude<MissingFilter, "">) {
     setQuery("");
     setCategory("");
     setStatus("active");
-    setMissing(true);
-    update({ q: "", category: "", status: "active", missing: true });
+    setMissing(kind);
+    update({ q: "", category: "", status: "active", missing: kind });
   }
+
+  const missingOptions: { key: MissingFilter; label: string; count?: number }[] = [
+    { key: "", label: ti.nutrition.filterAll },
+    { key: "nutrition", label: ti.nutrition.filterMissing, count: statusMissing.nutrition },
+    { key: "price", label: ti.filterNoPrice, count: statusMissing.price },
+  ];
 
   return (
     <>
       {counts.active > 0 && (
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
           <StatTile
             label={ti.nutrition.tiles.ready}
             value={counts.active - activeMissing}
@@ -143,13 +188,36 @@ export function IngredientsBrowser({
               ) : (
                 <>
                   <span className="max-sm:hidden">{ti.nutrition.tiles.missingHint}</span>
-                  <button type="button" onClick={showMissing} className="adm-btn adm-btn-outline adm-btn-sm">
+                  <button type="button" onClick={() => showMissing("nutrition")} className="adm-btn adm-btn-outline adm-btn-sm">
                     {ti.nutrition.tiles.show}
                   </button>
                 </>
               )
             }
           />
+          <div className="col-span-2 lg:col-span-1">
+            <StatTile
+              label={ti.priceTiles.missing}
+              value={activeNoPrice}
+              icon={Banknote}
+              tone={activeNoPrice > 0 ? "caution" : "accent"}
+              footer={
+                activeNoPrice === 0 ? (
+                  ti.priceTiles.allPriced
+                ) : (
+                  <>
+                    <span className="max-sm:hidden">{ti.priceTiles.missingHint}</span>
+                    <button type="button" onClick={() => showMissing("price")} className="adm-btn adm-btn-outline adm-btn-sm">
+                      {ti.priceTiles.show}
+                    </button>
+                    <Link href="/ingredients/prices?price=missing" className="adm-btn adm-btn-ghost adm-btn-sm">
+                      {ti.priceTiles.enter}
+                    </Link>
+                  </>
+                )
+              }
+            />
+          </div>
         </div>
       )}
 
@@ -178,7 +246,7 @@ export function IngredientsBrowser({
             className="adm-input w-full sm:w-auto"
           >
             <option value="">{ti.allCategories}</option>
-            {categories.map((c) => (
+            {groups.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
@@ -203,27 +271,20 @@ export function IngredientsBrowser({
           ))}
         </div>
         <div role="group" aria-label={ti.nutrition.filterAria} className="adm-segmented">
-          <button
-            type="button"
-            aria-pressed={!missing}
-            onClick={() => {
-              setMissing(false);
-              update({ missing: false });
-            }}
-          >
-            {ti.nutrition.filterAll}
-          </button>
-          <button
-            type="button"
-            aria-pressed={missing}
-            onClick={() => {
-              setMissing(true);
-              update({ missing: true });
-            }}
-          >
-            {ti.nutrition.filterMissing}
-            <span className="adm-count">{statusMissing}</span>
-          </button>
+          {missingOptions.map((option) => (
+            <button
+              key={option.key || "all"}
+              type="button"
+              aria-pressed={missing === option.key}
+              onClick={() => {
+                setMissing(option.key);
+                update({ missing: option.key });
+              }}
+            >
+              {option.label}
+              {option.count !== undefined && <span className="adm-count">{option.count}</span>}
+            </button>
+          ))}
         </div>
       </Panel>
 
@@ -259,7 +320,7 @@ export function IngredientsBrowser({
             </EmptyState>
           )}
         </Panel>
-      ) : missing && statusMissing === 0 ? (
+      ) : missing !== "" && statusMissing[missing] === 0 ? (
         // Nothing left to fill in: good news, not a failed search.
         <Panel>
           <EmptyState
@@ -270,7 +331,7 @@ export function IngredientsBrowser({
               </button>
             }
           >
-            {ti.nutrition.emptyMissing}
+            {missing === "price" ? ti.emptyNoPrice : ti.nutrition.emptyMissing}
           </EmptyState>
         </Panel>
       ) : shown.length === 0 ? (
@@ -287,79 +348,109 @@ export function IngredientsBrowser({
           </EmptyState>
         </Panel>
       ) : (
-        <Panel flush className="overflow-x-auto">
-          <table className="w-full text-left text-sm sm:min-w-[48rem]">
-            <thead className="adm-table-head max-sm:sr-only">
-              <tr>
-                <th className="px-4 py-2.5 font-medium">{ti.columns.name}</th>
-                <th className="px-4 py-2.5 font-medium">{ti.columns.category}</th>
-                <th className="px-4 py-2.5 font-medium">{ti.columns.unit}</th>
-                <th className="px-4 py-2.5 font-medium">{ti.nutrition.column}</th>
-                <th className="px-4 py-2.5 text-right font-medium">{ti.columns.price}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((item) => (
-                <tr key={item.id} className="adm-row max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-x-3 max-sm:px-4 max-sm:py-3">
-                  <td className="sm:px-4 sm:py-3">
-                    <Link href={`/ingredients/${item.id}`} className="grid gap-0.5">
-                      <span className="font-semibold text-adm-text">{item.title}</span>
-                      <span className="text-[13px] text-adm-muted">{item.subtitle}</span>
-                      {item.archived && (
-                        <Badge tone="neutral" className="mt-1 w-fit">
-                          {ti.archivedBadge}
-                        </Badge>
-                      )}
-                      {/* On a phone the nutrition column is not shown: what is missing is said under the name. */}
-                      {item.nutrition === null && (
-                        <Badge tone="caution" className="mt-1 w-fit sm:hidden">
-                          {ti.nutrition.missing}
-                        </Badge>
-                      )}
-                      {item.needsPieceWeight && (
-                        <Badge tone="caution" className="mt-1 w-fit sm:hidden">
-                          {ti.nutrition.missingPieceWeight}
-                        </Badge>
-                      )}
-                    </Link>
-                  </td>
-                  <td className="text-adm-muted max-sm:order-3 max-sm:col-span-2 max-sm:text-[13px] sm:px-4 sm:py-3">
-                    {item.category}
-                  </td>
-                  <td className="text-adm-muted max-sm:hidden sm:px-4 sm:py-3">
-                    {item.unit}
-                    {item.pieces !== null && (
-                      <span className="block text-[13px]">{ti.piecesText(item.pieces, item.unit)}</span>
-                    )}
-                    {item.pieceWeight !== null && <span className="block text-[13px]">{item.pieceWeight}</span>}
-                  </td>
-                  <td className="max-sm:hidden sm:px-4 sm:py-3">
-                    {item.nutrition === null ? (
-                      <Badge tone="caution">{ti.nutrition.missing}</Badge>
-                    ) : (
-                      <>
-                        <span className="whitespace-nowrap tabular-nums text-adm-text">{item.nutrition.kcal}</span>
-                        <span className="block whitespace-nowrap text-[13px] tabular-nums text-adm-muted">
-                          {item.nutrition.macros}
-                          {item.nutrition.perMl && ` · ${ti.nutrition.perMl}`}
-                        </span>
-                        {item.needsPieceWeight && (
-                          <Badge tone="caution" className="mt-1">
-                            {ti.nutrition.missingPieceWeight}
-                          </Badge>
-                        )}
-                      </>
-                    )}
-                  </td>
-                  <td className="whitespace-nowrap text-right tabular-nums sm:px-4 sm:py-3">
-                    {item.price ?? <span className="text-adm-muted">{ti.noPrice}</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Panel>
+        visibleGroups.map((group) => (
+          <Panel
+            key={group.id || "none"}
+            flush
+            title={
+              <span className="flex items-center gap-2.5">
+                <IngredientIconChip icon={group.icon} tone={group.iconTone} />
+                <span className="min-w-0">{group.name}</span>
+                <span className="adm-count tabular-nums">{group.items.length}</span>
+              </span>
+            }
+            description={group.items.length === 0 ? ti.emptyGroup : undefined}
+          >
+            {group.items.length > 0 && <GroupTable items={group.items} locale={locale} />}
+          </Panel>
+        ))
       )}
     </>
+  );
+}
+
+function GroupTable({ items, locale }: { items: IngredientListItem[]; locale: Locale }) {
+  const t = getAdminDictionary(locale);
+  const ti = t.ingredients;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-sm sm:min-w-[44rem]">
+        <thead className="adm-table-head max-sm:sr-only">
+          <tr>
+            <th className="px-4 py-2.5 font-medium">{ti.columns.name}</th>
+            <th className="px-4 py-2.5 font-medium">{ti.columns.unit}</th>
+            <th className="px-4 py-2.5 font-medium">{ti.nutrition.column}</th>
+            <th className="px-4 py-2.5 text-right font-medium">{ti.columns.price}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((item) => (
+            <tr key={item.id} className="adm-row max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-x-3 max-sm:px-4 max-sm:py-3">
+              <td className="sm:px-4 sm:py-3">
+                <Link href={`/ingredients/${item.id}`} className="flex items-start gap-3">
+                  <IngredientIconChip icon={item.icon} tone={item.iconTone} size="sm" />
+                  <span className="grid min-w-0 gap-0.5">
+                    <span className="flex flex-wrap items-center gap-x-2 font-semibold text-adm-text">
+                      {item.title}
+                      {item.onSite && (
+                        <span title={ti.onSiteTitle} className="inline-flex items-center gap-1 text-[12px] font-medium text-adm-muted">
+                          <Globe aria-hidden="true" className="size-3.5" />
+                          <span className="max-sm:sr-only">{ti.onSite}</span>
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[13px] text-adm-muted">{item.subtitle}</span>
+                    {item.archived && (
+                      <Badge tone="neutral" className="mt-1 w-fit">
+                        {ti.archivedBadge}
+                      </Badge>
+                    )}
+                    {/* On a phone the nutrition column is not shown: what is missing is said under the name. */}
+                    {item.nutrition === null && (
+                      <Badge tone="caution" className="mt-1 w-fit sm:hidden">
+                        {ti.nutrition.missing}
+                      </Badge>
+                    )}
+                    {item.needsPieceWeight && (
+                      <Badge tone="caution" className="mt-1 w-fit sm:hidden">
+                        {ti.nutrition.missingPieceWeight}
+                      </Badge>
+                    )}
+                  </span>
+                </Link>
+              </td>
+              <td className="text-adm-muted max-sm:hidden sm:px-4 sm:py-3">
+                {item.unit}
+                {item.pieces !== null && (
+                  <span className="block text-[13px]">{ti.piecesText(item.pieces, item.unit)}</span>
+                )}
+                {item.pieceWeight !== null && <span className="block text-[13px]">{item.pieceWeight}</span>}
+              </td>
+              <td className="max-sm:hidden sm:px-4 sm:py-3">
+                {item.nutrition === null ? (
+                  <Badge tone="caution">{ti.nutrition.missing}</Badge>
+                ) : (
+                  <>
+                    <span className="whitespace-nowrap tabular-nums text-adm-text">{item.nutrition.kcal}</span>
+                    <span className="block whitespace-nowrap text-[13px] tabular-nums text-adm-muted">
+                      {item.nutrition.macros}
+                      {item.nutrition.perMl && ` · ${ti.nutrition.perMl}`}
+                    </span>
+                    {item.needsPieceWeight && (
+                      <Badge tone="caution" className="mt-1">
+                        {ti.nutrition.missingPieceWeight}
+                      </Badge>
+                    )}
+                  </>
+                )}
+              </td>
+              <td className="whitespace-nowrap text-right tabular-nums sm:px-4 sm:py-3">
+                {item.price ?? <Badge tone="caution">{ti.noPrice}</Badge>}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
