@@ -4,6 +4,7 @@ import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
 import { CATALOG_TAG } from "@/lib/data/catalog";
+import { notifySiteChange } from "@/lib/indexnow/ping";
 import { DEFAULT_CATEGORY_ICON, isIngredientIconKey } from "@/lib/ingredient-icons";
 import type { FormState } from "./actions";
 import { requireOwner, requireStockAccess } from "./auth";
@@ -115,7 +116,9 @@ export async function saveIngredient(_prev: IngredientFormState, form: FormData)
   }
   if (!data?.length) return { error: t.errors.notFound };
 
+  // An ingredient's nutrition feeds the dishes on "from the card" (0033), whose numbers the site shows.
   updateTag(CATALOG_TAG);
+  notifySiteChange({ kind: "dish" });
   redirect("/ingredients");
 }
 
@@ -207,14 +210,21 @@ export async function quickAddIngredient(
   };
 }
 
-/** Adds (no id) or renames a category, with its icon. Owner only. */
+/** Adds (no id) or renames a category, with its icon and whether it is food (0035). Owner only. */
 export async function saveCategory(_prev: FormState, form: FormData): Promise<FormState> {
   const { supabase, staff } = await requireOwner();
   const t = getAdminDictionary(staff.locale).ingredients.categories;
   const id = text(form, "id");
   if (id && !UUID_RE.test(id)) return { error: t.failed };
   const icon = text(form, "icon") || DEFAULT_CATEGORY_ICON;
-  const row = { name_ru: text(form, "name_ru"), name_uz: text(form, "name_uz"), name_uzc: text(form, "name_uzc"), icon };
+  const row = {
+    name_ru: text(form, "name_ru"),
+    name_uz: text(form, "name_uz"),
+    name_uzc: text(form, "name_uzc"),
+    icon,
+    // Not food (packaging, supplies): never printed as a dish's composition.
+    is_food: form.get("is_food") === "on",
+  };
   if (checkCategoryName(row.name_ru) || checkCategoryName(row.name_uz) || [...row.name_uzc].length > 60) {
     return { error: t.required };
   }

@@ -23,7 +23,9 @@
 //    dishes of their own (GET, PATCH and POST /rest/v1/dishes, with the trigger that keeps a dish on "from the card"
 //    equal to its card) with fixed tech cards (tech_card_recipes, tech_card_overview), and dish_nutrition and
 //    tech_card_nutrition_preview work the card's nutrition out with the rule of 0033. Other sessions see the public
-//    menu's dishes.
+//    menu's dishes. For a session whose id starts with "staff-nonut-", dish_nutrition fails.
+//  - Ration print (e2e/admin-ration-print.spec.ts, migration 0035): staff sessions see a 30-day menu of their own dishes
+//    (GET /rest/v1/menu_items) and POST /rest/v1/rpc/dish_compositions; a fourth category, packaging, is not food.
 // The customer is made up (e2e/account-fixture.json). Nothing here is a real key or a real person.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -270,11 +272,12 @@ const staffRow = { user_id: fixture.user.id, name: "E2E Owner", role: "owner", l
 const isStaffSession = (session) => session.startsWith("staff-");
 const staffRowOf = (session) => (session.startsWith("staff-admin-") ? { ...staffRow, name: "E2E Admin", role: "admin" } : staffRow);
 
-/** Three ingredient categories with their icons (0034). */
+/** Four ingredient categories with their icons (0034) and whether they are food (0035): packaging is not. */
 const ingredientCategories = [
-  { id: "e2e00000-0000-4000-8000-0000000000c1", name_ru: "Мясо и птица", name_uz: "Goʻsht va parranda", name_uzc: "Гўшт ва парранда", sort: 10, icon: "meat" },
-  { id: "e2e00000-0000-4000-8000-0000000000c2", name_ru: "Овощи", name_uz: "Sabzavotlar", name_uzc: "Сабзавотлар", sort: 40, icon: "vegetable" },
-  { id: "e2e00000-0000-4000-8000-0000000000c3", name_ru: "Молочное и яйца", name_uz: "Sut mahsulotlari va tuxum", name_uzc: "Сут маҳсулотлари ва тухум", sort: 30, icon: "egg" },
+  { id: "e2e00000-0000-4000-8000-0000000000c1", name_ru: "Мясо и птица", name_uz: "Goʻsht va parranda", name_uzc: "Гўшт ва парранда", sort: 10, icon: "meat", is_food: true },
+  { id: "e2e00000-0000-4000-8000-0000000000c2", name_ru: "Овощи", name_uz: "Sabzavotlar", name_uzc: "Сабзавотлар", sort: 40, icon: "vegetable", is_food: true },
+  { id: "e2e00000-0000-4000-8000-0000000000c3", name_ru: "Молочное и яйца", name_uz: "Sut mahsulotlari va tuxum", name_uzc: "Сут маҳсулотлари ва тухум", sort: 30, icon: "egg", is_food: true },
+  { id: "e2e00000-0000-4000-8000-0000000000c4", name_ru: "Упаковка", name_uz: "Qadoq", name_uzc: "Қадоқ", sort: 90, icon: "package", is_food: false },
 ];
 
 const ingredient = (n, category, name_ru, name_uz, unit, usual_price, extra = {}) => ({
@@ -300,7 +303,8 @@ const ingredient = (n, category, name_ru, name_uz, unit, usual_price, extra = {}
 
 /**
  * A staff session's catalogue, fresh per session: two without a price, one archived (not on the price sheet). The
- * chicken has nutrition, the carrots have none, the eggs (counted in pieces) have nutrition but no piece weight.
+ * chicken has nutrition, the carrots have none, the eggs (counted in pieces) have nutrition but no piece weight, the
+ * container (packaging, not food) has zeros and a piece weight.
  */
 function freshIngredients() {
   return [
@@ -310,6 +314,9 @@ function freshIngredients() {
     ingredient(4, 1, "Огурцы", "Bodring", "kg", null, { show_on_site: false }),
     ingredient(5, 1, "Свёкла", "Lavlagi", "kg", null, { archived_at: "2026-11-01T10:00:00Z" }),
     ingredient(6, 2, "Яйца", "Tuxum", "pcs", 1500, { kcal_100: 157, protein_100: 12.7, fat_100: 11.5, carbs_100: 0.7 }),
+    ingredient(7, 3, "Контейнер", "Konteyner", "pcs", 1200, {
+      kcal_100: 0, protein_100: 0, fat_100: 0, carbs_100: 0, piece_weight_g: 15, icon: "package", show_on_site: false,
+    }),
   ];
 }
 
@@ -363,9 +370,12 @@ async function pricesRpc(req, session, send) {
 const adminDishId = (n) => `e2e00000-0000-4000-8000-0000000000d${n}`;
 const ingredientId = (n) => `e2e00000-0000-4000-8000-00000000000${n}`;
 
-/** A staff session's dishes, fresh per session: all typed by hand, none on "from the card" yet. */
+/**
+ * A staff session's dishes, fresh per session: the first two typed by hand (the steamed fillet verified), the omelette on
+ * "from the card" (its card cannot be calculated: the eggs have no piece weight) and with allergens.
+ */
 function freshAdminDishes() {
-  const adminDish = (n, name_ru, name_uz, [kcal_100, protein_100, fat_100, carbs_100]) => ({
+  const adminDish = (n, name_ru, name_uz, [kcal_100, protein_100, fat_100, carbs_100], extra = {}) => ({
     ...dish(adminDishId(n), name_uz, name_ru, 300, kcal_100),
     protein_100,
     fat_100,
@@ -373,11 +383,12 @@ function freshAdminDishes() {
     archived_at: null,
     nutrition_from_card: false,
     updated_at: "2026-11-24T10:00:00Z",
+    ...extra,
   });
   return [
     adminDish(1, "Курица с морковью", "Tovuq va sabzi", [150, 20, 5, 3]),
-    adminDish(2, "Куриное филе на пару", "Bugʻda pishgan tovuq filesi", [120, 25, 2, 1]),
-    adminDish(3, "Омлет", "Omlet", [150, 11, 11, 1]),
+    adminDish(2, "Куриное филе на пару", "Bugʻda pishgan tovuq filesi", [120, 25, 2, 1], { verified: true }),
+    adminDish(3, "Омлет", "Omlet", [150, 11, 11, 1], { nutrition_from_card: true, allergens: ["egg", "milk"] }),
   ];
 }
 
@@ -385,7 +396,7 @@ function freshAdminDishes() {
 const TECH_CARDS = new Map([
   [adminDishId(1), { batch: 600, lines: [[1, "500.000", "g"], [3, "200.000", "g"]] }],
   [adminDishId(2), { batch: 400, lines: [[1, "500.000", "g"]] }],
-  [adminDishId(3), { batch: 165, lines: [[6, "3.000", "pcs"]] }],
+  [adminDishId(3), { batch: 165, lines: [[7, "1.000", "pcs"], [6, "3.000", "pcs"]] }],
 ]);
 
 const dishesBySession = new Map();
@@ -510,6 +521,56 @@ function recipesRows(session, ids) {
       }),
     }));
 }
+
+/**
+ * dish_compositions (0035) for the asked dishes of the session: the food lines of each card (the container is not food),
+ * heaviest first (pieces × the piece weight), a piece line without a weight last and counted in unordered.
+ */
+function compositionRows(session, ids) {
+  const ingredients = sessionIngredients(session);
+  const food = new Set(ingredientCategories.filter((c) => c.is_food).map((c) => c.id));
+  return sessionDishes(session)
+    .filter((d) => Array.isArray(ids) && ids.includes(d.id))
+    .map((d) => {
+      const card = TECH_CARDS.get(d.id);
+      if (!card) return { dish_id: d.id, state: "none", items: [], unordered: 0 };
+      const lines = card.lines
+        .map(([n, quantity, unit], index) => {
+          const ing = ingredients.find((i) => i.id === ingredientId(n));
+          const qty = Number(quantity);
+          const grams = unit === "pcs" ? (ing.piece_weight_g === null ? null : qty * ing.piece_weight_g) : qty;
+          return { ing, grams, index };
+        })
+        .filter(({ ing }) => food.has(ing.category_id))
+        .sort((a, b) => (a.grams === null) - (b.grams === null) || (b.grams ?? 0) - (a.grams ?? 0) || a.index - b.index);
+      return {
+        dish_id: d.id,
+        state: lines.length === 0 ? "empty" : "ok",
+        items: lines.map(({ ing }) => ({ ingredient_id: ing.id, name_ru: ing.name_ru, name_uz: ing.name_uz, name_uzc: ing.name_uzc })),
+        unordered: lines.filter((line) => line.grams === null).length,
+      };
+    });
+}
+
+/**
+ * The 30-day menu a staff session sees (e2e/admin-ration-print.spec.ts): the session's own dishes on the level's first
+ * two days (day 1: the omelette, the steamed fillet and the chicken with carrots; day 2: the fillet and the chicken),
+ * every other day empty. The public menu (and the build) keeps the catalogue's dishes.
+ */
+const STAFF_MENU = [
+  [1, "breakfast", 3, 200],
+  [1, "lunch", 2, 350],
+  [1, "dinner", 1, 300],
+  [2, "lunch", 2, 300],
+  [2, "dinner", 1, 200],
+].map(([day, slot, n, weight_g]) => ({
+  id: `e2e-staff-${day}-${slot}`,
+  variant_id: program.variants[0].id,
+  cycle_day: day,
+  slot,
+  dish_id: adminDishId(n),
+  weight_g,
+}));
 
 /** tech_card_nutrition_preview (0033) over the lines sent. */
 async function nutritionPreviewRpc(req, session, send) {
@@ -654,12 +715,16 @@ export function startMockSupabase(port) {
       case "/rest/v1/durations":
         return rows(durations);
       case "/rest/v1/menu_items":
+        if (signedIn && isStaffSession(sessionOf(token))) return rows(STAFF_MENU.filter((row) => matches(row, url.searchParams)));
         return rows(menu.filter((row) => matches(row, url.searchParams)));
       case "/rest/v1/dishes": {
         if (!signedIn || !isStaffSession(sessionOf(token))) return rows(SLOT_DISHES.map(([, d]) => d));
         if (req.method === "PATCH" || req.method === "POST") return writeDish(req, url, sessionOf(token), send);
         return rows(sessionDishes(sessionOf(token)).filter((row) => matches(row, url.searchParams)));
       }
+      case "/rest/v1/rpc/dish_compositions":
+        if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
+        return readBody(req).then((body) => send(200, compositionRows(sessionOf(token), body.p_dish_ids)));
       case "/rest/v1/rpc/tech_card_recipes":
       case "/rest/v1/rpc/tech_card_overview":
       case "/rest/v1/rpc/dish_nutrition":
@@ -668,7 +733,11 @@ export function startMockSupabase(port) {
         const session = sessionOf(token);
         const name = url.pathname.slice("/rest/v1/rpc/".length);
         if (name === "tech_card_nutrition_preview") return nutritionPreviewRpc(req, session, send);
-        if (name === "dish_nutrition") return send(200, dishNutritionRows(session));
+        if (name === "dish_nutrition") {
+          // A "staff-nonut-" session cannot read the cards' nutrition (the dish form's "could not be read" state).
+          if (session.startsWith("staff-nonut-")) return send(500, { code: "XX000", details: null, hint: null, message: "e2e: no nutrition" });
+          return send(200, dishNutritionRows(session));
+        }
         if (name === "tech_card_overview") {
           return send(
             200,

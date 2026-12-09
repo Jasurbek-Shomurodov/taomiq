@@ -1,5 +1,7 @@
 "use client";
 
+import { Printer } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
@@ -188,8 +190,19 @@ export function DayEditor({
 
   return (
     <>
-      {/* Save in the top bar submits the day form by its id (form=), so Enter in a weight field saves too. */}
-      <TopBarActions>{saveButton}</TopBarActions>
+      {/* Save in the top bar submits the day form by its id (form=), so Enter in a weight field saves too. Print opens
+          the ration print of this level and day (the saved day: with unsaved changes the workspace asks first). */}
+      <TopBarActions>
+        <Link
+          href={`/menu/print?variant=${encodeURIComponent(variantId)}&day=${day}`}
+          title={m.print}
+          className="adm-btn adm-btn-outline"
+        >
+          <Printer aria-hidden="true" />
+          <span className="max-sm:sr-only">{m.print}</span>
+        </Link>
+        {saveButton}
+      </TopBarActions>
 
       <div ref={resultRef} className="empty:hidden">
         {result.ok && <Notice tone="positive">{result.ok}</Notice>}

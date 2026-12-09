@@ -126,12 +126,21 @@ export async function setAdminLocale(form: FormData): Promise<void> {
  * Adds (no id) or saves a dish. "Calculate from the tech card" (nutrition_from_card, migration 0033) is written only when
  * the form carries it (nutrition_mode=1), so a form loaded before the switch existed never turns it off. With the switch
  * on, the database sets the four values per 100 g to the card's while the card can be calculated (whatever is sent);
- * until then it keeps what is sent, so the four numbers are still required.
+ * until then it keeps what is sent, so the four numbers are still required. On an existing dish the switch is written
+ * only when it was changed in this form (nutrition_from_card_was carries it as the form loaded it), so a form left open
+ * while someone else changed the switch does not silently turn it back.
  */
 export async function saveDish(_prev: FormState, form: FormData): Promise<FormState> {
   const { supabase, staff } = await requireStaff();
   const t = getAdminDictionary(staff.locale);
   const id = text(form, "id");
+
+  const fromCard = form.get("nutrition_from_card") === "on";
+  const fromCardWas = form.get("nutrition_from_card_was");
+  const writeFromCard =
+    form.get("nutrition_mode") === "1" &&
+    // A new dish always takes the form's value; a form without the loaded value (older than it) as before.
+    (!id || (fromCardWas !== "1" && fromCardWas !== "0") || (fromCardWas === "1") !== fromCard);
 
   const row = {
     name_ru: text(form, "name_ru"),
@@ -151,7 +160,7 @@ export async function saveDish(_prev: FormState, form: FormData): Promise<FormSt
     allergens: [...new Set(form.getAll("allergens").map(String))].filter((code) => /^[a-z_]{1,32}$/.test(code)),
     verified: form.get("verified") === "on",
     active: form.get("active") === "on",
-    ...(form.get("nutrition_mode") === "1" ? { nutrition_from_card: form.get("nutrition_from_card") === "on" } : {}),
+    ...(writeFromCard ? { nutrition_from_card: fromCard } : {}),
     updated_at: new Date().toISOString(),
   };
 

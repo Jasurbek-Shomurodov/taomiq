@@ -17,7 +17,7 @@ export type CategoryRow = IngredientCategory & { used: number };
 
 /**
  * The owner's category list under the catalogue: each category with its icon and how many ingredients in use it holds,
- * a rename form (names and icon) that opens in place, and a form for a new one. Categories are never deleted
+ * a rename form (names, icon and whether it is food: migration 0035) that opens in place, and a form for a new one. Categories are never deleted
  * (ingredients point at them).
  */
 export function CategoriesPanel({ categories, locale }: { categories: CategoryRow[]; locale: Locale }) {
@@ -68,7 +68,10 @@ function CategoryItem({ category, locale }: { category: CategoryRow; locale: Loc
           <IngredientIconChip icon={category.icon} tone={ingredientIconTone(category.icon)} />
           <div className="min-w-0 flex-1">
             <p className="font-semibold text-adm-text">{name}</p>
-            <p className="adm-caption">{tc.used(category.used)}</p>
+            <p className="adm-caption">
+              {tc.used(category.used)}
+              {!category.is_food && <> · {tc.notFood}</>}
+            </p>
           </div>
           <button
             type="button"
@@ -124,6 +127,13 @@ function CategoryForm({
         />
       </div>
       <IconPicker name="icon" legend={tc.icon} locale={locale} defaultValue={category?.icon ?? DEFAULT_CATEGORY_ICON} />
+      <label className="flex min-h-11 items-start gap-2 text-sm">
+        <input type="checkbox" name="is_food" defaultChecked={category?.is_food ?? true} className="mt-0.5" />
+        <span>
+          <span className="font-semibold text-adm-text">{tc.isFood}</span>
+          <span className="adm-caption block">{tc.isFoodHint}</span>
+        </span>
+      </label>
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={pending} aria-busy={pending || undefined} className="adm-btn adm-btn-outline adm-btn-sm">
           {pending ? t.common.saving : t.common.save}

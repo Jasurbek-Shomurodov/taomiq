@@ -263,6 +263,9 @@ const ru = {
     cardValues: "По техкарте на 100 г:",
     useCard: "Считать по техкарте",
     nutritionFailed: "Не удалось прочитать КБЖУ техкарты. Обновите страницу, чтобы сравнить с ней цифры.",
+    /** "From the card" is on and the card's nutrition could not be read: the fields are locked. */
+    nutritionFailedLocked:
+      "Не удалось прочитать КБЖУ техкарты. Пока включено «Считать по техкарте», цифры ниже заблокированы: если техкарта готова, при сохранении их заменят её цифры. Обновите страницу или выключите переключатель, чтобы ввести цифры вручную.",
   },
   cyrillic: {
     fill: "Заполнить из латиницы",
@@ -331,6 +334,46 @@ const ru = {
     variantNotFound: "Не найдена калорийность.",
     sourceEmpty: "В исходном меню на эти дни ничего нет.",
     copied: (count: number) => `Скопировано позиций: ${count}. Проверьте граммовки.`,
+    /** The editor's top bar: opens the ration print of the level and day shown. */
+    print: "Печать",
+  },
+  /**
+   * The ration print (/menu/print): a day sheet for the kitchen and container labels for customers.
+   * docs/plans/ingredient-catalogue-program-cards.md, slice 4. No prices: every staff role may print it.
+   */
+  rationPrint: {
+    title: "Печать рациона",
+    back: "К меню",
+    print: "Печать",
+    viewsAria: "Вид печати",
+    views: { sheet: "Лист дня", labels: "Этикетки" },
+    rangeAria: "Сколько дней",
+    range: (days: number) => (days === 1 ? "1 день" : `${days} дней`),
+    langAria: "Язык этикеток",
+    langLead: "Язык этикеток:",
+    /** "BALANCE / 1800 · День 3" */
+    dayHeading: (variant: string, day: number) => `${variant} · День ${day}`,
+    columns: { meal: "Приём пищи", dish: "Блюдо", weight: "Вес, г", kcal: "ккал" },
+    composition: "Состав",
+    allergens: "Аллергены",
+    byHand: "КБЖУ вручную",
+    notVerified: "Цифры не проверены",
+    orderApprox: "порядок примерный: у части продуктов в штуках нет веса",
+    compositionTyped: "состав из карточки блюда: техкарты нет",
+    noComposition: "Состава нет: у блюда нет техкарты.",
+    unknown: (reason: string) => `КБЖУ неизвестно. ${reason}`,
+    total: "Итого за день",
+    totalUnknown: (n: number) =>
+      `Итог неизвестен: у ${n} ${plural(n, ["блюда", "блюд", "блюд"])} нет КБЖУ.`,
+    emptyDay: (day: number) => `На день ${day} блюд нет.`,
+    empty: "В выбранные дни в меню нет блюд.",
+    noVariant: "Калорийность не найдена. Вернитесь в меню и выберите её.",
+    loadFailed: "Не удалось загрузить рацион для печати. Обновите страницу через минуту.",
+    missingDishes: (n: number) => `${n} ${plural(n, ["блюдо", "блюда", "блюд"])} из меню не найдено: на печати их нет.`,
+    /** Labels view, on screen only. */
+    labelsLead: "По одной этикетке на приём пищи, 70 × 50 мм. Режьте по пунктиру.",
+    labelsUnknown: (names: string) => `Без КБЖУ: ${names}. На их этикетках вместо цифр «—».`,
+    labelsNoComposition: (names: string) => `Без состава: ${names}. На их этикетках строки «Состав» нет.`,
   },
   programs: {
     title: "Программы и цены",
@@ -2610,6 +2653,10 @@ const ru = {
       required: "Введите название по-русски и по-узбекски (до 60 символов).",
       used: (n: number) => `${n} ${plural(n, ["ингредиент", "ингредиента", "ингредиентов"])}`,
       icon: "Значок",
+      /** Migration 0035: whether the category's ingredients are printed as a dish's composition. */
+      isFood: "Продукты питания",
+      isFoodHint: "Выключите для упаковки и расходников: они остаются в техкартах ради себестоимости, но не попадают в состав на этикетках и в листе рациона.",
+      notFood: "Не еда: не входит в состав",
     },
   },
   /** Market purchases (owners and managers): docs/plans/zarkebab-feature-port.md, slice 6. */

@@ -31,8 +31,13 @@ test("the catalogue groups ingredients by category and filters those without a p
   await expect(page.getByRole("heading", { name: /Мясо и птица\s*2/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Овощи\s*2/ })).toBeVisible();
   // Two in use have no price (the archived one does not count).
-  const tile = page.locator(".adm-panel").filter({ hasText: ti.priceTiles.missing }).filter({ hasText: ti.priceTiles.missingHint });
-  await expect(tile.getByText("2", { exact: true })).toBeVisible();
+  // .first(): while the page streams in, the tile can briefly be in the document twice (the same figure both times).
+  const tile = page
+    .locator(".adm-panel")
+    .filter({ hasText: ti.priceTiles.missing })
+    .filter({ hasText: ti.priceTiles.missingHint })
+    .first();
+  await expect(tile.locator(".adm-stat").first()).toHaveText("2");
   await tile.getByRole("button", { name: ti.priceTiles.show }).click();
 
   await expect(page).toHaveURL(/price=missing/);

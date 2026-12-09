@@ -142,6 +142,45 @@ test("a dish whose card cannot be calculated keeps typed numbers, and a new dish
   await expect(seen(page, t.dish.fromCardNew)).toBeVisible();
 });
 
+test("a form left open does not turn back the switch someone else changed", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL(`/dishes/${DISH.steamed}`));
+  await expect(page.getByRole("checkbox", { name: t.dish.fromCard })).not.toBeChecked();
+
+  // Meanwhile, in another tab of the same session, the dish is switched to the card and saved.
+  const other = await page.context().newPage();
+  await other.goto(adminURL(`/dishes/${DISH.steamed}`));
+  await other.getByRole("button", { name: t.dish.useCard }).click();
+  await other.getByRole("button", { name: t.common.save, exact: true }).filter({ visible: true }).first().click();
+  await expect(other).toHaveURL(/\/dishes$/);
+  await other.close();
+
+  // The first tab still shows the switch off; saving it without touching the switch keeps the dish on the card.
+  await page.getByRole("button", { name: t.common.save, exact: true }).filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/\/dishes$/);
+  await page.goto(adminURL(`/dishes/${DISH.steamed}`));
+  await expect(page.getByRole("checkbox", { name: t.dish.fromCard })).toBeChecked();
+});
+
+test("with the card's nutrition unread, the switch on locks the fields", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name, "nonut-");
+  await page.goto(adminURL(`/dishes/${DISH.steamed}`));
+  const kcal = page.getByRole("spinbutton", { name: t.dish.kcal, exact: true });
+  await expect(seen(page, t.dish.nutritionFailed)).toBeVisible();
+  await kcal.fill("130");
+  await expect(kcal).not.toHaveAttribute("readonly", "");
+
+  await page.getByRole("checkbox", { name: t.dish.fromCard }).check();
+  await expect(seen(page, t.dish.nutritionFailedLocked)).toBeVisible();
+  await expect(kcal).toHaveAttribute("readonly", "");
+  await expect(kcal).toHaveValue("120");
+
+  // Off again: what was typed is back and editable.
+  await page.getByRole("checkbox", { name: t.dish.fromCard }).uncheck();
+  await expect(kcal).toHaveValue("130");
+  await expect(kcal).not.toHaveAttribute("readonly", "");
+});
+
 test("the kitchen's recipe view and the print show the card's nutrition", async ({ page, adminURL }, info) => {
   // An admin (kitchen): the recipe without money.
   await signIn(page, adminURL, info.title, info.project.name, "admin-");

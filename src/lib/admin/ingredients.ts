@@ -66,6 +66,11 @@ export type IngredientCategory = {
   name_uzc: string;
   sort: number;
   icon: IngredientIconKey;
+  /**
+   * Things that are eaten (migration 0035). False for packaging and supplies: their ingredients stay on the cards for
+   * the cost but are never printed as a dish's composition (public.dish_compositions).
+   */
+  is_food: boolean;
 };
 
 export type Ingredient = {

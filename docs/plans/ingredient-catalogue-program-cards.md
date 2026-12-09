@@ -113,13 +113,22 @@ As described in [nutrition-from-tech-cards.md](nutrition-from-tech-cards.md): nu
 - `ingredient_prices_save(p_prices jsonb)`: security definer, owners and managers only (`not_allowed`, 42501),
   sets `usual_price` for up to 500 ingredients in one transaction, validates each (positive whole number within
   the column's check, or null to clear), returns the count changed. Writes one audit line.
-- `program_ingredients()`: security definer, `set search_path = ''`, `stable`, callable by `anon` and
+- `program_ingredients()` (moved to `0036`, slice 5; also excludes non-food categories): security definer, `set search_path = ''`, `stable`, callable by `anon` and
   `authenticated`. Returns per **active level of an active program**: variant id, ingredient id, the three names,
   icon (the ingredient's or its category's), the category's id, three names and sort, and `rank` (order by total
   grams over the 30 days, quantities not returned). Counts only active, non-archived dishes on the menu, lines of
   their tech cards, ingredients that are not archived and have `show_on_site`. No price, no grams, no staff data.
 - No new table, so no new RLS policy; `ingredients` and `ingredient_categories` stay closed to `anon`. No existing
   policy or function is altered, nothing is dropped.
+
+### Migration `0035_dish_compositions.sql` (slice 4)
+
+- `ingredient_categories.is_food boolean not null default true`; the seeded «Упаковка» row set false (that `UPDATE`
+  only fills the new column). Column grants for insert and update extended to `is_food` (owner policies as today).
+- `dish_compositions(p_dish_ids uuid[])`: security definer, `set search_path = ''`, `stable`, `is_staff()` first,
+  at most 300 ids. Per dish `{ dish_id, state: none | empty | ok, items: [{ ingredient_id, name_ru, name_uz,
+  name_uzc }], unordered }`, ordered by `private.line_grams` descending (nulls last), then the card's order. No
+  quantities, grams or prices. Local test: `supabase/local-test/dish_compositions.test.sql`.
 
 ## Design rules
 
@@ -163,10 +172,16 @@ As described in [nutrition-from-tech-cards.md](nutrition-from-tech-cards.md): nu
    marked "by hand", and a dish whose card is incomplete prints "—" with the reason, never zero. No prices on
    either layout, so every staff role may print. Uses the admin print styles (`PrintButton`, `admin.css`). Copy in
    three languages; the print follows the panel language with a switch for the label language (labels are for
-   customers). Needs a small read function only if composition cannot be read with what `tech_card_recipes`
-   returns; then it is migration `0035` and cold-reviewed.
-5. **Ingredient cards on the program page.** Migration `0035_program_ingredients.sql` (or the next free number; the
-   public function only); `getProgramIngredients`, cache refresh on ingredient, category and tech-card saves;
+   customers). Composition could not be read with `tech_card_recipes` (it cannot tell packaging from food, and a line
+   in pieces needs the piece weight, which only owners and managers can read), so this slice adds migration
+   **`0035_dish_compositions.sql`** (cold-reviewed): `ingredient_categories.is_food` (default true; the seeded
+   «Упаковка» row set false, the owner switches it in the categories panel) and `public.dish_compositions(p_dish_ids)`
+   (every staff member, at most 300 ids, names only: the food lines of each card heaviest first, a piece line without
+   a piece weight last and counted as `unordered`). On the day sheet a dish whose numbers are not `verified` is marked
+   and an approximate order is noted; labels carry neither. Shelf life and storage are not printed (no data yet).
+5. **Ingredient cards on the program page.** Migration `0036_program_ingredients.sql` (or the next free number; the
+   public function only; like `dish_compositions` it must leave out ingredients of non-food categories,
+   `ingredient_categories.is_food = false`, as well as those without `show_on_site`); `getProgramIngredients`, cache refresh on ingredient, category and tech-card saves;
    `ProgramIngredients` section with level chips, scroll reveal, both themes, three locales; demo data; e2e. Cold
    review (a function open to anonymous visitors over a table with prices).
 6. **Strip on the order and menu pages.** `IngredientStrip` for the chosen level with the link to the full
@@ -185,5 +200,5 @@ in.
   a dish is switched to "from the tech card", and every value stays editable.
 - **Seed names may collide** with something typed in between; the insert skips existing names, nothing is
   overwritten.
-- **Approval needed** from Jasurbek before `0033`, `0034` and `0035` are applied to production (project rule).
+- **Approval needed** from Jasurbek before `0033`, `0034`, `0035` and `0036` are applied to production (project rule).
   All three are additive; `0034` also fills the new `icon` column on the ten existing category rows.

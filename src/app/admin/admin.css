@@ -1314,6 +1314,91 @@ body.admin {
   }
 }
 
+/* ---------- Ration labels (/menu/print?view=labels; docs/plans/ingredient-catalogue-program-cards.md, slice 4) ----------
+   One sticker per meal in a cut-ready grid: stickers of one fixed width side by side, dashed cut lines shared between
+   neighbours. The size is the pair of variables below (change them for another label sheet). A sticker grows taller
+   rather than hide text it must carry (composition, allergens). On screen they look like the paper. */
+.adm-labels {
+  --ration-label-w: 70mm;
+  --ration-label-h: 50mm;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--ration-label-w));
+  margin: 0;
+  padding: 0 1px 1px 0;
+  list-style: none;
+}
+.adm-label-sticker {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2mm;
+  width: var(--ration-label-w);
+  min-height: var(--ration-label-h);
+  margin: 0 -1px -1px 0;
+  padding: 3mm 3.5mm;
+  border: 1px dashed var(--adm-border);
+  background: var(--adm-surface);
+  color: var(--adm-text);
+  font-size: 8pt;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+.adm-label-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2mm;
+}
+.adm-label-mark {
+  font-size: 8pt;
+}
+.adm-label-level {
+  font-size: 7.5pt;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+.adm-label-dish {
+  font-size: 10.5pt;
+  font-weight: 700;
+  line-height: 1.2;
+}
+.adm-label-figures {
+  font-size: 8.5pt;
+  font-variant-numeric: tabular-nums;
+}
+.adm-labels-heading {
+  margin-bottom: 2mm;
+  font-size: 10pt;
+  font-weight: 600;
+}
+
+@media print {
+  .adm-sheet .adm-labels-heading {
+    break-after: avoid;
+  }
+  .adm-sheet .adm-label-sticker {
+    border-color: #000;
+  }
+  /* Days of a week sheet: a gap between them; the table's phone scroller lets the table flow on paper. */
+  .adm-sheet .adm-ration-day {
+    padding-bottom: 8pt;
+  }
+  .adm-sheet .adm-ration-day .overflow-x-auto {
+    overflow: visible;
+  }
+  .adm-sheet .adm-ration-day .adm-badge,
+  .adm-sheet .adm-ration-day .adm-status {
+    padding: 0 3pt;
+    border: 0.75pt solid #000;
+    font-size: 9pt;
+  }
+  .adm-sheet .adm-ration-day table {
+    min-width: 0;
+  }
+}
+
 /* ---------- Print: delivery sheet (docs/plans/kitchen-day-sheet.md, slice 2) ----------
    Same rules as above, outside the layers. On screen the rows are a table from the tablet width up and stacked cards
    on a phone; on paper (narrower than the tablet breakpoint) always the table, with a tick box per row. */

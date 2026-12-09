@@ -100,7 +100,7 @@ export async function getIngredient(supabase: SupabaseClient, id: string): Promi
 export async function listCategories(supabase: SupabaseClient): Promise<IngredientCategory[]> {
   const { data, error } = await supabase
     .from("ingredient_categories")
-    .select("id, name_ru, name_uz, name_uzc, sort, icon")
+    .select("id, name_ru, name_uz, name_uzc, sort, icon, is_food")
     .order("sort", { ascending: true })
     .order("name_ru", { ascending: true });
   if (error) throw new Error(`ingredient_categories: ${error.code} ${error.message}`);
@@ -109,6 +109,7 @@ export async function listCategories(supabase: SupabaseClient): Promise<Ingredie
     ...names(raw),
     sort: num(raw.sort),
     icon: iconKeyOr(raw.icon, DEFAULT_CATEGORY_ICON),
+    is_food: raw.is_food !== false,
   }));
 }
 

@@ -10,6 +10,7 @@ import {
   type NutritionPreview,
 } from "./nutrition";
 import { parseDbQuantity } from "./purchases";
+import type { DishComposition } from "./ration-print";
 import {
   isCostState,
   isRecipeState,
@@ -31,7 +32,7 @@ import {
  * Reads of the tech cards of migration 0023, through the signed-in session. Each throws on a failed read; the pages turn
  * that into a notice. Which reads carry money and who may call them is decided by the database functions:
  *   every staff member  tech_card_overview, tech_card_recipes, shopping_list (quantities only), dish_nutrition and
- *                       tech_card_nutrition_preview (0033: nutrition is not money)
+ *                       tech_card_nutrition_preview (0033: nutrition is not money), dish_compositions (0035: names only)
  *   owners and managers dish_costs, tech_card_cost_preview, shopping_list_costed, ingredient_usage
  *   the owner           ration_costs
  */
@@ -126,6 +127,30 @@ export async function loadRecipes(supabase: SupabaseClient, dishIds: readonly st
           unit: isTechUnit(line.unit) ? line.unit : "g",
           unitOk: line.unit_ok === true,
         })),
+    });
+  }
+  return map;
+}
+
+/**
+ * The composition of the given dishes (at most 300), by dish id (public.dish_compositions, migration 0035; every staff
+ * member): the food ingredients of each card, heaviest first, names only. A dish without a card has state "none".
+ */
+export async function loadCompositions(
+  supabase: SupabaseClient,
+  dishIds: readonly string[],
+): Promise<Map<string, DishComposition>> {
+  const ids = [...new Set(dishIds)].slice(0, 300);
+  const map = new Map<string, DishComposition>();
+  if (ids.length === 0) return map;
+  const { data, error } = await supabase.rpc("dish_compositions", { p_dish_ids: ids });
+  if (error) throw new Error(`dish_compositions: ${error.code} ${error.message}`);
+  for (const row of list(data)) {
+    const state = row.state === "ok" || row.state === "empty" ? row.state : "none";
+    map.set(String(row.dish_id), {
+      state,
+      items: list(row.items).map((item) => ({ ingredientId: String(item.ingredient_id), ...names(item) })),
+      unordered: num(row.unordered),
     });
   }
   return map;

@@ -65,7 +65,9 @@ function typedMacros(values: Record<FieldKey, string>): Macros | null {
  * cannot be calculated (no card yet, an ingredient without nutrition…) the fields stay editable and the reason is
  * shown: the dish keeps the typed numbers until the card is complete. Typed by hand with a card that gives other
  * numbers, the form says so and offers the switch. A new dish starts on; an existing one keeps its setting.
- * `card` is the dish's card nutrition (public.dish_nutrition); null when it could not be read.
+ * `card` is the dish's card nutrition (public.dish_nutrition); null when it could not be read. Then, with the switch
+ * on, the fields are locked to the stored numbers (the card may still be complete, and its numbers would replace an
+ * edit); off, they stay editable.
  */
 export function DishForm({ dish, card, locale }: { dish: Dish | null; card: DishNutrition | null; locale: Locale }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveDish, {});
@@ -92,21 +94,35 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
   };
 
   // "Calculate from the tech card": a new dish starts on, an existing one as saved.
-  const [fromCard, setFromCard] = useState(dish ? dish.nutrition_from_card === true : true);
+  const savedFromCard = dish ? dish.nutrition_from_card === true : true;
+  const [fromCard, setFromCard] = useState(savedFromCard);
   const cardValues = card?.state === "ok" ? card.per100 : null;
-  const locked = fromCard && cardValues !== null;
-  const shown: Record<FieldKey, string> = locked
-    ? {
-        kcal_100: String(cardValues.kcal),
-        protein_100: String(cardValues.protein),
-        fat_100: String(cardValues.fat),
-        carbs_100: String(cardValues.carbs),
-      }
-    : per100;
+  // On "from the card" with the card's nutrition unread (card === null, an existing dish), the card may still be
+  // complete, and then the database replaces whatever is sent: the fields are locked to the stored numbers rather than
+  // letting an edit vanish on save.
+  const cardUnread = fromCard && card === null && dish !== null;
+  const locked = fromCard && (cardValues !== null || cardUnread);
+  const shown: Record<FieldKey, string> =
+    fromCard && cardValues !== null
+      ? {
+          kcal_100: String(cardValues.kcal),
+          protein_100: String(cardValues.protein),
+          fat_100: String(cardValues.fat),
+          carbs_100: String(cardValues.carbs),
+        }
+      : cardUnread && dish
+        ? {
+            kcal_100: String(dish.kcal_100),
+            protein_100: String(dish.protein_100),
+            fat_100: String(dish.fat_100),
+            carbs_100: String(dish.carbs_100),
+          }
+        : per100;
   const typed = typedMacros(per100);
   const differs = !fromCard && cardValues !== null && (typed === null || !sameMacros(typed, cardValues));
   const statusId = "dish-nutrition-status";
   const status = (() => {
+    if (cardUnread) return { tone: "text-adm-caution", text: t.dish.nutritionFailedLocked };
     if (card === null) return { tone: "text-adm-caution", text: t.dish.nutritionFailed };
     if (!fromCard) return null;
     if (locked) return { tone: "text-adm-positive", text: t.dish.fromCardOn };
@@ -206,6 +222,9 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
               <div className="grid gap-2">
                 {/* Marks that this form carries the switch (saveDish writes it only then). */}
                 <input type="hidden" name="nutrition_mode" value="1" />
+                {/* The switch as this form loaded it: saveDish writes the switch only when it was changed here, so a
+                    form left open while someone else changed it does not turn it back. */}
+                {dish && <input type="hidden" name="nutrition_from_card_was" value={savedFromCard ? "1" : "0"} />}
                 <label className="flex items-start gap-2 text-sm">
                   <input
                     type="checkbox"
