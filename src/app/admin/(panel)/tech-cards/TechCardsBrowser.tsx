@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import { formatSum, type Locale } from "@/i18n/config";
 import { foldSearchText } from "@/lib/admin/dish-status";
+import { formatMacro, type CardNutritionState } from "@/lib/admin/nutrition";
 import {
   TECH_CARD_FILTERS,
   isCardReady,
@@ -38,6 +39,20 @@ export type TechCardItem = {
   verified: boolean;
   cost100: number | null;
   costPortion: number | null;
+  /**
+   * The card's nutrition (every staff member): its state, kcal per 100 g when known, whether the dish follows the card.
+   * Null when it could not be read.
+   */
+  nutrition: { state: CardNutritionState; kcal100: number | null; fromCard: boolean } | null;
+};
+
+const NUTRITION_TONE: Record<CardNutritionState, Tone> = {
+  none: "neutral",
+  empty: "caution",
+  nutrition: "caution",
+  piece: "caution",
+  range: "negative",
+  ok: "positive",
 };
 
 const STATE_TONE: Record<CostState | RecipeState, Tone> = {
@@ -220,7 +235,7 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
         </Panel>
       ) : (
         <Panel flush className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-left text-sm">
+          <table className="w-full min-w-[46rem] text-left text-sm">
             <thead className="adm-table-head">
               <tr>
                 <th className="w-10 px-4 py-2.5">
@@ -233,6 +248,7 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
                 </th>
                 <th className="px-4 py-2.5 font-medium">{tc.columns.dish}</th>
                 <th className="px-4 py-2.5 font-medium">{tc.columns.state}</th>
+                <th className="px-4 py-2.5 font-medium">{tc.nutrition.column}</th>
                 <th className="whitespace-nowrap px-4 py-2.5 text-right font-medium">{tc.columns.lines}</th>
                 <th className="whitespace-nowrap px-4 py-2.5 text-right font-medium">{tc.columns.batch}</th>
                 {stock && <th className="whitespace-nowrap px-4 py-2.5 text-right font-medium">{tc.columns.cost100}</th>}
@@ -267,6 +283,23 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
                         <Badge tone="caution">{tc.verifiedNotReady}</Badge>
                       )}
                     </span>
+                  </td>
+                  <td className="px-4 py-3">
+                    {item.nutrition === null ? (
+                      <span className="text-adm-muted">—</span>
+                    ) : (
+                      <>
+                        <Badge tone={NUTRITION_TONE[item.nutrition.state]} status>
+                          {tc.nutrition.states[item.nutrition.state]}
+                        </Badge>
+                        {item.nutrition.kcal100 !== null && (
+                          <span className="adm-caption block whitespace-nowrap tabular-nums">
+                            {tc.nutrition.kcal100(formatMacro(item.nutrition.kcal100))}
+                          </span>
+                        )}
+                        {item.nutrition.fromCard && <span className="adm-caption block">{tc.nutrition.fromCardMark}</span>}
+                      </>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{item.lines || "—"}</td>
                   <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">

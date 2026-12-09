@@ -4,25 +4,31 @@ import { getAdminDictionary } from "@/i18n/admin";
 import { formatSum, type Locale } from "@/i18n/config";
 import { formatDateTime } from "@/lib/admin/orders";
 import { formatQuantity } from "@/lib/admin/purchases";
+import type { NutritionPreview } from "@/lib/admin/nutrition";
 import type { Recipe } from "@/lib/admin/tech-cards";
 import { localized } from "@/lib/data/localized";
 import { EmptyState } from "../../../kit/EmptyState";
 import { Panel } from "../../../kit/Panel";
 import { TopBarActions } from "../../../shell/TopBarSlot";
+import { NutritionFigures, nutritionReason } from "../NutritionFigures";
 
 /**
  * A recipe to read (the kitchen's view of a tech card): batch output, ingredients with their quantities, method and
- * notes. Never a price: everything here comes from public.tech_card_recipes (migration 0023).
+ * notes. Never a price: everything here comes from public.tech_card_recipes (migration 0023). The card's nutrition per
+ * 100 g and per portion, and the lines it cannot count, come from public.tech_card_nutrition_preview (0033).
  */
 export function RecipeView({
   dishName,
   recipe,
   portionG,
+  nutrition,
   locale,
 }: {
   dishName: string;
   recipe: Recipe | null;
   portionG: number;
+  /** The saved lines' nutrition, in their order; null when it could not be read. */
+  nutrition: NutritionPreview | null;
   locale: Locale;
 }) {
   const t = getAdminDictionary(locale);
@@ -57,14 +63,24 @@ export function RecipeView({
                 </tr>
               </thead>
               <tbody>
-                {recipe.lines.map((line) => (
-                  <tr key={line.ingredientId} className="adm-row">
-                    <td className="px-4 py-3 font-medium text-adm-text">{localized(line, "name", locale)}</td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                      {formatQuantity(line.milli, locale)} {tc.units[line.unit]}
-                    </td>
-                  </tr>
-                ))}
+                {recipe.lines.map((line, index) => {
+                  const problem = nutrition?.lines[index]?.problem;
+                  return (
+                    <tr key={line.ingredientId} className="adm-row">
+                      <td className="px-4 py-3 font-medium text-adm-text">
+                        {localized(line, "name", locale)}
+                        {(problem === "nutrition" || problem === "piece") && (
+                          <span className="block text-[13px] font-medium text-adm-caution">
+                            {tc.nutrition.lineProblems[problem]}
+                          </span>
+                        )}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                        {formatQuantity(line.milli, locale)} {tc.units[line.unit]}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </Panel>
@@ -92,6 +108,21 @@ export function RecipeView({
                 </dd>
               </div>
             </dl>
+          </Panel>
+          <Panel title={tc.nutrition.title} description={tc.nutrition.lead}>
+            {nutrition ? (
+              <NutritionFigures
+                per100={nutrition.per100}
+                portion={nutrition.portion}
+                portionG={portionG}
+                reason={nutritionReason(t, nutrition)}
+                t={t}
+              />
+            ) : (
+              <p role="alert" className="text-[13px] font-medium text-adm-negative">
+                {tc.nutrition.failed}
+              </p>
+            )}
           </Panel>
           {recipe.notes && (
             <Panel title={tc.notesTitle}>

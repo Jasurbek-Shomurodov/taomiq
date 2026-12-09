@@ -6,6 +6,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { saveDish, setDishArchived, type FormState } from "@/lib/admin/actions";
+import { sameMacros, type DishNutrition, type Macros } from "@/lib/admin/nutrition";
 import { MacroDot } from "@/components/dish-parts";
 import { ALLERGEN_KEYS, allergenName, isAllergenKey } from "@/lib/allergens";
 import { localized } from "@/lib/data/localized";
@@ -18,6 +19,7 @@ import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { TopBarActions } from "../../shell/TopBarSlot";
 import { CyrillicField } from "../CyrillicField";
+import { macrosText, nutritionReason } from "../tech-cards/NutritionFigures";
 
 /** The editor form's id: the top bar's Save button submits it with form=. */
 const FORM_ID = "dish-form";
@@ -35,7 +37,37 @@ async function resizeImage(file: File, maxSide = 1600): Promise<Blob> {
   );
 }
 
-export function DishForm({ dish, locale }: { dish: Dish | null; locale: Locale }) {
+/** The four fields per 100 g, in the dish's column names, and the matching key of the card's values. */
+const FIELDS = [
+  ["kcal_100", "kcal"],
+  ["protein_100", "protein"],
+  ["fat_100", "fat"],
+  ["carbs_100", "carbs"],
+] as const;
+type FieldKey = (typeof FIELDS)[number][0];
+
+/** The typed values as numbers, or null when one of them is not a number. */
+function typedMacros(values: Record<FieldKey, string>): Macros | null {
+  const out = {} as Macros;
+  for (const [field, key] of FIELDS) {
+    const raw = values[field].trim().replace(",", ".");
+    const n = Number(raw);
+    if (!raw || !Number.isFinite(n)) return null;
+    out[key] = n;
+  }
+  return out;
+}
+
+/**
+ * The dish editor. Nutrition per 100 g is typed by hand, or, with "Calculate from the tech card" on
+ * (docs/plans/nutrition-from-tech-cards.md, slice 2; dishes.nutrition_from_card), shown read-only as the card's result
+ * while the card can be calculated: the database stores the card's values then, whatever is sent. While the card
+ * cannot be calculated (no card yet, an ingredient without nutrition…) the fields stay editable and the reason is
+ * shown: the dish keeps the typed numbers until the card is complete. Typed by hand with a card that gives other
+ * numbers, the form says so and offers the switch. A new dish starts on; an existing one keeps its setting.
+ * `card` is the dish's card nutrition (public.dish_nutrition); null when it could not be read.
+ */
+export function DishForm({ dish, card, locale }: { dish: Dish | null; card: DishNutrition | null; locale: Locale }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveDish, {});
   const [archiveState, archiveAction, archiving] = useActionState<FormState, FormData>(setDishArchived, {});
   const archived = Boolean(dish?.archived_at);
@@ -58,6 +90,29 @@ export function DishForm({ dish, locale }: { dish: Dish | null; locale: Locale }
     const n = (Number(value.replace(",", ".")) * Number(weight)) / 100;
     return Number.isFinite(n) ? Math.round(n) : 0;
   };
+
+  // "Calculate from the tech card": a new dish starts on, an existing one as saved.
+  const [fromCard, setFromCard] = useState(dish ? dish.nutrition_from_card === true : true);
+  const cardValues = card?.state === "ok" ? card.per100 : null;
+  const locked = fromCard && cardValues !== null;
+  const shown: Record<FieldKey, string> = locked
+    ? {
+        kcal_100: String(cardValues.kcal),
+        protein_100: String(cardValues.protein),
+        fat_100: String(cardValues.fat),
+        carbs_100: String(cardValues.carbs),
+      }
+    : per100;
+  const typed = typedMacros(per100);
+  const differs = !fromCard && cardValues !== null && (typed === null || !sameMacros(typed, cardValues));
+  const statusId = "dish-nutrition-status";
+  const status = (() => {
+    if (card === null) return { tone: "text-adm-caution", text: t.dish.nutritionFailed };
+    if (!fromCard) return null;
+    if (locked) return { tone: "text-adm-positive", text: t.dish.fromCardOn };
+    if (!dish) return { tone: "text-adm-muted", text: t.dish.fromCardNew };
+    return { tone: "text-adm-caution", text: t.dish.fromCardUnknown(nutritionReason(t, card) ?? "") };
+  })();
 
   async function onPhoto(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -148,6 +203,40 @@ export function DishForm({ dish, locale }: { dish: Dish | null; locale: Locale }
 
           <Panel title={t.dish.nutritionTitle} description={t.dish.nutrition}>
             <div className="grid gap-5">
+              <div className="grid gap-2">
+                {/* Marks that this form carries the switch (saveDish writes it only then). */}
+                <input type="hidden" name="nutrition_mode" value="1" />
+                <label className="flex items-start gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    name="nutrition_from_card"
+                    checked={fromCard}
+                    onChange={(event) => setFromCard(event.target.checked)}
+                    aria-describedby={status ? statusId : undefined}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    <span className="font-semibold text-adm-text">{t.dish.fromCard}</span>
+                    <span className="adm-caption block">{t.dish.fromCardHint}</span>
+                  </span>
+                </label>
+                {status && (
+                  <p id={statusId} className={`text-[13px] font-medium ${status.tone}`} aria-live="polite">
+                    {status.text}
+                  </p>
+                )}
+                {differs && cardValues && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-adm-control bg-adm-surface-muted p-3 text-sm">
+                    <p className="min-w-0 flex-1 tabular-nums text-adm-text">
+                      <span className="font-semibold">{t.dish.differs}</span> {t.dish.cardValues}{" "}
+                      <span className="whitespace-nowrap">{macrosText(t, cardValues)}</span>
+                    </p>
+                    <button type="button" onClick={() => setFromCard(true)} className="adm-btn adm-btn-outline adm-btn-sm">
+                      {t.dish.useCard}
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
                 <label className={label}>
                   {t.dish.portion}
@@ -175,8 +264,9 @@ export function DishForm({ dish, locale }: { dish: Dish | null; locale: Locale }
                     )}
                     <input
                       name={key} type="number" min="0" step="0.1" required inputMode="decimal"
-                      value={per100[key]} onChange={(e) => setPer100({ ...per100, [key]: e.target.value })}
-                      className="adm-input tabular-nums"
+                      value={shown[key]} onChange={(e) => setPer100({ ...per100, [key]: e.target.value })}
+                      readOnly={locked} aria-describedby={locked ? statusId : undefined}
+                      className={`adm-input tabular-nums ${locked ? "bg-adm-surface-muted" : ""}`}
                     />
                   </label>
                 ))}
@@ -184,13 +274,13 @@ export function DishForm({ dish, locale }: { dish: Dish | null; locale: Locale }
               <p className="rounded-adm-control bg-adm-surface-muted p-3 text-sm tabular-nums text-adm-text" aria-live="polite">
                 {t.dish.inPortion(weight || "0")}{" "}
                 <b>
-                  {portion(per100.kcal_100)} {t.common.kcal}
+                  {portion(shown.kcal_100)} {t.common.kcal}
                 </b>{" "}
                 ·{" "}
                 <MacroLine
-                  protein={portion(per100.protein_100)}
-                  fat={portion(per100.fat_100)}
-                  carbs={portion(per100.carbs_100)}
+                  protein={portion(shown.protein_100)}
+                  fat={portion(shown.fat_100)}
+                  carbs={portion(shown.carbs_100)}
                   labels={t.common}
                 />
               </p>

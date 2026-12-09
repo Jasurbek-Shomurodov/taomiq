@@ -1,8 +1,9 @@
 "use server";
 
-import { refresh } from "next/cache";
+import { refresh, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
+import { CATALOG_TAG } from "@/lib/data/catalog";
 import { DEFAULT_CATEGORY_ICON, isIngredientIconKey } from "@/lib/ingredient-icons";
 import type { FormState } from "./actions";
 import { requireOwner, requireStockAccess } from "./auth";
@@ -35,6 +36,11 @@ import {
  * Icons, the "show on the site" switch and the price sheet (docs/plans/ingredient-catalogue-program-cards.md, slice 2;
  * migration 0034): the icon and the switch are saved with the ingredient form, a category's icon with the category,
  * and the price sheet saves all its changed prices at once through public.ingredient_prices_save.
+ *
+ * An ingredient or category save refreshes the public site's cached catalogue (CATALOG_TAG): an ingredient's
+ * nutrition rewrites the numbers of the dishes on "from the card" in the database, and the site will name ingredients
+ * with their icons (docs/plans/ingredient-catalogue-program-cards.md). The price sheet does not: prices never reach
+ * the site.
  */
 
 export type IngredientFormState = { fields?: IngredientErrors; error?: string; ok?: string };
@@ -109,6 +115,7 @@ export async function saveIngredient(_prev: IngredientFormState, form: FormData)
   }
   if (!data?.length) return { error: t.errors.notFound };
 
+  updateTag(CATALOG_TAG);
   redirect("/ingredients");
 }
 
@@ -222,6 +229,7 @@ export async function saveCategory(_prev: FormState, form: FormData): Promise<Fo
     return { error: t.failed };
   }
   if (!data?.length) return { error: t.failed };
+  updateTag(CATALOG_TAG);
   refresh();
   return { ok: t.saved };
 }

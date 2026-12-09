@@ -1,6 +1,14 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isIngredientUnit, type IngredientUnit } from "./ingredients";
+import {
+  isCardNutritionState,
+  isNutritionLineProblem,
+  isPreviewNutritionState,
+  type DishNutrition,
+  type Macros,
+  type NutritionPreview,
+} from "./nutrition";
 import { parseDbQuantity } from "./purchases";
 import {
   isCostState,
@@ -22,7 +30,8 @@ import {
 /*
  * Reads of the tech cards of migration 0023, through the signed-in session. Each throws on a failed read; the pages turn
  * that into a notice. Which reads carry money and who may call them is decided by the database functions:
- *   every staff member  tech_card_overview, tech_card_recipes, shopping_list (quantities only)
+ *   every staff member  tech_card_overview, tech_card_recipes, shopping_list (quantities only), dish_nutrition and
+ *                       tech_card_nutrition_preview (0033: nutrition is not money)
  *   owners and managers dish_costs, tech_card_cost_preview, shopping_list_costed, ingredient_usage
  *   the owner           ration_costs
  */
@@ -120,6 +129,69 @@ export async function loadRecipes(supabase: SupabaseClient, dishIds: readonly st
     });
   }
   return map;
+}
+
+/** Four values per 100 g (or per portion) from a row, or null when any of them is missing. */
+function macros(raw: Record<string, unknown>, suffix: "100" | "portion"): Macros | null {
+  const kcal = numOrNull(raw[`kcal_${suffix}`]);
+  const protein = numOrNull(raw[`protein_${suffix}`]);
+  const fat = numOrNull(raw[`fat_${suffix}`]);
+  const carbs = numOrNull(raw[`carbs_${suffix}`]);
+  if (kcal === null || protein === null || fat === null || carbs === null) return null;
+  return { kcal, protein, fat, carbs };
+}
+
+/**
+ * Every dish's card nutrition, by dish id (public.dish_nutrition, migration 0033; every staff member, no money): the
+ * state, the values per 100 g when the card can be calculated, and whether the dish stores other numbers.
+ */
+export async function loadDishNutrition(supabase: SupabaseClient): Promise<Map<string, DishNutrition>> {
+  const { data, error } = await supabase.rpc("dish_nutrition");
+  if (error) throw new Error(`dish_nutrition: ${error.code} ${error.message}`);
+  const map = new Map<string, DishNutrition>();
+  for (const row of list(data)) {
+    const state = isCardNutritionState(row.state) ? row.state : "none";
+    map.set(String(row.dish_id), {
+      state,
+      lines: num(row.lines),
+      batchOutputG: numOrNull(row.batch_output_g),
+      per100: state === "ok" ? macros(row, "100") : null,
+      missingNutrition: num(row.missing_nutrition),
+      missingPiece: num(row.missing_piece),
+      fromCard: row.from_card === true,
+      differs: typeof row.differs === "boolean" ? row.differs : null,
+    });
+  }
+  return map;
+}
+
+/**
+ * The nutrition rule over a recipe (public.tech_card_nutrition_preview; every staff member): per line its problem, the
+ * values per 100 g and per portion. The kitchen's recipe view reads it for the saved lines (cooks cannot read the
+ * ingredients' values themselves).
+ */
+export async function loadNutritionPreview(
+  supabase: SupabaseClient,
+  input: { batchOutputG: number | null; portionG: number; lines: readonly TechLinePayload[] },
+): Promise<NutritionPreview> {
+  const { data, error } = await supabase.rpc("tech_card_nutrition_preview", {
+    p_batch_output_g: input.batchOutputG,
+    p_portion_g: input.portionG,
+    p_lines: input.lines,
+  });
+  if (error) throw new Error(`tech_card_nutrition_preview: ${error.code} ${error.message}`);
+  const raw = (data ?? {}) as Record<string, unknown>;
+  if (!isPreviewNutritionState(raw.state)) throw new Error("tech_card_nutrition_preview: no state");
+  const lines = list(raw.lines).map((line) => ({ problem: isNutritionLineProblem(line.problem) ? line.problem : null }));
+  const ok = raw.state === "ok";
+  return {
+    state: raw.state,
+    per100: ok ? macros(raw, "100") : null,
+    portion: ok ? macros(raw, "portion") : null,
+    lines,
+    missingNutrition: lines.filter((line) => line.problem === "nutrition").length,
+    missingPiece: lines.filter((line) => line.problem === "piece").length,
+  };
 }
 
 const COST_PROBLEMS: readonly CostProblem[] = ["ingredient", "quantity", "unit", "price"];

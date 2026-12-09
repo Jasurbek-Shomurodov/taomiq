@@ -7,7 +7,8 @@ import { requireStaff } from "@/lib/admin/auth";
 import { formatDateTime } from "@/lib/admin/orders";
 import { formatQuantity } from "@/lib/admin/purchases";
 import { canHandleStock } from "@/lib/admin/roles";
-import { loadDishCosts, loadRecipes } from "@/lib/admin/tech-card-queries";
+import { portionMacros, type DishNutrition } from "@/lib/admin/nutrition";
+import { loadDishCosts, loadDishNutrition, loadRecipes } from "@/lib/admin/tech-card-queries";
 import type { DishCost, Recipe } from "@/lib/admin/tech-cards";
 import { localized } from "@/lib/data/localized";
 import type { Dish } from "@/lib/data/types";
@@ -16,6 +17,7 @@ import { Notice } from "../../../kit/Notice";
 import { Panel } from "../../../kit/Panel";
 import { PrintButton, PrintTime } from "../../../kit/PrintButton";
 import { TopBarActions, TopBarBack, TopBarTitle } from "../../../shell/TopBarSlot";
+import { macrosText, nutritionReason } from "../NutritionFigures";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { staff } = await requireStaff();
@@ -33,7 +35,8 @@ function many(value: string | string[] | undefined): string[] {
  * Tech cards on paper (`/tech-cards/print?id=…&id=…`, optional `&cost=1`): name, batch output, ingredients and method
  * of each chosen dish, one block per card that is never split across pages (the print styles of admin.css). The cost
  * of a batch, per 100 g and per portion is printed only when asked for (`cost=1`) and only for owners and managers
- * (public.dish_costs refuses anyone else).
+ * (public.dish_costs refuses anyone else). Every card also prints its nutrition per 100 g and per portion, or why it is
+ * unknown (public.dish_nutrition, 0033; no money, so for everyone).
  */
 export default async function TechCardsPrintPage({ searchParams }: PageProps<"/admin/tech-cards/print">) {
   const { supabase, staff } = await requireStaff();
@@ -91,12 +94,19 @@ export default async function TechCardsPrintPage({ searchParams }: PageProps<"/a
       </div>
     );
   }
-  if (withCost) {
-    try {
-      costs = await loadDishCosts(supabase);
-    } catch (error) {
-      console.error("tech cards print: costs failed", error instanceof Error ? error.message : error);
-    }
+  let nutrition: Map<string, DishNutrition> | null = null;
+  const [costsResult, nutritionResult] = await Promise.allSettled([
+    withCost ? loadDishCosts(supabase) : Promise.resolve(null),
+    loadDishNutrition(supabase),
+  ]);
+  if (costsResult.status === "fulfilled") costs = costsResult.value;
+  else console.error("tech cards print: costs failed", costsResult.reason instanceof Error ? costsResult.reason.message : costsResult.reason);
+  if (nutritionResult.status === "fulfilled") nutrition = nutritionResult.value;
+  else {
+    console.error(
+      "tech cards print: nutrition failed",
+      nutritionResult.reason instanceof Error ? nutritionResult.reason.message : nutritionResult.reason,
+    );
   }
 
   const byId = new Map(dishes.map((dish) => [dish.id, dish]));
@@ -122,10 +132,13 @@ export default async function TechCardsPrintPage({ searchParams }: PageProps<"/a
         <Notice tone="caution">{tc.printWithout(without.map((dish) => localized(dish, "name", locale)).join(", "))}</Notice>
       )}
       {withCost && costs === null && <Notice tone="caution">{tc.costsFailed}</Notice>}
+      {nutrition === null && <Notice tone="caution">{tc.nutrition.failed}</Notice>}
 
       {withRecipe.map((dish) => {
         const recipe = recipes.get(dish.id)!;
         const cost = costs?.get(dish.id) ?? null;
+        const food = nutrition?.get(dish.id) ?? null;
+        const portion = food?.per100 ? portionMacros(food.per100, dish.default_weight_g) : null;
         return (
           <Panel
             key={dish.id}
@@ -168,6 +181,18 @@ export default async function TechCardsPrintPage({ searchParams }: PageProps<"/a
                   <h3 className="text-sm font-semibold text-adm-text">{tc.notesTitle}</h3>
                   <p className="mt-1 whitespace-pre-line break-words text-sm text-adm-text">{recipe.notes}</p>
                 </div>
+              )}
+              {food && (
+                <p className="text-sm tabular-nums text-adm-text">
+                  {food.per100
+                    ? tc.nutrition.printLine(
+                        macrosText(t, food.per100),
+                        portion
+                          ? `${tc.nutrition.perPortion(formatSum(dish.default_weight_g))} — ${macrosText(t, portion)}`
+                          : "",
+                      )
+                    : tc.nutrition.printUnknown(nutritionReason(t, food) ?? "")}
+                </p>
               )}
               {withCost && costs !== null && (
                 <p className="text-sm tabular-nums text-adm-text">

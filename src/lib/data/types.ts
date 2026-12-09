@@ -58,6 +58,11 @@ export type Dish = {
   active: boolean;
   /** Set when the dish is archived (migration 0023): never active, never on the menu. Absent in the demo data. */
   archived_at?: string | null;
+  /**
+   * The four values per 100 g follow the dish's tech card (migration 0033; the database keeps them equal while the card
+   * can be calculated) instead of being typed by hand. False (by hand) in the demo data.
+   */
+  nutrition_from_card?: boolean;
 };
 
 export type MenuItem = {

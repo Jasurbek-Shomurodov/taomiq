@@ -11,6 +11,7 @@ import type { StaffOrderField } from "@/lib/admin/order-form";
 import type { EditedField, ForwardStatus, OrderStatus } from "@/lib/admin/orders";
 import type { PauseError } from "@/lib/admin/pauses";
 import type { ReportPreset, ReportTab } from "@/lib/admin/reports";
+import type { CardNutritionState } from "@/lib/admin/nutrition";
 import type { CostState, RecipeState, TechCardFilter, TechLineProblem, TechUnit, UncountedDish } from "@/lib/admin/tech-cards";
 import type { Slot } from "@/lib/data/types";
 import type { OutboxStatus, TelegramKind } from "@/lib/telegram/rules";
@@ -250,6 +251,18 @@ const ru = {
     namesRequired: "Укажите название на русском и узбекском (латиницей).",
     weightRequired: "Укажите вес порции в граммах.",
     nutritionNumbers: "Проверьте КБЖУ на 100 г: нужны числа.",
+    /** "Calculate from the tech card" (docs/plans/nutrition-from-tech-cards.md, slice 2). */
+    fromCard: "Считать по техкарте",
+    fromCardHint: "КБЖУ блюда берётся из техкарты и меняется вместе с ней и с КБЖУ ингредиентов.",
+    fromCardOn: "Цифры из техкарты: вводить их не нужно.",
+    /** reason: one of techCards.nutrition.reasons. */
+    fromCardUnknown: (reason: string) =>
+      `Техкарту пока не посчитать. ${reason} До тех пор блюдо хранит цифры ниже; когда техкарта будет готова, их заменят её цифры.`,
+    fromCardNew: "У нового блюда техкарты ещё нет. Введите цифры сейчас; когда техкарта будет готова, их заменят её цифры.",
+    differs: "Отличается от техкарты:",
+    cardValues: "По техкарте на 100 г:",
+    useCard: "Считать по техкарте",
+    nutritionFailed: "Не удалось прочитать КБЖУ техкарты. Обновите страницу, чтобы сравнить с ней цифры.",
   },
   cyrillic: {
     fill: "Заполнить из латиницы",
@@ -2890,6 +2903,52 @@ const ru = {
     printCost: (batch: string, per100: string, portion: string) =>
       `Себестоимость: закладка ${batch} · 100 г ${per100} · порция ${portion}`,
     printNoCost: "Себестоимость неизвестна.",
+    /** Calories, protein, fat and carbs from the card (docs/plans/nutrition-from-tech-cards.md, slice 2). */
+    nutrition: {
+      title: "КБЖУ по техкарте",
+      lead: "На 100 г готового блюда и на обычную порцию, из КБЖУ ингредиентов.",
+      per100: "100 г",
+      perPortion: (grams: string) => `Порция ${grams} г`,
+      unknown: "Неизвестно",
+      /** Why the figures are unknown: never shown as zero. */
+      reasons: {
+        none: "Техкарты пока нет.",
+        empty: "В техкарте нет ингредиентов.",
+        invalid: "Не все строки заполнены: у каждой нужны ингредиент и количество.",
+        nutrition: (n: number) => `У ${n} ${plural(n, ["ингредиента", "ингредиентов", "ингредиентов"])} нет КБЖУ.`,
+        piece: (n: number) =>
+          `У ${n} ${plural(n, ["ингредиента", "ингредиентов", "ингредиентов"])} в штуках не указан вес одной штуки.`,
+        batch: "Укажите выход готового блюда.",
+        range: "Получается больше, чем бывает у еды: проверьте выход и количества.",
+      },
+      /** Under a recipe line that the calculation cannot count. */
+      lineProblems: {
+        nutrition: "У ингредиента нет КБЖУ: строка не считается.",
+        piece: "У ингредиента не указан вес одной штуки: строка не считается.",
+      },
+      fixIngredient: "Заполнить в ингредиенте",
+      fromCard: "Блюдо берёт эти цифры из техкарты.",
+      byHand: "КБЖУ блюда сейчас введено вручную.",
+      toDish: "Настроить в блюде",
+      failed: "Не удалось посчитать КБЖУ.",
+      /** The list's column and its states. */
+      column: "КБЖУ",
+      states: {
+        none: "Нет техкарты",
+        empty: "Нет ингредиентов",
+        nutrition: "Нет КБЖУ ингредиента",
+        piece: "Нет веса штуки",
+        range: "Проверьте выход",
+        ok: "Посчитано",
+      } satisfies Record<CardNutritionState, string>,
+      kcal100: (kcal: string) => `${kcal} ккал на 100 г`,
+      fromCardMark: "в блюде из техкарты",
+      tile: "КБЖУ посчитано",
+      tileOf: (all: number) => `из ${all}`,
+      /** The print view, one line per card. */
+      printLine: (per100: string, portion: string) => `КБЖУ: 100 г — ${per100}; ${portion}`,
+      printUnknown: (reason: string) => `КБЖУ неизвестно. ${reason}`,
+    },
   },
   /** Kitchen → Shopping list: what to buy for the firm rations of a day (slice 7). Quantities only for the kitchen. */
   shopping: {

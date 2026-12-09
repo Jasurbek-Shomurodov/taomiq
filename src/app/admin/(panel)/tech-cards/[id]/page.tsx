@@ -7,7 +7,15 @@ import { requireStaff } from "@/lib/admin/auth";
 import { listDishes } from "@/lib/admin/queries";
 import { canHandleStock } from "@/lib/admin/roles";
 import { listCategories, listIngredients } from "@/lib/admin/stock-queries";
-import { loadCostPreview, loadDishCosts, loadRecipeOverview, loadRecipes } from "@/lib/admin/tech-card-queries";
+import type { NutritionIngredient, NutritionPreview } from "@/lib/admin/nutrition";
+import { quantityText } from "@/lib/admin/purchases";
+import {
+  loadCostPreview,
+  loadDishCosts,
+  loadNutritionPreview,
+  loadRecipeOverview,
+  loadRecipes,
+} from "@/lib/admin/tech-card-queries";
 import {
   draftFromLine,
   previewPayload,
@@ -38,6 +46,10 @@ function one(value: string | string[] | undefined): string | undefined {
  * One dish's tech card (`/tech-cards/<dish id>`). Owners and managers edit it (TechCardEditor) and see what it costs,
  * worked out by the database (public.tech_card_cost_preview); everyone else reads the recipe (RecipeView), which
  * comes from public.tech_card_recipes and carries no price. `?saved=1` after a save.
+ *
+ * Both show the card's nutrition per 100 g and per portion (docs/plans/nutrition-from-tech-cards.md, slice 2): the
+ * editor works it out live from the catalogue's values (lib/admin/nutrition.ts, the rule of migration 0033), the recipe
+ * view reads it for the saved lines from public.tech_card_nutrition_preview (cooks cannot read the ingredients).
  */
 export default async function TechCardPage({ params, searchParams }: PageProps<"/admin/tech-cards/[id]">) {
   const { id } = await params;
@@ -76,11 +88,34 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
   );
 
   if (!stock) {
+    // The saved lines' nutrition; null when the read failed (the view then says so).
+    let nutrition: NutritionPreview | null = null;
+    if (recipe?.lines.length) {
+      try {
+        nutrition = await loadNutritionPreview(supabase, {
+          batchOutputG: recipe.batchOutputG,
+          portionG: dish.default_weight_g,
+          lines: recipe.lines.map((line) => ({
+            ingredient_id: line.ingredientId,
+            quantity: quantityText(line.milli),
+            unit: line.unit,
+          })),
+        });
+      } catch (error) {
+        console.error("tech card: nutrition read failed", error instanceof Error ? error.message : error);
+      }
+    }
     return (
       <div className="adm-page">
         {head}
         {dish.verified && !recipe?.lines.length && <Notice tone="caution">{tc.verifiedHint}</Notice>}
-        <RecipeView dishName={name} recipe={recipe} portionG={dish.default_weight_g} locale={locale} />
+        <RecipeView
+          dishName={name}
+          recipe={recipe}
+          portionG={dish.default_weight_g}
+          nutrition={nutrition}
+          locale={locale}
+        />
       </div>
     );
   }
@@ -105,6 +140,19 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
     .map((ingredient) => formIngredient(ingredient, categoryNames.get(ingredient.category_id) ?? "—", t, locale))
     .sort((a, b) => collator.compare(a.name, b.name));
   const unitOf = (ingredientId: string) => ingredients.find((i) => i.id === ingredientId)?.unit ?? null;
+  // Every ingredient's values per 100 and piece weight, for the live nutrition (no money in it).
+  const nutrition: Record<string, NutritionIngredient> = Object.fromEntries(
+    ingredientsResult.value.map((ingredient) => [
+      ingredient.id,
+      {
+        kcal100: ingredient.kcal_100,
+        protein100: ingredient.protein_100,
+        fat100: ingredient.fat_100,
+        carbs100: ingredient.carbs_100,
+        pieceWeightG: ingredient.piece_weight_g,
+      },
+    ]),
+  );
 
   const savedState: CostState | null =
     costsResult.status === "fulfilled" ? (costsResult.value.get(id)?.state ?? "none") : null;
@@ -147,9 +195,10 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
       <TechCardEditor
         // A save goes to ?saved=1 with a new updated_at: the editor starts again from the saved card.
         key={recipe?.updatedAt ?? "new"}
-        dish={{ id, name, portionG: dish.default_weight_g }}
+        dish={{ id, name, portionG: dish.default_weight_g, fromCard: dish.nutrition_from_card === true }}
         recipe={recipe}
         ingredients={ingredients}
+        nutrition={nutrition}
         initialPreview={initialPreview}
         copySources={copySources}
         locale={locale}

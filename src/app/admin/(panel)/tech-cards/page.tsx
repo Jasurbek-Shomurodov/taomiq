@@ -1,4 +1,4 @@
-import { CircleCheck, ClipboardList, Coins, TriangleAlert } from "lucide-react";
+import { CircleCheck, ClipboardList, Coins, Flame, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
@@ -7,7 +7,8 @@ import { requireStaff } from "@/lib/admin/auth";
 import { foldSearchText } from "@/lib/admin/dish-status";
 import { listDishes } from "@/lib/admin/queries";
 import { canHandleStock } from "@/lib/admin/roles";
-import { loadDishCosts, loadRecipeOverview } from "@/lib/admin/tech-card-queries";
+import type { DishNutrition } from "@/lib/admin/nutrition";
+import { loadDishCosts, loadDishNutrition, loadRecipeOverview } from "@/lib/admin/tech-card-queries";
 import type { DishCost, RecipeOverview } from "@/lib/admin/tech-cards";
 import { localized } from "@/lib/data/localized";
 import type { Dish } from "@/lib/data/types";
@@ -28,7 +29,8 @@ const DASH = "—";
  * staff member opens it: cooks see whether a dish has a recipe and read it; owners and managers also see the cost of a
  * batch, per 100 g and per portion (public.dish_costs, migration 0023), never shown to a cook. Archived dishes are not
  * listed. Search and the ready / not complete filter run in the browser over the whole list; ticked cards print
- * together (/tech-cards/print).
+ * together (/tech-cards/print). Every staff member also sees whether each card's nutrition can be calculated
+ * (public.dish_nutrition, 0033; docs/plans/nutrition-from-tech-cards.md, slice 2).
  */
 export default async function TechCardsPage() {
   const { supabase, staff } = await requireStaff();
@@ -37,15 +39,17 @@ export default async function TechCardsPage() {
   const tc = t.techCards;
   const stock = canHandleStock(staff.role);
 
-  const [dishesResult, overviewResult, costsResult] = await Promise.allSettled([
+  const [dishesResult, overviewResult, costsResult, nutritionResult] = await Promise.allSettled([
     listDishes(supabase),
     loadRecipeOverview(supabase),
     stock ? loadDishCosts(supabase) : Promise.resolve(null),
+    loadDishNutrition(supabase),
   ]);
   for (const [what, result] of [
     ["dishes", dishesResult],
     ["overview", overviewResult],
     ["costs", costsResult],
+    ["nutrition", nutritionResult],
   ] as const) {
     if (result.status === "rejected") {
       console.error(`tech cards: ${what} failed`, result.reason instanceof Error ? result.reason.message : result.reason);
@@ -63,12 +67,14 @@ export default async function TechCardsPage() {
   const dishes: Dish[] = dishesResult.value.filter((dish) => !dish.archived_at);
   const overview: Map<string, RecipeOverview> = overviewResult.value;
   const costs: Map<string, DishCost> | null = costsResult.status === "fulfilled" ? costsResult.value : null;
+  const nutrition: Map<string, DishNutrition> | null = nutritionResult.status === "fulfilled" ? nutritionResult.value : null;
 
   const collator = new Intl.Collator(htmlLang[locale]);
   const items: TechCardItem[] = dishes
     .map((dish) => {
       const recipe = overview.get(dish.id);
       const cost = costs?.get(dish.id) ?? null;
+      const food = nutrition?.get(dish.id) ?? null;
       // Owners and managers see the cost state; without it (a failed read) and for the kitchen, the recipe state.
       const state = stock && costs !== null ? (cost?.state ?? "none") : (recipe?.state ?? "none");
       return {
@@ -84,6 +90,8 @@ export default async function TechCardsPage() {
         verified: dish.verified,
         cost100: cost?.cost100 ?? null,
         costPortion: cost?.costPortion ?? null,
+        // Null when the nutrition could not be read (the column then says "—").
+        nutrition: nutrition === null ? null : { state: food?.state ?? "none", kcal100: food?.per100?.kcal ?? null, fromCard: food?.fromCard ?? false },
       };
     })
     .sort((a, b) => collator.compare(a.title, b.title));
@@ -94,6 +102,7 @@ export default async function TechCardsPage() {
   const known = items.map((item) => item.cost100).filter((value): value is number => value !== null);
   const avg100 = known.length > 0 ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length) : null;
   const sum = (value: number) => `${formatSum(value)} ${t.common.currency}`;
+  const foodReady = items.filter((item) => item.nutrition?.state === "ok").length;
 
   return (
     <div className="adm-page">
@@ -101,6 +110,11 @@ export default async function TechCardsPage() {
       {stock && costs === null && (
         <Notice tone="caution" retry={{ href: "/tech-cards", label: t.common.retry }}>
           {tc.costsFailed}
+        </Notice>
+      )}
+      {nutrition === null && (
+        <Notice tone="caution" retry={{ href: "/tech-cards", label: t.common.retry }}>
+          {tc.nutrition.failed}
         </Notice>
       )}
 
@@ -117,6 +131,12 @@ export default async function TechCardsPage() {
           value={stock && costs === null ? DASH : total - ready}
           icon={TriangleAlert}
           tone={total - ready > 0 ? "caution" : "accent"}
+        />
+        <StatTile
+          label={tc.nutrition.tile}
+          value={nutrition === null ? DASH : foodReady}
+          icon={Flame}
+          footer={tc.nutrition.tileOf(total)}
         />
         {stock && (
           <StatTile

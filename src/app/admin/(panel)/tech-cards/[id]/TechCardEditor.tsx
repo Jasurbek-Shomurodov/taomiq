@@ -6,7 +6,8 @@ import { useActionState, useEffect, useId, useRef, useState, useTransition } fro
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
 import { formatSum, type Locale } from "@/i18n/config";
-import { formatQuantity } from "@/lib/admin/purchases";
+import { previewNutrition, type NutritionIngredient, type NutritionLineProblem } from "@/lib/admin/nutrition";
+import { formatQuantity, parseQuantity } from "@/lib/admin/purchases";
 import {
   loadRecipeForCopy,
   previewTechCardCost,
@@ -34,6 +35,7 @@ import { Panel } from "../../../kit/Panel";
 import { TopBarActions } from "../../../shell/TopBarSlot";
 import type { FormIngredient } from "../../purchases/form-ingredient";
 import { IngredientPicker } from "../../purchases/IngredientPicker";
+import { NutritionFigures, nutritionReason } from "../NutritionFigures";
 
 /*
  * The tech card editor (owners and managers; docs/plans/zarkebab-feature-port.md, slice 7): ingredient lines from the
@@ -42,6 +44,12 @@ import { IngredientPicker } from "../../purchases/IngredientPicker";
  * out by the database (public.tech_card_cost_preview) a moment after typing stops, never in the browser. Save sits in
  * the top bar and stays disabled until the card is valid and changed. The rules are lib/admin/tech-cards.ts; the
  * action and public.tech_card_save check them again.
+ *
+ * Beside the cost, the card's nutrition per 100 g of the cooked dish and per typical portion
+ * (docs/plans/nutrition-from-tech-cards.md, slice 2), worked out in the browser on every keystroke from the
+ * catalogue's values with the database's own rule (lib/admin/nutrition.ts mirrors migration 0033 exactly). A line the
+ * rule cannot count (no nutrition, no piece weight) is marked with a link to its ingredient; the totals are then "—"
+ * with the reason, never zero. Nothing is money here.
  */
 
 const FORM_ID = "tech-card-form";
@@ -64,17 +72,24 @@ function serialize(state: { batch: string; method: string; notes: string; lines:
   ]);
 }
 
+/** An ingredient the page sent no values for: treated as one without nutrition. */
+const NO_NUTRITION: NutritionIngredient = { kcal100: null, protein100: null, fat100: null, carbs100: null, pieceWeightG: null };
+
 export function TechCardEditor({
   dish,
   recipe,
   ingredients,
+  nutrition,
   initialPreview,
   copySources,
   locale,
 }: {
-  dish: { id: string; name: string; portionG: number };
+  /** fromCard: the dish takes its numbers from this card (dishes.nutrition_from_card). */
+  dish: { id: string; name: string; portionG: number; fromCard: boolean };
   recipe: Recipe | null;
   ingredients: FormIngredient[];
+  /** Each ingredient's values per 100 and piece weight, by id. */
+  nutrition: Record<string, NutritionIngredient>;
   /** The cost of the saved lines, read with the page; null when that read failed (the editor asks again). */
   initialPreview: CostPreview | null;
   /** Dishes with a recipe to copy from; null when the list could not be read. */
@@ -156,6 +171,23 @@ export function TechCardEditor({
   const lineCost = new Map(
     fresh ? payload.map((p, i) => [lines[p.index].key, preview.value?.lines[i] ?? null] as const) : [],
   );
+
+  // ---------- the live nutrition (in the browser: no money in it, and the rule is exact) ----------
+  const filled = lines.filter((line) => line.ingredientId || line.quantity.trim());
+  const food = previewNutrition({
+    batchOutputG: batchValue,
+    portionG: dish.portionG,
+    lines: filled.map((line) => {
+      const item = byId.get(line.ingredientId);
+      return {
+        ingredient: item ? (nutrition[item.id] ?? NO_NUTRITION) : null,
+        milli: parseQuantity(line.quantity),
+        unit: item ? TECH_UNIT_FOR[item.unit] : null,
+      };
+    }),
+  });
+  const lineFood = new Map(filled.map((line, i) => [line.key, food.lines[i]?.problem ?? null] as const));
+  const foodReason = nutritionReason(t, food);
 
   // ---------- lines ----------
   function touch() {
@@ -282,6 +314,7 @@ export function TechCardEditor({
                   problems={[...(check.errors.lines[index] ?? []), ...(errors.lines[index] ?? [])]}
                   cost={fresh ? (lineCost.get(line.key) ?? null) : null}
                   costPending={!fresh}
+                  food={lineFood.get(line.key) ?? null}
                   idBase={`${baseId}-${line.key}`}
                   onChange={(patch) => updateLine(line.key, patch)}
                   onRemove={() => removeLine(line.key)}
@@ -378,6 +411,30 @@ export function TechCardEditor({
             )}
           </Panel>
 
+          <Panel title={tc.nutrition.title} description={tc.nutrition.lead}>
+            <div aria-live="polite">
+              <NutritionFigures
+                per100={food.per100}
+                portion={food.portion}
+                portionG={dish.portionG}
+                reason={foodReason}
+                t={t}
+              />
+            </div>
+            <p className="adm-caption mt-3">
+              {dish.fromCard ? (
+                tc.nutrition.fromCard
+              ) : (
+                <>
+                  {tc.nutrition.byHand}{" "}
+                  <Link href={`/dishes/${dish.id}`} className="font-semibold underline underline-offset-4">
+                    {tc.nutrition.toDish}
+                  </Link>
+                </>
+              )}
+            </p>
+          </Panel>
+
           <Panel title={tc.copyTitle} description={tc.copyLead}>
             {copySources === null ? (
               <p className="adm-caption">{tc.copySourcesFailed}</p>
@@ -454,6 +511,7 @@ function LineRow({
   problems,
   cost,
   costPending,
+  food,
   idBase,
   onChange,
   onRemove,
@@ -467,6 +525,8 @@ function LineRow({
   problems: TechLineProblem[];
   cost: CostPreview["lines"][number] | null;
   costPending: boolean;
+  /** Why the nutrition rule cannot count this line, or null. Only its own two problems are shown here. */
+  food: NutritionLineProblem | null;
   idBase: string;
   onChange: (patch: Partial<Line>) => void;
   onRemove: () => void;
@@ -548,6 +608,20 @@ function LineRow({
       )}
       {!costPending && cost?.problem === "price" && <p className="adm-caption">{tc.costProblems.price}</p>}
       {!costPending && cost?.problem === "unit" && <p className="adm-caption text-adm-caution">{tc.costProblems.unit}</p>}
+      {(food === "nutrition" || food === "piece") && item && (
+        <p className="text-[13px] font-medium text-adm-caution">
+          {tc.nutrition.lineProblems[food]}{" "}
+          {/* A new tab: the recipe being typed here stays as it is. */}
+          <Link
+            href={`/ingredients/${item.id}`}
+            target="_blank"
+            rel="noopener"
+            className="font-semibold underline underline-offset-4"
+          >
+            {tc.nutrition.fixIngredient}
+          </Link>
+        </p>
+      )}
       {message.length > 0 && (
         <p id={errorId} role="alert" className="text-[13px] font-medium text-adm-negative">
           {message.join(" ")}

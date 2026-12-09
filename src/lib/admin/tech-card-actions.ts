@@ -1,7 +1,9 @@
 "use server";
 
+import { updateTag } from "next/cache";
 import { RedirectType, redirect } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
+import { CATALOG_TAG } from "@/lib/data/catalog";
 import { requireStockAccess } from "./auth";
 import type { IngredientUnit } from "./ingredients";
 import { listIngredients } from "./stock-queries";
@@ -117,6 +119,9 @@ export async function saveTechCard(_prev: TechCardFormState, form: FormData): Pr
     }
   }
 
+  // The database recalculated the dishes on "from the card" whose numbers this card changes (the triggers of 0033), and
+  // the public site caches those numbers: refresh it.
+  updateTag(CATALOG_TAG);
   // A fresh page with the saved card (and its new updated_at), saying so.
   redirect(`/tech-cards/${dishId}?saved=1`, RedirectType.replace);
 }

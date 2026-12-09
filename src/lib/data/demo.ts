@@ -96,6 +96,8 @@ const dish = (
   allergens,
   verified: false,
   active: true,
+  // Placeholder numbers typed by hand: the demo has no tech cards to calculate them from (migration 0033).
+  nutrition_from_card: false,
 });
 
 export const demoDishes: Dish[] = [
