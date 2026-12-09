@@ -114,10 +114,12 @@ As described in [nutrition-from-tech-cards.md](nutrition-from-tech-cards.md): nu
   sets `usual_price` for up to 500 ingredients in one transaction, validates each (positive whole number within
   the column's check, or null to clear), returns the count changed. Writes one audit line.
 - `program_ingredients()` (moved to `0036`, slice 5; also excludes non-food categories): security definer, `set search_path = ''`, `stable`, callable by `anon` and
-  `authenticated`. Returns per **active level of an active program**: variant id, ingredient id, the three names,
-  icon (the ingredient's or its category's), the category's id, three names and sort, and `rank` (order by total
-  grams over the 30 days, quantities not returned). Counts only active, non-archived dishes on the menu, lines of
-  their tech cards, ingredients that are not archived and have `show_on_site`. No price, no grams, no staff data.
+  `authenticated`. Returns **one row per active level of an active program** that has a list: `(variant_id uuid,
+  items jsonb)`, so the API's 1000-row cap can never cut a level short. `items` is an array in rank order; each item
+  is exactly: ingredient id, the three names, icon (the ingredient's or its category's), the category's id, three
+  names and sort, and `rank` (order by total grams over the 30 days, quantities not returned). Counts only active,
+  non-archived dishes on the menu, lines of their tech cards, ingredients that are not archived and have
+  `show_on_site`. No price, no grams, no staff data.
 - No new table, so no new RLS policy; `ingredients` and `ingredient_categories` stay closed to `anon`. No existing
   policy or function is altered, nothing is dropped.
 

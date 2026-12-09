@@ -1000,6 +1000,30 @@ details.faq > summary::-webkit-details-marker {
       animation-timeline: view();
       animation-range: entry 0% entry 35%;
     }
+
+    /* Program page ingredient cards (components/ProgramIngredients.tsx): each card rises 12 px and fades in on its
+       own view timeline, a short step after the card before it (--i: its place in a run of six), so a group fills in
+       card by card as it scrolls into view. Ends a fifth of the way across the viewport, so a card is whole long
+       before it can be read. */
+    @keyframes ingredient-rise {
+      from {
+        opacity: 0;
+        translate: 0 var(--distance-sm);
+      }
+    }
+    .ingredient-card {
+      animation: ingredient-rise linear both;
+      animation-timeline: view();
+      animation-range: entry calc(var(--i, 0) * 10%) cover calc(16% + var(--i, 0) * 2%);
+    }
+  }
+}
+
+/* Switching the calorie level of the ingredient section shows the new list with the standard fade (the panel is
+   display: none while hidden, so the fade runs each time it is shown). */
+@media (prefers-reduced-motion: no-preference) {
+  .ingredient-panel {
+    animation: var(--animate-fade);
   }
 }
 

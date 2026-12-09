@@ -359,6 +359,9 @@ function Labels({
   const names = (list: PrintMeal[]) => [...new Set(list.map((meal) => localized(meal.dish, "name", locale)))].join(", ");
   const unknown = meals.filter((meal) => meal.nutrition === null);
   const noComposition = meals.filter((meal) => compositionText(meal, lang) === null);
+  // Printed figures nobody has checked against the card (the day sheet marks them; a sticker carries no such mark). A
+  // dish without figures is already in `unknown`: its label prints "—", nothing to check.
+  const notVerified = meals.filter((meal) => !meal.dish.verified && meal.nutrition !== null);
   const figure = (value: number | undefined) => (value === undefined ? "—" : String(value));
 
   return (
@@ -367,6 +370,7 @@ function Labels({
         <p className="adm-caption">{tr.labelsLead}</p>
         {unknown.length > 0 && <Notice tone="caution">{tr.labelsUnknown(names(unknown))}</Notice>}
         {noComposition.length > 0 && <Notice tone="caution">{tr.labelsNoComposition(names(noComposition))}</Notice>}
+        {notVerified.length > 0 && <Notice tone="caution">{tr.labelsNotVerified(names(notVerified))}</Notice>}
       </div>
       {days
         .filter((day) => day.meals.length > 0)

@@ -4,7 +4,8 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { PAUSE_MAX_DAYS_DEFAULT, PAUSE_MAX_DAYS_KEY, parsePauseMax } from "@/lib/admin/pauses";
 import { DEFAULT_CUTOFF_HOUR, DEFAULT_DELIVERY_WINDOWS } from "@/lib/order/rules";
-import { DEMO_ANCHOR, demoDishes, demoDurations, demoMenu, demoPrograms } from "./demo";
+import { DEMO_ANCHOR, demoDishes, demoDurations, demoMenu, demoProgramIngredients, demoPrograms } from "./demo";
+import { groupProgramIngredients, type ProgramIngredients } from "./program-ingredients";
 import { cycleDayFor, type Dish, type Duration, type MenuEntry, type Program } from "./types";
 
 /** Cache tag for everything the back office can change. */
@@ -96,6 +97,33 @@ export async function hasMenu(variantId: string): Promise<boolean> {
 export async function hasAnyMenu(programs: Pick<Program, "variants">[]): Promise<boolean> {
   const checks = await Promise.all(programs.flatMap((p) => p.variants.map((v) => hasMenu(v.id))));
   return checks.some(Boolean);
+}
+
+/**
+ * What each active calorie level is cooked from (public.program_ingredients, migration 0036): per level id, its
+ * ingredients grouped by category, the most used first. Names, icons and categories only. A level whose dishes have no
+ * tech cards yet has no entry, and the program page leaves its chip out (no data, no section).
+ *
+ * A failed read (the migration not applied yet, a network error) shows no section instead of breaking the program
+ * page: it is logged, and the empty answer is kept for minutes, not hours, so the cards come back by themselves.
+ */
+export async function getProgramIngredients(): Promise<ProgramIngredients> {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+
+  if (!isSupabaseConfigured) {
+    cacheLife("hours");
+    return groupProgramIngredients(demoProgramIngredients);
+  }
+
+  const { data, error } = await createPublicClient().rpc("program_ingredients");
+  if (error) {
+    console.error("program ingredients: read failed", error.code);
+    cacheLife("minutes");
+    return {};
+  }
+  cacheLife("hours");
+  return groupProgramIngredients(data);
 }
 
 /**

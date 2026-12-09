@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, ViewTransition } from "react";
 import { DayPicker } from "@/components/DayPicker";
+import { IngredientStrip } from "@/components/IngredientStrip";
 import { JsonLd } from "@/components/JsonLd";
 import { MenuDay } from "@/components/MenuDay";
 import { MenuSkeleton } from "@/components/MenuSkeleton";
@@ -13,7 +14,16 @@ import { CHIP } from "@/components/menu-styles";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { isLocale, plural, type Locale } from "@/i18n/config";
 import { ALLERGEN_KEYS, allergenName, allergenWords, allergensIn, normalizeTags, parseAllergenParam, type AllergenKey } from "@/lib/allergens";
-import { currentCycleDay, getMenuDay, getPrograms, hasAnyMenu, hasMenu, isDemoCatalog } from "@/lib/data/catalog";
+import {
+  currentCycleDay,
+  getMenuDay,
+  getProgramIngredients,
+  getPrograms,
+  hasAnyMenu,
+  hasMenu,
+  isDemoCatalog,
+} from "@/lib/data/catalog";
+import { stripIngredients, type ProgramIngredients } from "@/lib/data/program-ingredients";
 import { CYCLE_DAYS, lowestPricePerDay, type MenuEntry, type Program } from "@/lib/data/types";
 import { brandWith, directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
@@ -118,9 +128,12 @@ async function MenuBrowser({
   const day = Number.isInteger(requestedDay) && requestedDay >= 1 && requestedDay <= CYCLE_DAYS ? requestedDay : todayDay;
   const dayOf = (n: number) => t.menu.dayOf.replace("{n}", String(n)).replace("{total}", String(CYCLE_DAYS));
 
-  const [entries, levelHasMenu] = variant
-    ? await Promise.all([getMenuDay(variant.id, day), hasMenu(variant.id)])
-    : [[] as MenuEntry[], false];
+  const [entries, levelHasMenu, ingredients] = variant
+    ? await Promise.all([getMenuDay(variant.id, day), hasMenu(variant.id), getProgramIngredients()])
+    : [[] as MenuEntry[], false, {} as ProgramIngredients];
+  // The level's most used products, linked to the full list on the program page (absent without a list).
+  const strip = variant ? stripIngredients(ingredients[variant.id], locale) : [];
+  const levelName = variant ? `${program.name} ${variant.kcal} ${t.programs.kcal}` : "";
 
   /** A query string with the allergen list's commas kept readable (?allergens=milk,nuts). */
   const searchOf = (params: Record<string, string>) => new URLSearchParams(params).toString().replace(/%2C/g, ",");
@@ -191,6 +204,18 @@ async function MenuBrowser({
           </div>
         </div>
       </div>
+
+      {variant && (
+        <IngredientStrip
+          items={strip}
+          title={t.ingredients.title}
+          regionLabel={t.ingredients.stripRegion.replace("{level}", levelName)}
+          allLabel={t.ingredients.stripAll}
+          allAriaLabel={`${t.ingredients.stripAll}: ${levelName}`}
+          href={`/${locale}/programs/${program.slug}?kcal=${variant.kcal}#ingredients`}
+          className="mt-6"
+        />
+      )}
 
       {levelHasMenu ? (
         <>

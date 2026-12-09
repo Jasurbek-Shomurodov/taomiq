@@ -18,6 +18,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { IngredientStrip, type StripIngredient } from "@/components/IngredientStrip";
 import { Turnstile } from "@/components/Turnstile";
 import type { Dictionary } from "@/i18n";
 import { formatSum, plural, type Locale } from "@/i18n/config";
@@ -123,6 +124,13 @@ type Props = {
    * may be offered back ("Continue your order?"). A link that picks the plan always wins over a saved draft.
    */
   resumable?: boolean;
+  /**
+   * Per level id, the strip of its most used products under the level chips (components/IngredientStrip.tsx), names
+   * already in the page's language; a level without a list has no entry and no strip.
+   */
+  ingredientStrips?: Record<string, StripIngredient[]>;
+  /** The strip's words (title, link, the row's name). */
+  ti?: Pick<Dictionary["ingredients"], "title" | "stripAll" | "stripRegion">;
 };
 
 /** The order length chosen at first: a week, else the shortest one that is not a trial, else the first. */
@@ -278,6 +286,8 @@ function OrderFormBody({
   pauseInAccount = false,
   notice = "",
   resumable = false,
+  ingredientStrips,
+  ti,
   onPlaced,
   viewedStepRef,
 }: Props & { onPlaced: () => void; viewedStepRef: RefObject<OrderStep | null> }) {
@@ -890,7 +900,7 @@ function OrderFormBody({
                 tabIndex={-1}
                 aria-invalid={invalid("plan") || undefined}
                 aria-describedby={describedBy("plan")}
-                className="outline-none"
+                className="min-w-0 outline-none"
               >
                 <legend className="label text-muted-foreground">{t.program}</legend>
                 <div className="mt-3 grid gap-3 sm:grid-cols-3">
@@ -941,6 +951,17 @@ function OrderFormBody({
                   ))}
                 </div>
                 <FieldError id={fieldId("plan")} text={errorText("plan")} />
+                {ti && (
+                  <IngredientStrip
+                    items={ingredientStrips?.[variant.id] ?? []}
+                    title={ti.title}
+                    regionLabel={ti.stripRegion.replace("{level}", `${program.name} ${variant.kcal} ${t.kcal}`)}
+                    allLabel={ti.stripAll}
+                    allAriaLabel={`${ti.stripAll}: ${program.name} ${variant.kcal} ${t.kcal}`}
+                    href={`/${locale}/programs/${program.slug}?kcal=${variant.kcal}#ingredients`}
+                    className="mt-5"
+                  />
+                )}
               </fieldset>
 
               <fieldset

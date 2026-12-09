@@ -38,10 +38,11 @@ import {
  * migration 0034): the icon and the switch are saved with the ingredient form, a category's icon with the category,
  * and the price sheet saves all its changed prices at once through public.ingredient_prices_save.
  *
- * An ingredient or category save refreshes the public site's cached catalogue (CATALOG_TAG): an ingredient's
- * nutrition rewrites the numbers of the dishes on "from the card" in the database, and the site will name ingredients
- * with their icons (docs/plans/ingredient-catalogue-program-cards.md). The price sheet does not: prices never reach
- * the site.
+ * A save that changes what the public site shows refreshes its cached catalogue (CATALOG_TAG): an ingredient's
+ * nutrition rewrites the numbers of the dishes on "from the card" in the database, and the program pages name the
+ * ingredients of each level with their icons and categories (public.program_ingredients, 0036). So: a category save,
+ * an ingredient's archive or restore, and an ingredient save that changes a name, the category, the icon, the switch,
+ * the nutrition or the piece weight. The price sheet and a price-only save do not: prices never reach the site.
  */
 
 export type IngredientFormState = { fields?: IngredientErrors; error?: string; ok?: string };
@@ -105,6 +106,22 @@ export async function saveIngredient(_prev: IngredientFormState, form: FormData)
   if (hasIngredientErrors(fields)) return { fields };
   const row = ingredientRow(input);
 
+  // What the site may show before the save, to tell a change it sees from one it does not (a price, the unit).
+  let before: Record<string, unknown> | null = null;
+  if (id) {
+    const { data: current, error: readError } = await supabase
+      .from("ingredients")
+      .select(SITE_FIELDS.join(", "))
+      .eq("id", id)
+      .maybeSingle();
+    if (readError) {
+      console.error("ingredients: read before save failed", readError.code);
+      return { error: t.errors.failed };
+    }
+    if (!current) return { error: t.errors.notFound };
+    before = current as unknown as Record<string, unknown>;
+  }
+
   const { data, error } = id
     ? await supabase.from("ingredients").update(row).eq("id", id).select("id")
     : await supabase.from("ingredients").insert(row).select("id");
@@ -116,10 +133,38 @@ export async function saveIngredient(_prev: IngredientFormState, form: FormData)
   }
   if (!data?.length) return { error: t.errors.notFound };
 
-  // An ingredient's nutrition feeds the dishes on "from the card" (0033), whose numbers the site shows.
-  updateTag(CATALOG_TAG);
-  notifySiteChange({ kind: "dish" });
+  // A new ingredient is on no tech card yet, so the site cannot show it. An edit reaches the site when it changes what
+  // the site reads: the nutrition and piece weight feed the dishes on "from the card" (0033), and the names, icon,
+  // category and switch are the program pages' ingredient cards (0036). A price or a unit alone does not.
+  if (before && siteFieldsChanged(before, row)) {
+    updateTag(CATALOG_TAG);
+    notifySiteChange({ kind: "dish" });
+  }
   redirect("/ingredients");
+}
+
+/** The ingredient columns the public site reads, directly or through a dish's calculated nutrition. */
+const SITE_FIELDS = [
+  "name_ru",
+  "name_uz",
+  "name_uzc",
+  "category_id",
+  "icon",
+  "show_on_site",
+  "piece_weight_g",
+  ...NUTRITION_FIELDS,
+] as const;
+
+/** Whether a save changes one of SITE_FIELDS. Numbers compare as numbers (PostgREST may send "12.5" for numeric). */
+function siteFieldsChanged(before: Record<string, unknown>, row: ReturnType<typeof ingredientRow>): boolean {
+  const norm = (value: unknown) =>
+    value === null || value === undefined ? null : typeof value === "number" || typeof value === "boolean" ? value : String(value);
+  return SITE_FIELDS.some((field) => {
+    const old = before[field];
+    const next = row[field];
+    if (typeof next === "number" && old !== null && old !== undefined) return Number(old) !== next;
+    return norm(old) !== norm(next);
+  });
 }
 
 /** Archives (archive=1) or restores an ingredient. The editor page refreshes and says which. */
@@ -141,6 +186,9 @@ export async function setIngredientArchived(_prev: FormState, form: FormData): P
     return { error: t.errors.failed };
   }
   if (!data?.length) return { error: t.errors.notFound };
+  // An archived ingredient leaves the program pages' ingredient cards (0036); a restored one comes back.
+  updateTag(CATALOG_TAG);
+  notifySiteChange({ kind: "dish" });
   refresh();
   return { ok: archive ? t.archived : t.restored };
 }

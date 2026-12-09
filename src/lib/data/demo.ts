@@ -4,6 +4,7 @@
  * Dishes and numbers here are placeholders — NOT verified technological cards.
  */
 import { SLOTS, type Dish, type Duration, type MenuItem, type Program } from "./types";
+import type { ProgramIngredientRow } from "./program-ingredients";
 
 export const DEMO_ANCHOR = "2026-12-01";
 
@@ -166,3 +167,127 @@ function buildMenu(): MenuItem[] {
 }
 
 export const demoMenu: MenuItem[] = buildMenu();
+
+/*
+ * What each demo level is cooked from (the program page's ingredient cards; docs/plans/ingredient-catalogue-program-
+ * cards.md, slice 5), worked out the way public.program_ingredients() (0036) works it out: each demo dish has a
+ * made-up recipe per portion, and a level's ingredients are ranked by their grams over its demo menu. Names, icons and
+ * categories are those of the catalogue seeded by 0034. PROTEIN 2500 is left without a list on purpose: the state of a
+ * level whose dishes have no tech cards yet (its chip is absent, e2e/program-ingredients.spec.ts).
+ */
+const DEMO_CATEGORIES = {
+  meat: ["Мясо и птица", "Goʻsht va parranda", "Гўшт ва парранда", 10],
+  fish: ["Рыба и морепродукты", "Baliq va dengiz mahsulotlari", "Балиқ ва денгиз маҳсулотлари", 20],
+  dairy: ["Молочные продукты и яйца", "Sut mahsulotlari va tuxum", "Сут маҳсулотлари ва тухум", 30],
+  veg: ["Овощи и зелень", "Sabzavotlar va koʻkatlar", "Сабзавотлар ва кўкатлар", 40],
+  fruit: ["Фрукты и ягоды", "Mevalar va rezavorlar", "Мевалар ва резаворлар", 50],
+  grain: ["Крупы, мука и бобовые", "Yorma, un va dukkaklilar", "Ёрма, ун ва дуккаклилар", 60],
+  nuts: ["Орехи, семена и сухофрукты", "Yongʻoqlar, urugʻlar va quruq mevalar", "Ёнғоқлар, уруғлар ва қуруқ мевалар", 66],
+  oil: ["Масла и соусы", "Yogʻlar va souslar", "Ёғлар ва соуслар", 70],
+  other: ["Прочее", "Boshqa", "Бошқа", 100],
+} as const;
+
+type DemoCategory = keyof typeof DEMO_CATEGORIES;
+
+/** key → category, names (ru, uz, uzc) and icon (the ingredient's own, else its category's). */
+const DEMO_INGREDIENTS: Record<string, [DemoCategory, string, string, string, string]> = {
+  chicken: ["meat", "Куриное филе", "Tovuq filesi", "Товуқ филеси", "poultry"],
+  turkey: ["meat", "Филе индейки", "Kurka filesi", "Курка филеси", "poultry"],
+  beef: ["meat", "Говядина (мякоть)", "Mol goʻshti (suyaksiz)", "Мол гўшти (суяксиз)", "meat"],
+  salmon: ["fish", "Лосось (сёмга)", "Losos (syomga)", "Лосось (сёмга)", "fish"],
+  pikeperch: ["fish", "Судак", "Sudak", "Судак", "fish"],
+  egg: ["dairy", "Яйцо куриное", "Tovuq tuxumi", "Товуқ тухуми", "egg"],
+  milk: ["dairy", "Молоко 2,5%", "Sut 2,5%", "Сут 2,5%", "milk"],
+  yogurt: ["dairy", "Йогурт натуральный", "Tabiiy yogurt", "Табиий йогурт", "yogurt"],
+  tvorog: ["dairy", "Творог 5%", "Tvorog 5%", "Творог 5%", "yogurt"],
+  carrot: ["veg", "Морковь", "Sabzi", "Сабзи", "vegetable"],
+  onion: ["veg", "Лук репчатый", "Piyoz", "Пиёз", "vegetable"],
+  tomato: ["veg", "Помидоры", "Pomidor", "Помидор", "vegetable"],
+  cucumber: ["veg", "Огурцы", "Bodring", "Бодринг", "vegetable"],
+  pepper: ["veg", "Перец болгарский", "Bulgor qalampiri", "Булгор қалампири", "vegetable"],
+  broccoli: ["veg", "Брокколи", "Brokkoli", "Брокколи", "greens"],
+  cauliflower: ["veg", "Капуста цветная", "Gulkaram", "Гулкарам", "vegetable"],
+  zucchini: ["veg", "Кабачки", "Kabachok", "Кабачок", "vegetable"],
+  lettuce: ["veg", "Салат листовой", "Salat bargi", "Салат барги", "salad"],
+  parsley: ["veg", "Петрушка", "Petrushka", "Петрушка", "herb"],
+  corn: ["veg", "Кукуруза консервированная", "Konservalangan makkajoʻxori", "Консерваланган маккажўхори", "vegetable"],
+  beans: ["veg", "Зелёный горошек (замороженный)", "Koʻk noʻxat (muzlatilgan)", "Кўк нўхат (музлатилган)", "legume"],
+  apple: ["fruit", "Яблоки", "Olma", "Олма", "apple"],
+  pear: ["fruit", "Груши", "Nok", "Нок", "apple"],
+  blueberry: ["fruit", "Черника", "Chernika", "Черника", "berry"],
+  lemon: ["fruit", "Лимоны", "Limon", "Лимон", "citrus"],
+  avocado: ["fruit", "Авокадо", "Avokado", "Авокадо", "apple"],
+  oats: ["grain", "Овсяные хлопья", "Suli yormasi", "Сули ёрмаси", "grain"],
+  rice: ["grain", "Рис белый", "Oq guruch", "Оқ гуруч", "grain"],
+  buckwheat: ["grain", "Гречка", "Grechka", "Гречка", "grain"],
+  bulgur: ["grain", "Булгур", "Bulgur", "Булгур", "grain"],
+  quinoa: ["grain", "Киноа", "Kinoa", "Киноа", "grain"],
+  lentils: ["grain", "Чечевица красная", "Qizil yasmiq", "Қизил ясмиқ", "legume"],
+  chickpeas: ["grain", "Нут", "Noʻxat", "Нўхат", "legume"],
+  walnut: ["nuts", "Грецкий орех", "Yongʻoq", "Ёнғоқ", "nut"],
+  olive: ["oil", "Масло оливковое", "Zaytun moyi", "Зайтун мойи", "oil"],
+  tahini: ["oil", "Тахини (кунжутная паста)", "Taxini (kunjut pastasi)", "Тахини (кунжут пастаси)", "sauce"],
+  honey: ["other", "Мёд", "Asal", "Асал", "sweet"],
+};
+
+/** Grams per portion of the dish's default weight, made up for the demo (not verified tech cards). */
+const DEMO_RECIPES: Record<string, [ingredient: string, grams: number][]> = {
+  "d-oat": [["milk", 150], ["oats", 50], ["blueberry", 40], ["honey", 10]],
+  "d-omelet": [["egg", 110], ["milk", 40], ["pepper", 25], ["tomato", 20], ["parsley", 5]],
+  "d-syrniki": [["tvorog", 120], ["egg", 30], ["yogurt", 30]],
+  "d-yogurt": [["yogurt", 140], ["oats", 25], ["walnut", 15]],
+  "d-hummus": [["chickpeas", 60], ["carrot", 40], ["cucumber", 40], ["tahini", 10], ["olive", 5]],
+  "d-chicken-rice": [["chicken", 130], ["rice", 110], ["broccoli", 70], ["carrot", 40]],
+  "d-beef-buckwheat": [["beef", 120], ["buckwheat", 120], ["onion", 40], ["carrot", 40]],
+  "d-turkey-bulgur": [["turkey", 130], ["bulgur", 110], ["zucchini", 60], ["tomato", 50]],
+  "d-protein-bowl": [["chicken", 110], ["quinoa", 90], ["avocado", 50], ["corn", 40]],
+  "d-cottage": [["tvorog", 120], ["apple", 45], ["pear", 35]],
+  "d-salmon": [["salmon", 130], ["beans", 80], ["broccoli", 70], ["lemon", 10]],
+  "d-lentil-soup": [["lentils", 60], ["carrot", 40], ["onion", 30]],
+  "d-chicken-salad": [["chicken", 100], ["lettuce", 50], ["cucumber", 45], ["tomato", 45], ["olive", 10]],
+  "d-fish-veg": [["pikeperch", 150], ["cauliflower", 100], ["carrot", 50]],
+};
+
+/** Levels shown without an ingredient list (see above). */
+const DEMO_LEVELS_WITHOUT_INGREDIENTS = new Set(["demo-protein-2500"]);
+
+function buildProgramIngredients(): ProgramIngredientRow[] {
+  const byId = new Map(demoDishes.map((d) => [d.id, d]));
+  const rows: ProgramIngredientRow[] = [];
+  for (const p of demoPrograms) {
+    for (const variant of p.variants) {
+      if (DEMO_LEVELS_WITHOUT_INGREDIENTS.has(variant.id)) continue;
+      const grams = new Map<string, number>();
+      for (const item of demoMenu.filter((m) => m.variant_id === variant.id)) {
+        const d = byId.get(item.dish_id)!;
+        for (const [key, perPortion] of DEMO_RECIPES[d.id] ?? []) {
+          grams.set(key, (grams.get(key) ?? 0) + (perPortion * item.weight_g) / d.default_weight_g);
+        }
+      }
+      const items: ProgramIngredientRow["items"] = [];
+      [...grams]
+        .sort(([a, ga], [b, gb]) => gb - ga || DEMO_INGREDIENTS[a][1].localeCompare(DEMO_INGREDIENTS[b][1], "ru"))
+        .forEach(([key], index) => {
+          const [category, name_ru, name_uz, name_uzc, icon] = DEMO_INGREDIENTS[key];
+          const [category_name_ru, category_name_uz, category_name_uzc, category_sort] = DEMO_CATEGORIES[category];
+          items.push({
+            ingredient_id: `demo-ing-${key}`,
+            name_ru,
+            name_uz,
+            name_uzc,
+            icon,
+            category_id: `demo-cat-${category}`,
+            category_name_ru,
+            category_name_uz,
+            category_name_uzc,
+            category_sort,
+            rank: index + 1,
+          });
+        });
+      if (items.length > 0) rows.push({ variant_id: variant.id, items });
+    }
+  }
+  return rows;
+}
+
+export const demoProgramIngredients: ProgramIngredientRow[] = buildProgramIngredients();

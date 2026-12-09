@@ -26,6 +26,10 @@
 //    menu's dishes. For a session whose id starts with "staff-nonut-", dish_nutrition fails.
 //  - Ration print (e2e/admin-ration-print.spec.ts, migration 0035): staff sessions see a 30-day menu of their own dishes
 //    (GET /rest/v1/menu_items) and POST /rest/v1/rpc/dish_compositions; a fourth category, packaging, is not food.
+//  - Program ingredients (migration 0036): POST /rest/v1/rpc/program_ingredients works the public list out with the
+//    function's rule from the public menu above. Those dishes have no tech cards (as on production before the cards are
+//    written), so the list is empty and the account build's program page has no ingredient section
+//    (e2e/program-ingredients.spec.ts checks the demo build's section; the empty state is checked here).
 // The customer is made up (e2e/account-fixture.json). Nothing here is a real key or a real person.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -572,6 +576,60 @@ const STAFF_MENU = [
   weight_g,
 }));
 
+/**
+ * program_ingredients (0036) for anyone: one row per level of the public menu with its items, the food ingredients on the site of the dishes'
+ * tech cards, the most grams per portion over the menu first (a piece line without a piece weight last). Names, icon,
+ * category and order only. The public dishes have no cards, so today this is an empty list.
+ */
+function programIngredientRows() {
+  const ingredients = freshIngredients();
+  const categories = new Map(ingredientCategories.map((c) => [c.id, c]));
+  const grams = new Map(); // "variant|ingredient" → grams (null: cannot be weighed)
+  for (const item of menu) {
+    const card = TECH_CARDS.get(item.dish_id);
+    if (!card || !item.dish?.active) continue;
+    for (const [n, quantity, unit] of card.lines) {
+      const ing = ingredients.find((i) => i.id === ingredientId(n));
+      if (!ing || ing.archived_at || ing.show_on_site === false || !categories.get(ing.category_id)?.is_food) continue;
+      const lineGrams = unit === "pcs" ? (ing.piece_weight_g === null ? null : Number(quantity) * ing.piece_weight_g) : Number(quantity);
+      const key = `${item.variant_id}|${ing.id}`;
+      const add = lineGrams === null ? null : (lineGrams * item.weight_g) / card.batch;
+      const before = grams.has(key) ? grams.get(key) : null;
+      grams.set(key, add === null ? before : (before ?? 0) + add);
+    }
+  }
+  const rows = [...grams].map(([key, total]) => {
+    const [variant_id, id] = key.split("|");
+    const ing = ingredients.find((i) => i.id === id);
+    const category = categories.get(ing.category_id);
+    return {
+      variant_id,
+      ingredient_id: ing.id,
+      name_ru: ing.name_ru,
+      name_uz: ing.name_uz,
+      name_uzc: ing.name_uzc,
+      icon: ing.icon ?? category.icon,
+      category_id: category.id,
+      category_name_ru: category.name_ru,
+      category_name_uz: category.name_uz,
+      category_name_uzc: category.name_uzc,
+      category_sort: category.sort,
+      total,
+    };
+  });
+  // One row per level: { variant_id, items } with the items in rank order, as the function answers.
+  const levels = new Map();
+  for (const row of rows.sort((a, b) => (a.total === null) - (b.total === null) || (b.total ?? 0) - (a.total ?? 0) || a.name_ru.localeCompare(b.name_ru, "ru"))) {
+    const items = levels.get(row.variant_id) ?? [];
+    const item = { ...row, rank: items.length + 1 };
+    delete item.variant_id;
+    delete item.total;
+    items.push(item);
+    levels.set(row.variant_id, items);
+  }
+  return [...levels].map(([variant_id, items]) => ({ variant_id, items }));
+}
+
 /** tech_card_nutrition_preview (0033) over the lines sent. */
 async function nutritionPreviewRpc(req, session, send) {
   const body = await readBody(req);
@@ -722,6 +780,8 @@ export function startMockSupabase(port) {
         if (req.method === "PATCH" || req.method === "POST") return writeDish(req, url, sessionOf(token), send);
         return rows(sessionDishes(sessionOf(token)).filter((row) => matches(row, url.searchParams)));
       }
+      case "/rest/v1/rpc/program_ingredients":
+        return send(200, programIngredientRows());
       case "/rest/v1/rpc/dish_compositions":
         if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
         return readBody(req).then((body) => send(200, compositionRows(sessionOf(token), body.p_dish_ids)));

@@ -8,12 +8,13 @@ import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { JsonLd } from "@/components/JsonLd";
 import { MenuDay } from "@/components/MenuDay";
 import { PageTransition } from "@/components/PageTransition";
+import { ProgramIngredients } from "@/components/ProgramIngredients";
 import { ProgramLinks } from "@/components/ProgramLinks";
 import { ProgramPrices } from "@/components/ProgramPrices";
 import { RationLabel } from "@/components/RationLabel";
 import { getDictionary } from "@/i18n";
 import { isLocale, locales } from "@/i18n/config";
-import { getDurations, getMenuDay, getPrograms, isDemoCatalog } from "@/lib/data/catalog";
+import { getDurations, getMenuDay, getProgramIngredients, getPrograms, isDemoCatalog } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
 import { CYCLE_DAYS, lowestPricePerDay, sumNutrition } from "@/lib/data/types";
 import { brandWith, directAnswer, joinWords } from "@/lib/direct-answer";
@@ -54,7 +55,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
   if (!isLocale(locale)) notFound();
   const t = getDictionary(locale);
 
-  const [programs, durations] = await Promise.all([getPrograms(), getDurations()]);
+  const [programs, durations, ingredients] = await Promise.all([getPrograms(), getDurations(), getProgramIngredients()]);
   const program = programs.find((p) => p.slug === slug);
   if (!program) notFound();
 
@@ -166,6 +167,9 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
           )}
         </div>
       </section>
+
+      {/* What each calorie level is cooked from: absent until a level's dishes have tech cards. */}
+      <ProgramIngredients program={program} ingredients={ingredients} locale={locale} t={t} demo={isDemoCatalog} />
 
       {/* Prices by calorie level and duration */}
       <section className="container-page py-14 md:py-16">

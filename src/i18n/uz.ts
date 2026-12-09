@@ -95,6 +95,15 @@ const uz: Dictionary = {
       },
     },
   },
+  ingredients: {
+    title: "Nimadan tayyorlaymiz",
+    lead: "Oshxona ushbu kaloriyadagi taomlarni tayyorlaydigan mahsulotlar. Har bir guruhda menyuda koʻproq ishlatiladigani birinchi turadi.",
+    count: "30 kunlik menyuda {n} {products}",
+    productForms: ["xil mahsulot", "xil mahsulot", "xil mahsulot"],
+    stripAll: "Barcha mahsulotlar",
+    stripRegion: "{level}: menyuda eng koʻp ishlatiladigan mahsulotlar",
+    demoNote: "Bu namunaviy roʻyxat. Haqiqiysi taomlarning texnologik kartalari bilan birga chiqadi.",
+  },
   menu: {
     metaTitle: "Haftalik sogʻlom menyu va 30 kunlik ratsion",
     metaDescription:

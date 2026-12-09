@@ -46,6 +46,11 @@ const PAIRS = [
   ["--foreground", "--danger-tint", "text"],
   ["--foreground", "--warning-tint", "text"],
   ["--foreground", "--info-tint", "text"],
+  // Program page ingredient cards: the icon's ink on its round tint (produce, protein, the rest), and the tint circles
+  // themselves are decoration on the card (the name says what the product is), so only the inks are checked.
+  ["--success", "--success-tint", "ui"],
+  ["--warm-ink", "--warm-tint", "ui"],
+  ["--foreground", "--secondary", "ui"],
   // The order-received check: the page colour drawn over the success fill.
   ["--background", "--success", "ui"],
   // Macro marks (always labelled) on the page, the card and the bar track (panel).

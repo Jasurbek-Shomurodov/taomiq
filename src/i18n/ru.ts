@@ -100,6 +100,22 @@ const ru = {
       },
     } as Record<string, { title: string; description: string } | undefined>,
   },
+  /**
+   * Program page: «Из чего готовим», the ingredient cards of each calorie level (components/ProgramIngredients.tsx). The
+   * list comes from the dishes' tech cards on the level's 30-day menu, so the copy claims nothing more than that.
+   */
+  ingredients: {
+    title: "Из чего готовим",
+    lead: "Продукты, из которых кухня готовит блюда этой калорийности. В каждой группе первым идёт то, чего в меню больше.",
+    /** {n}: the number of cards shown; {products}: plural(n, productForms). */
+    count: "{n} {products} в меню на 30 дней",
+    productForms: ["продукт", "продукта", "продуктов"],
+    /** The strip on /order and /menu (components/IngredientStrip.tsx): the level's most used products. */
+    stripAll: "Все продукты",
+    /** The strip's row, for screen readers. {level}: "LIGHT 1500 ккал". */
+    stripRegion: "{level}: продукты, которых в меню больше всего",
+    demoNote: "Это демонстрационный список. Настоящий появится вместе с технологическими картами блюд.",
+  },
   menu: {
     metaTitle: "Меню правильного питания на неделю и 30 дней",
     metaDescription:

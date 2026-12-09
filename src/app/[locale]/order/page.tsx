@@ -5,8 +5,9 @@ import { Suspense } from "react";
 import { PageTransition } from "@/components/PageTransition";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { isLocale, type Locale } from "@/i18n/config";
-import { getDurations, getOrderSettings, getPrograms } from "@/lib/data/catalog";
+import { getDurations, getOrderSettings, getProgramIngredients, getPrograms } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
+import { stripIngredients } from "@/lib/data/program-ingredients";
 import { trialAtWeekPrice } from "@/lib/data/types";
 import { getCustomer } from "@/lib/account/auth";
 import { parseExclusions } from "@/lib/allergens";
@@ -81,6 +82,17 @@ async function OrderLoader({
     return <Unavailable t={t} message={t.order.general.failed} />;
   }
   const [allPrograms, durations, settings] = catalog;
+  // The strip of each level's most used products under the level chips: small (names and icons, twelve per level), so
+  // every level's strip is sent with the form and a level change needs no request. Read from the cache; never blocks
+  // the order (getProgramIngredients answers an empty list on failure).
+  const ingredients = await getProgramIngredients();
+  const ingredientStrips: Record<string, ReturnType<typeof stripIngredients>> = {};
+  for (const p of allPrograms) {
+    for (const v of p.variants) {
+      const strip = stripIngredients(ingredients[v.id], locale);
+      if (strip.length > 0) ingredientStrips[v.id] = strip;
+    }
+  }
 
   const programs: OrderProgram[] = allPrograms
     .filter((p) => p.variants.length > 0)
@@ -179,6 +191,8 @@ async function OrderLoader({
       pauseInAccount={isAccountEnabled}
       notice={notice}
       resumable={!pick("program") && !pick("repeat")}
+      ingredientStrips={ingredientStrips}
+      ti={{ title: t.ingredients.title, stripAll: t.ingredients.stripAll, stripRegion: t.ingredients.stripRegion }}
     />
   );
 }

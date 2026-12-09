@@ -324,6 +324,7 @@ const uz: AdminDictionary = {
     labelsLead: "Har bir ovqatlanishga bitta yorliq, 70 × 50 mm. Punktir boʻyicha qirqing.",
     labelsUnknown: (names) => `Ozuqaviy qiymatsiz: ${names}. Ularning yorligʻida raqamlar oʻrnida «—».`,
     labelsNoComposition: (names) => `Tarkibsiz: ${names}. Ularning yorligʻida «Tarkibi» qatori yoʻq.`,
+    labelsNotVerified: (names) => `Raqamlar tekshirilmagan: ${names}. Yorliqlarda bu koʻrinmaydi: chop etishdan oldin raqamlarni texkarta bilan solishtiring.`,
   },
   programs: {
     title: "Dasturlar va narxlar",

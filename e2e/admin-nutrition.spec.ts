@@ -9,10 +9,11 @@ import { expect, test } from "./fixtures";
  * the list says which cards can be calculated, the dish form's "Calculate from the tech card" switch takes the card's
  * numbers, the kitchen's recipe view and the print show them. Runs only in the `account` projects, on admin.localhost
  * against the local Supabase mock (scripts/e2e-mock-supabase.mjs): each "staff-" session has its own three dishes
- * with fixed cards, all typed by hand at first:
- *   Курица с морковью     chicken 500 g + carrots 200 g (the carrots have no nutrition), 600 g out
- *   Куриное филе на пару  chicken 500 g, 400 g out: 141,3 kcal · 29,5 · 2,4 · 0,5 per 100 g
- *   Омлет                 3 eggs (no piece weight), 165 g out
+ * with fixed cards, the first two typed by hand at first, the omelette already on "from the card" (its card cannot be
+ * calculated, so it keeps the numbers typed before):
+ *   Курица с морковью     by hand: chicken 500 g + carrots 200 g (the carrots have no nutrition), 600 g out
+ *   Куриное филе на пару  by hand, verified: chicken 500 g, 400 g out: 141,3 kcal · 29,5 · 2,4 · 0,5 per 100 g
+ *   Омлет                 from the card: a container and 3 eggs (no piece weight), 165 g out
  * Every dish's portion is 300 g.
  */
 const t = getAdminDictionary("ru");

@@ -92,6 +92,8 @@ test("labels: one sticker per meal, and the label language switch", async ({ pag
   await expect(breakfast).toContainText("Аллергены: Яйца, Молоко");
   // Why the omelette has no numbers is said on screen, not on the customer's label.
   await expect(seen(page, tr.labelsUnknown("Омлет"))).toBeVisible();
+  // Unchecked figures are named on screen too (the omelette prints none, so it is not among them).
+  await expect(seen(page, tr.labelsNotVerified("Курица с морковью"))).toBeVisible();
   await expect(breakfast).not.toContainText(tr.byHand);
 
   await page.getByRole("navigation", { name: tr.langAria }).getByRole("link", { name: "Oʻzbekcha" }).click();

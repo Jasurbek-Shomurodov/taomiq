@@ -374,6 +374,7 @@ const ru = {
     labelsLead: "По одной этикетке на приём пищи, 70 × 50 мм. Режьте по пунктиру.",
     labelsUnknown: (names: string) => `Без КБЖУ: ${names}. На их этикетках вместо цифр «—».`,
     labelsNoComposition: (names: string) => `Без состава: ${names}. На их этикетках строки «Состав» нет.`,
+    labelsNotVerified: (names: string) => `Цифры не проверены: ${names}. На этикетках этого не видно: сверьте цифры с техкартой до печати.`,
   },
   programs: {
     title: "Программы и цены",
