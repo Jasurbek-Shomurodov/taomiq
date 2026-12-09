@@ -35,6 +35,12 @@
 //    POST /rest/v1/rpc/ingredient_price_last_changed); ingredient_prices_save adds a change for each price it changes,
 //    as the database's trigger does. POST /rest/v1/rpc/ingredient_usage answers a period whose days before today come
 //    from the record (recorded_ranges) and today is live (live_ranges: not_recorded). record_cost_days records nothing.
+//  - Food cost in Finance (e2e/admin-food-cost.spec.ts, 0038, slice 3): staff sessions see a daily cost record relative
+//    to today (costRecord below: a start before which days are "before_history", a complete month, a partial month with
+//    a late day and a day not recorded yet, a level whose cost is unknown) through finance_food_cost,
+//    finance_food_cost_year and GET /rest/v1/cost_days (the latest day); redo_cost_day re-records it (per session), and
+//    a "staff-closed-" session is refused as for a closed month. ingredient_price_moves reads the session's price
+//    history. finance_monthly_cashflow and finance_totals answer the same revenue for the Year screen.
 // The customer is made up (e2e/account-fixture.json). Nothing here is a real key or a real person.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -826,6 +832,318 @@ function matches(row, params) {
   return true;
 }
 
+// ---------- the daily cost record in Finance (0038, docs/plans/cost-history.md slice 3) ----------
+
+/** "YYYY-MM-01" of the month `months` away from the month of "YYYY-MM-DD" (negative is earlier). */
+function monthStart(day, months = 0) {
+  const [y, m] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + months, 1)).toISOString().slice(0, 10);
+}
+/** The last day of the month that starts on "YYYY-MM-01". */
+const monthEnd = (start) => dayBefore(monthStart(start, 1));
+const dayAfter = (day) => new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+const dayNum = (day) => Number(day.slice(8, 10));
+
+/**
+ * The record the Finance screens read, relative to today (Tashkent) so the suite runs the same on any date
+ * (e2e/admin-food-cost.spec.ts works the same months out):
+ *  - it began on the 20th of three months ago (earlier days are "before_history"), so that month is recorded only
+ *    from the 20th;
+ *  - the month before last: BALANCE 1800 only, 8 rations a day at 92 000 each, every day recorded and costed (the one
+ *    complete month: it alone has a share of revenue and bought minus used);
+ *  - last month: the same, and from the 16th also 2 rations a day of BALANCE 1500, whose menu has no cost (null), so
+ *    those days and the month are partial; the 12th was recorded late; the last day is not recorded yet (a missed
+ *    run), so the latest stored day is the day before it. The owner can re-record that day (redo_cost_day): it is then
+ *    marked redone and costs 16 000 more (as if a price was fixed);
+ *  - this month: nothing recorded (today and the days before it are "not_recorded").
+ * Revenue is paid on the 25th three months ago (10 000 000) and on the 15th after that (30 000 000 the month before last,
+ * 32 000 000 last month); ingredients are bought on the 22nd (3 000 000) and the 10th (9 500 000 and 21 000 000). A session whose id starts with "staff-closed-" has its redo refused as if the month
+ * had just been closed.
+ */
+function costRecord(session) {
+  const today = tashkentToday();
+  const current = monthStart(today);
+  const last = monthStart(today, -1);
+  const beforeLast = monthStart(today, -2);
+  const threeAgo = monthStart(today, -3);
+  const start = `${threeAgo.slice(0, 8)}20`;
+  const latest = dayBefore(monthEnd(last));
+  const redone = costRedoneBySession.get(session) === true;
+  const days = new Map();
+  for (let day = start; day <= latest; day = dayAfter(day)) {
+    const levels = [{ variant_id: "e2e-balance-1800", program_name: "BALANCE", kcal: 1800, price_per_day: 255000, rations: 8, ration_cost: 92000 }];
+    if (day >= last && dayNum(day) >= 16) {
+      levels.push({ variant_id: "e2e-balance-1500", program_name: "BALANCE", kcal: 1500, price_per_day: 230000, rations: 2, ration_cost: null });
+    }
+    if (day === latest && redone) levels[0].ration_cost = 94000;
+    const rations = levels.reduce((sum, l) => sum + l.rations, 0);
+    const costed = levels.filter((l) => l.ration_cost !== null);
+    const rationsCosted = costed.reduce((sum, l) => sum + l.rations, 0);
+    days.set(day, {
+      day,
+      levels,
+      rations,
+      rations_costed: rationsCosted,
+      food_cost: rations > 0 && rationsCosted === 0 ? null : costed.reduce((sum, l) => sum + l.rations * l.ration_cost, 0),
+      late: day === `${last.slice(0, 8)}12`,
+      redone: day === latest && redone,
+    });
+  }
+  const money = new Map([
+    [`${threeAgo.slice(0, 8)}25`, { revenue: 10_000_000 }],
+    [`${threeAgo.slice(0, 8)}22`, { purchases: 3_000_000 }],
+    [`${beforeLast.slice(0, 8)}15`, { revenue: 30_000_000 }],
+    [`${last.slice(0, 8)}15`, { revenue: 32_000_000 }],
+    [`${beforeLast.slice(0, 8)}10`, { purchases: 9_500_000 }],
+    [`${last.slice(0, 8)}10`, { purchases: 21_000_000 }],
+  ]);
+  return { today, current, last, beforeLast, threeAgo, start, latest, days, money };
+}
+
+/** session id → whether its latest stored day was re-recorded. */
+const costRedoneBySession = new Map();
+
+/** The rule of finance_food_cost over the days from..to of a session's record. */
+function foodCostPeriod(record, from, to) {
+  const list = [];
+  for (let day = from; day <= to; day = dayAfter(day)) list.push(day);
+  const stored = list.map((day) => record.days.get(day)).filter(Boolean);
+  const sum = (rows, key) => rows.reduce((total, row) => total + (row[key] ?? 0), 0);
+  const recorded = stored.length;
+  const rations = sum(stored, "rations");
+  const rationsCosted = sum(stored, "rations_costed");
+  const foodCost = recorded === 0 ? null : rations === 0 ? 0 : rationsCosted === 0 ? null : sum(stored, "food_cost");
+  const partial = rationsCosted < rations;
+  let revenue = 0;
+  let purchases = 0;
+  for (const day of list) {
+    revenue += record.money.get(day)?.revenue ?? 0;
+    purchases += record.money.get(day)?.purchases ?? 0;
+  }
+  const levels = new Map();
+  for (const row of stored) {
+    for (const l of row.levels) {
+      const level = levels.get(l.variant_id) ?? { ...l, days: 0, rations: 0, rations_costed: 0, food: null, sales: null };
+      level.days += 1;
+      level.rations += l.rations;
+      level.price_per_day = l.price_per_day;
+      if (l.ration_cost !== null) {
+        level.rations_costed += l.rations;
+        level.food = (level.food ?? 0) + l.rations * l.ration_cost;
+        level.sales = (level.sales ?? 0) + l.rations * l.price_per_day;
+      }
+      levels.set(l.variant_id, level);
+    }
+  }
+  return {
+    list,
+    stored,
+    recorded,
+    rations,
+    rationsCosted,
+    foodCost,
+    partial,
+    revenue,
+    purchases,
+    share: foodCost !== null && !partial && revenue > 0 ? round1((foodCost * 100) / revenue) : null,
+    levels: [...levels.values()].sort((a, b) => a.kcal - b.kcal),
+  };
+}
+
+function foodCostRpcBody(session, from, to) {
+  const record = costRecord(session);
+  const p = foodCostPeriod(record, from, to);
+  return {
+    from,
+    to,
+    first_record_day: record.start,
+    days: p.list.length,
+    future_days: p.list.filter((day) => day > record.today).length,
+    recorded_days: p.recorded,
+    late_days: p.stored.filter((row) => row.late).length,
+    redone_days: p.stored.filter((row) => row.redone).length,
+    incomplete_days: p.stored.filter((row) => row.rations_costed < row.rations).length,
+    unrecorded: p.list
+      .filter((day) => day <= record.today && !record.days.has(day))
+      .map((day) => ({ day, before_history: day < record.start, reason: day < record.start ? "before_history" : "not_recorded" })),
+    rations: p.rations,
+    rations_costed: p.rationsCosted,
+    food_cost: p.foodCost,
+    partial: p.partial,
+    revenue: p.revenue,
+    food_cost_share_pct: p.share,
+    purchases: p.purchases,
+    purchases_minus_food_cost: p.foodCost !== null && !p.partial ? p.purchases - p.foodCost : null,
+    levels: p.levels.map((l) => ({
+      variant_id: l.variant_id,
+      program_name: l.program_name,
+      kcal: l.kcal,
+      price_per_day: l.price_per_day,
+      days: l.days,
+      rations: l.rations,
+      rations_costed: l.rations_costed,
+      partial: l.rations_costed < l.rations,
+      food_cost: l.food,
+      avg_ration_cost: l.rations_costed > 0 ? Math.round(l.food / l.rations_costed) : null,
+      sales_at_price: l.sales,
+      margin: l.sales === null ? null : l.sales - l.food,
+      margin_pct: l.sales ? round1(((l.sales - l.food) * 100) / l.sales) : null,
+    })),
+    by_day: p.list.map((day) => {
+      const row = record.days.get(day);
+      return {
+        day,
+        recorded: Boolean(row),
+        late: row ? row.late : null,
+        redone: row ? row.redone : null,
+        rations: row ? row.rations : null,
+        rations_costed: row ? row.rations_costed : null,
+        partial: row ? row.rations_costed < row.rations : null,
+        food_cost: row ? row.food_cost : null,
+      };
+    }),
+  };
+}
+
+function foodCostYearBody(session, year) {
+  const record = costRecord(session);
+  const months = [];
+  for (let m = 1; m <= 12; m++) {
+    const start = `${year}-${String(m).padStart(2, "0")}-01`;
+    const end = monthEnd(start);
+    const p = foodCostPeriod(record, start, end);
+    const upToToday = p.list.filter((day) => day <= record.today);
+    months.push({
+      month_start: start,
+      days: p.list.length,
+      recorded_days: p.recorded,
+      late_days: p.stored.filter((row) => row.late).length,
+      incomplete_days: p.stored.filter((row) => row.rations_costed < row.rations).length,
+      unrecorded_days: upToToday.filter((day) => day >= record.start && !record.days.has(day)).length,
+      month_closed_days: 0,
+      before_history_days: upToToday.filter((day) => day < record.start).length,
+      rations: p.rations,
+      rations_costed: p.rationsCosted,
+      partial: p.partial,
+      food_cost: p.foodCost,
+      revenue: p.revenue,
+      food_cost_share_pct: p.share,
+      purchases: p.purchases,
+    });
+  }
+  const whole = foodCostPeriod(record, `${year}-01-01`, `${year}-12-31`);
+  return {
+    year,
+    first_record_day: record.start,
+    months,
+    totals: {
+      recorded_days: whole.recorded,
+      rations: whole.rations,
+      rations_costed: whole.rationsCosted,
+      partial: whole.partial,
+      food_cost: whole.foodCost,
+      revenue: whole.revenue,
+      food_cost_share_pct: whole.share,
+      purchases: whole.purchases,
+    },
+  };
+}
+
+/** finance_monthly_cashflow (0013) for the Year screen: the last p_months months, with the record's revenue and purchases. */
+function cashflowRows(session, months) {
+  const record = costRecord(session);
+  const rows = [];
+  for (let i = Math.max(1, Math.min(36, Number(months) || 12)) - 1; i >= 0; i--) {
+    const start = monthStart(record.today, -i);
+    const p = foodCostPeriod(record, start, monthEnd(start));
+    rows.push({ month_start: start, revenue: p.revenue, order_count: p.revenue > 0 ? 40 : 0, investor_support: 0, other_income: 0, expenses: p.purchases, salaries: 0 });
+  }
+  return rows;
+}
+
+/** finance_totals (0013): all time, from the same money. */
+function financeTotals(session) {
+  const record = costRecord(session);
+  const p = foodCostPeriod(record, record.threeAgo, record.today);
+  return { investor_support: 0, revenue: p.revenue, other_income: 0, expenses: p.purchases, salaries: 0, first_order_day: `${record.threeAgo.slice(0, 8)}25`, first_investment_day: null };
+}
+
+/** How much one ration-day of the session's menu needs of an ingredient (in its unit), for the effect on a ration. */
+const MENU_QTY = new Map([[ingredientId(1), 0.36], [ingredientId(3), 0.1], [ingredientId(6), 1.8], [ingredientId(7), 1]]);
+
+/** ingredient_price_moves (0038) over the session's price history: Tashkent days, largest rise first. */
+function priceMovesBody(session, from, to) {
+  const startAt = Date.parse(`${from}T00:00:00+05:00`);
+  const endAt = Date.parse(`${dayAfter(to)}T00:00:00+05:00`);
+  const changes = sessionPriceChanges(session)
+    .filter((c) => !c.opening && Date.parse(c.changed_at) >= startAt && Date.parse(c.changed_at) < endAt)
+    .sort((a, b) => a.changed_at.localeCompare(b.changed_at) || a.id - b.id);
+  const per = new Map();
+  for (const c of changes) {
+    const move = per.get(c.ingredient_id) ?? { changes: 0, price_before: c.old_price };
+    move.changes += 1;
+    move.price_after = c.new_price;
+    move.last_changed_at = c.changed_at;
+    move.last_changed_by_name = c.changed_by_name;
+    per.set(c.ingredient_id, move);
+  }
+  const ingredients = sessionIngredients(session);
+  const moves = [...per].map(([id, move]) => {
+    const ing = ingredients.find((i) => i.id === id);
+    const change = move.price_before !== null && move.price_after !== null ? move.price_after - move.price_before : null;
+    const qty = MENU_QTY.get(id) ?? null;
+    return {
+      ingredient_id: id,
+      name_ru: ing.name_ru,
+      name_uz: ing.name_uz,
+      name_uzc: ing.name_uzc,
+      category_id: ing.category_id,
+      unit: ing.unit,
+      archived: ing.archived_at !== null,
+      changes: move.changes,
+      price_before: move.price_before,
+      price_after: move.price_after,
+      change,
+      change_pct: change === null ? null : round1((change * 100) / move.price_before),
+      last_changed_at: move.last_changed_at,
+      last_changed_by_name: move.last_changed_by_name,
+      on_menu: qty !== null,
+      ration_effect: change !== null && qty !== null ? Math.round(change * qty) : null,
+    };
+  });
+  const pctOf = (m) => (m.change === null ? -Infinity : (m.change * 100) / m.price_before);
+  moves.sort((a, b) => pctOf(b) - pctOf(a) || (b.change ?? -Infinity) - (a.change ?? -Infinity) || b.last_changed_at.localeCompare(a.last_changed_at));
+  return { from, to, moves };
+}
+
+/** redo_cost_day (0038): the latest stored day again, refused for a "staff-closed-" session (a closed month). */
+function redoCostDayRpc(session, send) {
+  const record = costRecord(session);
+  if (session.startsWith("staff-closed-")) {
+    return send(400, { code: "55000", details: monthEnd(record.last), hint: null, message: "month_closed" });
+  }
+  const before = record.days.get(record.latest);
+  if (!before) return send(404, { code: "P0002", details: null, hint: null, message: "not_found" });
+  costRedoneBySession.set(session, true);
+  const after = costRecord(session).days.get(record.latest);
+  return send(200, {
+    day: record.latest,
+    food_cost: after.food_cost,
+    previous_food_cost: before.food_cost,
+    rations: after.rations,
+    rations_costed: after.rations_costed,
+    late: false,
+  });
+}
+
+/** GET /rest/v1/cost_days: the latest stored day (the screens read only that one). */
+function latestCostDayRows(session) {
+  const record = costRecord(session);
+  const row = record.days.get(record.latest);
+  if (!row) return [];
+  return [{ day: row.day, food_cost: row.food_cost, rations: row.rations, rations_costed: row.rations_costed, redone_at: row.redone ? new Date().toISOString() : null }];
+}
+
 /** Starts the mock on localhost and resolves once it listens. */
 export function startMockSupabase(port) {
   const server = http.createServer((req, res) => {
@@ -908,6 +1226,26 @@ export function startMockSupabase(port) {
       case "/rest/v1/rpc/record_cost_days":
         if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
         return send(200, { recorded: [], through: null, more: false, skipped_closed: null });
+      case "/rest/v1/rpc/finance_food_cost":
+      case "/rest/v1/rpc/finance_food_cost_year":
+      case "/rest/v1/rpc/ingredient_price_moves":
+      case "/rest/v1/rpc/finance_monthly_cashflow":
+      case "/rest/v1/rpc/finance_totals":
+      case "/rest/v1/rpc/redo_cost_day": {
+        if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_owner" });
+        const session = sessionOf(token);
+        const name = url.pathname.slice("/rest/v1/rpc/".length);
+        if (name === "redo_cost_day") return redoCostDayRpc(session, send);
+        if (name === "finance_totals") return send(200, financeTotals(session));
+        return readBody(req).then((body) => {
+          if (name === "finance_food_cost") return send(200, foodCostRpcBody(session, body.p_from, body.p_to));
+          if (name === "finance_food_cost_year") return send(200, foodCostYearBody(session, Number(body.p_year)));
+          if (name === "finance_monthly_cashflow") return send(200, cashflowRows(session, body.p_months));
+          return send(200, priceMovesBody(session, body.p_from, body.p_to));
+        });
+      }
+      case "/rest/v1/cost_days":
+        return rows(signedIn && isStaffSession(sessionOf(token)) ? latestCostDayRows(sessionOf(token)) : []);
       case "/rest/v1/rpc/ingredient_prices_save":
         if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
         return pricesRpc(req, sessionOf(token), send);

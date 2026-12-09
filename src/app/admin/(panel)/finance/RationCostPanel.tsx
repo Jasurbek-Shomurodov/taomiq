@@ -1,4 +1,4 @@
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, Radio } from "lucide-react";
 import Link from "next/link";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
@@ -18,6 +18,9 @@ import { DASH, pct, resultClass, sumText } from "./figures";
  * migration 0023). Not a figure of the month: it is the current menu at current prices, and the panel says so. A day
  * whose dishes are not all costed has no cost (never a partial one passed off as complete). Below: the cost-overrun
  * list, levels or days whose cost is above the price per day.
+ *
+ * Cost history (docs/plans/cost-history.md, slice 3): titled and marked as today's prices (live), beside the month's
+ * recorded food cost (FoodCostPanel), so the two kinds of figure are never confused.
  */
 export async function RationCostPanel({ locale }: { locale: Locale }) {
   const { supabase } = await requireOwner();
@@ -31,16 +34,22 @@ export async function RationCostPanel({ locale }: { locale: Locale }) {
     console.error("finance: ration costs failed", error instanceof Error ? error.message : error);
   }
 
+  // Live figures, labelled as such beside the title, so they are never read as the month's recorded food cost.
   const toCards = (
-    <Link href="/tech-cards" className="adm-btn adm-btn-outline adm-btn-sm">
-      <ClipboardList aria-hidden="true" />
-      {tr.toTechCards}
-    </Link>
+    <>
+      <Badge tone="caution" icon={<Radio aria-hidden="true" />}>
+        {tr.liveBadge}
+      </Badge>
+      <Link href="/tech-cards" className="adm-btn adm-btn-outline adm-btn-sm">
+        <ClipboardList aria-hidden="true" />
+        {tr.toTechCards}
+      </Link>
+    </>
   );
 
   if (!levels) {
     return (
-      <Panel title={tr.title} actions={toCards}>
+      <Panel title={tr.title} actions={toCards} data-testid="ration-cost-live">
         <Notice tone="negative" retry={{ href: "/finance", label: t.common.retry }}>
           {tr.loadFailed}
         </Notice>
@@ -51,7 +60,7 @@ export async function RationCostPanel({ locale }: { locale: Locale }) {
   const shown = levels.filter((level) => level.daysWithMenu > 0);
   if (shown.length === 0 || shown.every((level) => level.daysComplete === 0)) {
     return (
-      <Panel title={tr.title} description={tr.lead} actions={toCards}>
+      <Panel title={tr.title} description={tr.lead} actions={toCards} data-testid="ration-cost-live">
         <EmptyState icon={ClipboardList}>{shown.length === 0 ? tr.noMenu : tr.noCosts}</EmptyState>
       </Panel>
     );
@@ -61,7 +70,7 @@ export async function RationCostPanel({ locale }: { locale: Locale }) {
   const label = (level: RationLevel) => `${level.programName} ${level.kcal}`;
 
   return (
-    <Panel title={tr.title} description={tr.lead} actions={toCards} flush className="overflow-x-auto">
+    <Panel title={tr.title} description={tr.lead} actions={toCards} flush className="overflow-x-auto" data-testid="ration-cost-live">
       <table className="w-full min-w-[40rem] text-left text-sm">
         <thead className="adm-table-head">
           <tr>

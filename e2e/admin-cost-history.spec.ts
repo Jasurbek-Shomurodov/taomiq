@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
 import { formatSum } from "../src/i18n/config";
@@ -20,16 +21,27 @@ const kg = ti.units.kg;
 const CHICKEN = "e2e00000-0000-4000-8000-000000000001";
 const BEEF = "e2e00000-0000-4000-8000-000000000002";
 
+/**
+ * A session of its own for each test: the mock keeps the catalogue and the price history per session id, and a random
+ * id never meets another test's (a title length and a millisecond could, across specs and workers).
+ */
 async function signIn(page: Page, adminURL: (path?: string) => string, title: string, project: string) {
-  const session = `staff-${project}-${title.length}-${Date.now()}`;
+  const session = `staff-${project}-${title.length}-${randomUUID()}`;
   await page.context().addCookies([{ name: SESSION_COOKIE, value: sessionCookie(session), url: adminURL("/") }]);
 }
+
+/**
+ * The price history panel as a person sees it. Right after a load the page can briefly be in the document twice (a
+ * hidden copy beside the shown one: the streamed page and the router's copy), so an unscoped test id can match two
+ * panels and fail strict mode; only the visible one counts.
+ */
+const priceHistory = (page: Page) => page.getByTestId("price-history").filter({ visible: true });
 
 test("the ingredient form lists the price's changes, newest first", async ({ page, adminURL }, info) => {
   await signIn(page, adminURL, info.title, info.project.name);
   await page.goto(adminURL(`/ingredients/${CHICKEN}`));
 
-  const history = page.getByTestId("price-history");
+  const history = priceHistory(page);
   await expect(history.getByRole("heading", { name: th.title })).toBeVisible();
   const rows = history.getByRole("listitem");
   await expect(rows).toHaveCount(3);
@@ -44,14 +56,14 @@ test("the ingredient form lists the price's changes, newest first", async ({ pag
 
   // A change by someone without a display name names nobody: "—", never an email.
   await page.goto(adminURL("/ingredients/e2e00000-0000-4000-8000-000000000006"));
-  const eggs = page.getByTestId("price-history").getByRole("listitem").first();
+  const eggs = priceHistory(page).getByRole("listitem").first();
   await expect(eggs).toContainText(`${formatSum(1400)} → ${formatSum(1500)}`);
   await expect(eggs).toContainText("—");
   await expect(eggs).not.toContainText("@");
 
   // An ingredient whose price never changed says so.
   await page.goto(adminURL(`/ingredients/${BEEF}`));
-  await expect(page.getByTestId("price-history")).toContainText(th.empty);
+  await expect(priceHistory(page)).toContainText(th.empty);
 });
 
 test("the price sheet says when a price last changed, and a save there is the newest change", async ({
@@ -73,7 +85,7 @@ test("the price sheet says when a price last changed, and a save there is the ne
   await expect(row("Морковь").getByTestId("price-changed-at")).toBeVisible();
 
   await page.goto(adminURL("/ingredients/e2e00000-0000-4000-8000-000000000003"));
-  const first = page.getByTestId("price-history").getByRole("listitem").first();
+  const first = priceHistory(page).getByRole("listitem").first();
   await expect(first).toContainText(`${formatSum(8000)} → ${formatSum(9000)}`);
   await expect(first).toContainText("E2E Owner");
 });

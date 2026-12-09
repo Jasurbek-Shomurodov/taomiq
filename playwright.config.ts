@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  * real database, never Telegram. The `demo-mode` project runs first and stops the run if demo mode is off.
  *
  * The `account` project is the signed-in suite (e2e/account-signout.spec.ts, account-orders.spec.ts, account-pauses.spec.ts,
- * account-delivery.spec.ts), the back office (e2e/admin-prices.spec.ts, admin-nutrition.spec.ts, admin-ration-print.spec.ts, admin-cost-history.spec.ts: a made-up owner or admin on admin.localhost)
+ * account-delivery.spec.ts), the back office (e2e/admin-prices.spec.ts, admin-nutrition.spec.ts, admin-ration-print.spec.ts, admin-cost-history.spec.ts, admin-food-cost.spec.ts: a made-up owner or admin on admin.localhost)
  * and the program page without ingredient data (e2e/program-ingredients-empty.spec.ts):
  * a second build, served by `scripts/e2e-server.mjs --account` against a local mock of Supabase with a made-up customer.
  * Only those specs run there, and it never runs against the demo build (where sign-in
@@ -16,7 +16,7 @@ const port = Number(process.env.E2E_PORT ?? 5599);
 const baseURL = `http://localhost:${port}`;
 const accountPort = Number(process.env.E2E_ACCOUNT_PORT ?? 5598);
 const accountURL = `http://localhost:${accountPort}`;
-const ACCOUNT_SPEC = /(account-(signout|orders|pauses|delivery)|admin-(prices|nutrition|ration-print|cost-history)|program-ingredients-empty)\.spec\.ts$/;
+const ACCOUNT_SPEC = /(account-(signout|orders|pauses|delivery)|admin-(prices|nutrition|ration-print|cost-history|food-cost)|program-ingredients-empty)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "e2e",

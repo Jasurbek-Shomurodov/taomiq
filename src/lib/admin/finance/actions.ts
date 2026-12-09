@@ -713,3 +713,60 @@ export async function deleteFeeRate(_prev: FormState, form: FormData): Promise<F
   if (!data?.length) return { error: e.gone };
   return { ok: t.finance.fees.deleted };
 }
+
+/**
+ * Re-records the latest stored day of the daily cost record with the data as it is now (public.redo_cost_day,
+ * migration 0038): for a price typed wrong that day and fixed afterwards. Owner only; older days stay frozen. The form
+ * sends the day the confirmation named (`day`): if another day has been stored since (the nightly run), nothing is
+ * re-recorded and the owner is asked to look again, so the day changed is always the day the owner agreed to. The
+ * database refuses a day in a closed month and an empty record; each refusal is said in the owner's language.
+ */
+export async function redoCostDay(_prev: FormState, form: FormData): Promise<FormState> {
+  const { supabase, staff } = await requireOwner();
+  const { locale } = staff;
+  const t = getAdminDictionary(locale);
+  const r = t.finance.costRecord.redo;
+  const e = r.errors;
+  const day = text(form, "day");
+  if (!isCalendarDay(day)) return { error: e.failed };
+
+  const { data: latest, error: readError } = await supabase
+    .from("cost_days")
+    .select("day")
+    .order("day", { ascending: false })
+    .limit(1);
+  if (readError) {
+    console.error("finance: read latest cost day failed", readError.code, readError.message);
+    return { error: e.failed };
+  }
+  const latestDay = Array.isArray(latest) && typeof latest[0]?.day === "string" ? (latest[0].day as string) : null;
+  if (!latestDay) {
+    refresh();
+    return { error: e.nothing };
+  }
+  if (latestDay !== day) {
+    refresh();
+    return { error: e.moved(formatEntryDay(latestDay, locale)) };
+  }
+
+  const { data, error } = await supabase.rpc("redo_cost_day");
+  if (error) {
+    console.error("finance: redo cost day failed", error.code, error.message);
+    if (error.message.includes("month_closed") || error.code === "55000") {
+      const through = error.details ?? "";
+      return { error: isCalendarDay(through) ? e.monthClosed(formatEntryDay(through, locale)) : e.monthClosedPlain };
+    }
+    if (error.message.includes("not_found") || error.code === "P0002") return { error: e.nothing };
+    if (error.code === "42501") return { error: e.denied };
+    return { error: e.failed };
+  }
+
+  const body = (data ?? {}) as { day?: unknown; food_cost?: unknown; previous_food_cost?: unknown };
+  const money = (value: unknown) =>
+    value === null || value === undefined || !Number.isFinite(Number(value))
+      ? r.unknown
+      : `${formatSum(Number(value))} ${t.common.currency}`;
+  const redone = typeof body.day === "string" && isCalendarDay(body.day) ? body.day : day;
+  refresh();
+  return { ok: r.done(formatEntryDay(redone, locale), money(body.previous_food_cost), money(body.food_cost)) };
+}

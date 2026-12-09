@@ -18,10 +18,20 @@ import {
   type YearMonth,
   type YearSummary,
 } from "@/lib/admin/finance/math";
-import { formatMonth, formatMonthShort, shiftMonth } from "@/lib/admin/finance/month";
+import { catchUpCostDays } from "@/lib/admin/finance/cost-days";
+import {
+  foodCostTotal,
+  loadFoodCost,
+  loadFoodCostMonths,
+  monthCoverage,
+  shareOfRevenue,
+  type FoodCostMonth,
+  type FoodCostPeriod,
+} from "@/lib/admin/finance/food-cost";
+import { formatEntryDay, formatMonth, formatMonthShort, shiftMonth } from "@/lib/admin/finance/month";
 import { loadCloseOverview, loadInvestorTotals, loadMonthlyCashflow, loadTotals } from "@/lib/admin/finance/queries";
 import { Badge } from "../../../kit/Badge";
-import { tashkentDay } from "@/lib/admin/stats";
+import { addDays, tashkentDay } from "@/lib/admin/stats";
 import type { ChartBar } from "../../../kit/BarChart";
 import { BeforeHydration } from "../../../kit/BeforeHydration";
 import { ChangeBadge } from "../../../kit/ChangeBadge";
@@ -68,11 +78,28 @@ export default async function FinanceYearPage() {
   const today = tashkentDay(new Date())!;
   const currentMonthStart = `${today.slice(0, 7)}-01`;
 
-  const [rows, totals, overview] = await Promise.all([
+  // The 12 months can span two calendar years; the record's food cost is read per calendar year.
+  const firstWindowMonth = shiftMonth(today.slice(0, 7), -(MONTHS - 1));
+  const foodYears = [Number(firstWindowMonth.slice(0, 4)), Number(today.slice(0, 4))];
+
+  const [rows, totals, overview, food] = await Promise.all([
     settle("cashflow", () => loadMonthlyCashflow(supabase, MONTHS)),
     settle("totals", () => loadTotals(supabase)),
     // The official (closed) results: their own card, which says so when this read fails.
     settle("closes", () => loadCloseOverview(supabase)),
+    // The food cost of each month from the daily record (docs/plans/cost-history.md, slice 3), after the catch-up has
+    // stored any finished day the nightly run missed. A failure leaves its columns as "—" with a notice. The running
+    // month is also read up to yesterday: its share of revenue then sets the food cost of the finished days against the
+    // revenue of the same days (the year function's revenue runs to the month's end, today included).
+    settle("food cost", async () => {
+      await catchUpCostDays();
+      const yesterday = addDays(today, -1);
+      const [byMonth, running] = await Promise.all([
+        loadFoodCostMonths(supabase, foodYears),
+        yesterday >= currentMonthStart ? loadFoodCost(supabase, currentMonthStart, yesterday) : Promise.resolve(null),
+      ]);
+      return { ...byMonth, running, today };
+    }),
   ]);
   const investors =
     totals && totals.investor_support > 0 && totals.first_investment_day
@@ -100,6 +127,7 @@ export default async function FinanceYearPage() {
             rows={rows}
             totals={totals}
             investors={investors}
+            food={food}
             currentMonthStart={currentMonthStart}
             locale={locale}
             t={t}
@@ -173,10 +201,19 @@ function OfficialResults({ closed, locale, t }: { closed: CloseMonth[] | null; l
   );
 }
 
+type FoodCost = {
+  firstRecordDay: string | null;
+  months: Map<string, FoodCostMonth>;
+  /** The running month up to yesterday; null on its first day. */
+  running: FoodCostPeriod | null;
+  today: string;
+};
+
 function YearBody({
   rows,
   totals,
   investors,
+  food,
   currentMonthStart,
   locale,
   t,
@@ -185,6 +222,8 @@ function YearBody({
   totals: FinanceTotals;
   /** Null when the per-investor read failed. */
   investors: InvestorTotal[] | null;
+  /** The record's food cost by "YYYY-MM"; null when the read failed. */
+  food: FoodCost | null;
   currentMonthStart: string;
   locale: Locale;
   t: AdminDictionary;
@@ -216,7 +255,7 @@ function YearBody({
           <YearTiles year={year} locale={locale} t={t} />
           <GrowthPanel trend={trend} locale={locale} t={t} />
           <ResultChart months={year.months} locale={locale} t={t} />
-          <Statement year={year} locale={locale} t={t} />
+          <Statement year={year} food={food} locale={locale} t={t} />
         </>
       )}
     </>
@@ -460,36 +499,164 @@ function ResultChart({ months, locale, t }: { months: YearMonth[]; locale: Local
   );
 }
 
-function Statement({ year, locale, t }: { year: YearSummary; locale: Locale; t: AdminDictionary }) {
+/** The record's food cost of a month (or of the total) as two cells: the amount and the share of revenue, each with
+ * the reason when it is "—" or partial. Never 0 for unknown. */
+type FoodCells = { value: string; note: string | null; share: string; shareNote: string | null };
+
+const NO_FOOD: FoodCells = { value: DASH, note: null, share: DASH, shareNote: null };
+
+/**
+ * A month's food cost and the money it is compared with. The share is given only when every finished day of the month
+ * is recorded (revenue covers every day) and every ration was costed; the running month's share uses its revenue up
+ * to yesterday. `shareBasis` is what the share was computed from, for the window total.
+ */
+function monthFood(
+  month: FoodCostMonth | undefined,
+  food: FoodCost,
+  locale: Locale,
+  t: AdminDictionary,
+): { cells: FoodCells; shareBasis: { foodCost: number; revenue: number } | null } {
+  const y = t.finance.year.food;
+  if (!month) return { cells: NO_FOOD, shareBasis: null };
+  const cover = monthCoverage(month, food.today, food.firstRecordDay);
+  if (month.recordedDays === 0) {
+    const note =
+      cover.finishedDays === 0
+        ? y.notFinished
+        : cover.beforeHistory > 0 && cover.unrecorded === 0
+          ? y.beforeHistory
+          : cover.unrecorded > 0 && cover.monthClosed === cover.unrecorded && cover.beforeHistory === 0
+            ? y.monthClosed
+            : y.notRecorded;
+    return { cells: { ...NO_FOOD, note }, shareBasis: null };
+  }
+  if (month.foodCost === null) return { cells: { ...NO_FOOD, note: y.notCosted }, shareBasis: null };
+  const notes = [
+    month.partial ? y.partial(month.rationsCosted, month.rations) : null,
+    cover.finishedDays > month.recordedDays ? y.someDays(month.recordedDays, cover.finishedDays) : null,
+  ].filter((note): note is string => note !== null);
+  const value = sumText(month.foodCost, t);
+  const note = notes.length > 0 ? notes.join("; ") : null;
+  if (month.partial) return { cells: { value, note, share: DASH, shareNote: y.sharePartial }, shareBasis: null };
+  if (!cover.complete) return { cells: { value, note, share: DASH, shareNote: y.shareDays }, shareBasis: null };
+  // The running month: the same finished days on both sides.
+  const isRunning = food.today.slice(0, 7) === month.monthStart.slice(0, 7);
+  const revenue = isRunning ? (food.running?.revenue ?? 0) : month.revenue;
+  const foodCost = isRunning ? (food.running?.foodCost ?? null) : month.foodCost;
+  const share = foodCost === null ? null : shareOfRevenue(foodCost, revenue);
+  if (share === null || foodCost === null) {
+    return { cells: { value, note, share: DASH, shareNote: revenue === 0 ? y.noRevenue : y.notCosted }, shareBasis: null };
+  }
+  return {
+    cells: { value, note, share: pct(share, locale), shareNote: isRunning ? y.shareToYesterday : null },
+    shareBasis: { foodCost, revenue },
+  };
+}
+
+/**
+ * The window's total: the food cost of every recorded day (with how many finished days that is), and a share of
+ * revenue over the fully recorded months only (the others would set part of a month's food cost against all of its
+ * revenue), saying how many months that is.
+ */
+function totalFoodCells(
+  months: FoodCostMonth[],
+  bases: ({ foodCost: number; revenue: number } | null)[],
+  food: FoodCost,
+  locale: Locale,
+  t: AdminDictionary,
+): FoodCells {
+  const y = t.finance.year.food;
+  const total = foodCostTotal(months);
+  if (total.foodCost === null) {
+    return { ...NO_FOOD, note: total.recordedDays === 0 ? y.notRecorded : y.notCosted };
+  }
+  const finished = months.reduce((sum, m) => sum + monthCoverage(m, food.today, food.firstRecordDay).finishedDays, 0);
+  const notes = [
+    total.partial ? y.partial(total.rationsCosted, total.rations) : null,
+    finished > total.recordedDays ? y.someDays(total.recordedDays, finished) : null,
+  ].filter((note): note is string => note !== null);
+  const full = bases.filter((basis): basis is { foodCost: number; revenue: number } => basis !== null);
+  const share =
+    full.length === 0
+      ? null
+      : shareOfRevenue(
+          full.reduce((sum, b) => sum + b.foodCost, 0),
+          full.reduce((sum, b) => sum + b.revenue, 0),
+        );
+  return {
+    value: sumText(total.foodCost, t),
+    note: notes.length > 0 ? notes.join("; ") : null,
+    share: pct(share, locale),
+    shareNote:
+      full.length === 0 ? y.shareNoMonth : full.length === months.length ? null : y.shareMonths(full.length, months.length),
+  };
+}
+
+function Statement({
+  year,
+  food,
+  locale,
+  t,
+}: {
+  year: YearSummary;
+  food: FoodCost | null;
+  locale: Locale;
+  t: AdminDictionary;
+}) {
   const y = t.finance.year;
   const c = y.columns;
   const name = (month: YearMonth) => formatMonth(month.month_start.slice(0, 7), locale);
   const { totals } = year;
   const num = "whitespace-nowrap px-4 py-3 text-right tabular-nums";
+  // The food cost cell carries its reasons under the amount: those wrap, so the wide table still fits.
+  const foodNum = "min-w-40 px-4 py-3 text-right tabular-nums";
+  const monthOf = (month: YearMonth) => food?.months.get(month.month_start.slice(0, 7));
+  const byMonth = new Map(
+    year.months.map((month) => [month.month_start, food ? monthFood(monthOf(month), food, locale, t) : null] as const),
+  );
+  const cells = (month: YearMonth) => byMonth.get(month.month_start)?.cells ?? NO_FOOD;
+  const shown = year.months.filter((month) => monthOf(month) !== undefined);
+  const totalCells: FoodCells = food
+    ? totalFoodCells(
+        shown.map((month) => monthOf(month)!),
+        shown.map((month) => byMonth.get(month.month_start)?.shareBasis ?? null),
+        food,
+        locale,
+        t,
+      )
+    : NO_FOOD;
 
   return (
     <Panel flush className="@container" title={y.statement} actions={<Help topic="statement" locale={locale} />}>
+      {!food && (
+        <div className="px-4 pt-4 sm:px-5">
+          <Notice tone="negative" retry={{ href: "/finance/year", label: t.common.retry }}>
+            {y.food.loadFailed}
+          </Notice>
+        </div>
+      )}
       {/* Narrow (phones, tablets): one stacked block per month, the total last. */}
       <ul className="@3xl:hidden">
         {year.months.map((month) => (
-          <li key={month.month_start} className="adm-row grid gap-2 px-4 py-3">
+          <li key={month.month_start} className="adm-row grid gap-2 px-4 py-3" data-testid="statement-month" data-month={month.month_start.slice(0, 7)}>
             <StatementCard
               title={name(month)}
               note={month.isCurrent ? y.soFar : null}
               figures={month}
+              food={cells(month)}
               locale={locale}
               t={t}
             />
           </li>
         ))}
         <li className="adm-row grid gap-2 bg-adm-surface-muted px-4 py-3">
-          <StatementCard title={y.total} note={null} figures={totals} locale={locale} t={t} strong />
+          <StatementCard title={y.total} note={null} figures={totals} food={totalCells} locale={locale} t={t} strong />
         </li>
       </ul>
 
-      {/* Wide (a panel of 48rem and more): the table. */}
+      {/* Wide (a panel of 48rem and more): the table, scrolling sideways where its columns do not fit. */}
       <div className="hidden overflow-x-auto @3xl:block">
-        <table className="w-full text-left text-sm">
+        <table className="w-full min-w-[56rem] text-left text-sm">
           <thead className="adm-table-head">
             <tr>
               <th scope="col" className="px-4 py-2.5 font-medium">
@@ -516,26 +683,40 @@ function Statement({ year, locale, t }: { year: YearSummary; locale: Locale; t: 
               <th scope="col" className="px-4 py-2.5 text-right font-medium">
                 {c.investor}
               </th>
+              <th scope="col" className="px-4 py-2.5 text-right font-medium">
+                {c.foodCost}
+              </th>
             </tr>
           </thead>
           <tbody>
-            {year.months.map((month) => (
-              <tr key={month.month_start} className="adm-row">
-                <th scope="row" className="px-4 py-3 font-medium text-adm-text">
-                  {name(month)}
-                  {month.isCurrent && <span className="block text-[13px] font-normal text-adm-muted">{y.soFar}</span>}
-                </th>
-                <td className={num}>{sumText(month.revenue, t)}</td>
-                <td className={num}>{sumText(month.other_income, t)}</td>
-                <td className={num}>{sumText(month.spent, t)}</td>
-                <td className={`${num} ${month.salaries > 0 ? "" : "text-adm-muted"}`}>{sumText(month.salaries, t)}</td>
-                <td className={`${num} font-semibold ${resultClass(month.result)}`}>{sumText(month.result, t)}</td>
-                <td className={num}>{pct(month.marginPct, locale)}</td>
-                <td className={`${num} ${month.investor_support > 0 ? "text-adm-info" : "text-adm-muted"}`}>
-                  {sumText(month.investor_support, t)}
-                </td>
-              </tr>
-            ))}
+            {year.months.map((month) => {
+              const food = cells(month);
+              return (
+                <tr
+                  key={month.month_start}
+                  className="adm-row"
+                  data-testid="statement-month"
+                  data-month={month.month_start.slice(0, 7)}
+                >
+                  <th scope="row" className="px-4 py-3 font-medium text-adm-text">
+                    {name(month)}
+                    {month.isCurrent && <span className="block text-[13px] font-normal text-adm-muted">{y.soFar}</span>}
+                  </th>
+                  <td className={num}>{sumText(month.revenue, t)}</td>
+                  <td className={num}>{sumText(month.other_income, t)}</td>
+                  <td className={num}>{sumText(month.spent, t)}</td>
+                  <td className={`${num} ${month.salaries > 0 ? "" : "text-adm-muted"}`}>{sumText(month.salaries, t)}</td>
+                  <td className={`${num} font-semibold ${resultClass(month.result)}`}>{sumText(month.result, t)}</td>
+                  <td className={num}>{pct(month.marginPct, locale)}</td>
+                  <td className={`${num} ${month.investor_support > 0 ? "text-adm-info" : "text-adm-muted"}`}>
+                    {sumText(month.investor_support, t)}
+                  </td>
+                  <td className={foodNum}>
+                    <FoodCell cells={food} t={t} />
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
           <tfoot>
             <tr className="adm-row bg-adm-surface-muted font-semibold">
@@ -551,11 +732,37 @@ function Statement({ year, locale, t }: { year: YearSummary; locale: Locale; t: 
               <td className={`${num} ${totals.investor_support > 0 ? "text-adm-info" : "text-adm-muted"}`}>
                 {sumText(totals.investor_support, t)}
               </td>
+              <td className={foodNum}>
+                <FoodCell cells={totalCells} t={t} />
+              </td>
             </tr>
           </tfoot>
         </table>
       </div>
+      <p className="adm-caption border-t border-adm-border px-4 py-3 sm:px-5">
+        {y.food.basis}
+        {food?.firstRecordDay ? ` ${y.food.startsOn(formatEntryDay(food.firstRecordDay, locale))}` : ""}
+      </p>
     </Panel>
+  );
+}
+
+/**
+ * The table's food cost cell: the amount, its share of revenue under it (one column, so the wide table still fits), and
+ * the reason for a "—" or a partial figure.
+ */
+function FoodCell({ cells, t }: { cells: FoodCells; t: AdminDictionary }) {
+  const c = t.finance.year.columns;
+  const line = "block text-[12px] font-normal text-adm-muted";
+  return (
+    <>
+      <span className="whitespace-nowrap">{cells.value}</span>
+      {cells.note && <span className={line}>{cells.note}</span>}
+      <span className={line} data-testid="statement-food-share">
+        {`${c.foodShare}: ${cells.share}`}
+        {cells.shareNote && ` (${cells.shareNote})`}
+      </span>
+    </>
   );
 }
 
@@ -563,6 +770,7 @@ function StatementCard({
   title,
   note,
   figures,
+  food,
   locale,
   t,
   strong = false,
@@ -578,15 +786,19 @@ function StatementCard({
     marginPct: number | null;
     investor_support: number;
   };
+  food: FoodCells;
   locale: Locale;
   t: AdminDictionary;
   strong?: boolean;
 }) {
   const c = t.finance.year.columns;
-  const line = (label: string, value: string, className = "") => (
-    <div className="flex items-baseline justify-between gap-3">
+  const line = (label: string, value: string, className = "", hint: string | null = null, testId?: string) => (
+    <div className="flex items-baseline justify-between gap-3" data-testid={testId}>
       <dt className="text-adm-muted">{label}</dt>
-      <dd className={`whitespace-nowrap tabular-nums ${className}`}>{value}</dd>
+      <dd className={`text-right tabular-nums ${className}`}>
+        <span className="whitespace-nowrap">{value}</span>
+        {hint && <span className="block text-[12px] font-normal text-adm-muted">{hint}</span>}
+      </dd>
     </div>
   );
   return (
@@ -603,6 +815,8 @@ function StatementCard({
         {line(c.result, sumText(figures.result, t), `font-semibold ${resultClass(figures.result)}`)}
         {line(c.margin, pct(figures.marginPct, locale))}
         {figures.investor_support > 0 && line(c.investor, sumText(figures.investor_support, t), "text-adm-info")}
+        {line(c.foodCost, food.value, "", food.note)}
+        {line(c.foodShare, food.share, "", food.shareNote, "statement-food-share")}
       </dl>
     </>
   );

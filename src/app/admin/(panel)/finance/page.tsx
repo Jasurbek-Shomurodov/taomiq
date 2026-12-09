@@ -56,6 +56,8 @@ import { StatTile } from "../../kit/StatTile";
 import { AnalysisPanelSkeleton, CashPanel, MethodPanel } from "./AnalysisPanels";
 import { FinanceMonthSwitcher } from "./FinanceMonthSwitcher";
 import { FinanceTabs } from "./FinanceTabs";
+import { FoodCostPanel, FoodCostSkeleton } from "./FoodCostPanel";
+import { PriceMovesPanel, PriceMovesSkeleton } from "./PriceMovesPanel";
 import { RationCostPanel, RationCostSkeleton } from "./RationCostPanel";
 import { DASH, Indicator, Labeled, Money, pct, resultClass, resultTone, sumText } from "./figures";
 
@@ -189,6 +191,17 @@ export default async function FinanceMonthPage({ searchParams }: PageProps<"/adm
           />
         </>
       )}
+
+      {/*
+        Cost history (docs/plans/cost-history.md, slice 3): the month's food cost from the daily record (past figures,
+        never recalculated) and the month's price changes. Each loads on its own and fails on its own.
+      */}
+      <Suspense fallback={<FoodCostSkeleton />}>
+        <FoodCostPanel month={month} to={to} today={today} locale={locale} />
+      </Suspense>
+      <Suspense fallback={<PriceMovesSkeleton />}>
+        <PriceMovesPanel month={month} to={to} locale={locale} />
+      </Suspense>
 
       {/* Slice 7: ration cost against price, at today's menu and usual prices (not a figure of the chosen month). */}
       <Suspense fallback={<RationCostSkeleton />}>

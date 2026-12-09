@@ -164,6 +164,42 @@ The owner opening Finance also triggers the catch-up, so a missed night heals it
 3. **Food cost in Finance.** Month panel, per-level margin, bought against used, the year trend, the month's price
    changes; the existing ration cost panel retitled as today's prices. Cold review (money).
 
+   **As built (slice 3)**, UI only, no migration:
+   - Reads go through `src/lib/admin/finance/food-cost.ts` (`loadFoodCost`, `loadFoodCostMonths`, `foodCostTotal`,
+     `loadPriceMoves`, `loadLatestCostDay`); every panel awaits `catchUpCostDays()` first. Nulls stay nulls end to end.
+   - Finance → Month: `FoodCostPanel` ("Себестоимость продуктов за месяц", badge "по записи за каждый день") with
+     rations, food cost (partial badge and "только N из M рационов"; "только за N из M прошедших дней" when days are
+     missing; "посчитаны все" only when both rations and days are complete), share of revenue (labelled an estimate) and
+     bought minus used. Revenue and purchases cover every day of the period, so the share and the difference are shown
+     only when every finished day is recorded (today does not count against it) and every ration was costed; otherwise
+     "—" with the reason ("себестоимость — за N из M дней, а выручка — за все", partial, no cost, no revenue). The
+     running month is read up to yesterday (`finance_food_cost(from, yesterday)`), so its revenue and purchases cover
+     the same days, with a caption saying so; today gets its own line in the days list.
+     per-level cost, price per day and margin, and a "days of the month" list: one line per kind (before the record,
+     closed month, not recorded yet, today, late, redone, not fully costed) with the count and the day ranges. A month
+     wholly before the record shows "Запись себестоимости ведётся с <день>". `PriceMovesPanel` lists the month's price
+     changes largest rise first (old → new, %, count, when, who, effect on one ration a day), each linking to the
+     ingredient. The live `RationCostPanel` is retitled "по сегодняшним ценам" with a "сейчас" badge.
+   - Re-record: a section at the foot of the food cost panel, shown on the current month and on the month holding the
+     latest stored day. The form sends the day it showed; the action re-reads the latest stored day and refuses if it
+     moved (another tab, the nightly run), then calls `redo_cost_day()` and says "<day> записан заново: было X, стало Y".
+     Refusals: month closed (names the last closed day), nothing recorded, not owner. A closed month is also checked
+     before showing the button (`loadLockedThrough`), so the button is replaced by a sentence; the database refuses
+     anyway.
+   - Finance → Year: one "Себестоимость продуктов" column (amount, its reason, and "Доля от выручки" under it, so the
+     table keeps one extra column), and the same lines in the narrow cards. The window spans two calendar years, so
+     both years' `finance_food_cost_year` are read and merged by month. Today is taken out of each month's counts
+     (`monthCoverage`): a month's share is given only when all its finished days are recorded and every ration costed;
+     the running month's share uses `finance_food_cost(month start, yesterday)`. The window total sums the food cost of
+     every recorded day (with "записано N из M дн.") and gives a share over the fully recorded months only, saying how
+     many ("только полностью записанные месяцы: N из M"), or "—" when there is none. The table keeps its `@3xl`
+     breakpoint with a 56rem minimum width inside its sideways-scrolling wrapper.
+   - Help topics: `recordedFoodCost`, `boughtVsUsed`, `priceMoves`.
+   - The e2e mock answers `finance_food_cost`, `finance_food_cost_year`, `ingredient_price_moves`, `redo_cost_day`,
+     `cost_days` (latest day), `finance_monthly_cashflow` and `finance_totals` from a record built relative to today
+     (`costRecord`); `e2e/admin-food-cost.spec.ts` covers partial, unknown, unrecorded, before-the-record, re-record,
+     closed-month refusal, price changes and the Year column.
+
 Each slice leaves `main` working.
 
 ## Risks and open questions
@@ -176,5 +212,12 @@ Each slice leaves `main` working.
 - **A wrong price typed and fixed the next day** leaves one stored day at the wrong price. The owner can re-record
   the latest stored day only (`record_cost_days` with a "redo yesterday" flag, logged in the audit trail); older
   days stay frozen. Decide in slice 2 whether this is needed at once.
+- **Re-record race (accepted).** The re-record action checks that the latest stored day is still the one the owner
+  confirmed, then calls `redo_cost_day()`, which re-records whatever day is latest at that moment. If the nightly run
+  stores a new day in the milliseconds between the check and the call, the new day is re-recorded instead (at the same
+  prices it was just stored with, so its figures do not move, though it is marked re-recorded) and the call is in
+  the audit log. Accepted for now; the
+  later fix is a `p_day` argument to `redo_cost_day()` that the function checks against the latest day itself (needs
+  a migration).
 - **Vercel schedule availability** (public beta) and its protection: if the route cannot be protected without a new
   secret, Jasurbek has to add one variable in Vercel.

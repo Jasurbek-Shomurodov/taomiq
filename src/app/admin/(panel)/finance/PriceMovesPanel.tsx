@@ -1,0 +1,144 @@
+import { ArrowDownRight, ArrowUpRight, Tags } from "lucide-react";
+import Link from "next/link";
+import { getAdminDictionary } from "@/i18n/admin";
+import { formatSum, type Locale } from "@/i18n/config";
+import { requireOwner } from "@/lib/admin/auth";
+import { loadPriceMoves, type PriceMove } from "@/lib/admin/finance/food-cost";
+import type { FinanceMonth } from "@/lib/admin/finance/month";
+import { isIngredientUnit } from "@/lib/admin/ingredients";
+import { formatDateTime } from "@/lib/admin/orders";
+import { localized } from "@/lib/data/localized";
+import { Badge } from "../../kit/Badge";
+import { EmptyState } from "../../kit/EmptyState";
+import { Notice } from "../../kit/Notice";
+import { Panel } from "../../kit/Panel";
+import { Skeleton } from "../../kit/Skeleton";
+import { Labeled, signed, signedPct } from "./figures";
+
+/*
+ * Finance → Month: the month's ingredient price changes (docs/plans/cost-history.md, slice 3;
+ * public.ingredient_price_moves), largest rise first: the price when the month began → after its last change, the
+ * change in percent, how many changes, the last one's time and who made it, and what the change adds to one ration-day
+ * at today's recipes and menu. Each links to the ingredient, whose form lists every change. Owner only here (Finance);
+ * the function gives the effect on a ration to the owner alone.
+ */
+export async function PriceMovesPanel({ month, to, locale }: { month: FinanceMonth; to: string; locale: Locale }) {
+  const { supabase } = await requireOwner();
+  const t = getAdminDictionary(locale);
+  const p = t.finance.priceMoves;
+  const selfHref = month.isCurrent ? "/finance" : `/finance?m=${month.key}`;
+  const title = (
+    <Labeled topic="priceMoves" locale={locale}>
+      {p.title}
+    </Labeled>
+  );
+
+  let moves: PriceMove[] | null = null;
+  try {
+    moves = await loadPriceMoves(supabase, month.from, to);
+  } catch (error) {
+    console.error("finance: price moves failed", error instanceof Error ? error.message : error);
+  }
+
+  if (!moves) {
+    return (
+      <Panel title={title} data-testid="price-moves">
+        <Notice tone="negative" retry={{ href: selfHref, label: t.common.retry }}>
+          {p.loadFailed}
+        </Notice>
+      </Panel>
+    );
+  }
+
+  if (moves.length === 0) {
+    return (
+      <Panel title={title} description={p.lead} data-testid="price-moves">
+        <EmptyState icon={Tags}>{p.empty}</EmptyState>
+      </Panel>
+    );
+  }
+
+  return (
+    <Panel flush title={title} description={p.lead} data-testid="price-moves">
+      <ul>
+        {moves.map((move) => (
+          <MoveRow key={move.ingredientId} move={move} locale={locale} />
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+function MoveRow({ move, locale }: { move: PriceMove; locale: Locale }) {
+  const t = getAdminDictionary(locale);
+  const p = t.finance.priceMoves;
+  const ti = t.ingredients;
+  const unit = isIngredientUnit(move.unit) ? ti.prices.perUnit(ti.units[move.unit]) : "";
+  const price = (value: number | null) => (value === null ? p.noPrice : formatSum(value));
+  const rise = move.change !== null && move.change > 0;
+  const fall = move.change !== null && move.change < 0;
+  const who = move.lastChangedByName.trim() || "—";
+
+  const effect =
+    move.rationEffect !== null ? (
+      <span className={`font-semibold ${move.rationEffect > 0 ? "text-adm-negative" : move.rationEffect < 0 ? "text-adm-positive" : ""}`}>
+        {p.effect(`${move.rationEffect > 0 ? "+" : ""}${signed(move.rationEffect)} ${t.common.currency}`)}
+      </span>
+    ) : !move.onMenu ? (
+      <span className="text-adm-muted">{p.notOnMenu}</span>
+    ) : (
+      <span className="text-adm-muted">{p.effectUnknown}</span>
+    );
+
+  return (
+    <li className="adm-row flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 sm:px-5" data-testid="price-move">
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-2">
+          <Link href={`/ingredients/${move.ingredientId}`} className="font-semibold text-adm-text underline-offset-2 hover:underline">
+            {localized(move, "name", locale)}
+          </Link>
+          {move.archived && <Badge tone="neutral">{p.archived}</Badge>}
+        </p>
+        <p className="tabular-nums text-adm-text">
+          {price(move.priceBefore)} → {price(move.priceAfter)} {unit}
+        </p>
+        <p className="text-[13px] text-adm-muted">
+          {p.changes(move.changes)}
+          {" · "}
+          <time dateTime={move.lastChangedAt}>{formatDateTime(move.lastChangedAt, locale)}</time>
+          {" · "}
+          {who}
+        </p>
+      </div>
+      <div className="grid shrink-0 justify-items-end gap-1 text-right text-[13px] tabular-nums">
+        {move.changePct !== null ? (
+          // A rise in a cost is bad news: red up, green down.
+          <Badge
+            tone={rise ? "negative" : fall ? "positive" : "neutral"}
+            icon={rise ? <ArrowUpRight aria-hidden="true" /> : fall ? <ArrowDownRight aria-hidden="true" /> : undefined}
+            className="tabular-nums"
+          >
+            {signedPct(move.changePct, locale)}
+          </Badge>
+        ) : (
+          <Badge tone="neutral">{move.priceBefore === null ? p.firstPrice : p.cleared}</Badge>
+        )}
+        {effect}
+      </div>
+    </li>
+  );
+}
+
+/** While the panel loads. */
+export function PriceMovesSkeleton() {
+  return (
+    <div className="adm-panel grid gap-3" aria-hidden="true">
+      <Skeleton className="h-4 w-44" />
+      <Skeleton className="h-3 w-64" />
+      {Array.from({ length: 3 }, (_, i) => (
+        <Skeleton key={i} className="h-10 w-full" />
+      ))}
+    </div>
+  );
+}
+
