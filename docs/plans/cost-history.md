@@ -1,0 +1,180 @@
+# Plan · Cost history: price changes apply from now on, and food cost in Finance
+
+Requested by Jasurbek on 9 December 2026, after the ingredient catalogue
+([ingredient-catalogue-program-cards.md](ingredient-catalogue-program-cards.md)) shipped:
+
+1. "Do we have good coverage on this in the financial analysis pages too?"
+2. "When a tech ingredient changes it should affect from that point onwards, not the previously calculated prices
+   or reports or finance."
+
+## Where it stands today
+
+| Figure | Where | Stored or live |
+|---|---|---|
+| Money spent on ingredients | Purchases → ledger expense, month close (0013, 0015, 0022) | **Stored.** A receipt keeps its own amounts; a closed month is frozen |
+| Dish cost (batch, per 100 g, per portion) | Tech cards (`dish_costs`, 0023) | **Live**: today's usual price × today's recipe |
+| Ration cost and margin per level | Finance → Month, `RationCostPanel` (`ration_costs`) | **Live**: today's prices, recipes and 30-day menu |
+| Bought against used | Purchases → Usage (`ingredient_usage`) | Bought is stored; **used is live**: today's recipes and menu applied to past days |
+| Shopping list with amounts | Kitchen → Shopping | Live, and rightly so (it looks ahead) |
+
+So real money never moves, but every estimate is recalculated from the present: change a price, a recipe or a menu
+place and the estimate for last week changes with it. Nothing records what an ingredient cost before. Finance has
+no food cost of a month, no share of revenue, no margin over time and no view of price changes.
+
+## Decisions
+
+1. **Two kinds of figures, said on every screen.** *Now* figures (dish cost, ration cost panel, shopping list) stay
+   live: they answer "what does it cost at today's prices". *Past* figures are read from a daily record and never
+   recalculated.
+2. **A day is costed once.** At the end of each Tashkent day the system stores what that day's delivered rations
+   needed and cost, using that day's usual prices, tech cards and menu. A later change to any of the three does not
+   touch stored days. A change made during a day counts for that day (it is costed at its end).
+3. **Every price change is kept** with its date, old and new price and who changed it.
+4. **Food cost is analysis, not a second expense.** Purchases are already the ingredients expense in the ledger and
+   the month result. The stored food cost is shown beside it (theoretical use against what was really bought) and is
+   never added to expenses, the result or a closed month's figures.
+5. **History starts the day this ships.** Earlier days cannot be reconstructed honestly, so they show "no record",
+   never a guess. Production has no orders with tech cards before this date anyway.
+6. **A missed day is filled late, and marked.** If the nightly run did not happen, the next run (or the owner opening
+   Finance) fills the gap with the data as it is then, and those days carry a "recorded late" mark.
+
+## User flow
+
+- **Ingredient** (owner, manager): the form shows the price history (date, old → new, who). The price sheet shows
+  when each price last changed. Saving a price anywhere records the change.
+- **Finance → Month** (owner): new panel **Food cost of the month**: rations delivered, theoretical food cost (sum
+  of the stored days), its share of the month's revenue, cost and margin per level (rations × the level's price per
+  day against stored cost), and beside it what was really bought that month (the ledger's ingredients expense) with
+  the difference. Days without a record or with incomplete costing are counted and named, never filled with zeros.
+  The existing ration cost panel stays and is titled as today's prices.
+- **Finance → Year**: food cost and its share of revenue per month as a trend, next to the existing figures.
+- **Finance → Month, price changes**: the month's price changes, largest rise first, with the effect on a ration
+  where it can be worked out.
+- **Purchases → Usage**: "used" for past days comes from the stored days; today (not yet stored) is live and marked.
+
+## Data model
+
+### Migration `0037_ingredient_price_history.sql` (additive)
+
+- `public.ingredient_price_changes`: `id`, `ingredient_id` → ingredients, `old_price bigint null`,
+  `new_price bigint null`, `changed_at timestamptz default now()`, `changed_by uuid null` → auth.users (set null).
+  Check: old and new differ. Index `(ingredient_id, changed_at desc)` and `(changed_at desc)`.
+- Trigger on `ingredients` after insert (when a price is given) and after update of `usual_price` (when it really
+  changed): writes one row. Works for the form, the price sheet (`ingredient_prices_save`) and any later writer.
+- RLS on: owners and managers read (`private.can_handle_stock()`); no client writes, no update, no delete.
+- Backfill: none (the 144 seeded rows have no price). An ingredient that already has a price gets one opening row
+  (`old_price null`) so its history has a start.
+- As built (slice 1): two more columns, `opening boolean` (the backfilled row, not a change; it implies `old_price
+  null`) and `changed_by_name text` (the staff display name at the time, so a removed account's changes still say
+  who; '' when there is none, never an email, because managers read this table; the screens show "—"). Append-only is enforced by triggers too (no update but the account's set-null, no delete,
+  no truncate), and `service_role` has no write grant. `public.ingredient_price_last_changed()` (owners, managers)
+  gives the price sheet each ingredient's latest real change.
+
+### Migration `0038_cost_days.sql` (additive)
+
+- `public.cost_days` (one row per stored day): `day date primary key`, `cycle_day int`, `rations int`,
+  `rations_costed int`, `food_cost bigint null` (null when nothing could be costed), `recorded_at`, `late boolean`.
+- `public.cost_day_levels` (per day and calorie level): `day`, `variant_id`, snapshot of `program_name`, `kcal`,
+  `price_per_day`; `rations int`; `ration_cost bigint null` (cost of one ration that day; null when the menu is not
+  full or a dish has no cost, by the rule of `ration_costs`); `missing int`. PK `(day, variant_id)`.
+- `public.cost_day_ingredients` (per day and ingredient): `day`, `ingredient_id`, snapshot of the three names,
+  `category_id` and `unit`; `quantity numeric(14,3)` in the purchase unit; `unit_price bigint null` (that day's usual
+  price); `amount bigint null`. PK `(day, ingredient_id)`.
+- All three: RLS on, the owner reads everything; managers read `cost_day_ingredients` quantities through the usage
+  function only (they never see a finance figure they do not see today). No client writes.
+- `private.record_cost_day(p_day date, p_late boolean)`: computes the day from the same private rules the live
+  functions use (`private.ration_counts`, `private.tech_card_rows`, `private.line_cost`, the menu and cycle anchor),
+  writes the three tables in one transaction; does nothing when the day is already stored. Which rations count: the
+  rule of `ingredient_usage` (delivered: paid, active, completed, and cancelled-after-payment days before the
+  cancellation).
+- `public.record_cost_days()`: security definer; callable by the owner and by the server's secret key (the nightly
+  job); stores every day from the day after the last stored one (or the ship date) up to **yesterday**, and today
+  too when called after 23:30 Tashkent (as built: yesterday only, never the running day; late after 03:00 of the next day); days before the calling day are marked late when they are more than one day
+  old. Returns the days written. Idempotent and safe to call twice at once (advisory lock).
+- Read functions, owner only: `finance_food_cost(p_from, p_to)` (totals, per level, per day, days without a record,
+  purchases of the period from the ledger for the comparison), `finance_food_cost_year(p_year)`,
+  `ingredient_price_moves(p_from, p_to)` (owners and managers: changes of the period with % and, for the owner, the
+  effect on a ration at today's recipes).
+- `public.ingredient_usage` is replaced (same arguments, same result shape plus `used_live_from`): `used` for stored
+  days is read from `cost_day_ingredients`; only days not yet stored are calculated live.
+- Nothing in the ledger, the month close or `finance_month_closes` is changed.
+
+**As built (slice 2)**, beyond the list above (the migration's header documents every function's JSON):
+
+- `cost_days` also keeps `no_menu_rations`, a `dishes` snapshot (each dish delivered that day with its card's state,
+  portions and grams, so the Usage tab's "uncounted dishes" for a stored day are that day's) and `redone_at`. A day
+  without rations is stored too (food cost 0), so "no record" always means "not recorded". `food_cost` is null exactly
+  when the day had rations and none could be costed (a check constraint), and it is Σ rations × the stored, rounded
+  ration cost of the costed levels.
+- `cost_day_levels` also keeps `meals_per_day` and `menu_items`; `variant_id` has no foreign key (the record outlives
+  a removed level).
+- One private function, `private.cost_compute(from, to)`, holds the rule of a day; the record and the live part of
+  `ingredient_usage` both call it, so a day stored tonight equals what the live figures say tonight (the local test
+  proves it). `private.cost_record_start` holds the first day (the day the migration runs).
+- Timing: the schedule runs at **00:10** Tashkent and stores **yesterday**, a finished day; the catch-up never stores
+  the running day, so a schedule firing early or late changes nothing but the late mark. A day recorded at or after
+  **03:00** of the next day is late (a morning catch-up from Finance is late). Changes made between midnight and the
+  run count for the day being recorded.
+- At most 62 days are stored per call (`more: true` says the rest come on the next call).
+- Closed months: the catch-up never writes a day up to `private.finance_locked_through()`. Those days stay
+  unrecorded, the run reports them (`skipped_closed`), Finance lists them as unrecorded with reason `month_closed`,
+  Usage calculates them live and says why, and later days are stored as usual.
+- Quantities are stored to the millionth (`numeric(18,6)`) and the live calculation rounds each day to the same
+  scale, so stored and live "used" agree exactly over any period; outputs show the thousandth. A stored amount is the
+  stored quantity × that day's price.
+- Unknown is null, never 0, at every level of `finance_food_cost` and `finance_food_cost_year` (period, month, level,
+  year totals): food cost is null when there were rations and none could be costed, or nothing is recorded. When only
+  some rations were costed, the partial sum is kept, `partial: true` is set, and the share of revenue and "purchases
+  minus food cost" are null, so the screen can say the figure covers N of M rations.
+- `ingredient_usage` names its sources explicitly: `record_start`, `stored_days`, `live_days`, `live_ranges`
+  (`[{from, to, reason}]`, reason `before_history`, `month_closed` or `not_recorded`) and `recorded_ranges`.
+  `used_live_from` stays for callers; the Usage tab reads the ranges.
+- Finance's catch-up is `catchUpCostDays()` (React `cache`, one call per request). The Finance layout calls it; a
+  layout and its page render concurrently, so a slice 3 page that reads the record awaits it itself first (no second
+  call).
+- The redo is its own function, `public.redo_cost_day()` (owner only, the latest stored day only, refused in a closed
+  month, one audit line `finance · changed · cost_days:<day>`), not a flag on `record_cost_days`. No button yet: the
+  Finance screens of slice 3 can offer it.
+- `record_cost_days()` accepts the owner's session or the server's secret key (the request's role is `service_role`).
+  The nightly route reuses `CRON_SECRET` (no new variable). Schedule `costs-daily`: `10 0 * * *` Asia/Tashkent.
+
+### The nightly run
+
+`vercel.json` gains a second schedule (planned 23:45; as built **00:10** Asia/Tashkent, storing yesterday: see "As built" above) for a new route `/api/costs/daily`, protected the same
+way as `/api/telegram/daily`, calling `record_cost_days()` with the secret key. No new environment variable if the
+existing schedule's protection can be reused; otherwise the plan stops and names the variable for Jasurbek to add.
+The owner opening Finance also triggers the catch-up, so a missed night heals itself.
+
+## Design rules
+
+- Admin kit and tokens only (`Panel`, `StatTile`, `Notice`, `Badge`), tabular numbers, phones first.
+- Every past figure names its basis ("по записям за каждый день"); every live figure says "по сегодняшним ценам".
+- Unknown is "—" with the reason and a count of the days concerned, never 0. Late days carry a small mark.
+- Copy in `ru`, `uz`, `uzc`. Managers never see revenue, margin or the result.
+- Demo mode and the e2e mock get the new tables and functions.
+
+## Slices
+
+1. **Price history.** Migration `0037`, history on the ingredient form, "last changed" on the price sheet, mock and
+   e2e. Cold review (money, migration).
+2. **Daily record.** Migration `0038` without the Finance read functions' screens: tables, `record_cost_days`, the
+   nightly route and schedule, `ingredient_usage` reading stored days, the Usage tab's "live from" mark, local
+   tests that change a price, a recipe and a menu place after a day is stored and prove the stored day does not
+   move. Cold review (money, migration, a route callable from outside).
+3. **Food cost in Finance.** Month panel, per-level margin, bought against used, the year trend, the month's price
+   changes; the existing ration cost panel retitled as today's prices. Cold review (money).
+
+Each slice leaves `main` working.
+
+## Risks and open questions
+
+- **Only as good as the tech cards.** A day whose dishes are not all costed has no ration cost; the panel counts
+  such days instead of hiding them.
+- **Revenue and food cost use different clocks**: revenue is counted on the payment day (the cash rule), food cost
+  on the delivery day. The share of revenue is therefore labelled an estimate; the per-level margin (rations ×
+  price per day against stored cost) does not have this problem.
+- **A wrong price typed and fixed the next day** leaves one stored day at the wrong price. The owner can re-record
+  the latest stored day only (`record_cost_days` with a "redo yesterday" flag, logged in the audit trail); older
+  days stay frozen. Decide in slice 2 whether this is needed at once.
+- **Vercel schedule availability** (public beta) and its protection: if the route cannot be protected without a new
+  secret, Jasurbek has to add one variable in Vercel.

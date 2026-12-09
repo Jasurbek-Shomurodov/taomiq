@@ -3,7 +3,7 @@ import { getAdminDictionary } from "@/i18n/admin";
 import { htmlLang } from "@/i18n/config";
 import { requireStaff, requireStockAccess } from "@/lib/admin/auth";
 import type { Ingredient, IngredientCategory } from "@/lib/admin/ingredients";
-import { listCategories, listIngredients } from "@/lib/admin/stock-queries";
+import { listCategories, listIngredients, loadPriceLastChanged } from "@/lib/admin/stock-queries";
 import { localized } from "@/lib/data/localized";
 import { ingredientIconKey, ingredientIconTone } from "@/lib/ingredient-icons";
 import { Notice } from "../../../kit/Notice";
@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * The price sheet (owners and managers; docs/plans/ingredient-catalogue-program-cards.md, slice 2): every ingredient in
  * use, grouped by category, with one field for its usual price per purchase unit, so a hundred prices are typed in one
  * sitting and saved together. `?price=missing` opens it on the ingredients without a price. Archived ingredients are
- * not listed (their price is changed in their own form).
+ * not listed (their price is changed in their own form). Each row says when its price last changed (migration 0037).
  */
 export default async function PricesPage({ searchParams }: PageProps<"/admin/ingredients/prices">) {
   const { supabase, staff } = await requireStockAccess();
@@ -29,6 +29,11 @@ export default async function PricesPage({ searchParams }: PageProps<"/admin/ing
   const params = await searchParams;
   const priceParam = Array.isArray(params.price) ? params.price[0] : params.price;
 
+  // When each price last changed (migration 0037): a failed read only leaves the dates out.
+  const lastChangedLoad = loadPriceLastChanged(supabase).catch((error: unknown) => {
+    console.error("price last-changed load failed", error instanceof Error ? error.message : error);
+    return new Map<string, string>();
+  });
   let ingredients: Ingredient[] | null = null;
   let categories: IngredientCategory[] | null = null;
   try {
@@ -36,6 +41,7 @@ export default async function PricesPage({ searchParams }: PageProps<"/admin/ing
   } catch (error) {
     console.error("price sheet load failed", error instanceof Error ? error.message : error);
   }
+  const lastChanged = await lastChangedLoad;
 
   const chrome = (
     <>
@@ -70,6 +76,7 @@ export default async function PricesPage({ searchParams }: PageProps<"/admin/ing
         iconTone: ingredientIconTone(icon),
         unit: ti.units[ingredient.unit],
         price: ingredient.usual_price,
+        changedAt: lastChanged.get(ingredient.id) ?? null,
       };
     })
     .sort((a, b) => collator.compare(a.title, b.title));

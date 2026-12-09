@@ -7,6 +7,12 @@
       "timezone": "Asia/Tashkent",
       "path": "/api/telegram/daily",
       "requestMethod": "GET"
+    },
+    "costs-daily": {
+      "schedule": "10 0 * * *",
+      "timezone": "Asia/Tashkent",
+      "path": "/api/costs/daily",
+      "requestMethod": "GET"
     }
   }
 }

@@ -12,7 +12,15 @@ import type { EditedField, ForwardStatus, OrderStatus } from "@/lib/admin/orders
 import type { PauseError } from "@/lib/admin/pauses";
 import type { ReportPreset, ReportTab } from "@/lib/admin/reports";
 import type { CardNutritionState } from "@/lib/admin/nutrition";
-import type { CostState, RecipeState, TechCardFilter, TechLineProblem, TechUnit, UncountedDish } from "@/lib/admin/tech-cards";
+import type {
+  CostState,
+  RecipeState,
+  TechCardFilter,
+  TechLineProblem,
+  TechUnit,
+  UncountedDish,
+  UsageLiveReason,
+} from "@/lib/admin/tech-cards";
 import type { Slot } from "@/lib/data/types";
 import type { OutboxStatus, TelegramKind } from "@/lib/telegram/rules";
 
@@ -2108,6 +2116,7 @@ const ru = {
       equipmentArchived: (name: string) => `Инвентарь убран в архив: ${name}`,
       equipmentRestored: (name: string) => `Инвентарь возвращён из архива: ${name}`,
       ingredientPrices: (n: number) => `Изменены цены ингредиентов: ${n}`,
+      costDayRedone: (day: string) => `День себестоимости записан заново: ${day}`,
       other: "Изменение",
     },
     details: {
@@ -2157,6 +2166,9 @@ const ru = {
       countValue: (n: number) => `Количество: ${n}`,
       priceChange: (name: string, from: string, to: string) => `${name}: ${from} → ${to}`,
       noPrice: "нет цены",
+      foodCost: "Себестоимость дня",
+      rationsLabel: "Рационов",
+      rationsCostedLabel: "Рационов посчитано",
     },
   },
   /** Reports (owner only): docs/plans/zarkebab-feature-port.md, slice 5. */
@@ -2595,6 +2607,7 @@ const ru = {
       saved: (n: number) =>
         n === 0 ? "Цены не изменились." : `Сохранено: ${n} ${plural(n, ["цена", "цены", "цен"])}.`,
       changedMark: "изменено",
+      lastChanged: (day: string) => `цена изменена: ${day}`,
       rowInvalid: "Целое число больше нуля",
       invalid: "Проверьте отмеченные цены: целое число сумов больше нуля, без копеек.",
       failed: "Не удалось сохранить цены. Введённое осталось на месте — попробуйте ещё раз.",
@@ -2608,6 +2621,16 @@ const ru = {
       leaveText: "Изменённые цены не сохранены и пропадут.",
       stay: "Остаться",
       leave: "Уйти без сохранения",
+    },
+    /** The ingredient form's price history (docs/plans/cost-history.md, slice 1; migration 0037). */
+    history: {
+      title: "История цены",
+      lead: "Каждое изменение обычной цены: когда, с какой на какую и кто. Себестоимость прошедших дней берётся из ежедневной записи и от новой цены не меняется.",
+      empty: "Цена ещё не менялась.",
+      opening: "Цена на начало истории",
+      noPrice: "нет цены",
+      more: (n: number) => `Более ранних изменений: ${n}`,
+      loadFailed: "Не удалось загрузить историю цены.",
     },
     problems: "Проверьте отмеченные поля.",
     fieldErrors: {
@@ -3044,6 +3067,18 @@ const ru = {
     estimate:
       "Это оценка, а не остаток на складе: расход посчитан по техкартам и меню для оплаченных, доставляемых и завершённых заказов, а у заказа, отменённого после оплаты, — за дни до дня отмены.",
     usedTo: (day: string) => `Расход посчитан по ${day}.`,
+    recordedBadge: "из записи",
+    recorded: (ranges: string) =>
+      `Взято из ежедневной записи — позже изменённые цены, техкарты и меню это не меняют: ${ranges}.`,
+    liveBadge: "по сегодняшним техкартам",
+    live: {
+      before_history: (ranges: string) => `Посчитано по сегодняшним техкартам и меню — ежедневная запись тогда ещё не велась: ${ranges}.`,
+      month_closed: (ranges: string) =>
+        `Посчитано по сегодняшним техкартам и меню — месяц закрыт в финансах, эти дни не записаны: ${ranges}.`,
+      not_recorded: (ranges: string) =>
+        `Посчитано по сегодняшним техкартам и меню и может измениться — день записывается ночью после его окончания: ${ranges}.`,
+    } satisfies Record<UsageLiveReason, (ranges: string) => string>,
+    dayRange: (from: string, to: string) => (from === to ? from : `${from} – ${to}`),
     loadFailed: "Не удалось посчитать расход.",
     rations: "Рационов доставлено",
     rationsHint: "по дням периода до сегодня",

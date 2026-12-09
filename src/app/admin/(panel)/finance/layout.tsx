@@ -1,4 +1,5 @@
 import { requireOwner } from "@/lib/admin/auth";
+import { catchUpCostDays } from "@/lib/admin/finance/cost-days";
 import { TopBarTabs } from "../../shell/TopBarSlot";
 import { FinanceTabs } from "./FinanceTabs";
 
@@ -9,6 +10,11 @@ import { FinanceTabs } from "./FinanceTabs";
  */
 export default async function FinanceLayout({ children }: LayoutProps<"/admin/finance">) {
   const { staff } = await requireOwner();
+  // The daily cost record's catch-up (docs/plans/cost-history.md): a night the schedule missed is stored when the owner
+  // opens any Finance page. Cheap when nothing is missing; never blocks Finance for long and never fails it. It runs
+  // beside the page, not before it: a page that reads the record awaits catchUpCostDays() itself (one call per
+  // request, React cache).
+  await catchUpCostDays();
   return (
     <>
       <TopBarTabs>

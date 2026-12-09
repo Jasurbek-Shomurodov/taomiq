@@ -220,6 +220,7 @@ function fieldValue(field: string, value: unknown, ctx: Ctx): string {
   switch (field) {
     case "amount":
     case "price_per_day":
+    case "food_cost":
       return money(value, ctx) ?? d.empty;
     case "entry_date":
     case "event_date":
@@ -269,6 +270,9 @@ function fieldLabel(field: string, { t }: Ctx): string {
     days: d.daysLabel,
     buyer_name: d.buyer,
     lines: d.linesLabel,
+    food_cost: d.foodCost,
+    rations: d.rationsLabel,
+    rations_costed: d.rationsCostedLabel,
   };
   return labels[field] ?? field;
 }
@@ -588,6 +592,16 @@ export function auditLine(item: AuditItem, t: AdminDictionary, locale: Locale): 
       });
       if (more > 0) notes.push(t.purchases.history.more(more));
       return { title: l.ingredientPrices(num(s.count) ?? items.length), facts: [], notes };
+    }
+
+    case "cost_days": {
+      // The owner re-recorded the latest stored day of the cost record (0038, redo_cost_day): the day and what moved.
+      const recorded = str(s.day) ?? subjectId(item.subject);
+      return {
+        title: l.costDayRedone(day(recorded, ctx) ?? "—"),
+        facts: compact([money(s.food_cost, ctx)]),
+        notes: changeNotes(s, ctx),
+      };
     }
 
     case "equipment": {

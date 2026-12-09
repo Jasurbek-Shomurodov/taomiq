@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
 import { requireStaff, requireStockAccess } from "@/lib/admin/auth";
-import type { Ingredient, IngredientCategory } from "@/lib/admin/ingredients";
-import { getIngredient, listCategories } from "@/lib/admin/stock-queries";
+import type { Ingredient, IngredientCategory, PriceHistoryItem } from "@/lib/admin/ingredients";
+import { getIngredient, listCategories, loadPriceHistory } from "@/lib/admin/stock-queries";
 import { localized } from "@/lib/data/localized";
 import { Notice } from "../../../kit/Notice";
 import { TopBarBack, TopBarTitle } from "../../../shell/TopBarSlot";
 import { IngredientArchive, IngredientForm } from "../IngredientForm";
+import { PriceHistory } from "../PriceHistory";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { staff } = await requireStaff();
@@ -25,6 +26,16 @@ export default async function IngredientPage({ params }: PageProps<"/admin/ingre
   const ti = t.ingredients;
   if (id !== "new" && !UUID_RE.test(id)) notFound();
 
+  // The price history (migration 0037), read beside the form's data: a failed read is shown in its panel (null) and
+  // never blocks the form.
+  const historyLoad: Promise<{ items: PriceHistoryItem[]; total: number } | null> =
+    id === "new"
+      ? Promise.resolve(null)
+      : loadPriceHistory(supabase, id).catch((error: unknown) => {
+          console.error("price history load failed", error instanceof Error ? error.message : error);
+          return null;
+        });
+
   let categories: IngredientCategory[] | null = null;
   let ingredient: Ingredient | null = null;
   let failed = false;
@@ -40,6 +51,7 @@ export default async function IngredientPage({ params }: PageProps<"/admin/ingre
     console.error("ingredient load failed", error instanceof Error ? error.message : error);
   }
   if (!failed && id !== "new" && !ingredient) notFound();
+  const history = await historyLoad;
 
   return (
     <div className="adm-page">
@@ -59,6 +71,14 @@ export default async function IngredientPage({ params }: PageProps<"/admin/ingre
             categories={categories.map((c) => ({ id: c.id, name: localized(c, "name", locale), icon: c.icon }))}
             locale={locale}
           />
+          {ingredient && (
+            <PriceHistory
+              history={history}
+              unit={ti.units[ingredient.unit]}
+              retryHref={`/ingredients/${ingredient.id}`}
+              locale={locale}
+            />
+          )}
           {ingredient && <IngredientArchive ingredient={ingredient} locale={locale} />}
         </>
       )}

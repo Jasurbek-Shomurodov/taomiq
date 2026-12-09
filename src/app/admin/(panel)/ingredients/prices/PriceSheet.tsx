@@ -16,7 +16,7 @@ import {
 import { getAdminDictionary } from "@/i18n/admin";
 import { formatSum, type Locale } from "@/i18n/config";
 import { savePrices } from "@/lib/admin/ingredient-actions";
-import { PRICE_SHEET_MAX, readPrice, type PriceChange } from "@/lib/admin/ingredients";
+import { PRICE_SHEET_MAX, formatChangeDay, readPrice, type PriceChange } from "@/lib/admin/ingredients";
 import type { IngredientIconKey, IngredientIconTone } from "@/lib/ingredient-icons";
 import { EmptyState } from "../../../kit/EmptyState";
 import { IngredientIconChip } from "../../../kit/IconPicker";
@@ -35,6 +35,8 @@ export type PriceRow = {
   unit: string;
   /** The saved usual price, whole UZS per unit; null when there is none. */
   price: number | null;
+  /** When the price last really changed (an ISO timestamp); null when it never has or the read failed. */
+  changedAt: string | null;
 };
 
 export type PriceGroup = { id: string; name: string; icon: IngredientIconKey; iconTone: IngredientIconTone };
@@ -74,6 +76,10 @@ export function PriceSheet({
   );
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries(rows.map((row) => [row.id, shown(row.price)])),
+  );
+  // When each price last changed: from the server, and "now" for the rows a save here changed.
+  const [changedAt, setChangedAt] = useState<Record<string, string | null>>(() =>
+    Object.fromEntries(rows.map((row) => [row.id, row.changedAt])),
   );
   const [missing, setMissing] = useState(initialMissing);
   const [refused, setRefused] = useState<Set<string>>(() => new Set());
@@ -218,6 +224,13 @@ export function PriceSheet({
       }
       const applied = Object.fromEntries(sent.map((change) => [change.id, change.price]));
       setSaved((previous) => ({ ...previous, ...applied }));
+      const now = new Date().toISOString();
+      setChangedAt((previous) => ({
+        ...previous,
+        ...Object.fromEntries(
+          sent.filter((change) => change.price !== (saved[change.id] ?? null)).map((change) => [change.id, now]),
+        ),
+      }));
       setValues((previous) => ({
         ...previous,
         ...Object.fromEntries(sent.map((change) => [change.id, shown(change.price)])),
@@ -295,6 +308,7 @@ export function PriceSheet({
                   const bad = price === "invalid" || refused.has(row.id);
                   const isChanged = price !== "invalid" && price !== (saved[row.id] ?? null);
                   const errorId = `price-error-${row.id}`;
+                  const lastChanged = changedAt[row.id] ? formatChangeDay(changedAt[row.id] ?? "", locale) : "";
                   return (
                     <li
                       key={row.id}
@@ -308,7 +322,15 @@ export function PriceSheet({
                           {isChanged ? (
                             <span className="font-medium text-adm-warm-ink">{tp.changedMark}</span>
                           ) : (
-                            row.subtitle
+                            <>
+                              {row.subtitle}
+                              {lastChanged && (
+                                <span data-testid="price-changed-at">
+                                  {row.subtitle ? " · " : ""}
+                                  {tp.lastChanged(lastChanged)}
+                                </span>
+                              )}
+                            </>
                           )}
                         </p>
                         {bad && (

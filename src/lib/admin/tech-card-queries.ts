@@ -15,6 +15,7 @@ import {
   isCostState,
   isRecipeState,
   isTechUnit,
+  isUsageLiveReason,
   type CostPreview,
   type CostProblem,
   type DishCost,
@@ -305,6 +306,18 @@ export async function loadIngredientUsage(
     from: str(raw.from),
     to: str(raw.to),
     usedTo: typeof raw.used_to === "string" ? raw.used_to : null,
+    usedLiveFrom: typeof raw.used_live_from === "string" ? raw.used_live_from : null,
+    recordStart: typeof raw.record_start === "string" ? raw.record_start : null,
+    storedDays: num(raw.stored_days),
+    liveDays: num(raw.live_days),
+    liveRanges: list(raw.live_ranges).flatMap((r) =>
+      typeof r.from === "string" && typeof r.to === "string" && isUsageLiveReason(r.reason)
+        ? [{ from: r.from, to: r.to, reason: r.reason }]
+        : [],
+    ),
+    recordedRanges: list(raw.recorded_ranges).flatMap((r) =>
+      typeof r.from === "string" && typeof r.to === "string" ? [{ from: r.from, to: r.to }] : [],
+    ),
     rations: num(raw.rations),
     noMenuRations: num(raw.no_menu_rations),
     dishes: num(raw.dishes),

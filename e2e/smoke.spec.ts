@@ -888,6 +888,19 @@ test("the daily Telegram run is not locale-redirected and refuses without its se
   }
 });
 
+test("the nightly cost record is not locale-redirected and refuses without its secret configured", async ({ request }) => {
+  // The same protection as the daily Telegram run (CRON_SECRET, empty in demo mode): 503 for every caller.
+  const callers: Record<string, string>[] = [{}, { Authorization: "Bearer guess" }];
+  for (const headers of callers) {
+    for (const method of ["get", "post"] as const) {
+      const response = await request[method]("/api/costs/daily", { headers, maxRedirects: 0 });
+      expect(response.status(), `${method} ${JSON.stringify(headers)}`).toBe(503);
+      expect(response.headers()["cache-control"]).toContain("no-store");
+      expect(await response.json()).toEqual({ error: "not_configured" });
+    }
+  }
+});
+
 test("robots.txt and sitemap.xml are served on the public host", async ({ request }) => {
   const robots = await request.get("/robots.txt");
   expect(robots.status()).toBe(200);

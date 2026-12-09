@@ -1964,6 +1964,7 @@ const uz: AdminDictionary = {
       equipmentArchived: (name) => `Inventar arxivga olindi: ${name}`,
       equipmentRestored: (name) => `Inventar arxivdan qaytarildi: ${name}`,
       ingredientPrices: (n) => `Masalliqlar narxi oʻzgartirildi: ${n}`,
+      costDayRedone: (day) => `Kun tannarxi qaytadan yozildi: ${day}`,
       other: "Oʻzgarish",
     },
     details: {
@@ -2013,6 +2014,9 @@ const uz: AdminDictionary = {
       countValue: (n) => `Soni: ${n}`,
       priceChange: (name, from, to) => `${name}: ${from} → ${to}`,
       noPrice: "narx yoʻq",
+      foodCost: "Kun tannarxi",
+      rationsLabel: "Ratsionlar",
+      rationsCostedLabel: "Hisoblangan ratsionlar",
     },
   },
   reports: {
@@ -2434,6 +2438,7 @@ const uz: AdminDictionary = {
       unsaved: (n) => `Saqlanmagan: ${n}`,
       saved: (n) => (n === 0 ? "Narxlar oʻzgarmadi." : `${n} ta narx saqlandi.`),
       changedMark: "oʻzgardi",
+      lastChanged: (day) => `narx oʻzgargan: ${day}`,
       rowInvalid: "Noldan katta butun son",
       invalid: "Belgilangan narxlarni tekshiring: noldan katta butun son, tiyinsiz.",
       failed: "Narxlarni saqlab boʻlmadi. Kiritilganlar joyida — qayta urinib koʻring.",
@@ -2447,6 +2452,15 @@ const uz: AdminDictionary = {
       leaveText: "Oʻzgartirilgan narxlar saqlanmagan va yoʻqoladi.",
       stay: "Qolish",
       leave: "Saqlamasdan chiqish",
+    },
+    history: {
+      title: "Narx tarixi",
+      lead: "Odatiy narxning har bir oʻzgarishi: qachon, qaysi narxdan qaysi narxga va kim tomonidan. Oʻtgan kunlar tannarxi kundalik yozuvdan olinadi va yangi narxdan oʻzgarmaydi.",
+      empty: "Narx hali oʻzgarmagan.",
+      opening: "Tarix boshidagi narx",
+      noPrice: "narx yoʻq",
+      more: (n) => `Avvalroq yana ${n} ta oʻzgarish`,
+      loadFailed: "Narx tarixini yuklab boʻlmadi.",
     },
     problems: "Belgilangan maydonlarni tekshiring.",
     fieldErrors: {
@@ -2863,6 +2877,18 @@ const uz: AdminDictionary = {
     estimate:
       "Bu baho, ombordagi qoldiq emas: sarf toʻlangan, yetkazilayotgan va tugallangan buyurtmalar uchun, toʻlovdan keyin bekor qilingan buyurtmada esa bekor qilingan kungacha boʻlgan kunlar uchun texnologik kartalar va menyu boʻyicha hisoblangan.",
     usedTo: (day) => `Sarf ${day} gacha hisoblangan.`,
+    recordedBadge: "yozuvdan",
+    recorded: (ranges) =>
+      `Kundalik yozuvdan olingan — keyin oʻzgartirilgan narxlar, texnologik kartalar va menyu buni oʻzgartirmaydi: ${ranges}.`,
+    liveBadge: "bugungi kartalar boʻyicha",
+    live: {
+      before_history: (ranges) => `Bugungi texnologik kartalar va menyu boʻyicha hisoblangan — kundalik yozuv u paytda hali yuritilmagan: ${ranges}.`,
+      month_closed: (ranges) =>
+        `Bugungi texnologik kartalar va menyu boʻyicha hisoblangan — oy moliyada yopilgan, bu kunlar yozilmagan: ${ranges}.`,
+      not_recorded: (ranges) =>
+        `Bugungi texnologik kartalar va menyu boʻyicha hisoblangan va oʻzgarishi mumkin — kun tugagach, tunda yoziladi: ${ranges}.`,
+    },
+    dayRange: (from, to) => (from === to ? from : `${from} – ${to}`),
     loadFailed: "Sarfni hisoblab boʻlmadi.",
     rations: "Yetkazilgan ratsionlar",
     rationsHint: "davrning bugungacha boʻlgan kunlari boʻyicha",

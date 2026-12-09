@@ -8,7 +8,8 @@ import { isOrderingConfigured } from "@/lib/supabase/secret";
  *   TELEGRAM_OWNER_CHAT_ID   the owner/investor group; the bot is a member there. While it is not set the messages
  *                            go to the staff order-alert group (TELEGRAM_STAFF_CHAT_ID): the owner asked for one
  *                            group for now. Everyone in that group then sees the switched-on kinds.
- *   CRON_SECRET              protects the daily endpoint (src/app/api/telegram/daily/route.ts)
+ *   CRON_SECRET              protects the daily endpoint (src/app/api/telegram/daily/route.ts) and the nightly cost
+ *                            record (src/app/api/costs/daily/route.ts)
  * The outbox itself is read and written with the server's secret key (SUPABASE_SECRET_KEY).
  */
 

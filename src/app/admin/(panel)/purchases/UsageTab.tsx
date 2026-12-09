@@ -8,8 +8,9 @@ import { purchasesHref } from "@/lib/admin/purchase-links";
 import { formatQuantity } from "@/lib/admin/purchases";
 import type { ReportPeriod } from "@/lib/admin/reports";
 import { loadIngredientUsage } from "@/lib/admin/tech-card-queries";
-import { signedMilli, type IngredientUsage } from "@/lib/admin/tech-cards";
+import { USAGE_LIVE_REASONS, signedMilli, type IngredientUsage } from "@/lib/admin/tech-cards";
 import { localized } from "@/lib/data/localized";
+import { Badge } from "../../kit/Badge";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
@@ -19,6 +20,10 @@ import { StatTile } from "../../kit/StatTile";
  * Usage: what the period's receipts bought against what the tech cards say the delivered rations used
  * (public.ingredient_usage, migration 0023). Labelled an estimate everywhere: it is not a stock count, and it is only
  * as good as the cards and the menu. Dishes the estimate could not count are named.
+ *
+ * Past days come from the daily cost record (docs/plans/cost-history.md, slice 2; migration 0038): their use is what
+ * that day's cards and menu said, and a later change does not move it. The other days (before the record began, in a
+ * closed month the record skipped, or not stored yet, usually today) are calculated live; the notice names each run.
  */
 export async function UsageTab({ period, locale }: { period: ReportPeriod; locale: Locale }) {
   const { supabase } = await requireStockAccess();
@@ -47,6 +52,7 @@ export async function UsageTab({ period, locale }: { period: ReportPeriod; local
       <Notice tone="info">
         {tu.estimate}
         {data.usedTo && data.usedTo < data.to && <> {tu.usedTo(formatEntryDay(data.usedTo, locale))}</>}
+        {data.usedTo && <RecordMark usage={data} locale={locale} />}
       </Notice>
 
       <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
@@ -128,6 +134,42 @@ export async function UsageTab({ period, locale }: { period: ReportPeriod; local
           </table>
         </Panel>
       )}
+    </>
+  );
+}
+
+/**
+ * Which days of the period are read from the daily record and which are calculated live, run by run (the function's
+ * recorded_ranges and live_ranges), each live run with its reason: the record had not begun, the month is closed, or the
+ * day is not stored yet (usually today).
+ */
+function RecordMark({ usage, locale }: { usage: IngredientUsage; locale: Locale }) {
+  const tu = getAdminDictionary(locale).usage;
+  const day = (d: string) => formatEntryDay(d, locale);
+  const ranges = (list: { from: string; to: string }[]) =>
+    list.map((range) => tu.dayRange(day(range.from), day(range.to))).join(", ");
+  return (
+    <>
+      {usage.recordedRanges.length > 0 && (
+        <span className="mt-1 block" data-testid="usage-recorded">
+          <Badge tone="positive" className="align-middle">
+            {tu.recordedBadge}
+          </Badge>{" "}
+          {tu.recorded(ranges(usage.recordedRanges))}
+        </span>
+      )}
+      {USAGE_LIVE_REASONS.map((reason) => {
+        const runs = usage.liveRanges.filter((range) => range.reason === reason);
+        if (runs.length === 0) return null;
+        return (
+          <span key={reason} className="mt-1 block" data-testid="usage-live" data-reason={reason}>
+            <Badge tone="caution" className="align-middle">
+              {tu.liveBadge}
+            </Badge>{" "}
+            {tu.live[reason](ranges(runs))}
+          </span>
+        );
+      })}
     </>
   );
 }

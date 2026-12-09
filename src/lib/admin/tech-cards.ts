@@ -288,11 +288,34 @@ export type UsageRow = Names & {
   diffMilli: number;
 };
 
+/** Why a run of days is calculated live: before the record began, in a closed month it skipped, or not stored yet. */
+export const USAGE_LIVE_REASONS = ["before_history", "month_closed", "not_recorded"] as const;
+export type UsageLiveReason = (typeof USAGE_LIVE_REASONS)[number];
+export type UsageLiveRange = { from: string; to: string; reason: UsageLiveReason };
+
+export function isUsageLiveReason(value: unknown): value is UsageLiveReason {
+  return typeof value === "string" && (USAGE_LIVE_REASONS as readonly string[]).includes(value);
+}
+
 export type IngredientUsage = {
   from: string;
   to: string;
   /** The last day counted for use (the period's end or today); null when the whole period is in the future. */
   usedTo: string | null;
+  /**
+   * The first counted day not read from the daily cost record (migration 0038): from it to usedTo, use is calculated
+   * live with today's tech cards and menu. Null when every counted day is stored (or nothing is counted).
+   */
+  usedLiveFrom: string | null;
+  /** The daily record's first day (0038); null when unknown. */
+  recordStart: string | null;
+  /** Counted days read from the record, and calculated live. */
+  storedDays: number;
+  liveDays: number;
+  /** The runs of counted days calculated live, oldest first, each with why it is not read from the record. */
+  liveRanges: UsageLiveRange[];
+  /** The runs of counted days read from the record, oldest first. */
+  recordedRanges: { from: string; to: string }[];
   rations: number;
   noMenuRations: number;
   dishes: number;

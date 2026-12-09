@@ -1,7 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_CATEGORY_ICON, iconKeyOr, isIngredientIconKey } from "@/lib/ingredient-icons";
-import { isIngredientUnit, type Ingredient, type IngredientCategory } from "./ingredients";
+import {
+  PRICE_HISTORY_SHOWN,
+  isIngredientUnit,
+  type Ingredient,
+  type IngredientCategory,
+  type PriceHistoryItem,
+} from "./ingredients";
 import { readCapped } from "./stats";
 import {
   PURCHASES_PAGE_SIZE,
@@ -95,6 +101,47 @@ export async function getIngredient(supabase: SupabaseClient, id: string): Promi
     throw new Error(`ingredients: ${error.code} ${error.message}`);
   }
   return data ? toIngredient(data as Record<string, unknown>) : null;
+}
+
+/**
+ * An ingredient's usual-price history (migration 0037), newest first: at most PRICE_HISTORY_SHOWN changes, and how many
+ * there are in all.
+ */
+export async function loadPriceHistory(
+  supabase: SupabaseClient,
+  ingredientId: string,
+): Promise<{ items: PriceHistoryItem[]; total: number }> {
+  const { data, error, count } = await supabase
+    .from("ingredient_price_changes")
+    .select("id, old_price, new_price, opening, changed_at, changed_by_name", { count: "exact" })
+    .eq("ingredient_id", ingredientId)
+    .order("changed_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(PRICE_HISTORY_SHOWN);
+  if (error) throw new Error(`ingredient_price_changes: ${error.code} ${error.message}`);
+  const items = ((data ?? []) as Record<string, unknown>[]).map((raw) => ({
+    id: String(raw.id),
+    oldPrice: numOrNull(raw.old_price),
+    newPrice: numOrNull(raw.new_price),
+    opening: raw.opening === true,
+    changedAt: str(raw.changed_at),
+    changedByName: str(raw.changed_by_name),
+  }));
+  return { items, total: count ?? items.length };
+}
+
+/** When each ingredient's usual price last really changed (opening rows are not changes): ingredient id → timestamp. */
+export async function loadPriceLastChanged(supabase: SupabaseClient): Promise<Map<string, string>> {
+  const { data, error } = await supabase.rpc("ingredient_price_last_changed");
+  if (error) throw new Error(`ingredient_price_last_changed: ${error.code} ${error.message}`);
+  const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+  return new Map(
+    rows.flatMap((raw) =>
+      typeof raw.ingredient_id === "string" && typeof raw.changed_at === "string"
+        ? [[raw.ingredient_id, raw.changed_at] as const]
+        : [],
+    ),
+  );
 }
 
 export async function listCategories(supabase: SupabaseClient): Promise<IngredientCategory[]> {

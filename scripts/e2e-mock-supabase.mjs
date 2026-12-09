@@ -30,6 +30,11 @@
 //    function's rule from the public menu above. Those dishes have no tech cards (as on production before the cards are
 //    written), so the list is empty and the account build's program page has no ingredient section
 //    (e2e/program-ingredients.spec.ts checks the demo build's section; the empty state is checked here).
+//  - Cost history (e2e/admin-cost-history.spec.ts, migrations 0037 and 0038): staff sessions keep a price history of their
+//    own (GET /rest/v1/ingredient_price_changes, with its exact count in Content-Range, and
+//    POST /rest/v1/rpc/ingredient_price_last_changed); ingredient_prices_save adds a change for each price it changes,
+//    as the database's trigger does. POST /rest/v1/rpc/ingredient_usage answers a period whose days before today come
+//    from the record (recorded_ranges) and today is live (live_ranges: not_recorded). record_cost_days records nothing.
 // The customer is made up (e2e/account-fixture.json). Nothing here is a real key or a real person.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -336,6 +341,114 @@ function sessionIngredients(sessionId) {
   return list;
 }
 
+/**
+ * A staff session's price history (0037), fresh per session: the opening rows of the priced ingredients, and two real
+ * changes of the chicken (48 000 → 50 000 → 52 000), one of the eggs (1 400 → 1 500) by someone without a display name.
+ * The carrots and the container have only their opening rows.
+ */
+function freshPriceChanges() {
+  const row = (id, n, old_price, new_price, changed_at, extra = {}) => ({
+    id,
+    ingredient_id: ingredientId(n),
+    old_price,
+    new_price,
+    opening: false,
+    changed_at,
+    changed_by_name: "E2E Owner",
+    ...extra,
+  });
+  return [
+    row(1, 1, null, 48000, "2026-11-01T05:00:00Z", { opening: true, changed_by_name: "" }),
+    row(2, 3, null, 8000, "2026-11-01T05:00:00Z", { opening: true, changed_by_name: "" }),
+    row(3, 6, null, 1400, "2026-11-01T05:00:00Z", { opening: true, changed_by_name: "" }),
+    row(4, 7, null, 1200, "2026-11-01T05:00:00Z", { opening: true, changed_by_name: "" }),
+    row(5, 1, 48000, 50000, "2026-11-20T06:30:00Z", { changed_by_name: "E2E Manager" }),
+    row(6, 1, 50000, 52000, "2026-12-03T07:15:00Z"),
+    // A staff member without a display name: the history keeps no name (never an email) and shows "—".
+    row(7, 6, 1400, 1500, "2026-11-25T08:00:00Z", { changed_by_name: "" }),
+  ];
+}
+
+/** session id → that staff session's price changes. */
+const priceChangesBySession = new Map();
+
+function sessionPriceChanges(sessionId) {
+  let list = priceChangesBySession.get(sessionId);
+  if (!list) {
+    list = freshPriceChanges();
+    priceChangesBySession.set(sessionId, list);
+  }
+  return list;
+}
+
+/** ingredient_price_last_changed (0037): the latest real change of each ingredient (opening rows are not changes). */
+function lastChangedRows(sessionId) {
+  const latest = new Map();
+  for (const change of sessionPriceChanges(sessionId)) {
+    if (change.opening) continue;
+    const seen = latest.get(change.ingredient_id);
+    if (!seen || change.changed_at > seen) latest.set(change.ingredient_id, change.changed_at);
+  }
+  return [...latest].map(([ingredient_id, changed_at]) => ({ ingredient_id, changed_at }));
+}
+
+/** Today in Tashkent (UTC+5, no daylight saving), "YYYY-MM-DD". */
+const tashkentToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
+/** The calendar day before "YYYY-MM-DD". */
+const dayBefore = (day) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * ingredient_usage (0023, replaced in 0038): a fixed estimate for any period that reaches today. The days before today
+ * are read from the record, today is live (used_live_from), so the Usage tab shows its "live" mark.
+ */
+async function usageRpc(req, send) {
+  const body = await readBody(req);
+  const today = tashkentToday();
+  const from = typeof body.p_from === "string" ? body.p_from : today;
+  const to = typeof body.p_to === "string" ? body.p_to : today;
+  const usedTo = to < today ? to : today;
+  const counted = usedTo >= from;
+  const chicken = ingredient(1, 0, "Куриное филе", "Tovuq filesi", "kg", 52000);
+  const liveToday = counted && usedTo === today;
+  const recordedTo = liveToday ? dayBefore(today) : usedTo;
+  const days = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000) + 1;
+  const recorded = counted && recordedTo >= from ? [{ from, to: recordedTo }] : [];
+  return send(200, {
+    from,
+    to,
+    used_to: counted ? usedTo : null,
+    used_live_from: liveToday ? today : null,
+    record_start: "2026-11-01",
+    stored_days: recorded.length ? days(from, recordedTo) : 0,
+    live_days: liveToday ? 1 : 0,
+    live_ranges: liveToday ? [{ from: today, to: today, reason: "not_recorded" }] : [],
+    recorded_ranges: recorded,
+    rations: counted ? 12 : 0,
+    no_menu_rations: 0,
+    dishes: counted ? 2 : 0,
+    counted_dishes: counted ? 2 : 0,
+    uncounted: [],
+    rows: counted
+      ? [
+          {
+            ingredient_id: chicken.id,
+            name_ru: chicken.name_ru,
+            name_uz: chicken.name_uz,
+            name_uzc: "",
+            category_id: chicken.category_id,
+            unit: "kg",
+            usual_price: 52000,
+            bought: "3.000",
+            bought_amount: 156000,
+            other_units: false,
+            used: "2.400",
+            diff: "0.600",
+          },
+        ]
+      : [],
+  });
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** ingredient_prices_save (0034) with its checks: all or nothing, the number of prices that changed. */
@@ -361,8 +474,19 @@ async function pricesRpc(req, session, send) {
     changes.push([row, price]);
   }
   let changed = 0;
+  const history = sessionPriceChanges(session);
   for (const [row, price] of changes) {
     if (row.usual_price === price) continue;
+    // The price history's trigger (0037): one row per real change, with who made it.
+    history.push({
+      id: history.reduce((max, change) => Math.max(max, change.id), 0) + 1,
+      ingredient_id: row.id,
+      old_price: row.usual_price,
+      new_price: price,
+      opening: false,
+      changed_at: new Date().toISOString(),
+      changed_by_name: staffRowOf(session).name,
+    });
     row.usual_price = price;
     changed++;
   }
@@ -765,6 +889,25 @@ export function startMockSupabase(port) {
           .sort((a, b) => a.name_ru.localeCompare(b.name_ru, "ru") || a.id.localeCompare(b.id));
         return rows(paged(list, url.searchParams));
       }
+      case "/rest/v1/ingredient_price_changes": {
+        if (!signedIn || !isStaffSession(sessionOf(token))) return rows([]);
+        const list = sessionPriceChanges(sessionOf(token))
+          .filter((row) => matches(row, url.searchParams))
+          .sort((a, b) => b.changed_at.localeCompare(a.changed_at) || b.id - a.id);
+        const page = paged(list, url.searchParams);
+        // select(..., { count: "exact" }): the total in Content-Range, as PostgREST sends it.
+        res.setHeader("content-range", `${page.length ? `0-${page.length - 1}` : "*"}/${list.length}`);
+        return rows(page);
+      }
+      case "/rest/v1/rpc/ingredient_price_last_changed":
+        if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
+        return send(200, lastChangedRows(sessionOf(token)));
+      case "/rest/v1/rpc/ingredient_usage":
+        if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
+        return usageRpc(req, send);
+      case "/rest/v1/rpc/record_cost_days":
+        if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
+        return send(200, { recorded: [], through: null, more: false, skipped_closed: null });
       case "/rest/v1/rpc/ingredient_prices_save":
         if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
         return pricesRpc(req, sessionOf(token), send);

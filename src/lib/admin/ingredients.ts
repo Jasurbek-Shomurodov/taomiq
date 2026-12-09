@@ -1,3 +1,4 @@
+import { htmlLang, type Locale } from "@/i18n/config";
 import { isIngredientIconKey, type IngredientIconKey } from "@/lib/ingredient-icons";
 import { FINANCE_LIMITS } from "./finance/categories";
 
@@ -276,6 +277,37 @@ export function checkCategoryName(name: string): IngredientProblem | null {
  * takes them.
  */
 export const PRICE_SHEET_MAX = 500;
+
+/**
+ * One change of an ingredient's usual price (public.ingredient_price_changes, migration 0037), newest first on the
+ * form. opening: the price the ingredient already had when the history began, not a change.
+ */
+export type PriceHistoryItem = {
+  id: string;
+  oldPrice: number | null;
+  newPrice: number | null;
+  opening: boolean;
+  changedAt: string;
+  changedByName: string;
+};
+
+/**
+ * The day of a price change in Tashkent, numeric ("03.12.2026" in ru) so the server and the browser print the same
+ * string. "" when it does not parse. The price sheet uses it.
+ */
+export function formatChangeDay(iso: string, locale: Locale): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(locale === "ru" ? "ru-RU" : htmlLang[locale], {
+    timeZone: "Asia/Tashkent",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+  });
+}
+
+/** How many changes the ingredient form shows; older ones are counted, not listed. */
+export const PRICE_HISTORY_SHOWN = 30;
 
 /** One change of the price sheet: a whole number of UZS per purchase unit, or null to clear the price. */
 export type PriceChange = { id: string; price: number | null };
