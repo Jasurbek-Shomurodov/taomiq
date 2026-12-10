@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import type { Dictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
+import { haptic } from "@/lib/feedback";
 import { removeMyDelivery, saveMyDelivery, type DeliveryState } from "@/lib/account/delivery-actions";
 import { LIMITS } from "@/lib/order/rules";
 
@@ -52,6 +53,14 @@ export function DeliveryDetails({
     setHandled(saveState);
     if (saveState.ok) setEditing(false);
   }
+
+  // Saved or removed: the phone's success pulse. (An error shakes its field or message: components/TapFeedback.tsx.)
+  useEffect(() => {
+    if (saveState.ok) haptic("success");
+  }, [saveState]);
+  useEffect(() => {
+    if (removeState.ok) haptic("success");
+  }, [removeState]);
 
   const editButton = useRef<HTMLButtonElement>(null);
   const addressField = useRef<HTMLTextAreaElement>(null);

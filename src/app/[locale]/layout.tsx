@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/JsonLd";
 import { MobileCtaBar } from "@/components/MobileCtaBar";
 import { Footer, Header } from "@/components/SiteChrome";
+import { TapFeedback } from "@/components/TapFeedback";
 import { ThemeScript } from "@/components/theme";
 import { getDictionary } from "@/i18n";
 import { htmlLang, isLocale, locales, ogLocale, type Locale } from "@/i18n/config";
@@ -131,6 +132,9 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
           fromPrice={lowestPricePerDay(programs)}
           labels={{ cta: t.nav.cta, from: t.hero.from, perDay: t.hero.perDay }}
         />
+        {/* Tap feedback for every page: the navigation-pending marker and progress line, haptics, the invalid-submit
+            shake (docs/plans/tap-feedback.md). Renders nothing. */}
+        <TapFeedback />
       </body>
     </html>
   );

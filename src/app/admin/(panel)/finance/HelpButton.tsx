@@ -28,7 +28,8 @@ export function HelpButton({
       <Dialog.Trigger
         aria-label={label}
         title={label}
-        className="adm-no-print -my-1 inline-grid size-7 shrink-0 place-items-center rounded-full align-middle text-adm-muted transition-colors hover:text-adm-accent-ink focus-visible:text-adm-accent-ink"
+        // Under a finger the button is 44 px; the negative margins keep the 28 × 20 px it takes up in the line.
+        className="adm-no-print -my-1 inline-grid size-7 shrink-0 place-items-center rounded-full align-middle text-adm-muted transition-colors hover:text-adm-accent-ink focus-visible:text-adm-accent-ink pointer-coarse:-mx-2 pointer-coarse:-my-3 pointer-coarse:size-11"
       >
         <CircleHelp aria-hidden="true" className="size-4" />
       </Dialog.Trigger>

@@ -228,7 +228,7 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
               <li key={link.href}>
                 <Link
                   href={link.href}
-                  className="press inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground hover:border-foreground"
+                  className="chip inline-flex min-h-11 items-center rounded-full border px-4 text-sm font-semibold"
                 >
                   {link.label}
                 </Link>

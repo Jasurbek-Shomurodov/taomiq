@@ -41,7 +41,11 @@ export function TelegramSwitchesField({ initial, locale }: { initial: TelegramSw
         <ul className="grid gap-2 sm:pt-2">
           {TELEGRAM_KINDS.map((kind: TelegramKind) => (
             <li key={kind}>
-              <label htmlFor={`${id}-${kind}`} className="flex items-start gap-2.5 text-sm text-adm-text">
+              {/* Under a finger each row is 44 px: the padding, with half the list's gap taken back. */}
+              <label
+                htmlFor={`${id}-${kind}`}
+                className="flex items-start gap-2.5 text-sm text-adm-text pointer-coarse:-my-1 pointer-coarse:py-3"
+              >
                 <input
                   id={`${id}-${kind}`}
                   type="checkbox"

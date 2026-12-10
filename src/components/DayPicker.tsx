@@ -45,7 +45,9 @@ export function DayPicker({
 
   return (
     <nav aria-labelledby={labelledBy} aria-describedby={describedBy}>
-      <div ref={scroller} className={DAY_ROW}>
+      {/* The circles show their own pending ring (below), so the document-wide marker and progress line stay out
+          (data-nav-feedback="own", components/TapFeedback.tsx); a day picked is a choice made, so it gives the tap pulse. */}
+      <div ref={scroller} className={DAY_ROW} data-nav-feedback="own" data-haptic="tap">
         {Array.from({ length: days }, (_, i) => i + 1).map((d) => {
           const isActive = d === active;
           return (

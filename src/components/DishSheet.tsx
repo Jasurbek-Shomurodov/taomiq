@@ -174,7 +174,7 @@ export function DishButton({ index, children }: { index: number; children: React
       type="button"
       aria-haspopup="dialog"
       onClick={(event) => open?.(index, event.currentTarget)}
-      className="cursor-pointer text-left after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
+      className="card-action cursor-pointer text-left after:absolute after:inset-0 after:content-[''] focus-visible:outline-none"
     >
       {children}
     </button>

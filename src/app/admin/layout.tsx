@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Manrope, Noto_Serif_Display } from "next/font/google";
 import "../globals.css";
 import "./admin.css";
+import { TapFeedback } from "@/components/TapFeedback";
 import { ThemeScript } from "./shell/theme";
 
 const serif = Noto_Serif_Display({
@@ -29,7 +30,11 @@ export default function AdminRootLayout({ children }: LayoutProps<"/admin">) {
         <ThemeScript />
       </head>
       {/* .admin scopes the back-office kit tokens (--adm-* in globals.css). */}
-      <body className="admin min-h-dvh">{children}</body>
+      <body className="admin min-h-dvh">
+        {children}
+        {/* Tap feedback, as on the public site (docs/plans/tap-feedback.md). Renders nothing. */}
+        <TapFeedback />
+      </body>
     </html>
   );
 }

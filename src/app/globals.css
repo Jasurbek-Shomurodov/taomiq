@@ -157,9 +157,17 @@
   /* Floating cards: a hairline plus a soft, wide, low shadow (--shadow-card, with the colour roles above); a card that
      answers a press lifts by --lift to --shadow-float. In a class: shadow-(--shadow-card). */
   --lift: -2px;
-  /* Press: controls give by 3 %, wide rows and cards by half that. 1 under reduced motion (below). */
-  --press: 0.97;
-  --press-wide: 0.985;
+  /* Press (docs/plans/tap-feedback.md): controls give by 4 %, wide rows and cards by half that; 1 under reduced
+     motion (below). In fast (--press-in), so a 70 ms tap reaches the pressed state, and back slowly (--press-out), so
+     it is seen settling. The tone step that goes with it: a filled control dims to --press-tone, a plain link or an
+     unstyled button to --press-dim; outlined controls take the --accent tint. The tone is not movement, so it stays
+     under reduced motion. */
+  --press: 0.96;
+  --press-wide: 0.98;
+  --press-in: 60ms;
+  --press-out: 300ms;
+  --press-tone: 0.86;
+  --press-dim: 0.6;
 
   /* Motion. Direct feedback (a press, a colour) is fast, arrivals take the base time, growing lines and large
      reveals the slow one; exits are sooner than arrivals, and an effect follows its cause by a lead. */
@@ -439,8 +447,9 @@
 }
 
 /* The one reduced-motion switch: every animation and transition ends at once, and nothing gives under a press
-   (--press, --press-wide: the press rules below scale by them). Hover lifts, the CTA arrow's nudge and the travelling
-   entrances only exist under no-preference, so nothing travels or scales here. */
+   (--press, --press-wide: the press rules below scale by them; the press's tone step stays, it is not movement).
+   Hover lifts, the CTA arrow's nudge, the invalid-submit shake and the travelling entrances only exist under
+   no-preference, so nothing travels or scales here. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --press: 1;
@@ -812,28 +821,270 @@ h2[tabindex="-1"]:focus-visible {
    utility on chips and radio cards, so the colour list is repeated here.
    --------------------------------------------------------------------------------------- */
 
-/* Press feedback: buttons, chips (.press) and radio cards (visually hidden radio + span) give by --press; wide
-   rows and cards (.press-wide, a .lift card) by --press-wide, unless the press is on a control inside them. Both are 1
-   under reduced motion, so nothing scales there. */
+/* Press feedback, v2 (docs/plans/tap-feedback.md). Every tap answers on the element that was tapped:
+   - buttons, chips and small controls (.btn, .press, .chip) and choice cards (a visually hidden radio or checkbox +
+     span) give by --press; wide rows and cards (.press-wide, a .lift card) by --press-wide, unless the press is on a
+     separate control inside them. A card whose own link or button covers it (.card-action, the stretched ::after)
+     counts as the card. Both scales are 1 under reduced motion.
+   - with the scale goes a tone step, which also reads on a small pill: filled controls dim to --press-tone, outlined
+     ones take the --accent tint, a plain .press control dims.
+   - timing is asymmetric: --press-in (60 ms) down, --press-out (300 ms) back.
+   Disabled controls do not respond. */
 .btn,
 .press,
 .press-wide,
-label > input[type="radio"].sr-only + span {
+.chip,
+label > input:is([type="radio"], [type="checkbox"]).sr-only + span {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
   transition-property: color, background-color, border-color, outline-color, opacity, scale;
-  transition-duration: var(--duration-fast);
+  /* Colours follow the pointer fast; the press (opacity, scale) settles back slowly. */
+  transition-duration: var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast),
+    var(--press-out), var(--press-out);
   transition-timing-function: var(--ease-out);
 }
 .btn:active:not(:disabled, [aria-disabled="true"]),
-.press:active,
-label:active > input[type="radio"].sr-only:not(:disabled) + span {
+:is(.press, .chip):active:not(:disabled, [aria-disabled="true"]),
+label:active > input:is([type="radio"], [type="checkbox"]).sr-only:not(:disabled) + span {
   scale: var(--press);
-  transition-duration: var(--duration-instant);
+  transition-duration: var(--press-in);
 }
-:is(.press-wide, .lift):active:not(:has(:is(a, button, input, select, textarea, summary, label):active)) {
+:is(.press-wide, .lift):active:not(
+    :has(:is(a, button, input, select, textarea, summary, label):not(.card-action):active)
+  ) {
   scale: var(--press-wide);
-  transition-duration: var(--duration-instant);
+  border-color: color-mix(in srgb, var(--foreground) 18%, var(--border));
+  transition-duration: var(--press-in);
+}
+/* Tone. Filled: dimmer. */
+:is(.btn-primary, .btn-forest, .btn-accent, .btn-gold):active:not(:disabled, [aria-disabled="true"]),
+.chip[data-selected]:active:not(:disabled, [aria-disabled="true"]),
+label:active > input:is([type="radio"], [type="checkbox"]).sr-only:checked:not(:disabled) + span {
+  opacity: var(--press-tone);
+}
+/* Outlined: the --accent tint and a darker hairline. .btn-outline has no fill and sits on any ground (the forest
+   bands too), so its tint is its own text colour. */
+.btn-secondary:active:not(:disabled, [aria-disabled="true"]),
+label:active > input:is([type="radio"], [type="checkbox"]).sr-only:not(:checked, :disabled) + span {
+  border-color: color-mix(in srgb, var(--foreground) 18%, var(--border));
+  background-color: var(--accent);
+}
+.btn-outline:active:not(:disabled, [aria-disabled="true"]) {
+  background-color: color-mix(in srgb, currentColor 16%, transparent);
+}
+/* A plain .press control (an icon button, a pill, a text link with a 44 px box): its fill is not known, so it dims. */
+.press:not(.chip, .btn):active:not(:disabled, [aria-disabled="true"]) {
+  opacity: 0.7;
+}
+
+/* Chips (.chip: the menu's program, calorie and allergen chips, the program page's level tabs, the calorie links on
+   program and goal pages): the look lives here, on three properties, so a tapped chip can take the selected look
+   before the server answers (below) without depending on utility classes. Geometry stays with the call site
+   (components/menu-styles.ts, CHIP). Selected is data-selected. */
+.chip {
+  --chip-line: var(--border);
+  --chip-fill: var(--card);
+  --chip-ink: var(--foreground);
+  border-color: var(--chip-line);
+  background-color: var(--chip-fill);
+  color: var(--chip-ink);
+}
+@media (hover: hover) {
+  .chip:hover {
+    --chip-line: var(--foreground);
+  }
+}
+.chip:active:not([data-selected], :disabled, [aria-disabled="true"]) {
+  --chip-fill: var(--accent);
+}
+.chip[data-selected] {
+  --chip-line: var(--foreground);
+  --chip-fill: var(--foreground);
+  --chip-ink: var(--background);
+}
+
+/* Generic press: everything tappable that has no press class of its own (header and footer links, breadcrumbs, text
+   links, FAQ rows, unstyled buttons, a label around a checkbox or radio, most back-office table links) dims to
+   --press-dim under a finger and returns in --press-out. Text does not move. :where() keeps it at zero
+   specificity; the richer presses above, the back-office kit's own (admin.css) and disabled controls are left out,
+   and so is an element whose press is really on a link or button inside it. Opacity is the only property touched. */
+:where(a[href], button, summary, [role="button"], [role="tab"], label:has(input:is([type="checkbox"], [type="radio"]))) {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(a[href], button, summary, [role="button"], [role="tab"], label:has(input:is([type="checkbox"], [type="radio"]))):where(
+    :active
+  ):where(
+    :not(
+        .btn,
+        .press,
+        .press-wide,
+        .lift,
+        .chip,
+        .card-action,
+        .adm-btn,
+        .adm-row,
+        .adm-nav-row,
+        .adm-card-link,
+        .adm-segmented > *,
+        .adm-tabs > *,
+        :disabled,
+        [aria-disabled="true"],
+        :has(> input.sr-only + span),
+        :has(input:disabled),
+        :has(:is(a, button, select, textarea, summary):active)
+      )
+  ) {
+  opacity: var(--press-dim);
+  transition-duration: var(--press-in);
+}
+/* The way back. An element with a colour transition of its own (Tailwind's transition-colors) keeps it and gains
+   opacity; the unlayered rule is needed to add to the utility's list. Everything else gets an opacity transition from
+   the lowest layer, so any transition a component or utility already sets wins. */
+:where(a[href], button, summary, [role="button"], [role="tab"], label):where([class*="transition-colors"]):where(
+    :not(.btn, .press, .press-wide, .lift, .chip, .adm-btn, .adm-row, .adm-nav-row, .adm-card-link)
+  ) {
+  --press-colors: var(--tw-duration, var(--default-transition-duration, 150ms));
+  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, opacity;
+  transition-duration: var(--press-colors), var(--press-colors), var(--press-colors), var(--press-colors),
+    var(--press-colors), var(--press-colors), var(--press-colors), var(--press-out);
+}
+@layer base {
+  :where(a[href], button, summary, [role="button"], [role="tab"], label:has(input:is([type="checkbox"], [type="radio"]))) {
+    transition: opacity var(--press-out) var(--ease-out);
+  }
+}
+
+/* Navigation pending (components/TapFeedback.tsx): the tapped link carries data-nav-pending from the tap until the
+   new page is on screen, so the answer is under the finger even when the server takes a second.
+   - a chip in a group takes the selected look at once and the chip that had it drops it (data-chip-group="single":
+     one of the group is chosen); in a "multi" group (the allergen filter) the tapped chip flips and the others stay;
+   - a button that is a link dims and keeps its size;
+   - a card or row stays pressed; a plain link or .press control stays dimmed. */
+[data-chip-group] .chip[data-nav-pending]:not([data-selected]) {
+  --chip-line: var(--foreground);
+  --chip-fill: var(--foreground);
+  --chip-ink: var(--background);
+}
+[data-chip-group="single"]:has(.chip[data-nav-pending]) .chip[data-selected]:not([data-nav-pending]),
+[data-chip-group="multi"] .chip[data-selected][data-nav-pending] {
+  --chip-line: var(--border);
+  --chip-fill: var(--card);
+  --chip-ink: var(--foreground);
+}
+/* The choice moves under the finger at the press's speed, not the hover's. */
+[data-chip-group]:has(.chip[data-nav-pending]) .chip {
+  transition-duration: var(--press-in);
+}
+.chip[data-nav-pending]:not([data-chip-group] *, [data-selected]) {
+  --chip-line: var(--foreground);
+  --chip-fill: var(--accent);
+}
+a.btn[data-nav-pending] {
+  opacity: 0.7;
+}
+.press[data-nav-pending]:not(.chip, .btn) {
+  opacity: 0.7;
+}
+:is(.press-wide, .lift):is([data-nav-pending], :has(.card-action[data-nav-pending])) {
+  scale: var(--press-wide);
+  border-color: color-mix(in srgb, var(--foreground) 18%, var(--border));
+}
+:where(a[data-nav-pending]):where(
+    :not(
+        .btn,
+        .press,
+        .press-wide,
+        .lift,
+        .chip,
+        .card-action,
+        .adm-btn,
+        .adm-row,
+        .adm-nav-row,
+        .adm-card-link,
+        .adm-segmented > *,
+        .adm-tabs > *
+      )
+  ) {
+  opacity: var(--press-dim);
+}
+
+/* The progress line (made by components/TapFeedback.tsx): 2 px along the top, in the ink (the back office's accent
+   under body.admin, admin.css). It starts 120 ms after a tap on a link whose page has not arrived, grows to about
+   80 % on a curve that keeps slowing, then fills and fades when the page is there. Under reduced motion it is a
+   whole line that appears and goes. Its own view transition group, above the pages, so a page cross-fade never
+   snapshots it into the old page. */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 2px;
+  background: var(--foreground);
+  pointer-events: none;
+  transform-origin: left center;
+  scale: 0 1;
+  opacity: 0;
+  view-transition-name: nav-progress;
+}
+[dir="rtl"] .nav-progress {
+  transform-origin: right center;
+}
+.nav-progress[data-state="loading"] {
+  scale: 0.8 1;
+  opacity: 1;
+  transition:
+    scale 8s cubic-bezier(0.05, 0.7, 0.1, 1),
+    opacity var(--press-in) linear;
+}
+.nav-progress[data-state="done"] {
+  scale: 1 1;
+  opacity: 0;
+  transition:
+    scale var(--motion-fast) var(--ease-out),
+    opacity var(--motion-base) var(--ease-in) var(--motion-fast);
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress:is([data-state="loading"], [data-state="done"]) {
+    scale: 1 1;
+  }
+}
+@media print {
+  .nav-progress {
+    display: none;
+  }
+}
+::view-transition-group(nav-progress) {
+  animation: none;
+  z-index: 110;
+}
+::view-transition-old(nav-progress) {
+  display: none;
+}
+::view-transition-new(nav-progress) {
+  animation: none;
+}
+
+/* Shake (src/lib/feedback.ts): the first invalid field of a submit, or the message when there is no field. 5 px,
+   three damped swings, 360 ms, once, translate only. The class leaves on animationend. Not defined under reduced
+   motion: there the red border and the message say it. */
+@keyframes shake {
+  20% {
+    translate: -5px 0;
+  }
+  45% {
+    translate: 3.5px 0;
+  }
+  70% {
+    translate: -2px 0;
+  }
+  88% {
+    translate: 0.75px 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shake {
+    animation: shake 360ms var(--ease-out) 1;
+  }
 }
 
 /* Hover layer (docs/plans/premium-polish.md, design rules; retimed to the design language). Pointer devices only; a
@@ -849,7 +1100,9 @@ label:active > input[type="radio"].sr-only:not(:disabled) + span {
    .btn        rises 1 px. */
 .lift {
   transition-property: color, background-color, border-color, outline-color, opacity, scale, translate, box-shadow;
-  transition-duration: var(--motion-fast);
+  /* The press (scale) settles back in --press-out; the rest follows the pointer. */
+  transition-duration: var(--motion-fast), var(--motion-fast), var(--motion-fast), var(--motion-fast), var(--motion-fast),
+    var(--press-out), var(--motion-fast), var(--motion-fast);
   transition-timing-function: var(--ease-out);
 }
 .zoom {
@@ -879,6 +1132,8 @@ label:active > input[type="radio"].sr-only:not(:disabled) + span {
 .btn {
   /* The press block above lists scale; translate joins it for the 1 px hover step. */
   transition-property: color, background-color, border-color, outline-color, opacity, scale, translate;
+  transition-duration: var(--duration-fast), var(--duration-fast), var(--duration-fast), var(--duration-fast),
+    var(--press-out), var(--press-out), var(--duration-fast);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -903,7 +1158,6 @@ label:active > input[type="radio"].sr-only:not(:disabled) + span {
   @media (hover: hover) and (pointer: fine) {
     .btn:hover:not(:disabled, [aria-disabled="true"]) {
       translate: 0 -1px;
-      transition-duration: var(--duration-fast);
     }
     .lift:hover {
       translate: 0 var(--lift);

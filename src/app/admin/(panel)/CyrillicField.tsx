@@ -62,7 +62,8 @@ export function CyrillicField({
         <label htmlFor={id}>{label}</label>
         <ConfirmDialog
           trigger={t.fill}
-          triggerClassName="cursor-pointer text-[13px] font-semibold text-adm-accent-ink underline underline-offset-4 hover:text-adm-text"
+          // Under a finger the link is 44 px tall; the negative margin keeps the line where it was.
+          triggerClassName="cursor-pointer text-[13px] font-semibold text-adm-accent-ink underline underline-offset-4 hover:text-adm-text pointer-coarse:-my-3 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
           title={t.replaceTitle}
           description={t.replaceText}
           confirmLabel={t.replace}

@@ -152,8 +152,9 @@ async function MenuBrowser({
     })}`;
   };
 
-  const chip = (active: boolean) =>
-    `press ${CHIP} ${active ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:border-foreground"}`;
+  // .chip (globals.css) draws the look from data-selected, so a tapped chip can take the selected look before the
+  // server answers (data-chip-group on the row, data-nav-pending from components/TapFeedback.tsx).
+  const chip = `chip ${CHIP}`;
 
   // The cycle repeats, so the day before day 1 is day 30.
   const prevDay = day === 1 ? CYCLE_DAYS : day - 1;
@@ -183,9 +184,15 @@ async function MenuBrowser({
       <div className="grid gap-6 md:grid-cols-2">
         <div>
           <p className="label text-muted-foreground">{t.menu.program}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-2" data-chip-group="single">
             {programs.map((p) => (
-              <Link key={p.id} href={href({ program: p.slug })} scroll={false} className={`${chip(p.id === program.id)} gap-2`}>
+              <Link
+                key={p.id}
+                href={href({ program: p.slug })}
+                scroll={false}
+                data-selected={p.id === program.id || undefined}
+                className={`${chip} gap-2`}
+              >
                 {/* The program's catalogue colour, decoration beside its name. */}
                 <span aria-hidden className="size-1.5 shrink-0 rounded-full" style={{ background: p.tag_color }} />
                 {p.name}
@@ -195,9 +202,15 @@ async function MenuBrowser({
         </div>
         <div>
           <p className="label text-muted-foreground">{t.menu.level}</p>
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-2" data-chip-group="single">
             {program.variants.map((v) => (
-              <Link key={v.id} href={href({ kcal: v.kcal })} scroll={false} className={`${chip(v.id === variant?.id)} tabular-nums`}>
+              <Link
+                key={v.id}
+                href={href({ kcal: v.kcal })}
+                scroll={false}
+                data-selected={v.id === variant?.id || undefined}
+                className={`${chip} tabular-nums`}
+              >
                 {v.kcal} {t.programs.kcal}
               </Link>
             ))}
@@ -228,6 +241,7 @@ async function MenuBrowser({
               aria-labelledby="menu-allergens-label"
               aria-describedby="menu-allergens-hint"
               className="mt-2 flex flex-wrap gap-2"
+              data-chip-group="multi"
             >
               {ALLERGEN_KEYS.map((key) => {
                 const on = flagged.includes(key);
@@ -238,7 +252,8 @@ async function MenuBrowser({
                     href={href({ allergens: next })}
                     scroll={false}
                     aria-current={on || undefined}
-                    className={chip(on)}
+                    data-selected={on || undefined}
+                    className={chip}
                   >
                     {on && <span aria-hidden>✓ </span>}
                     {allergenName(key, locale)}

@@ -187,6 +187,8 @@ export function SliderField({
         type="button"
         aria-label={name}
         disabled={disabled}
+        // One step is a choice made: the tap pulse (components/TapFeedback.tsx).
+        data-haptic="tap"
         // Pointer: step on press and repeat while held. Keyboard (Enter / Space): one step per click.
         onPointerDown={(e) => {
           if (e.button !== 0) return;

@@ -14,10 +14,17 @@ export function LanguageSwitch({
   /** Accessible name of the group, in the current language. */
   label: string;
 }) {
-  const idle = "text-adm-muted hover:text-adm-brand-ink";
+  const idle = "text-adm-muted group-hover:text-adm-brand-ink";
   const active = "bg-adm-accent text-adm-on-accent";
   return (
-    <form action={setAdminLocale} role="group" aria-label={label} className="flex items-center gap-0.5 text-xs font-semibold">
+    // Each button is 36 px tall with a mouse and 44 px under a finger around a pill that stays 24 px; the negative
+    // margin keeps the pills where they were in the corner.
+    <form
+      action={setAdminLocale}
+      role="group"
+      aria-label={label}
+      className="-my-1.5 flex items-center gap-0.5 text-xs font-semibold pointer-coarse:-my-2.5"
+    >
       {locales.map((code) => (
         <button
           key={code}
@@ -27,9 +34,9 @@ export function LanguageSwitch({
           lang={htmlLang[code]}
           aria-label={localeName[code]}
           aria-pressed={code === locale}
-          className={`press cursor-pointer rounded-full px-2 py-1 ${code === locale ? active : idle}`}
+          className="group press inline-flex min-h-9 cursor-pointer items-center pointer-coarse:min-h-11"
         >
-          {localeLabel[code]}
+          <span className={`rounded-full px-2 py-1 ${code === locale ? active : idle}`}>{localeLabel[code]}</span>
         </button>
       ))}
     </form>

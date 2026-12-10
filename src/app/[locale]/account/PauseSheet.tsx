@@ -4,6 +4,7 @@ import { useActionState, useId, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import type { Dictionary } from "@/i18n";
 import { plural, type Locale } from "@/i18n/config";
+import { haptic } from "@/lib/feedback";
 import type { OrderStatus } from "@/lib/admin/orders";
 import { cancelMyPause, pauseMyOrder, type PauseState } from "@/lib/account/pause-actions";
 import {
@@ -91,6 +92,8 @@ export function PauseSheet({
     const result = await pauseMyOrder(prev, form);
     setLast("pause");
     if (result.ok) {
+      // Saved: the phone's success pulse. (An error shakes its message: components/TapFeedback.tsx.)
+      haptic("success");
       setFrom(null);
       setTo(null);
     }
@@ -99,6 +102,7 @@ export function PauseSheet({
   const [removeState, removeAction] = useActionState<PauseState, FormData>(async (prev, form) => {
     const result = await cancelMyPause(prev, form);
     setLast("remove");
+    if (result.ok) haptic("success");
     return result;
   }, {});
   const result = last === "pause" ? pauseState : last === "remove" ? removeState : {};

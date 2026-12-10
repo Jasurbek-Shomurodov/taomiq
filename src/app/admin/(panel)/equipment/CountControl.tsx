@@ -86,6 +86,7 @@ export function CountControl({
             onClick={() => step(-1)}
             disabled={pending || (parsed ?? saved) <= 0}
             aria-label={te.decrease}
+            data-haptic="tap"
             aria-controls={inputId}
             className="adm-btn adm-btn-outline adm-btn-icon min-h-11 w-11 rounded-r-none shadow-none"
           >
@@ -108,6 +109,7 @@ export function CountControl({
             onClick={() => step(1)}
             disabled={pending || (parsed ?? saved) >= EQUIPMENT_LIMITS.countMax}
             aria-label={te.increase}
+            data-haptic="tap"
             aria-controls={inputId}
             className="adm-btn adm-btn-outline adm-btn-icon min-h-11 w-11 rounded-l-none shadow-none"
           >

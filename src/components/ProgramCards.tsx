@@ -60,7 +60,7 @@ export function ProgramCards({
             <Heading className="mt-1 text-4xl font-bold tracking-[-0.035em] text-foreground">
               <Link
                 href={`/${locale}/programs/${program.slug}`}
-                className="after:absolute after:inset-0 after:rounded-(--radius-card) after:content-['']"
+                className="card-action after:absolute after:inset-0 after:rounded-(--radius-card) after:content-['']"
               >
                 {/* The name grows into the program page's h1 (globals.css, .program-morph). The span
                     is the named box, so the link's card-wide ::after stays out of the snapshot. */}

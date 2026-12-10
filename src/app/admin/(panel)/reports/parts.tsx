@@ -56,6 +56,8 @@ export function ExcelLink({
   return (
     <a
       href={exportHref(kind, period)}
+      // A file, not a page: no navigation-pending look (components/TapFeedback.tsx), which would wait for an arrival.
+      data-nav-feedback="off"
       aria-label={label}
       title={label}
       className={`adm-btn adm-btn-outline adm-no-print ${small ? "adm-btn-sm" : ""}`}

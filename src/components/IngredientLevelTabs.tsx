@@ -83,11 +83,8 @@ export function IngredientLevelTabs({
               tabIndex={selected ? 0 : -1}
               onClick={() => choose(level.kcal)}
               onKeyDown={(event) => onKeyDown(event, index)}
-              className={`press ${CHIP} tabular-nums transition-colors ${
-                selected
-                  ? "border-foreground bg-foreground text-background"
-                  : "border-border bg-card text-foreground hover:border-foreground"
-              }`}
+              data-selected={selected || undefined}
+              className={`chip ${CHIP} tabular-nums`}
             >
               {level.label}
             </button>

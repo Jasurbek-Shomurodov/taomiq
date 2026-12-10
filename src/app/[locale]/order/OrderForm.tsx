@@ -32,6 +32,7 @@ import {
 } from "@/lib/allergens";
 import { track } from "@/lib/analytics/client";
 import { pricePerDay, type Duration } from "@/lib/data/types";
+import { haptic, invalidFeedback } from "@/lib/feedback";
 import { submitOrder, type OrderGeneralError, type OrderState } from "@/lib/order/actions";
 import {
   clearDraft,
@@ -197,20 +198,11 @@ function focusField(field: OrderField | undefined) {
   // Focus without the browser's own jump, then one smooth scroll that puts the field mid-screen (above the bar).
   element?.focus({ preventScroll: true });
   element?.scrollIntoView({ block: "center", behavior: "smooth" });
-  if (element) nudge(element);
-}
-
-/** One 4 px sideways nudge (160 ms) on an invalid field: the text box, the phone frame or the consent row. */
-function nudge(element: HTMLElement) {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const target =
-    element instanceof HTMLInputElement && element.type === "checkbox"
-      ? element.parentElement
-      : (element.closest<HTMLElement>(".field") ?? element);
-  target?.animate([{ transform: "none" }, { transform: "translateX(4px)" }, { transform: "none" }], {
-    duration: 160,
-    easing: "cubic-bezier(0.22, 1, 0.36, 1)",
-  });
+  // The site's one invalid-submit signal (src/lib/feedback.ts, docs/plans/tap-feedback.md): the field (the text box,
+  // the phone frame, the consent row or the choice group) shakes once and the phone gives the error pulse. Called
+  // here, not left to the document observer, because the phone steps' Next is not a submit and a field on another
+  // step is not on screen until its step is.
+  invalidFeedback(element);
 }
 
 /**
@@ -585,7 +577,10 @@ function OrderFormBody({
   }, [step]);
 
   const onHide = useEffectEvent(() => {
-    if (sent.current) onPlaced();
+    if (!sent.current) return;
+    // The order went through (the success page is taking over): the phone's success pulse.
+    haptic("success");
+    onPlaced();
   });
   useLayoutEffect(() => () => onHide(), []);
 

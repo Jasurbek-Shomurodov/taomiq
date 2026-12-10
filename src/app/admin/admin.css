@@ -7,7 +7,11 @@
    (--motion-fast 150 ms, --motion-base 250 ms, --motion-slow 400 ms, --ease-out, --ease-in, --ease-spring, --press,
    --press-wide, --lift): presses give, clickable cards lift, markers slide (shell/MarkerMotion.tsx). Under reduced
    motion the global switch in globals.css ends every animation and transition at once and sets --press to 1, so
-   nothing travels or scales. */
+   nothing travels or scales.
+   Tap feedback (docs/plans/tap-feedback.md): the press timing and depth are the site's (--press-in down, --press-out
+   back, with a tone step), and a link that was tapped keeps its pressed look (data-nav-pending, set by
+   components/TapFeedback.tsx) until its page is on screen. Links and buttons without a kit class get the generic
+   press from globals.css. */
 
 /* Same order as Tailwind's own declaration, in case this sheet is parsed first. */
 @layer theme, base, components, utilities;
@@ -91,13 +95,19 @@
     transition:
       background-color var(--motion-fast) var(--ease-out),
       box-shadow var(--motion-fast) var(--ease-out),
-      scale var(--duration-instant) var(--ease-out);
+      scale var(--press-out) var(--ease-out);
   }
   .adm-nav-row:hover {
     background: var(--adm-hover);
   }
   .adm-nav-row:active {
     scale: var(--press-wide);
+    background: var(--adm-hover);
+    transition-duration: var(--press-in);
+  }
+  /* Tapped, its page still loading: the row keeps the pressed tint. */
+  .adm-nav-row[data-nav-pending]:not([aria-current="page"]) {
+    background: var(--adm-hover);
   }
   .adm-nav-row[aria-current="page"] {
     background: var(--adm-surface);
@@ -450,7 +460,7 @@
     border-bottom: 1px solid var(--adm-hairline);
     transition:
       background-color var(--motion-fast) var(--ease-out),
-      scale var(--duration-instant) var(--ease-out);
+      scale var(--press-out) var(--ease-out);
   }
   .adm-row:last-child {
     border-bottom: 0;
@@ -461,6 +471,11 @@
   }
   :is(a, button).adm-row:active:not(:has(:is(a, button, input, select, textarea, label):active)) {
     scale: var(--press-wide);
+    background: var(--adm-surface-muted);
+    transition-duration: var(--press-in);
+  }
+  a.adm-row[data-nav-pending] {
+    background: var(--adm-surface-muted);
   }
   /* A whole card that opens a record (a stat tile with a link, the dish cards): under the pointer or keyboard focus it
      lifts by --lift onto the float shadow and its hairline darkens a step; pressed, it gives a little. The movement
@@ -473,7 +488,7 @@
       border-color var(--motion-fast) var(--ease-out),
       box-shadow var(--motion-fast) var(--ease-out),
       translate var(--motion-fast) var(--ease-out),
-      scale var(--duration-instant) var(--ease-out);
+      scale var(--press-out) var(--ease-out);
   }
   .adm-card-link:focus-visible {
     outline-offset: 2px;
@@ -503,7 +518,13 @@
   }
   .adm-card-link:active:not(:has(:is(a, button, input, select, textarea, label):active)) {
     scale: var(--press-wide);
-    transition-duration: var(--duration-instant);
+    border-color: color-mix(in srgb, var(--adm-border) 60%, var(--adm-text-muted));
+    transition-duration: var(--press-in);
+  }
+  /* Tapped, its page still loading: the card stays pressed. */
+  .adm-card-link:is([data-nav-pending], :has(a[data-nav-pending])) {
+    scale: var(--press-wide);
+    border-color: color-mix(in srgb, var(--adm-border) 60%, var(--adm-text-muted));
   }
 
   .adm-table-head {
@@ -615,12 +636,18 @@
       color var(--motion-fast) var(--ease-out),
       border-color var(--motion-fast) var(--ease-out),
       box-shadow var(--motion-fast) var(--ease-out),
-      scale var(--motion-fast) var(--ease-out);
+      opacity var(--press-out) var(--ease-out),
+      scale var(--press-out) var(--ease-out);
   }
-  /* Press: the control gives by --press (1 under reduced motion). */
+  /* Press: the control gives by --press (1 under reduced motion), in --press-in and back in --press-out, with a tone
+     step (below, after the variants): the filled button dims, the outlined and ghost ones take the hover tint. */
   .adm-btn:active:not(:disabled, [aria-disabled="true"]) {
     scale: var(--press);
-    transition-duration: var(--duration-instant);
+    transition-duration: var(--press-in);
+  }
+  /* A button that is a link, tapped, its page still loading: dimmed, the same size. */
+  a.adm-btn[data-nav-pending] {
+    opacity: 0.7;
   }
   .adm-btn:disabled,
   .adm-btn[aria-disabled="true"] {
@@ -687,12 +714,28 @@
   .adm-btn-danger:hover:not(:disabled) {
     background: color-mix(in srgb, var(--adm-negative) 8%, transparent);
   }
+  .adm-btn-primary:active:not(:disabled, [aria-disabled="true"]) {
+    opacity: var(--press-tone);
+  }
+  .adm-btn-outline:active:not(:disabled, [aria-disabled="true"]) {
+    border-color: color-mix(in srgb, var(--adm-border) 70%, var(--adm-text-muted));
+    background: var(--adm-hover);
+  }
+  .adm-btn-ghost:active:not(:disabled, [aria-disabled="true"]) {
+    background: var(--adm-hover);
+    color: var(--adm-text);
+  }
+  .adm-btn-danger:active:not(:disabled, [aria-disabled="true"]) {
+    background: color-mix(in srgb, var(--adm-negative) 14%, transparent);
+  }
 
   /* A switch between views of the same data: buttons (aria-pressed) or links (aria-current). The pressed option
      carries a white marker (its ::before), which shell/MarkerMotion.tsx slides from the option pressed before. The
      markers sit at z-index -1 in the switch's own stacking context (isolation on the switch, never on an option), so
      every label paints above a travelling marker whichever way it moves. For the same reason an option has no press
-     scale: a transform would make it a stacking context of its own and put its marker over the labels before it. */
+     scale (and never dims): a transform or an opacity would make it a stacking context of its own and put its marker
+     over the labels before it. Its press is a tone step: the label turns ink under the finger and, for a link, stays
+     ink until the new view is on screen (data-nav-pending); the marker then slides to it as before. */
   .adm-segmented {
     isolation: isolate;
     display: inline-flex;
@@ -740,8 +783,13 @@
     transform-origin: 0 0;
     pointer-events: none;
   }
-  .adm-segmented > :is(a, button):hover {
+  .adm-segmented > :is(a, button):hover,
+  .adm-segmented > :is(a, button):active:not(:disabled),
+  .adm-segmented > a[data-nav-pending] {
     color: var(--adm-text);
+  }
+  .adm-segmented > :is(a, button):active:not(:disabled) {
+    transition-duration: var(--press-in);
   }
   .adm-segmented > :is([aria-pressed="true"], [aria-current]) {
     color: var(--adm-text);
@@ -790,8 +838,16 @@
     transform-origin: 0 0;
     pointer-events: none;
   }
-  .adm-tabs > :is(a, button):hover {
+  /* Press: the same tone step as a segmented option (the ink line slides once the view is there). */
+  .adm-tabs > :is(a, button):hover,
+  .adm-tabs > :is(a, button):active:not(:disabled) {
     color: var(--adm-text);
+  }
+  .adm-tabs > :is(a, button):active:not(:disabled) {
+    transition-duration: var(--press-in);
+  }
+  .adm-tabs > a[data-nav-pending] {
+    color: var(--adm-accent-ink);
   }
   .adm-tabs > :is([aria-current], [aria-pressed="true"]) {
     color: var(--adm-accent-ink);
@@ -1135,6 +1191,11 @@
 body.admin {
   background: var(--adm-page);
   color: var(--adm-text);
+}
+
+/* The navigation progress line (components/TapFeedback.tsx, .nav-progress in globals.css) in the panel's accent. */
+body.admin .nav-progress {
+  background: var(--adm-accent);
 }
 
 /* The TAOMIQ lockup (components/Logo.tsx, shared with the public site) draws TAOM and TQ in the page's brand ink

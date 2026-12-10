@@ -7,12 +7,17 @@ import type { Locale } from "@/i18n/config";
 import { signOut, signOutOnly, updateProfile, type ProfileState } from "@/lib/account/actions";
 import type { AuthMethod } from "@/lib/account/methods";
 import { identifyUser, resetAnalytics } from "@/lib/analytics/client";
+import { haptic } from "@/lib/feedback";
 
 type T = Dictionary["account"];
 
 /** The customer's name (the only profile field they edit; phone comes from Telegram, email from sign-in). */
 export function NameForm({ locale, name, t }: { locale: Locale; name: string; t: T }) {
   const [state, action, pending] = useActionState<ProfileState, FormData>(updateProfile, {});
+  // Saved: the phone's success pulse. (An error shakes its message: components/TapFeedback.tsx.)
+  useEffect(() => {
+    if (state.ok) haptic("success");
+  }, [state]);
   return (
     <form action={action} className="mt-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
       <input type="hidden" name="locale" value={locale} />
