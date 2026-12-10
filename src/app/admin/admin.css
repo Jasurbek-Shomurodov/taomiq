@@ -1380,8 +1380,8 @@ body.admin .nav-progress {
    neighbours. The size is the pair of variables below (change them for another label sheet). A sticker grows taller
    rather than hide text it must carry (composition, allergens). On screen they look like the paper. */
 .adm-labels {
-  --ration-label-w: 70mm;
-  --ration-label-h: 50mm;
+  --ration-label-w: 60mm;
+  --ration-label-h: 60mm;
   display: grid;
   grid-template-columns: repeat(auto-fill, var(--ration-label-w));
   margin: 0;
