@@ -393,13 +393,13 @@ function GroupTable({ items, locale }: { items: IngredientListItem[]; locale: Lo
                     <span className="flex flex-wrap items-center gap-x-2 font-semibold text-adm-text">
                       {item.title}
                       {item.onSite && (
-                        <span title={ti.onSiteTitle} className="inline-flex items-center gap-1 text-[12px] font-medium text-adm-muted">
+                        <span title={ti.onSiteTitle} className="inline-flex items-center gap-1 text-[14px] font-medium text-adm-muted">
                           <Globe aria-hidden="true" className="size-3.5" />
                           <span className="max-sm:sr-only">{ti.onSite}</span>
                         </span>
                       )}
                     </span>
-                    <span className="text-[13px] text-adm-muted">{item.subtitle}</span>
+                    <span className="text-[15px] text-adm-muted">{item.subtitle}</span>
                     {item.archived && (
                       <Badge tone="neutral" className="mt-1 w-fit">
                         {ti.archivedBadge}
@@ -422,9 +422,9 @@ function GroupTable({ items, locale }: { items: IngredientListItem[]; locale: Lo
               <td className="text-adm-muted max-sm:hidden sm:px-4 sm:py-3">
                 {item.unit}
                 {item.pieces !== null && (
-                  <span className="block text-[13px]">{ti.piecesText(item.pieces, item.unit)}</span>
+                  <span className="block text-[15px]">{ti.piecesText(item.pieces, item.unit)}</span>
                 )}
-                {item.pieceWeight !== null && <span className="block text-[13px]">{item.pieceWeight}</span>}
+                {item.pieceWeight !== null && <span className="block text-[15px]">{item.pieceWeight}</span>}
               </td>
               <td className="max-sm:hidden sm:px-4 sm:py-3">
                 {item.nutrition === null ? (
@@ -432,7 +432,7 @@ function GroupTable({ items, locale }: { items: IngredientListItem[]; locale: Lo
                 ) : (
                   <>
                     <span className="whitespace-nowrap tabular-nums text-adm-text">{item.nutrition.kcal}</span>
-                    <span className="block whitespace-nowrap text-[13px] tabular-nums text-adm-muted">
+                    <span className="block whitespace-nowrap text-[15px] tabular-nums text-adm-muted">
                       {item.nutrition.macros}
                       {item.nutrition.perMl && ` · ${ti.nutrition.perMl}`}
                     </span>

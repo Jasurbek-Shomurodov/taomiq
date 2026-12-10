@@ -33,7 +33,7 @@ export function EquipmentHistory({
           <ol className="grid gap-4">
             {events.map((event) => (
               <li key={event.id} className="grid gap-1 border-l-2 border-adm-border pl-3">
-                <p className="text-[13px] tabular-nums text-adm-muted">
+                <p className="text-[15px] tabular-nums text-adm-muted">
                   <time dateTime={event.at}>{formatDateTime(event.at, locale)}</time> · {actorLabel(event, t)}
                 </p>
                 <p className="break-words text-adm-text">{eventText(event, t)}</p>

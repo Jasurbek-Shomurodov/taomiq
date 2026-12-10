@@ -40,7 +40,7 @@ export function OrdersTable({ orders, locale }: { orders: OrderRow[]; locale: Lo
                 <StatusBadge status={order.status} locale={locale} />
               </span>
               <span className="font-semibold text-adm-text">{order.customer_name}</span>
-              <span className="whitespace-nowrap text-[13px] tabular-nums text-adm-muted">
+              <span className="whitespace-nowrap text-[15px] tabular-nums text-adm-muted">
                 {formatPhone(order.phone)}
               </span>
               <span className="text-sm text-adm-text">
@@ -48,14 +48,14 @@ export function OrdersTable({ orders, locale }: { orders: OrderRow[]; locale: Lo
                 {t.orders.daysShort(order.days)}
                 {order.weekdays_only ? t.orders.noWeekends : ""}
               </span>
-              <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] text-adm-muted">
+              <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px] text-adm-muted">
                 <span className="tabular-nums">
                   {t.orders.start}: {formatDay(order.start_date, locale)}
                 </span>
                 <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-adm-text">
                   {formatSum(order.total)} {t.common.currency}
                   {order.payment_method && (
-                    <span className="ml-2 text-[13px] font-normal text-adm-muted">
+                    <span className="ml-2 text-[15px] font-normal text-adm-muted">
                       {t.finance.methods[order.payment_method]}
                     </span>
                   )}
@@ -97,21 +97,21 @@ export function OrdersTable({ orders, locale }: { orders: OrderRow[]; locale: Lo
                       <StaffMark locale={locale} />
                     </>
                   )}
-                  <span className="block whitespace-nowrap text-[13px] tabular-nums text-adm-muted">
+                  <span className="block whitespace-nowrap text-[15px] tabular-nums text-adm-muted">
                     {formatDateTime(order.created_at, locale)}
                   </span>
                 </td>
                 <td className="px-4 py-3">
                   <Link href={`/orders/${order.id}`} tabIndex={-1} className="block">
                     <span className="block font-semibold text-adm-text">{order.customer_name}</span>
-                    <span className="block whitespace-nowrap text-[13px] tabular-nums text-adm-muted">
+                    <span className="block whitespace-nowrap text-[15px] tabular-nums text-adm-muted">
                       {formatPhone(order.phone)}
                     </span>
                   </Link>
                 </td>
                 <td className="px-4 py-3">
                   {order.program_name} / <span className="tabular-nums">{order.kcal}</span>
-                  <span className="block text-[13px] text-adm-muted">
+                  <span className="block text-[15px] text-adm-muted">
                     {t.orders.daysShort(order.days)}
                     {order.weekdays_only ? t.orders.noWeekends : ""}
                   </span>
@@ -120,7 +120,7 @@ export function OrdersTable({ orders, locale }: { orders: OrderRow[]; locale: Lo
                 <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                   {formatSum(order.total)}
                   {order.payment_method && (
-                    <span className="block text-[13px] text-adm-muted">
+                    <span className="block text-[15px] text-adm-muted">
                       {t.orders.paidBy(t.finance.methods[order.payment_method])}
                     </span>
                   )}

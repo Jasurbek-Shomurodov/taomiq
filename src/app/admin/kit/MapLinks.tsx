@@ -21,7 +21,7 @@ export function MapLinks({
   className?: string;
 }) {
   const link =
-    "inline-flex min-h-9 items-center gap-1 whitespace-nowrap text-[13px] font-medium text-adm-accent-ink underline-offset-4 hover:underline";
+    "inline-flex min-h-9 items-center gap-1 whitespace-nowrap text-[15px] font-medium text-adm-accent-ink underline-offset-4 hover:underline";
   return (
     <span className={`block ${className}`} data-ph-mask>
       <span className="adm-no-print flex flex-wrap items-center gap-x-4">
@@ -34,7 +34,7 @@ export function MapLinks({
         </a>
       </span>
       {printLabel && (
-        <span className="adm-print-only text-[13px] tabular-nums">
+        <span className="adm-print-only text-[15px] tabular-nums">
           {printLabel}: {formatLocation(location)}
         </span>
       )}

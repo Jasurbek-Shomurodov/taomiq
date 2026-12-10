@@ -272,7 +272,7 @@ function Levels({ levels, locale, t }: { levels: FoodCostLevel[]; locale: Locale
               </span>
               <span className="whitespace-nowrap font-semibold tabular-nums text-adm-text">{money(level.foodCost)}</span>
             </div>
-            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-[15px] sm:grid-cols-4">
               <LevelFigure label={c.levelRations} value={c.levelRationsValue(level.rationsCosted, level.rations)} />
               <LevelFigure label={c.levelCost} value={money(level.avgRationCost)} />
               <LevelFigure label={c.levelPrice} value={money(level.pricePerDay)} />

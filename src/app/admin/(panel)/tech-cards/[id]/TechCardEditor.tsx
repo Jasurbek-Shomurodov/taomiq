@@ -404,7 +404,7 @@ export function TechCardEditor({
               <CostRow label={tc.costPortion(formatSum(dish.portionG))} value={sum(preview.value?.costPortion)} dim={!fresh} />
             </dl>
             {fresh && preview.value === null && preview.key !== "" && (
-              <p role="alert" className="mt-3 text-[13px] font-medium text-adm-negative">{tc.costFailed}</p>
+              <p role="alert" className="mt-3 text-[15px] font-medium text-adm-negative">{tc.costFailed}</p>
             )}
             {fresh && preview.value && !preview.value.complete && (
               <p className="adm-caption mt-3">{batchValue === null ? tc.costNeedsBatch : tc.costIncomplete}</p>
@@ -474,7 +474,7 @@ export function TechCardEditor({
                   shouldAsk={() => hasLines}
                   onConfirm={copy}
                 />
-                {copyError && <p role="alert" className="text-[13px] font-medium text-adm-negative">{copyError}</p>}
+                {copyError && <p role="alert" className="text-[15px] font-medium text-adm-negative">{copyError}</p>}
               </div>
             )}
           </Panel>
@@ -602,14 +602,14 @@ function LineRow({
         </button>
       </div>
       {line.was && (
-        <p className="text-[13px] font-medium text-adm-caution">
+        <p className="text-[15px] font-medium text-adm-caution">
           {tc.unitChanged(`${formatQuantity(line.was.milli, locale)} ${tc.units[line.was.unit]}`, unitLabel || "—")}
         </p>
       )}
       {!costPending && cost?.problem === "price" && <p className="adm-caption">{tc.costProblems.price}</p>}
       {!costPending && cost?.problem === "unit" && <p className="adm-caption text-adm-caution">{tc.costProblems.unit}</p>}
       {(food === "nutrition" || food === "piece") && item && (
-        <p className="text-[13px] font-medium text-adm-caution">
+        <p className="text-[15px] font-medium text-adm-caution">
           {tc.nutrition.lineProblems[food]}{" "}
           {/* A new tab: the recipe being typed here stays as it is. */}
           <Link
@@ -623,7 +623,7 @@ function LineRow({
         </p>
       )}
       {message.length > 0 && (
-        <p id={errorId} role="alert" className="text-[13px] font-medium text-adm-negative">
+        <p id={errorId} role="alert" className="text-[15px] font-medium text-adm-negative">
           {message.join(" ")}
         </p>
       )}

@@ -243,7 +243,7 @@ function Phone({ phone }: { phone: string }) {
   return (
     <a
       href={telHref(phone)}
-      className="block whitespace-nowrap text-[13px] tabular-nums text-adm-accent-ink underline-offset-4 hover:underline"
+      className="block whitespace-nowrap text-[15px] tabular-nums text-adm-accent-ink underline-offset-4 hover:underline"
     >
       {formatPhone(phone)}
     </a>
@@ -276,7 +276,7 @@ function Extras({ row, t }: { row: DeliveryRow; t: AdminDictionary }) {
   ].filter((line) => line.text !== "");
   if (lines.length === 0) return null;
   return (
-    <span className="mt-1 grid gap-0.5 text-[13px]">
+    <span className="mt-1 grid gap-0.5 text-[15px]">
       {lines.map((line) => (
         <span key={line.key} className="block whitespace-pre-line break-words text-adm-muted">
           <span className="font-medium text-adm-text">{line.label}:</span> {line.text}
@@ -294,7 +294,7 @@ function Program({ row, t, showWindow }: { row: DeliveryRow; t: AdminDictionary;
         {showWindow && <span className="tabular-nums text-adm-muted"> · {row.delivery_window}</span>}
       </span>
       <span className="flex flex-wrap items-center gap-1.5">
-        <span className="whitespace-nowrap text-[13px] tabular-nums text-adm-muted">
+        <span className="whitespace-nowrap text-[15px] tabular-nums text-adm-muted">
           {t.deliveries.dayOf(row.day_index, row.days)}
         </span>
         {row.firstDay && <Badge tone="info">{t.deliveries.firstDay}</Badge>}

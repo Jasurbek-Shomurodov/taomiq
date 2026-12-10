@@ -142,7 +142,7 @@ function CategoryForm({
           {t.common.cancel}
         </button>
         {state.error && (
-          <p role="alert" className="text-[13px] font-medium text-adm-negative">
+          <p role="alert" className="text-[15px] font-medium text-adm-negative">
             {state.error}
           </p>
         )}

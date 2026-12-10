@@ -271,7 +271,7 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
                   <td className="px-4 py-3">
                     <Link href={`/tech-cards/${item.id}`} className="block">
                       <span className="block font-semibold text-adm-text hover:underline">{item.title}</span>
-                      <span className="block text-[13px] text-adm-muted">{item.subtitle}</span>
+                      <span className="block text-[15px] text-adm-muted">{item.subtitle}</span>
                     </Link>
                   </td>
                   <td className="px-4 py-3">

@@ -120,7 +120,7 @@ export function PurchaseSheet({ rows, days, locale }: { rows: SheetRow[]; days: 
                           onClick={() => setSelected(isSelected ? null : { row: r.key, day: d.day })}
                           aria-pressed={isSelected}
                           aria-label={ts.cellAria(r.name, d.label, `${c.quantity}, ${c.amount}`)}
-                          className={`block min-h-10 w-full px-1 py-2 text-[13px] font-semibold tabular-nums transition-colors ${
+                          className={`block min-h-10 w-full px-1 py-2 text-[15px] font-semibold tabular-nums transition-colors ${
                             isSelected ? "bg-adm-accent text-adm-surface" : "bg-adm-accent-tint text-adm-text hover:bg-adm-accent/25"
                           }`}
                         >

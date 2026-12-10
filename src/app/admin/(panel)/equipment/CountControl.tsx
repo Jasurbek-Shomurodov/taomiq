@@ -145,7 +145,7 @@ export function CountControl({
         )}
       </div>
       {invalid ? (
-        <span role="alert" className="text-[13px] font-medium text-adm-negative">
+        <span role="alert" className="text-[15px] font-medium text-adm-negative">
           {te.errors.countInvalid(EQUIPMENT_LIMITS.countMax)}
         </span>
       ) : (

@@ -63,7 +63,7 @@ export function CyrillicField({
         <ConfirmDialog
           trigger={t.fill}
           // Under a finger the link is 44 px tall; the negative margin keeps the line where it was.
-          triggerClassName="cursor-pointer text-[13px] font-semibold text-adm-accent-ink underline underline-offset-4 hover:text-adm-text pointer-coarse:-my-3 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+          triggerClassName="cursor-pointer text-[15px] font-semibold text-adm-accent-ink underline underline-offset-4 hover:text-adm-text pointer-coarse:-my-3 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
           title={t.replaceTitle}
           description={t.replaceText}
           confirmLabel={t.replace}
@@ -83,7 +83,7 @@ export function CyrillicField({
           onChange={(e) => setValue(e.target.value)} className="adm-input"
         />
       )}
-      <span className="text-[13px] font-normal text-adm-muted">{t.emptyHint}</span>
+      <span className="text-[15px] font-normal text-adm-muted">{t.emptyHint}</span>
     </div>
   );
 }

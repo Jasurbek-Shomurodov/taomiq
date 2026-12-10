@@ -256,7 +256,7 @@ function History({
                 <span className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-semibold tabular-nums text-adm-accent-ink">
                     {t.orders.number} {order.number}
-                    <span className="ml-2 text-[13px] font-normal text-adm-muted">
+                    <span className="ml-2 text-[15px] font-normal text-adm-muted">
                       {formatDateTime(order.created_at, locale)}
                     </span>
                   </span>
@@ -267,7 +267,7 @@ function History({
                   {t.orders.daysShort(order.days)}
                   {order.weekdays_only ? t.orders.noWeekends : ""}
                 </span>
-                <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] text-adm-muted">
+                <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px] text-adm-muted">
                   <span className="tabular-nums">
                     {formatDay(order.start_date, locale)}
                     {order.end_date && <> · {c.until(formatDay(order.end_date, locale))}</>}
@@ -275,7 +275,7 @@ function History({
                   <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-adm-text">
                     {formatSum(order.total)} {t.common.currency}
                     {order.payment_method && (
-                      <span className="ml-2 text-[13px] font-normal text-adm-muted">
+                      <span className="ml-2 text-[15px] font-normal text-adm-muted">
                         {t.finance.methods[order.payment_method]}
                       </span>
                     )}

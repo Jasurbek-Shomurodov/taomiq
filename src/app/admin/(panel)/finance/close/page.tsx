@@ -310,7 +310,7 @@ function MonthsTable({ months, locale, t }: { months: CloseMonth[]; locale: Loca
                 <StatusBadge status={month.status} t={t} />
               </div>
               {note(month) && <p className="adm-caption">{note(month)}</p>}
-              <dl className="grid gap-1 text-[13px]">
+              <dl className="grid gap-1 text-[15px]">
                 {line(col.income, sumText(closeIncome(figures), t))}
                 {line(col.expenses, sumText(figures.expenses, t))}
                 {line(col.salary, sumText(figures.salary_earned, t))}
@@ -361,7 +361,7 @@ function MonthsTable({ months, locale, t }: { months: CloseMonth[]; locale: Loca
                 <tr>
                   <th scope="row" className="px-4 py-3 font-medium text-adm-text">
                     {name(month.month_start)}
-                    {note(month) && <span className="block text-[13px] font-normal text-adm-muted">{note(month)}</span>}
+                    {note(month) && <span className="block text-[15px] font-normal text-adm-muted">{note(month)}</span>}
                   </th>
                   <td className={num}>{sumText(closeIncome(figures), t)}</td>
                   <td className={num}>{sumText(figures.expenses, t)}</td>
@@ -397,7 +397,7 @@ function MonthExtras({ month, locale, t }: { month: CloseMonth; locale: Locale; 
   return (
     <div className="grid gap-2">
       {drift !== 0 && (
-        <div role="note" className="adm-tone-caution flex items-start gap-2 rounded-adm-control px-3 py-2 text-[13px]">
+        <div role="note" className="adm-tone-caution flex items-start gap-2 rounded-adm-control px-3 py-2 text-[15px]">
           <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span className="min-w-0 flex-1">
             <span className="font-semibold">{c.driftBadge}. </span>
@@ -430,7 +430,7 @@ function Breakdown({ shares, t }: { shares: SalaryShare[]; t: AdminDictionary })
   const num = "whitespace-nowrap px-3 py-2 text-right tabular-nums";
   return (
     <div className="mt-2 overflow-x-auto">
-      <table className="w-full text-left text-[13px]">
+      <table className="w-full text-left text-[15px]">
         <thead className="adm-table-head">
           <tr>
             <th scope="col" className="px-3 py-2 font-medium">

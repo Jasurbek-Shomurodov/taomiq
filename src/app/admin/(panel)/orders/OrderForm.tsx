@@ -70,7 +70,7 @@ function useScrollToProblem(state: StaffOrderState, attempt: number) {
 function FieldError({ id, message }: { id: string; message: string | null }) {
   if (!message) return null;
   return (
-    <span id={id} role="alert" className="text-[13px] font-medium text-adm-negative">
+    <span id={id} role="alert" className="text-[15px] font-medium text-adm-negative">
       {message}
     </span>
   );

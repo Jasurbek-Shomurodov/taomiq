@@ -70,7 +70,7 @@ export function RecipeView({
                       <td className="px-4 py-3 font-medium text-adm-text">
                         {localized(line, "name", locale)}
                         {(problem === "nutrition" || problem === "piece") && (
-                          <span className="block text-[13px] font-medium text-adm-caution">
+                          <span className="block text-[15px] font-medium text-adm-caution">
                             {tc.nutrition.lineProblems[problem]}
                           </span>
                         )}
@@ -119,7 +119,7 @@ export function RecipeView({
                 t={t}
               />
             ) : (
-              <p role="alert" className="text-[13px] font-medium text-adm-negative">
+              <p role="alert" className="text-[15px] font-medium text-adm-negative">
                 {tc.nutrition.failed}
               </p>
             )}

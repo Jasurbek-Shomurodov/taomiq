@@ -106,7 +106,7 @@ export function Sidebar({
           aria-label={`${labels.home} (${account.role})`}
           className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-adm-control"
         >
-          <Lockup layout="inline" onDark={false} markSize={28} className="adm-logo text-[15px]" />
+          <Lockup layout="inline" onDark={false} markSize={28} className="adm-logo text-[17px]" />
           <span className="adm-badge adm-tone-accent truncate">{account.role}</span>
         </Link>
         <button ref={hideButtonRef} type="button" onClick={onHide} aria-label={hideLabel} title={hideLabel} className="adm-btn adm-btn-ghost adm-btn-sm adm-btn-icon">
@@ -209,7 +209,7 @@ export function Sidebar({
             </span>
             <span className="min-w-0 flex-1 leading-[1.35]">
               <strong className="block truncate text-sm font-semibold">{displayName}</strong>
-              <span className="block truncate text-[13px] text-adm-muted">
+              <span className="block truncate text-[15px] text-adm-muted">
                 {account.name && account.email ? account.email : account.role}
               </span>
             </span>

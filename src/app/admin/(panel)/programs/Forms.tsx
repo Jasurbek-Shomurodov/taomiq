@@ -60,13 +60,13 @@ function SaveFoot({
   return (
     <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 border-t border-adm-border bg-adm-page px-4 py-3 sm:px-5">
       {!pending && state.error && (
-        <span role="alert" className="mr-auto inline-flex items-center gap-1.5 text-[13px] font-medium text-adm-negative">
+        <span role="alert" className="mr-auto inline-flex items-center gap-1.5 text-[15px] font-medium text-adm-negative">
           <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
           {state.error}
         </span>
       )}
       {!pending && state.ok && !changed && (
-        <span role="status" className="mr-auto inline-flex items-center gap-1.5 text-[13px] font-medium text-adm-positive">
+        <span role="status" className="mr-auto inline-flex items-center gap-1.5 text-[15px] font-medium text-adm-positive">
           <CircleCheck aria-hidden="true" className="size-3.5 shrink-0" />
           {state.ok}
         </span>

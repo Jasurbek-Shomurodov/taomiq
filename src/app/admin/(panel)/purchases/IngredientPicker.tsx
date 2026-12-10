@@ -164,7 +164,7 @@ export function IngredientPicker({
                 {item.name}
                 {item.archived && <span className="ml-1.5 text-adm-muted">({archivedLabel})</span>}
               </span>
-              <span className="shrink-0 text-[13px] text-adm-muted">
+              <span className="shrink-0 text-[15px] text-adm-muted">
                 {item.category} · {item.unitLabel}
               </span>
             </li>

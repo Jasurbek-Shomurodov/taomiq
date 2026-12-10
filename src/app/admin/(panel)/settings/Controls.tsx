@@ -135,7 +135,7 @@ export function SaveLine({
         {pending ? s.saving : s.save}
       </button>
       {problem && !pending && !message.error ? (
-        <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-adm-caution">
+        <span className="inline-flex items-center gap-1.5 text-[15px] font-medium text-adm-caution">
           <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
           {problem}
         </span>
@@ -277,7 +277,7 @@ export function AnchorField({ initial, today, locale }: { initial: string; today
           <>
             <p className="adm-caption">{s.anchor.today(cycleDayOn(today, reading.value))}</p>
             {changed && (
-              <p role="note" className="adm-tone-caution flex items-start gap-2 rounded-adm-control px-3 py-2 text-[13px]">
+              <p role="note" className="adm-tone-caution flex items-start gap-2 rounded-adm-control px-3 py-2 text-[15px]">
                 <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
                 <span className="min-w-0 flex-1">{s.anchor.warning}</span>
               </p>
@@ -454,7 +454,7 @@ export function FeeRatesField({ rates, today, locale }: { rates: FeeRate[]; toda
 
         <form action={formAction} className="grid gap-3">
           <div className="flex flex-wrap items-end gap-2">
-            <label className="adm-label w-36 text-[13px] font-medium" htmlFor={`${id}-method`}>
+            <label className="adm-label w-36 text-[15px] font-medium" htmlFor={`${id}-method`}>
               {f.method}
               <select
                 id={`${id}-method`}
@@ -471,7 +471,7 @@ export function FeeRatesField({ rates, today, locale }: { rates: FeeRate[]; toda
                 ))}
               </select>
             </label>
-            <label className="adm-label w-28 text-[13px] font-medium" htmlFor={`${id}-rate`}>
+            <label className="adm-label w-28 text-[15px] font-medium" htmlFor={`${id}-rate`}>
               {f.rate}
               <input
                 id={`${id}-rate`}
@@ -488,7 +488,7 @@ export function FeeRatesField({ rates, today, locale }: { rates: FeeRate[]; toda
                 className="adm-input tabular-nums"
               />
             </label>
-            <label className="adm-label w-44 text-[13px] font-medium" htmlFor={`${id}-from`}>
+            <label className="adm-label w-44 text-[15px] font-medium" htmlFor={`${id}-from`}>
               {f.from}
               <input
                 id={`${id}-from`}
@@ -514,7 +514,7 @@ export function FeeRatesField({ rates, today, locale }: { rates: FeeRate[]; toda
               {pending ? f.adding : f.add}
             </button>
             {problem && !pending && !message.error ? (
-              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-adm-caution">
+              <span className="inline-flex items-center gap-1.5 text-[15px] font-medium text-adm-caution">
                 <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
                 {problem}
               </span>
@@ -575,7 +575,7 @@ function FeeRateRow({
         />
       </form>
       {!removing && state.error && (
-        <p role="alert" className="basis-full text-[13px] font-medium text-adm-negative">
+        <p role="alert" className="basis-full text-[15px] font-medium text-adm-negative">
           {state.error}
         </p>
       )}
@@ -636,7 +636,7 @@ export function WindowsField({ initial, locale }: { initial: string[]; locale: L
             const bad = touched && checkWindows([item]) !== null;
             return (
               <li key={item.id} className="flex flex-wrap items-end gap-2" aria-label={s.windows.window(n)}>
-                <label className="adm-label w-32 text-[13px] font-medium">
+                <label className="adm-label w-32 text-[15px] font-medium">
                   {s.windows.from}
                   <input
                     type="time"
@@ -649,7 +649,7 @@ export function WindowsField({ initial, locale }: { initial: string[]; locale: L
                     className="adm-input tabular-nums"
                   />
                 </label>
-                <label className="adm-label w-32 text-[13px] font-medium">
+                <label className="adm-label w-32 text-[15px] font-medium">
                   {s.windows.to}
                   <input
                     type="time"

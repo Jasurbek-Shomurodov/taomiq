@@ -226,7 +226,7 @@ function SystemRows({ migrations, t }: { migrations: { value: AppliedMigrations 
                   {item.env.map((name, i) => (
                     <span key={name}>
                       {i > 0 && ", "}
-                      <code className="font-mono text-[12px]">{name}</code>
+                      <code className="font-mono text-[14px]">{name}</code>
                     </span>
                   ))}
                 </p>
@@ -258,7 +258,7 @@ function TelegramConnection({ t }: { t: AdminDictionary }) {
             <li key={item.name} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
               <div className="min-w-0">
                 <p className="break-all text-sm font-medium text-adm-text">
-                  <code className="font-mono text-[12px]">{item.name}</code>
+                  <code className="font-mono text-[14px]">{item.name}</code>
                 </p>
                 <p className="adm-caption">{tg.vars[item.name]}</p>
               </div>

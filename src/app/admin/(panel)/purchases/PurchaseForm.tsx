@@ -586,7 +586,7 @@ function LineRow({
         )}
       </p>
       {message.length > 0 && (
-        <p id={errorId} role="alert" className="text-[13px] font-medium text-adm-negative">
+        <p id={errorId} role="alert" className="text-[15px] font-medium text-adm-negative">
           {message.join(" ")}
         </p>
       )}
@@ -670,12 +670,12 @@ function QuickAdd({
         <label className="adm-label">
           {ti.name} ({lang.ru})
           <input value={nameRu} onChange={(e) => setNameRu(e.target.value)} maxLength={120} className="adm-input" aria-invalid={Boolean(fields.name_ru) || undefined} />
-          {problem("name_ru") && <span role="alert" className="text-[13px] font-medium text-adm-negative">{problem("name_ru")}</span>}
+          {problem("name_ru") && <span role="alert" className="text-[15px] font-medium text-adm-negative">{problem("name_ru")}</span>}
         </label>
         <label className="adm-label">
           {ti.name} ({lang.uz})
           <input value={nameUz} onChange={(e) => setNameUz(e.target.value)} maxLength={120} className="adm-input" aria-invalid={Boolean(fields.name_uz) || undefined} />
-          {problem("name_uz") && <span role="alert" className="text-[13px] font-medium text-adm-negative">{problem("name_uz")}</span>}
+          {problem("name_uz") && <span role="alert" className="text-[15px] font-medium text-adm-negative">{problem("name_uz")}</span>}
         </label>
         <label className="adm-label">
           {ti.category}
@@ -689,7 +689,7 @@ function QuickAdd({
               </option>
             ))}
           </select>
-          {problem("category") && <span role="alert" className="text-[13px] font-medium text-adm-negative">{problem("category")}</span>}
+          {problem("category") && <span role="alert" className="text-[15px] font-medium text-adm-negative">{problem("category")}</span>}
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="adm-label">
@@ -716,7 +716,7 @@ function QuickAdd({
           </label>
         </div>
       </div>
-      {problem("usual_price") && <p role="alert" className="text-[13px] font-medium text-adm-negative">{problem("usual_price")}</p>}
+      {problem("usual_price") && <p role="alert" className="text-[15px] font-medium text-adm-negative">{problem("usual_price")}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={submit} disabled={pending} aria-busy={pending || undefined} className="adm-btn adm-btn-outline adm-btn-sm">
           {pending ? tp.quickAdding : tp.quickAdd}
@@ -725,7 +725,7 @@ function QuickAdd({
           {t.common.cancel}
         </button>
         {error && (
-          <p role="alert" className="text-[13px] font-medium text-adm-negative">
+          <p role="alert" className="text-[15px] font-medium text-adm-negative">
             {error}
           </p>
         )}

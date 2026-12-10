@@ -129,7 +129,7 @@ function MoveRow({ move, locale }: { move: PriceMove; locale: Locale }) {
             </>
           )}
         </p>
-        <p className="text-[13px] text-adm-muted">
+        <p className="text-[15px] text-adm-muted">
           {p.changes(move.changes)}
           {" · "}
           <time dateTime={move.lastChangedAt}>{formatDateTime(move.lastChangedAt, locale)}</time>
@@ -137,7 +137,7 @@ function MoveRow({ move, locale }: { move: PriceMove; locale: Locale }) {
           {who}
         </p>
       </div>
-      <div className="grid shrink-0 justify-items-end gap-1 text-right text-[13px] tabular-nums">
+      <div className="grid shrink-0 justify-items-end gap-1 text-right text-[15px] tabular-nums">
         {move.unitChanged ? (
           // Prices per different units do not compare: no rise or drop.
           <Badge tone="neutral">{p.unitChanged}</Badge>

@@ -53,7 +53,7 @@ export function DeletePayrollItem({
         />
       </form>
       {!removing && state.error && (
-        <p role="alert" className="max-w-56 text-right text-[13px] font-medium text-adm-negative">
+        <p role="alert" className="max-w-56 text-right text-[15px] font-medium text-adm-negative">
           {state.error}
         </p>
       )}

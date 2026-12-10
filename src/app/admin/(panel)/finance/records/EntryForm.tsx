@@ -234,13 +234,13 @@ export function EntryForm({
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">
         <div aria-live="polite" className="mr-auto min-w-0">
           {!pending && message.error && (
-            <span role="alert" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-adm-negative">
+            <span role="alert" className="inline-flex items-center gap-1.5 text-[15px] font-medium text-adm-negative">
               <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
               {message.error}
             </span>
           )}
           {!pending && message.ok && (
-            <span role="status" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-adm-positive">
+            <span role="status" className="inline-flex items-center gap-1.5 text-[15px] font-medium text-adm-positive">
               <CircleCheck aria-hidden="true" className="size-3.5 shrink-0" />
               {message.ok}
             </span>

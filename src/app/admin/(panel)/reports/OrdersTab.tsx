@@ -125,10 +125,10 @@ function OrderRows({ rows, locale, t }: { rows: ReportOrderRow[]; locale: Locale
                 </span>
                 <span className="whitespace-nowrap font-semibold tabular-nums text-adm-text">{sumText(row.total, t)}</span>
               </span>
-              <span className="text-[13px] text-adm-muted">
+              <span className="text-[15px] text-adm-muted">
                 <Program row={row} t={t} /> · {days(row)}
               </span>
-              <span className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-adm-muted">
+              <span className="flex flex-wrap items-center justify-between gap-2 text-[15px] text-adm-muted">
                 <span className="tabular-nums">
                   {formatDay(row.paid_day, locale)} · <Method row={row} t={t} />
                 </span>

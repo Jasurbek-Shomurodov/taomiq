@@ -97,7 +97,7 @@ export function PriceHistory({
                         </>
                       )}
                     </p>
-                    <p className="text-[13px] text-adm-muted">
+                    <p className="text-[15px] text-adm-muted">
                       <time dateTime={item.changedAt}>{formatDateTime(item.changedAt, locale)}</time>
                       {" · "}
                       {/* The staff display name only (never an email); "—" when there is none. */}

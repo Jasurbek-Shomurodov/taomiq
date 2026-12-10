@@ -240,7 +240,7 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
                   </span>
                 </label>
                 {status && (
-                  <p id={statusId} className={`text-[13px] font-medium ${status.tone}`} aria-live="polite">
+                  <p id={statusId} className={`text-[15px] font-medium ${status.tone}`} aria-live="polite">
                     {status.text}
                   </p>
                 )}

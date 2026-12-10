@@ -700,7 +700,7 @@ function Statement({
                 >
                   <th scope="row" className="px-4 py-3 font-medium text-adm-text">
                     {name(month)}
-                    {month.isCurrent && <span className="block text-[13px] font-normal text-adm-muted">{y.soFar}</span>}
+                    {month.isCurrent && <span className="block text-[15px] font-normal text-adm-muted">{y.soFar}</span>}
                   </th>
                   <td className={num}>{sumText(month.revenue, t)}</td>
                   <td className={num}>{sumText(month.other_income, t)}</td>
@@ -753,7 +753,7 @@ function Statement({
  */
 function FoodCell({ cells, t }: { cells: FoodCells; t: AdminDictionary }) {
   const c = t.finance.year.columns;
-  const line = "block text-[12px] font-normal text-adm-muted";
+  const line = "block text-[14px] font-normal text-adm-muted";
   return (
     <>
       <span className="whitespace-nowrap">{cells.value}</span>
@@ -797,7 +797,7 @@ function StatementCard({
       <dt className="text-adm-muted">{label}</dt>
       <dd className={`text-right tabular-nums ${className}`}>
         <span className="whitespace-nowrap">{value}</span>
-        {hint && <span className="block text-[12px] font-normal text-adm-muted">{hint}</span>}
+        {hint && <span className="block text-[14px] font-normal text-adm-muted">{hint}</span>}
       </dd>
     </div>
   );
@@ -805,9 +805,9 @@ function StatementCard({
     <>
       <p className={`${strong ? "font-semibold" : "font-medium"} text-adm-text`}>
         {title}
-        {note && <span className="ml-1.5 text-[13px] font-normal text-adm-muted">{note}</span>}
+        {note && <span className="ml-1.5 text-[15px] font-normal text-adm-muted">{note}</span>}
       </p>
-      <dl className="grid gap-1 text-[13px]">
+      <dl className="grid gap-1 text-[15px]">
         {line(c.revenue, sumText(figures.revenue, t))}
         {figures.other_income > 0 && line(c.otherIncome, sumText(figures.other_income, t))}
         {line(c.spent, sumText(figures.spent, t))}

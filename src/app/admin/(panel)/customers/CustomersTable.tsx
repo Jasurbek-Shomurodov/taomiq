@@ -53,10 +53,10 @@ export function CustomersTable({ rows, showTotal, locale }: { rows: CustomerRow[
                 </span>
                 <CustomerStateBadge state={row.state} locale={locale} />
               </span>
-              <span className="whitespace-nowrap text-[13px] tabular-nums text-adm-muted" data-ph-mask>
+              <span className="whitespace-nowrap text-[15px] tabular-nums text-adm-muted" data-ph-mask>
                 {formatPhone(row.phone)}
               </span>
-              <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] text-adm-muted">
+              <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-[15px] text-adm-muted">
                 <span className="tabular-nums">{c.ordersPaid(row.orders_count, row.paid_count)}</span>
                 {showTotal && (
                   <span className="whitespace-nowrap text-sm font-semibold tabular-nums text-adm-text">
@@ -64,7 +64,7 @@ export function CustomersTable({ rows, showTotal, locale }: { rows: CustomerRow[
                   </span>
                 )}
               </span>
-              <span className="text-[13px] text-adm-muted">
+              <span className="text-[15px] text-adm-muted">
                 {c.planEnds}: <PlanEnd row={row} locale={locale} t={t} />
               </span>
             </Link>
@@ -111,7 +111,7 @@ export function CustomersTable({ rows, showTotal, locale }: { rows: CustomerRow[
                     </>
                   )}
                   {row.source && (
-                    <span className="block text-[13px] text-adm-muted">
+                    <span className="block text-[15px] text-adm-muted">
                       {c.source}: {row.source}
                     </span>
                   )}
@@ -129,7 +129,7 @@ export function CustomersTable({ rows, showTotal, locale }: { rows: CustomerRow[
                 </td>
                 <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                   {row.orders_count}
-                  <span className="block text-[13px] text-adm-muted">{c.figures.paid(row.paid_count)}</span>
+                  <span className="block text-[15px] text-adm-muted">{c.figures.paid(row.paid_count)}</span>
                 </td>
                 {showTotal && <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{total(row)}</td>}
                 <td className="whitespace-nowrap px-4 py-3 tabular-nums">{formatDateTime(row.last_order_at, locale)}</td>

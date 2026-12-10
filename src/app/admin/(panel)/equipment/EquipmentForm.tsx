@@ -48,7 +48,7 @@ function Field({ label, hint, error, children }: { label: ReactNode; hint?: Reac
       {children}
       {hint && <span className="adm-caption font-normal">{hint}</span>}
       {error && (
-        <span role="alert" className="text-[13px] font-medium text-adm-negative">
+        <span role="alert" className="text-[15px] font-medium text-adm-negative">
           {error}
         </span>
       )}

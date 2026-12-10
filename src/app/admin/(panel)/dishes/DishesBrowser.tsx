@@ -268,8 +268,8 @@ export function DishesBrowser({
                 </span>
                 <span className="grid flex-1 content-start gap-1 p-3 sm:p-4">
                   <span className="line-clamp-2 font-semibold leading-snug text-adm-text">{dish.title}</span>
-                  <span className="truncate text-[13px] text-adm-muted">{dish.subtitle}</span>
-                  <span className="mt-1 text-[13px] tabular-nums text-adm-text">
+                  <span className="truncate text-[15px] text-adm-muted">{dish.subtitle}</span>
+                  <span className="mt-1 text-[15px] tabular-nums text-adm-text">
                     <b className="font-semibold">
                       {dish.kcal} {t.common.kcal}
                     </b>{" "}
@@ -308,7 +308,7 @@ export function DishesBrowser({
                       </span>
                       <span>
                         <span className="block font-semibold text-adm-text">{dish.title}</span>
-                        <span className="block text-[13px] text-adm-muted">{dish.subtitle}</span>
+                        <span className="block text-[15px] text-adm-muted">{dish.subtitle}</span>
                       </span>
                     </Link>
                   </td>
