@@ -122,8 +122,8 @@ select t.check(
 select private.record_cost_days_at(t.at(date '2025-03-11', '02:59')) as run2 \gset
 select t.check(
   (:'run2'::jsonb -> 'recorded') = jsonb_build_array(jsonb_build_object('day', '2025-03-10', 'late', false))
-    and (:'run2'::jsonb -> 'skipped_closed') = 'null'::jsonb,
-  'stored before 03:00 of the next day: on time; nothing skipped this time'
+    and (:'run2'::jsonb -> 'skipped_closed') = jsonb_build_object('from', '2025-02-25', 'to', '2025-02-28'),
+  'stored before 03:00 of the next day: on time; the closed month''s days are still reported (0039: every call while they are unrecorded)'
 );
 
 -- ---------- stored to the millionth ----------

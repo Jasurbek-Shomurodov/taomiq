@@ -1,5 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isIngredientUnit, type IngredientUnit } from "../ingredients";
 import { isUsageLiveReason, type UsageLiveReason } from "../tech-cards";
 import { addDays } from "../stats";
 
@@ -312,10 +313,25 @@ export type PriceMove = {
   changePct: number | null;
   lastChangedAt: string;
   lastChangedByName: string;
+  /** What priceBefore and priceAfter are per (migration 0039); null from a database without it: `unit`. */
+  unitBefore: IngredientUnit | null;
+  piecesPerUnitBefore: number | null;
+  unitAfter: IngredientUnit | null;
+  piecesPerUnitAfter: number | null;
+  /** Both prices are known and per different units: no change, no percentage (10 000 per kg → 500 per piece). */
+  unitChanged: boolean;
+  /** A tech card line of a dish on an active level's menu uses it (0039: whether or not its unit converts). */
   onMenu: boolean;
   /** What the change adds to one ration-day at today's recipes and menu (the owner only); null when unknown. */
   rationEffect: number | null;
+  /** Why an ingredient on the menu has no effect (0039); null when it has one or is not on the menu. */
+  effectUnknownReason: PriceEffectUnknownReason | null;
 };
+
+export type PriceEffectUnknownReason = "unit_changed" | "no_price" | "unconvertible";
+const EFFECT_UNKNOWN_REASONS: readonly string[] = ["unit_changed", "no_price", "unconvertible"];
+const effectReason = (value: unknown): PriceEffectUnknownReason | null =>
+  typeof value === "string" && EFFECT_UNKNOWN_REASONS.includes(value) ? (value as PriceEffectUnknownReason) : null;
 
 export async function loadPriceMoves(supabase: SupabaseClient, from: string, to: string): Promise<PriceMove[]> {
   const { data, error } = await supabase.rpc("ingredient_price_moves", { p_from: from, p_to: to });
@@ -334,8 +350,14 @@ export async function loadPriceMoves(supabase: SupabaseClient, from: string, to:
     changePct: numOrNull(row.change_pct),
     lastChangedAt: str(row.last_changed_at),
     lastChangedByName: str(row.last_changed_by_name),
+    unitBefore: isIngredientUnit(row.unit_before) ? row.unit_before : null,
+    piecesPerUnitBefore: numOrNull(row.pieces_per_unit_before),
+    unitAfter: isIngredientUnit(row.unit_after) ? row.unit_after : null,
+    piecesPerUnitAfter: numOrNull(row.pieces_per_unit_after),
+    unitChanged: row.unit_changed === true,
     onMenu: row.on_menu === true,
     rationEffect: numOrNull(row.ration_effect),
+    effectUnknownReason: effectReason(row.effect_unknown_reason),
   }));
 }
 

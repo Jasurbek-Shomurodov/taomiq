@@ -41,6 +41,12 @@
 //    finance_food_cost_year and GET /rest/v1/cost_days (the latest day); redo_cost_day re-records it (per session), and
 //    a "staff-closed-" session is refused as for a closed month. ingredient_price_moves reads the session's price
 //    history. finance_monthly_cashflow and finance_totals answer the same revenue for the Year screen.
+//  - Cost history fixes (0039): each price history row carries the unit its price is per (unit, pieces_per_unit,
+//    unit_changed, old_unit, old_pieces_per_unit); a fifth category (grains) holds the rice, whose history is longer
+//    than the form lists (the form's "earlier changes" count leaves its opening row out: a HEAD count with
+//    opening=eq.true) and ends with a change from per kg to per piece. ingredient_price_moves answers unit_before,
+//    unit_after, unit_changed and effect_unknown_reason by the rule of 0039 (the rice is on the menu in a unit that
+//    does not convert).
 // The customer is made up (e2e/account-fixture.json). Nothing here is a real key or a real person.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -293,6 +299,7 @@ const ingredientCategories = [
   { id: "e2e00000-0000-4000-8000-0000000000c2", name_ru: "Овощи", name_uz: "Sabzavotlar", name_uzc: "Сабзавотлар", sort: 40, icon: "vegetable", is_food: true },
   { id: "e2e00000-0000-4000-8000-0000000000c3", name_ru: "Молочное и яйца", name_uz: "Sut mahsulotlari va tuxum", name_uzc: "Сут маҳсулотлари ва тухум", sort: 30, icon: "egg", is_food: true },
   { id: "e2e00000-0000-4000-8000-0000000000c4", name_ru: "Упаковка", name_uz: "Qadoq", name_uzc: "Қадоқ", sort: 90, icon: "package", is_food: false },
+  { id: "e2e00000-0000-4000-8000-0000000000c5", name_ru: "Крупы", name_uz: "Yormalar", name_uzc: "Ёрмалар", sort: 20, icon: "grain", is_food: true },
 ];
 
 const ingredient = (n, category, name_ru, name_uz, unit, usual_price, extra = {}) => ({
@@ -332,6 +339,8 @@ function freshIngredients() {
     ingredient(7, 3, "Контейнер", "Konteyner", "pcs", 1200, {
       kcal_100: 0, protein_100: 0, fat_100: 0, carbs_100: 0, piece_weight_g: 15, icon: "package", show_on_site: false,
     }),
+    // Bought by the kilo until October 2026, then by the piece (migration 0039: its history keeps each price's unit).
+    ingredient(8, 4, "Рис", "Guruch", "pcs", 500),
   ];
 }
 
@@ -347,12 +356,19 @@ function sessionIngredients(sessionId) {
   return list;
 }
 
+/** The rice's long history: 31 changes of its price per kg in September 2026, 10 000 → 13 100, 100 at a time. */
+const RICE_KG_CHANGES = 31;
+
 /**
  * A staff session's price history (0037), fresh per session: the opening rows of the priced ingredients, and two real
  * changes of the chicken (48 000 → 50 000 → 52 000), one of the eggs (1 400 → 1 500) by someone without a display name.
- * The carrots and the container have only their opening rows.
+ * The carrots and the container have only their opening rows. The rice (0039) has more rows than the form lists: an
+ * opening row (10 000 per kg on 1 September 2026), RICE_KG_CHANGES changes per kg in September, then on 15 October one
+ * change to 500 per piece (unit_changed, from kg). Every row carries the unit its price is per, as the trigger of 0039
+ * (and its backfill) writes it.
  */
 function freshPriceChanges() {
+  const units = new Map(freshIngredients().map((i) => [i.id, i]));
   const row = (id, n, old_price, new_price, changed_at, extra = {}) => ({
     id,
     ingredient_id: ingredientId(n),
@@ -361,8 +377,24 @@ function freshPriceChanges() {
     opening: false,
     changed_at,
     changed_by_name: "E2E Owner",
+    unit: units.get(ingredientId(n)).unit,
+    pieces_per_unit: units.get(ingredientId(n)).pieces_per_unit,
+    unit_changed: false,
+    old_unit: null,
+    old_pieces_per_unit: null,
     ...extra,
   });
+  const riceStart = Date.parse("2026-09-02T05:00:00Z");
+  const rice = [
+    row(8, 8, null, 10000, "2026-09-01T05:00:00Z", { opening: true, changed_by_name: "", unit: "kg" }),
+    ...Array.from({ length: RICE_KG_CHANGES }, (_, i) =>
+      row(9 + i, 8, 10000 + i * 100, 10100 + i * 100, new Date(riceStart + i * 20 * 3_600_000).toISOString(), { unit: "kg" }),
+    ),
+    row(9 + RICE_KG_CHANGES, 8, 10000 + RICE_KG_CHANGES * 100, 500, "2026-10-15T06:00:00Z", {
+      unit_changed: true,
+      old_unit: "kg",
+    }),
+  ];
   return [
     row(1, 1, null, 48000, "2026-11-01T05:00:00Z", { opening: true, changed_by_name: "" }),
     row(2, 3, null, 8000, "2026-11-01T05:00:00Z", { opening: true, changed_by_name: "" }),
@@ -372,6 +404,7 @@ function freshPriceChanges() {
     row(6, 1, 50000, 52000, "2026-12-03T07:15:00Z"),
     // A staff member without a display name: the history keeps no name (never an email) and shows "—".
     row(7, 6, 1400, 1500, "2026-11-25T08:00:00Z", { changed_by_name: "" }),
+    ...rice,
   ];
 }
 
@@ -492,6 +525,11 @@ async function pricesRpc(req, session, send) {
       opening: false,
       changed_at: new Date().toISOString(),
       changed_by_name: staffRowOf(session).name,
+      unit: row.unit,
+      pieces_per_unit: row.pieces_per_unit,
+      unit_changed: false,
+      old_unit: null,
+      old_pieces_per_unit: null,
     });
     row.usual_price = price;
     changed++;
@@ -1070,6 +1108,11 @@ function financeTotals(session) {
 
 /** How much one ration-day of the session's menu needs of an ingredient (in its unit), for the effect on a ration. */
 const MENU_QTY = new Map([[ingredientId(1), 0.36], [ingredientId(3), 0.1], [ingredientId(6), 1.8], [ingredientId(7), 1]]);
+/** On the menu, but a tech card line's unit does not convert to the purchase unit (the rice's cards are in grams). */
+const MENU_UNCONVERTIBLE = new Set([ingredientId(8)]);
+
+/** private.same_price_unit (0039): the same unit, and for a pack the same number of pieces. */
+const samePriceUnit = (a, pa, b, pb) => a === b && (a !== "pack" || pa === pb);
 
 /** ingredient_price_moves (0038) over the session's price history: Tashkent days, largest rise first. */
 function priceMovesBody(session, from, to) {
@@ -1080,9 +1123,18 @@ function priceMovesBody(session, from, to) {
     .sort((a, b) => a.changed_at.localeCompare(b.changed_at) || a.id - b.id);
   const per = new Map();
   for (const c of changes) {
-    const move = per.get(c.ingredient_id) ?? { changes: 0, price_before: c.old_price };
+    // The price before a change of the unit alone is its new price, per the old unit (0039).
+    const before = c.unit_changed && c.old_price === null ? c.new_price : c.old_price;
+    const move = per.get(c.ingredient_id) ?? {
+      changes: 0,
+      price_before: before,
+      unit_before: c.old_unit ?? c.unit,
+      pieces_per_unit_before: c.old_unit ? c.old_pieces_per_unit : c.pieces_per_unit,
+    };
     move.changes += 1;
     move.price_after = c.new_price;
+    move.unit_after = c.unit;
+    move.pieces_per_unit_after = c.pieces_per_unit;
     move.last_changed_at = c.changed_at;
     move.last_changed_by_name = c.changed_by_name;
     per.set(c.ingredient_id, move);
@@ -1090,8 +1142,14 @@ function priceMovesBody(session, from, to) {
   const ingredients = sessionIngredients(session);
   const moves = [...per].map(([id, move]) => {
     const ing = ingredients.find((i) => i.id === id);
-    const change = move.price_before !== null && move.price_after !== null ? move.price_after - move.price_before : null;
-    const qty = MENU_QTY.get(id) ?? null;
+    const known = move.price_before !== null && move.price_after !== null;
+    const unitChanged =
+      known && !samePriceUnit(move.unit_before, move.pieces_per_unit_before, move.unit_after, move.pieces_per_unit_after);
+    const unitSince = !samePriceUnit(move.unit_after, move.pieces_per_unit_after, ing.unit, ing.pieces_per_unit);
+    const change = known && !unitChanged ? move.price_after - move.price_before : null;
+    const unconvertible = MENU_UNCONVERTIBLE.has(id);
+    const onMenu = MENU_QTY.has(id) || unconvertible;
+    const qty = unconvertible ? null : (MENU_QTY.get(id) ?? null);
     return {
       ingredient_id: id,
       name_ru: ing.name_ru,
@@ -1102,13 +1160,28 @@ function priceMovesBody(session, from, to) {
       archived: ing.archived_at !== null,
       changes: move.changes,
       price_before: move.price_before,
+      unit_before: move.unit_before,
+      pieces_per_unit_before: move.pieces_per_unit_before,
       price_after: move.price_after,
+      unit_after: move.unit_after,
+      pieces_per_unit_after: move.pieces_per_unit_after,
+      unit_changed: unitChanged,
       change,
       change_pct: change === null ? null : round1((change * 100) / move.price_before),
       last_changed_at: move.last_changed_at,
       last_changed_by_name: move.last_changed_by_name,
-      on_menu: qty !== null,
-      ration_effect: change !== null && qty !== null ? Math.round(change * qty) : null,
+      on_menu: onMenu,
+      ration_effect: change !== null && !unitSince && qty !== null ? Math.round(change * qty) : null,
+      // The first that holds: a missing price, a unit change (in the period or since), a line that does not convert.
+      effect_unknown_reason: !onMenu
+        ? null
+        : !known
+          ? "no_price"
+          : unitChanged || unitSince
+            ? "unit_changed"
+            : unconvertible
+              ? "unconvertible"
+              : null,
     };
   });
   const pctOf = (m) => (m.change === null ? -Infinity : (m.change * 100) / m.price_before);

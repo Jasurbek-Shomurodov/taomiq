@@ -200,6 +200,48 @@ The owner opening Finance also triggers the catch-up, so a missed night heals it
      (`costRecord`); `e2e/admin-food-cost.spec.ts` covers partial, unknown, unrecorded, before-the-record, re-record,
      closed-month refusal, price changes and the Year column.
 
+   **As built (fixes after the code review, migration `0039_cost_history_fixes.sql`, additive):** 0037 and 0038 were
+   already on production, so the fixes are a new migration; its header documents every change.
+   - **Holes are filled.** The catch-up (`private.record_cost_days_at`, replaced) no longer resumes after the latest
+     stored day: it stores every day without a record after `greatest(record start − 1, the last closed day)` up to
+     yesterday, at most 62 a call (`more`), late by the 03:00 rule: yesterday first when it is missing (on time by the
+     usual rule, so a long backlog never pushes the night's own day out), then the oldest gaps with the rest. So a day skipped while its month was
+     closed is recorded once the month is reopened (it was called "not recorded yet" and now really is), and so is a
+     day missing for any other reason. Days up to the last closed day are still never written; `skipped_closed` names
+     the first and last unrecorded day of the closed months on or after the record's start, on every call while such
+     days exist (before: only on the call that passed them). `redo_cost_day()` is unchanged and still re-records the
+     stored day with the greatest date, never a hole filled later.
+   - **On the menu, effect unknown.** `ingredient_price_moves` (replaced, same arguments, every key kept) sets `on_menu`
+     when any line of a menu dish's tech card uses the ingredient, whether or not it converts to the purchase unit; the
+     effect on a ration is null when any such line cannot be converted (never the convertible part alone). New key
+     `effect_unknown_reason`, the first that holds: `no_price` (no price before or after), `unit_changed` or
+     `unconvertible` (null when the effect is known or the ingredient is not on the menu). The panel says "влияние не посчитать" (or "…: сменилась единица"), never "нет в
+     меню", for such an ingredient.
+   - **Each price has its unit.** `ingredient_price_changes` gains `unit`, `pieces_per_unit` (what `new_price` is per),
+     `unit_changed`, `old_unit`, `old_pieces_per_unit` (what the price before was per, only on a unit change). The
+     trigger function is replaced to fill them, and a second trigger, `ingredients_unit_history` (after update of
+     `unit`, `pieces_per_unit`), writes a row when the unit alone changes while a price is set: `old_price` null (the
+     0037 check forbids old = new), `new_price` the unchanged price, `unit_changed` true, so the price before is
+     `new_price` per `old_unit`. A pack counts as another unit when its number of pieces changes; for kg, l and pcs the
+     number of pieces does not change what a price is per, so it writes nothing. A unit changed while there is no price
+     writes nothing either (a first price compares with nothing). Existing rows were backfilled with the ingredient's
+     unit then (the one UPDATE of the migration, of the new columns only, with the append-only guard off for that
+     statement and on again, the three in one `do` block so they are atomic however the file is run, as 0016 does; no
+     client can update the table).
+   - `ingredient_price_moves` gives `unit_before`, `pieces_per_unit_before`, `unit_after`, `pieces_per_unit_after` and
+     `unit_changed` (both prices known and per different units); then `change` and `change_pct` are null, so 10 000 per
+     kg → 500 per piece is "сменилась единица", not −95 %. The effect also needs the price after to be per the
+     ingredient's unit now (what the tech cards convert to). The ingredient form's history and the Finance price changes
+     label each price with its own unit (a pack with its size when two sizes meet) and show "сменилась единица" instead
+     of a percentage. `ingredient_price_last_changed` is unchanged (a date only; a unit change counts as a change).
+   - The form's "earlier changes" count leaves the opening row out when it is past the listed ones (one extra count
+     query, only for a history longer than the list), and the price sheet reads `ingredient_price_last_changed` page by
+     page.
+   - Local tests: `supabase/local-test/cost_history_fixes.test.sql` (holes, reopen, the 62 cap, yesterday first in a
+     long backlog, redo, unconvertible lines, a missing price named before a unit change, units). e2e: the mock's rice (a fifth category, grains) has a 33-row history ending with kg → piece;
+     `admin-cost-history.spec.ts` and `admin-food-cost.spec.ts` check the unit labels, the missing percentage, the
+     effect wording and the count of earlier changes.
+
 Each slice leaves `main` working.
 
 ## Risks and open questions

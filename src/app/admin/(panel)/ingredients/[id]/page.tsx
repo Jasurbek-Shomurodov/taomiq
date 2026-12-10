@@ -74,7 +74,8 @@ export default async function IngredientPage({ params }: PageProps<"/admin/ingre
           {ingredient && (
             <PriceHistory
               history={history}
-              unit={ti.units[ingredient.unit]}
+              unit={ingredient.unit}
+              piecesPerUnit={ingredient.pieces_per_unit}
               retryHref={`/ingredients/${ingredient.id}`}
               locale={locale}
             />

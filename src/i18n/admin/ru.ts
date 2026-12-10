@@ -1256,6 +1256,9 @@ const ru = {
       effect: (sum: string) => `${sum} на рацион в день`,
       notOnMenu: "нет в меню",
       effectUnknown: "влияние не посчитать",
+      /** Migration 0039: the prices are per different units (10 000 per kg → 500 per piece), so no percentage. */
+      unitChanged: "сменилась единица",
+      effectUnitChanged: "влияние не посчитать: сменилась единица",
       firstPrice: "первая цена",
       cleared: "цена убрана",
     },
@@ -2788,6 +2791,8 @@ const ru = {
       lead: "Каждое изменение обычной цены: когда, с какой на какую и кто. Себестоимость прошедших дней берётся из ежедневной записи и от новой цены не меняется.",
       empty: "Цена ещё не менялась.",
       opening: "Цена на начало истории",
+      /** Migration 0039: the price before was per another unit, so the two do not compare. */
+      unitChanged: "сменилась единица",
       noPrice: "нет цены",
       more: (n: number) => `Более ранних изменений: ${n}`,
       loadFailed: "Не удалось загрузить историю цены.",

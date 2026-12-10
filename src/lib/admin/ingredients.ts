@@ -289,7 +289,51 @@ export type PriceHistoryItem = {
   opening: boolean;
   changedAt: string;
   changedByName: string;
+  /** What newPrice is per (migration 0039); null on a row without it: the ingredient's unit now. */
+  unit: IngredientUnit | null;
+  piecesPerUnit: number | null;
+  /**
+   * The price before is per another unit (old_unit, old_pieces_per_unit), so the two do not compare. With oldPrice null
+   * it is a change of the unit alone: the price did not change, only what it is per (see priceBefore).
+   */
+  unitChanged: boolean;
+  oldUnit: IngredientUnit | null;
+  oldPiecesPerUnit: number | null;
 };
+
+/**
+ * The price a history row changed from: its old price, or for a change of the unit alone (migration 0039: old_price is
+ * null there, since it would equal new_price) the same price, then per the old unit.
+ */
+export function priceBefore(item: Pick<PriceHistoryItem, "oldPrice" | "newPrice" | "unitChanged">): number | null {
+  return item.unitChanged && item.oldPrice === null ? item.newPrice : item.oldPrice;
+}
+
+/**
+ * Whether two prices are per the same unit: the same unit, and for a pack the same number of pieces (for kg, l and pcs
+ * the number of pieces does not change what the price is per). The rule of private.same_price_unit (migration 0039).
+ */
+export function samePriceUnit(
+  a: IngredientUnit,
+  piecesA: number | null,
+  b: IngredientUnit,
+  piecesB: number | null,
+): boolean {
+  return a === b && (a !== "pack" || piecesA === piecesB);
+}
+
+/**
+ * The short label of what a price is per: "кг", or "уп (30 шт)" for a pack when `withPieces` (two packs of different
+ * sizes side by side). `units` is the dictionary's ingredients.units.
+ */
+export function priceUnitLabel(
+  units: Record<IngredientUnit, string>,
+  unit: IngredientUnit,
+  pieces: number | null,
+  withPieces: boolean,
+): string {
+  return withPieces && unit === "pack" && pieces !== null ? `${units.pack} (${pieces} ${units.pcs})` : units[unit];
+}
 
 /**
  * The day of a price change in Tashkent, numeric ("03.12.2026" in ru) so the server and the browser print the same

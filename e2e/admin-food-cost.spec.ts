@@ -216,6 +216,35 @@ test("the month's price changes come largest rise first, with the effect on a ra
   await expect(page).toHaveURL(/\/ingredients\/e2e00000-0000-4000-8000-000000000001$/);
 });
 
+test("a price change across a unit change has no percentage, and an effect that cannot be worked out says so", async ({
+  page,
+  adminURL,
+}) => {
+  const pm = t.finance.priceMoves;
+  const per = t.ingredients.prices.perUnit;
+  const units = t.ingredients.units;
+  await signIn(page, adminURL);
+
+  // October 2026: the rice went from 13 100 per kg to 500 per piece (migration 0039). Each price says its unit; no −96 %.
+  await page.goto(adminURL("/finance?m=2026-10"));
+  const october = seen(page, "price-move");
+  await expect(october).toHaveCount(1);
+  await expect(october.first()).toContainText(`${formatSum(13100)} ${per(units.kg)} → ${formatSum(500)} ${per(units.pcs)}`);
+  await expect(october.first()).toContainText(pm.unitChanged);
+  await expect(october.first()).toContainText(pm.effectUnitChanged);
+  await expect(october.first()).not.toContainText("%");
+
+  // September 2026: 31 changes per kg, +31 %. The rice is on the menu, but its tech cards are in a unit that does not
+  // convert: the effect is unknown, never "not on the menu".
+  await page.goto(adminURL("/finance?m=2026-09"));
+  const september = seen(page, "price-move");
+  await expect(september).toHaveCount(1);
+  await expect(september.first()).toContainText(`${formatSum(10000)} → ${formatSum(13100)} ${per(units.kg)}`);
+  await expect(september.first()).toContainText(pm.changes(31));
+  await expect(september.first()).toContainText(pm.effectUnknown);
+  await expect(september.first()).not.toContainText(pm.notOnMenu);
+});
+
 test("Year's statement shows each month's food cost and share, with the reason where there is none", async ({
   page,
   adminURL,

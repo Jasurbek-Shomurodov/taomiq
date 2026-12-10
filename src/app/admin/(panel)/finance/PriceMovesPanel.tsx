@@ -5,7 +5,7 @@ import { formatSum, type Locale } from "@/i18n/config";
 import { requireOwner } from "@/lib/admin/auth";
 import { loadPriceMoves, type PriceMove } from "@/lib/admin/finance/food-cost";
 import type { FinanceMonth } from "@/lib/admin/finance/month";
-import { isIngredientUnit } from "@/lib/admin/ingredients";
+import { isIngredientUnit, priceUnitLabel, samePriceUnit, type IngredientUnit } from "@/lib/admin/ingredients";
 import { formatDateTime } from "@/lib/admin/orders";
 import { localized } from "@/lib/data/localized";
 import { Badge } from "../../kit/Badge";
@@ -21,6 +21,10 @@ import { Labeled, signed, signedPct } from "./figures";
  * change in percent, how many changes, the last one's time and who made it, and what the change adds to one ration-day
  * at today's recipes and menu. Each links to the ingredient, whose form lists every change. Owner only here (Finance);
  * the function gives the effect on a ration to the owner alone.
+ *
+ * Migration 0039: each price is labelled with its own unit; when the two are per different units (10 000 per kg → 500
+ * per piece) there is no percentage and no effect, only "the unit changed". An ingredient on the menu whose effect
+ * cannot be worked out (a tech card line in a unit that does not convert) says so, never "not on the menu".
  */
 export async function PriceMovesPanel({ month, to, locale }: { month: FinanceMonth; to: string; locale: Locale }) {
   const { supabase } = await requireOwner();
@@ -73,8 +77,20 @@ function MoveRow({ move, locale }: { move: PriceMove; locale: Locale }) {
   const t = getAdminDictionary(locale);
   const p = t.finance.priceMoves;
   const ti = t.ingredients;
-  const unit = isIngredientUnit(move.unit) ? ti.prices.perUnit(ti.units[move.unit]) : "";
+  // Each price per its own unit (migration 0039); without one, the ingredient's unit now.
+  const now = isIngredientUnit(move.unit) ? move.unit : null;
+  const afterUnit = move.unitAfter ?? now;
+  const afterPieces = move.unitAfter ? move.piecesPerUnitAfter : null;
+  const beforeUnit = move.unitBefore ?? afterUnit;
+  const beforePieces = move.unitBefore ? move.piecesPerUnitBefore : afterPieces;
+  const differ =
+    beforeUnit !== null && afterUnit !== null && !samePriceUnit(beforeUnit, beforePieces, afterUnit, afterPieces);
+  const withPieces = differ && beforeUnit === "pack" && afterUnit === "pack";
+  const per = (u: IngredientUnit | null, pieces: number | null) =>
+    u ? ti.prices.perUnit(priceUnitLabel(ti.units, u, pieces, withPieces)) : "";
   const price = (value: number | null) => (value === null ? p.noPrice : formatSum(value));
+  const priced = (value: number | null, u: IngredientUnit | null, pieces: number | null) =>
+    value === null ? p.noPrice : `${formatSum(value)} ${per(u, pieces)}`.trim();
   const rise = move.change !== null && move.change > 0;
   const fall = move.change !== null && move.change < 0;
   const who = move.lastChangedByName.trim() || "—";
@@ -87,7 +103,10 @@ function MoveRow({ move, locale }: { move: PriceMove; locale: Locale }) {
     ) : !move.onMenu ? (
       <span className="text-adm-muted">{p.notOnMenu}</span>
     ) : (
-      <span className="text-adm-muted">{p.effectUnknown}</span>
+      // On the menu, but the effect cannot be worked out: the unit changed, or a tech card line's unit does not convert.
+      <span className="text-adm-muted" data-reason={move.effectUnknownReason ?? undefined}>
+        {move.unitChanged || move.effectUnknownReason === "unit_changed" ? p.effectUnitChanged : p.effectUnknown}
+      </span>
     );
 
   return (
@@ -100,7 +119,15 @@ function MoveRow({ move, locale }: { move: PriceMove; locale: Locale }) {
           {move.archived && <Badge tone="neutral">{p.archived}</Badge>}
         </p>
         <p className="tabular-nums text-adm-text">
-          {price(move.priceBefore)} → {price(move.priceAfter)} {unit}
+          {differ ? (
+            <>
+              {priced(move.priceBefore, beforeUnit, beforePieces)} → {priced(move.priceAfter, afterUnit, afterPieces)}
+            </>
+          ) : (
+            <>
+              {price(move.priceBefore)} → {price(move.priceAfter)} {per(afterUnit, afterPieces)}
+            </>
+          )}
         </p>
         <p className="text-[13px] text-adm-muted">
           {p.changes(move.changes)}
@@ -111,7 +138,10 @@ function MoveRow({ move, locale }: { move: PriceMove; locale: Locale }) {
         </p>
       </div>
       <div className="grid shrink-0 justify-items-end gap-1 text-right text-[13px] tabular-nums">
-        {move.changePct !== null ? (
+        {move.unitChanged ? (
+          // Prices per different units do not compare: no rise or drop.
+          <Badge tone="neutral">{p.unitChanged}</Badge>
+        ) : move.changePct !== null ? (
           // A rise in a cost is bad news: red up, green down.
           <Badge
             tone={rise ? "negative" : fall ? "positive" : "neutral"}

@@ -105,7 +105,9 @@ export async function getIngredient(supabase: SupabaseClient, id: string): Promi
 
 /**
  * An ingredient's usual-price history (migration 0037), newest first: at most PRICE_HISTORY_SHOWN changes, and how many
- * there are in all.
+ * there are in all. `total` minus the listed ones is how many earlier changes are not listed: the opening row (the
+ * price the ingredient already had when the history began, the oldest row) is not a change, so when it is past the
+ * listed ones it is left out of the total.
  */
 export async function loadPriceHistory(
   supabase: SupabaseClient,
@@ -113,7 +115,10 @@ export async function loadPriceHistory(
 ): Promise<{ items: PriceHistoryItem[]; total: number }> {
   const { data, error, count } = await supabase
     .from("ingredient_price_changes")
-    .select("id, old_price, new_price, opening, changed_at, changed_by_name", { count: "exact" })
+    .select(
+      "id, old_price, new_price, opening, changed_at, changed_by_name, unit, pieces_per_unit, unit_changed, old_unit, old_pieces_per_unit",
+      { count: "exact" },
+    )
     .eq("ingredient_id", ingredientId)
     .order("changed_at", { ascending: false })
     .order("id", { ascending: false })
@@ -126,15 +131,45 @@ export async function loadPriceHistory(
     opening: raw.opening === true,
     changedAt: str(raw.changed_at),
     changedByName: str(raw.changed_by_name),
+    // The unit of each price: migration 0039.
+    unit: isIngredientUnit(raw.unit) ? raw.unit : null,
+    piecesPerUnit: numOrNull(raw.pieces_per_unit),
+    unitChanged: raw.unit_changed === true,
+    oldUnit: isIngredientUnit(raw.old_unit) ? raw.old_unit : null,
+    oldPiecesPerUnit: numOrNull(raw.old_pieces_per_unit),
   }));
-  return { items, total: count ?? items.length };
+  let total = count ?? items.length;
+  // Only a long history gets here (more rows than are listed). A failed count leaves the total as it is.
+  if (total > items.length && !items.some((item) => item.opening)) {
+    const openings = await supabase
+      .from("ingredient_price_changes")
+      .select("id", { count: "exact", head: true })
+      .eq("ingredient_id", ingredientId)
+      .eq("opening", true);
+    if (!openings.error && openings.count) total = Math.max(items.length, total - openings.count);
+  }
+  return { items, total };
 }
 
-/** When each ingredient's usual price last really changed (opening rows are not changes): ingredient id → timestamp. */
+/**
+ * When each ingredient's usual price last really changed (opening rows are not changes): ingredient id → timestamp.
+ * One row per ingredient that ever changed, read page by page like the catalogue (the API returns at most 1000 rows per
+ * request), ordered by the ingredient id so pages neither repeat nor skip.
+ */
 export async function loadPriceLastChanged(supabase: SupabaseClient): Promise<Map<string, string>> {
-  const { data, error } = await supabase.rpc("ingredient_price_last_changed");
-  if (error) throw new Error(`ingredient_price_last_changed: ${error.code} ${error.message}`);
-  const rows = Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+  const page = async (start: number, end: number): Promise<Record<string, unknown>[]> => {
+    const { data, error } = await supabase
+      .rpc("ingredient_price_last_changed")
+      .order("ingredient_id", { ascending: true })
+      .range(start, end);
+    if (error) {
+      if (error.code === "PGRST103") return [];
+      throw new Error(`ingredient_price_last_changed: ${error.code} ${error.message}`);
+    }
+    return Array.isArray(data) ? (data as Record<string, unknown>[]) : [];
+  };
+  const { rows, partial } = await readCapped(page, INGREDIENTS_CAP);
+  if (partial) console.error(`ingredient_price_last_changed: more than ${INGREDIENTS_CAP}, the dates are cut`);
   return new Map(
     rows.flatMap((raw) =>
       typeof raw.ingredient_id === "string" && typeof raw.changed_at === "string"

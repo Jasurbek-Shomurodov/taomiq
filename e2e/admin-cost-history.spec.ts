@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
 import { formatSum } from "../src/i18n/config";
-import { formatChangeDay } from "../src/lib/admin/ingredients";
+import { PRICE_HISTORY_SHOWN, formatChangeDay } from "../src/lib/admin/ingredients";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { expect, test } from "./fixtures";
 
@@ -20,6 +20,7 @@ const tp = ti.prices;
 const kg = ti.units.kg;
 const CHICKEN = "e2e00000-0000-4000-8000-000000000001";
 const BEEF = "e2e00000-0000-4000-8000-000000000002";
+const RICE = "e2e00000-0000-4000-8000-000000000008";
 
 /**
  * A session of its own for each test: the mock keeps the catalogue and the price history per session id, and a random
@@ -64,6 +65,26 @@ test("the ingredient form lists the price's changes, newest first", async ({ pag
   // An ingredient whose price never changed says so.
   await page.goto(adminURL(`/ingredients/${BEEF}`));
   await expect(priceHistory(page)).toContainText(th.empty);
+});
+
+test("a long history lists the newest changes, counts the earlier ones without the opening price, and shows a unit change per unit", async ({
+  page,
+  adminURL,
+}, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL(`/ingredients/${RICE}`));
+
+  const history = priceHistory(page);
+  const rows = history.getByRole("listitem");
+  await expect(rows).toHaveCount(PRICE_HISTORY_SHOWN);
+  // The newest row: 13 100 per kg → 500 per piece (migration 0039). Each price has its own unit, and no −96 %.
+  await expect(rows.nth(0)).toContainText(`${formatSum(13100)} ${tp.perUnit(kg)} → ${formatSum(500)} ${tp.perUnit(ti.units.pcs)}`);
+  await expect(rows.nth(0)).toContainText(th.unitChanged);
+  await expect(rows.nth(0)).not.toContainText("%");
+  // The row before it is per kg on both sides.
+  await expect(rows.nth(1)).toContainText(`${formatSum(13000)} → ${formatSum(13100)} ${tp.perUnit(kg)}`);
+  // 33 rows in all: the 30 listed, two earlier changes and the opening price, which is not a change.
+  await expect(history.getByTestId("price-history-more")).toHaveText(th.more(2));
 });
 
 test("the price sheet says when a price last changed, and a save there is the newest change", async ({
