@@ -83,6 +83,20 @@ export default async function RationPrintPage({ searchParams }: PageProps<"/admi
     </div>
   );
 
+  // The level's menu and the nutrition of every dish do not depend on the catalogue, so they are read beside it; the
+  // menu read is only used once the catalogue confirms the level exists. Both are settled promises, so a failure is
+  // handled where they are used and never rejects unhandled.
+  const menuRead = params.variantId
+    ? listMenu(supabase, params.variantId).then(
+        (items) => ({ ok: true as const, items }),
+        (error: unknown) => ({ ok: false as const, error }),
+      )
+    : null;
+  const nutritionRead = loadDishNutrition(supabase).then(
+    (cards) => ({ ok: true as const, cards }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+
   let programs: Program[];
   try {
     programs = await listPrograms(supabase);
@@ -120,17 +134,21 @@ export default async function RationPrintPage({ searchParams }: PageProps<"/admi
   let nutrition = new Map<string, DishNutrition>();
   let compositions = new Map<string, DishComposition>();
   try {
-    menu = (await listMenu(supabase, variant.id)).filter((item) => dayList.includes(item.cycle_day));
+    // The variant was found by this id, so menuRead is the read of its menu.
+    const menuResult = await menuRead!;
+    if (!menuResult.ok) throw menuResult.error;
+    menu = menuResult.items.filter((item) => dayList.includes(item.cycle_day));
     const ids = [...new Set(menu.map((item) => item.dish_id))];
     if (ids.length > 0) {
       const [dishRows, cards, comps] = await Promise.all([
         supabase.from("dishes").select("*").in("id", ids),
-        loadDishNutrition(supabase),
+        nutritionRead,
         loadCompositions(supabase, ids),
       ]);
       if (dishRows.error) throw new Error(`dishes: ${dishRows.error.code} ${dishRows.error.message}`);
+      if (!cards.ok) throw cards.error;
       dishes = new Map(((dishRows.data ?? []) as Dish[]).map((dish) => [dish.id, dish]));
-      nutrition = cards;
+      nutrition = cards.cards;
       compositions = comps;
     }
   } catch (error) {

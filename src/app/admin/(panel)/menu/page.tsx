@@ -27,6 +27,16 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
     return Array.isArray(value) ? value[0] : value;
   };
 
+  // The menu of the level in the address is read beside the catalogue; it is used only when the catalogue confirms
+  // that level (else the first level's menu is read after it). Settled, so it never rejects unhandled.
+  const requestedVariant = pick("variant");
+  const requestedMenu = requestedVariant
+    ? listMenu(supabase, requestedVariant).then(
+        (items) => ({ ok: true as const, items }),
+        (error: unknown) => ({ ok: false as const, error }),
+      )
+    : null;
+
   let programs: Program[];
   let dishes: Dish[];
   try {
@@ -37,7 +47,7 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
   }
 
   const variants = programs.flatMap((p) => p.variants.map((v) => ({ ...v, program: p })));
-  const variant = variants.find((v) => v.id === pick("variant")) ?? variants[0];
+  const variant = variants.find((v) => v.id === requestedVariant) ?? variants[0];
 
   if (!variant) {
     return (
@@ -55,7 +65,13 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
 
   let menu: MenuItem[];
   try {
-    menu = await listMenu(supabase, variant.id);
+    if (requestedMenu && variant.id === requestedVariant) {
+      const result = await requestedMenu;
+      if (!result.ok) throw result.error;
+      menu = result.items;
+    } else {
+      menu = await listMenu(supabase, variant.id);
+    }
   } catch (error) {
     console.error("menu items failed", error instanceof Error ? error.message : error);
     return <LoadFailed message={t.menu.loadFailed} retry={t.common.retry} href={retryHref} />;

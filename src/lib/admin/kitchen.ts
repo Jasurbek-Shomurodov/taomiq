@@ -355,32 +355,30 @@ async function readMenuDay(
   supabase: SupabaseClient,
   cycleDay: number,
 ): Promise<{ menu: SheetMenuItem[] | null; dishes: SheetDish[] | null }> {
-  let menu: SheetMenuItem[];
+  // The day's dishes come embedded in the same request (menu_items.dish_id references dishes), so the sheet needs one
+  // round trip here, not two. A dish row the session cannot read comes back as null: the sheet then shows the dish as
+  // missing, as it did when the second read left it out.
+  type Row = SheetMenuItem & { dishes: SheetDish | SheetDish[] | null };
+  let rows: Row[];
   try {
     const { data, error } = await supabase
       .from("menu_items")
-      .select("variant_id, slot, dish_id, weight_g")
+      .select("variant_id, slot, dish_id, weight_g, dishes(id, name_uz, name_ru, name_uzc, active, verified)")
       .eq("cycle_day", cycleDay);
     if (error) throw new Error(error.message);
-    menu = (data ?? []) as SheetMenuItem[];
+    rows = (data ?? []) as unknown as Row[];
   } catch (error) {
     logFailure("menu read", error);
     return { menu: null, dishes: null };
   }
 
-  const ids = [...new Set(menu.map((m) => m.dish_id))];
-  if (ids.length === 0) return { menu, dishes: [] };
-  try {
-    const { data, error } = await supabase
-      .from("dishes")
-      .select("id, name_uz, name_ru, name_uzc, active, verified")
-      .in("id", ids);
-    if (error) throw new Error(error.message);
-    return { menu, dishes: (data ?? []) as SheetDish[] };
-  } catch (error) {
-    logFailure("dishes read", error);
-    return { menu, dishes: null };
+  const menu: SheetMenuItem[] = rows.map(({ variant_id, slot, dish_id, weight_g }) => ({ variant_id, slot, dish_id, weight_g }));
+  const dishes = new Map<string, SheetDish>();
+  for (const row of rows) {
+    const dish = Array.isArray(row.dishes) ? row.dishes[0] : row.dishes;
+    if (dish) dishes.set(dish.id, dish);
   }
+  return { menu, dishes: [...dishes.values()] };
 }
 
 async function readVariants(supabase: SupabaseClient): Promise<SheetVariant[] | null> {

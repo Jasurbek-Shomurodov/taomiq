@@ -61,6 +61,24 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
   const stock = canHandleStock(staff.role);
   if (!UUID_RE.test(id)) notFound();
 
+  // Everything the page needs that does not depend on another read starts at once: the dish, its saved card and, for
+  // the editor, the catalogue. Only the cost preview (it needs the card's lines and the catalogue's units) and the
+  // cooks' nutrition (it needs the lines) wait for them. Neither promise rejects (allSettled, then), so an early
+  // return (a missing dish) never leaves a rejection unhandled.
+  const recipeRead = loadRecipes(supabase, [id]).then(
+    (recipes) => ({ ok: true as const, recipe: recipes.get(id) ?? null }),
+    (error: unknown) => ({ ok: false as const, error }),
+  );
+  const catalogueRead = stock
+    ? Promise.allSettled([
+        listIngredients(supabase),
+        listCategories(supabase),
+        loadDishCosts(supabase),
+        loadRecipeOverview(supabase),
+        listDishes(supabase),
+      ])
+    : null;
+
   const { data: dishRow, error: dishError } = await supabase.from("dishes").select("*").eq("id", id).maybeSingle();
   if (dishError) {
     console.error("tech card: dish read failed", dishError.code);
@@ -71,9 +89,10 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
   const name = localized(dish, "name", locale);
 
   let recipe: Recipe | null = null;
-  try {
-    recipe = (await loadRecipes(supabase, [id])).get(id) ?? null;
-  } catch (error) {
+  const recipeResult = await recipeRead;
+  if (recipeResult.ok) recipe = recipeResult.recipe;
+  else {
+    const error = recipeResult.error;
     console.error("tech card: recipe read failed", error instanceof Error ? error.message : error);
     return <Failed href={`/tech-cards/${id}`} message={tc.loadFailed} retry={t.common.retry} back={tc.back} />;
   }
@@ -122,13 +141,7 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
 
   // The editor: the catalogue (pickers hide archived ingredients themselves), the saved card's state, the live cost of
   // the saved lines, and the dishes a recipe can be copied from.
-  const [ingredientsResult, categoriesResult, costsResult, overviewResult, dishesResult] = await Promise.allSettled([
-    listIngredients(supabase),
-    listCategories(supabase),
-    loadDishCosts(supabase),
-    loadRecipeOverview(supabase),
-    listDishes(supabase),
-  ]);
+  const [ingredientsResult, categoriesResult, costsResult, overviewResult, dishesResult] = await catalogueRead!;
   if (ingredientsResult.status === "rejected" || categoriesResult.status === "rejected") {
     const reason = ingredientsResult.status === "rejected" ? ingredientsResult.reason : (categoriesResult as PromiseRejectedResult).reason;
     console.error("tech card: catalogue read failed", reason instanceof Error ? reason.message : reason);

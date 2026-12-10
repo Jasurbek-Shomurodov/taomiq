@@ -75,14 +75,23 @@ export default async function TechCardsPrintPage({ searchParams }: PageProps<"/a
     );
   }
 
+  // All four reads are independent, so they run together: the dishes and their cards (required), the costs and the
+  // nutrition (each optional, a dash when it fails).
+  const optionalReads = Promise.allSettled([
+    withCost ? loadDishCosts(supabase) : Promise.resolve(null),
+    loadDishNutrition(supabase),
+  ]);
   let dishes: Dish[];
   let recipes: Map<string, Recipe>;
   let costs: Map<string, DishCost> | null = null;
   try {
-    const { data, error } = await supabase.from("dishes").select("*").in("id", ids);
-    if (error) throw new Error(`dishes: ${error.code} ${error.message}`);
-    dishes = (data ?? []) as Dish[];
-    recipes = await loadRecipes(supabase, ids);
+    const [dishRows, loadedRecipes] = await Promise.all([
+      supabase.from("dishes").select("*").in("id", ids),
+      loadRecipes(supabase, ids),
+    ]);
+    if (dishRows.error) throw new Error(`dishes: ${dishRows.error.code} ${dishRows.error.message}`);
+    dishes = (dishRows.data ?? []) as Dish[];
+    recipes = loadedRecipes;
   } catch (error) {
     console.error("tech cards print: read failed", error instanceof Error ? error.message : error);
     return (
@@ -95,10 +104,7 @@ export default async function TechCardsPrintPage({ searchParams }: PageProps<"/a
     );
   }
   let nutrition: Map<string, DishNutrition> | null = null;
-  const [costsResult, nutritionResult] = await Promise.allSettled([
-    withCost ? loadDishCosts(supabase) : Promise.resolve(null),
-    loadDishNutrition(supabase),
-  ]);
+  const [costsResult, nutritionResult] = await optionalReads;
   if (costsResult.status === "fulfilled") costs = costsResult.value;
   else console.error("tech cards print: costs failed", costsResult.reason instanceof Error ? costsResult.reason.message : costsResult.reason);
   if (nutritionResult.status === "fulfilled") nutrition = nutritionResult.value;

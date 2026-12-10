@@ -51,15 +51,20 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const search = orderSearchFilter(typed);
   const searching = search !== null;
 
-  // Counts first: they give the number of pages, so a page past the end shows the last one. With a search on,
-  // they count the matching orders, so the tabs agree with the list.
+  // The counts and the requested page are read together. The counts give the number of pages: a page past the end
+  // shows the last one, read again only in that case. With a search on, they count the matching orders, so the tabs
+  // agree with the list.
   let result: { counts: Record<OrderStatus, number>; orders: OrderRow[]; page: number; pages: number } | null = null;
   try {
-    const counts = await orderCounts(supabase, search);
+    const [counts, requested] = await Promise.all([
+      orderCounts(supabase, search),
+      listOrders(supabase, status, requestedPage, search),
+    ]);
     const total = status ? counts[status] : ORDER_STATUSES.reduce((sum, s) => sum + counts[s], 0);
     const pages = Math.max(1, Math.ceil(total / ORDERS_PAGE_SIZE));
     const page = Math.min(requestedPage, pages);
-    result = { counts, orders: await listOrders(supabase, status, page, search), page, pages };
+    const orders = page === requestedPage ? requested : await listOrders(supabase, status, page, search);
+    result = { counts, orders, page, pages };
   } catch (error) {
     console.error("orders list failed", error instanceof Error ? error.message : error);
   }

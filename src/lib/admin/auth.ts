@@ -7,6 +7,31 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSessionClient } from "@/lib/supabase/server";
 import { canHandleOrders, canHandleStock, type StaffRole } from "./roles";
 
+type SessionClient = Awaited<ReturnType<typeof createSessionClient>>;
+
+/**
+ * The signed-in user from the session's access token, verified with getClaims(): the project signs tokens with an
+ * asymmetric key (ES256), so the signature and expiry are checked here against Supabase's public keys (fetched once
+ * and cached per server instance) instead of asking the Auth server on every page, which was a full round trip before
+ * any page data could load. An expired token is still refreshed through Auth. A session revoked elsewhere stays valid
+ * only until its token expires (at most an hour); the staff row below is still read on every request, so taking
+ * someone off the team ends their access at once, and RLS checks the same token in the database.
+ */
+async function verifiedUser(supabase: SessionClient): Promise<{ id: string; email: string } | null> {
+  // getClaims() returns most failures as an error but throws on a few malformed tokens (an unsupported alg, a key
+  // that does not fit it): any of them is simply not signed in.
+  let result: Awaited<ReturnType<SessionClient["auth"]["getClaims"]>>;
+  try {
+    result = await supabase.auth.getClaims();
+  } catch {
+    return null;
+  }
+  const { data, error } = result;
+  const claims = data?.claims;
+  if (error || !claims || typeof claims.sub !== "string" || claims.sub === "") return null;
+  return { id: claims.sub, email: typeof claims.email === "string" ? claims.email : "" };
+}
+
 export type StaffMember = { user_id: string; name: string; role: StaffRole; email: string; locale: Locale };
 
 /**
@@ -20,9 +45,7 @@ export const requireStaff = cache(async () => {
   if (!isSupabaseConfigured) redirect("/setup");
 
   const supabase = await createSessionClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await verifiedUser(supabase);
   if (!user) redirect("/login");
 
   const { data: staff } = await supabase
@@ -52,9 +75,7 @@ export async function requireOwner() {
 export async function ownerSessionOrNull() {
   if (!isSupabaseConfigured) return null;
   const supabase = await createSessionClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await verifiedUser(supabase);
   if (!user) return null;
   const { data: staff, error } = await supabase
     .from("staff")
