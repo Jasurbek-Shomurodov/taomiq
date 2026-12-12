@@ -84,7 +84,8 @@ select t.check(
 );
 
 -- ---------- 2. the seed ----------
-select t.check((select count(*) = 144 from public.ingredients), 'the seed added 144 ingredients');
+-- 144 from 0034 and the 7 the chef's tech cards needed (0040).
+select t.check((select count(*) = 151 from public.ingredients), 'the seeds added 151 ingredients');
 select t.check(
   (select bool_and(i.usual_price is null and i.created_by is null and i.archived_at is null and i.kcal_100 is not null)
    from public.ingredients i),

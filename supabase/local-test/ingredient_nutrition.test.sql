@@ -439,7 +439,8 @@ select t.expect_error($$select private.refresh_card_nutrition(null, null)$$, 'pe
 -- The kitchen reads it: nutrition is not money.
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c2', false);
 select t.check(
-  (select count(*) = 5 from public.dish_nutrition()),
+  -- The test's five dishes (0040 seeds the chef's dishes too).
+  (select count(*) = 5 from public.dish_nutrition() where dish_id::text like '00000000-0000-0000-0000-00000000d00_'),
   'every dish has a row'
 );
 select t.check(
@@ -554,7 +555,7 @@ reset role;
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1', false);
 select t.check(
-  (select count(*) = 5 from public.dish_costs()),
+  (select count(*) = 5 from public.dish_costs() where dish_id::text like '00000000-0000-0000-0000-00000000d00_'),
   'dish_costs still returns every dish'
 );
 select t.check(
@@ -619,6 +620,8 @@ insert into public.tech_card_lines (dish_id, ingredient_id, quantity, unit) valu
   ('00000000-0000-0000-0000-00000000d002', '00000000-0000-0000-0000-00000000e001', 300, 'g');
 set local session_replication_role = origin;
 select pg_temp.check(pg_temp.held() = 0, 'the setup took no lock');
+-- Every dish, the seeded ones of 0040 too.
+select count(*) as dishes_before from public.dishes \gset
 
 -- The public key: statements that change no row (row level security) take no lock, so they cannot queue staff saves.
 set role anon;
@@ -633,7 +636,7 @@ update public.dishes set name_ru = name_ru;
 delete from public.dishes;
 reset role;
 select pg_temp.check(pg_temp.held() = 0, 'a customer takes no lock');
-select pg_temp.check((select count(*) = 2 from public.dishes), 'and changed nothing');
+select pg_temp.check((select count(*) = :dishes_before from public.dishes), 'and changed nothing');
 
 -- A dish delete, even with a card and lines, never takes the lock: nothing is calculated for it, and the cascade's
 -- line trigger finds no dish left. So a delete holds its dish row without ever waiting for the lock.
