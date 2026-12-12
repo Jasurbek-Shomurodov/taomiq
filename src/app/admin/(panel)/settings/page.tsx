@@ -36,6 +36,7 @@ import {
   SettingRow,
   TelegramField,
   ThemeChoice,
+  TrialDealField,
   WindowsField,
 } from "./Controls";
 import {
@@ -121,6 +122,11 @@ export default async function SettingsPage() {
           ) : (
             failed
           )}
+        </Section>
+
+        {/* docs/plans/trial-deals.md (migration 0041): a percent off the trial's price per day. */}
+        <Section id="deal" title={s.sections.deal.title} lead={s.sections.deal.lead}>
+          {business ? <TrialDealField initial={business.value.trialDeal} today={today} locale={locale} /> : failed}
         </Section>
 
         <Section id="finance" title={s.sections.finance.title} lead={s.sections.finance.lead}>

@@ -7,8 +7,9 @@ import { PageTransition } from "@/components/PageTransition";
 import { ProgramPrices } from "@/components/ProgramPrices";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
-import { getDurations, getPrograms } from "@/lib/data/catalog";
+import { getActiveTrialDeal, getDurations, getPrograms } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
+import { trialDealRule, type ActiveTrialDeal } from "@/lib/data/trial-deal";
 import { lowestPricePerDay, trialAtWeekPrice, type Duration, type Program } from "@/lib/data/types";
 import { directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
@@ -35,19 +36,22 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
   // The page still renders (heading, rules, Telegram) if the catalogue cannot be read.
   let programs: Program[] = [];
   let durations: Duration[] = [];
+  let deal: ActiveTrialDeal | null = null;
   try {
-    [programs, durations] = await Promise.all([getPrograms(), getDurations()]);
+    [programs, durations, deal] = await Promise.all([getPrograms(), getDurations(), getActiveTrialDeal()]);
   } catch (error) {
     console.error("prices page: catalogue unavailable", error);
   }
   const listed = durations.length > 0 ? programs.filter((p) => p.variants.length > 0) : [];
 
   // The price rules as the site already states them (order form, delivery page, "included" list).
-  // Where the trial costs the same per day as a week, that is a rule too: the trial is not a discount.
+  // Where the trial costs the same per day as a week, that is a rule too: the trial is not a discount. While the trial
+  // deal applies, the deal is the rule instead.
   const rules = [
     t.prices.perDayRule,
     t.order.daysNote,
-    ...(trialAtWeekPrice(durations) ? [t.durations.trialSamePrice] : []),
+    ...(deal && durations.some((d) => d.is_trial) ? [trialDealRule(deal, t.durations, t.order.monthNames)] : []),
+    ...(trialAtWeekPrice(durations, Boolean(deal)) ? [t.durations.trialSamePrice] : []),
     t.delivery.priceText,
     t.prices.samePrice,
   ];
@@ -55,7 +59,7 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
   return (
     <PageTransition>
       {listed.length > 0 && (
-        <JsonLd data={programPriceList(listed, durations, locale, t.programs.kcal, t.prices.title)} />
+        <JsonLd data={programPriceList(listed, durations, locale, t.programs.kcal, t.prices.title, deal)} />
       )}
       <JsonLd data={breadcrumbList(locale, [{ name: t.prices.title, path: "/prices" }])} />
       <section>
@@ -97,7 +101,7 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
                 </Link>
               </div>
               <div className="mt-6">
-                <ProgramPrices program={program} durations={durations} locale={locale} t={t} />
+                <ProgramPrices program={program} durations={durations} deal={deal} locale={locale} t={t} />
               </div>
             </section>
           ))}

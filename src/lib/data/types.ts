@@ -105,20 +105,25 @@ export function sumNutrition(entries: { dish: Dish; weight_g: number }[]): Nutri
 }
 
 /**
- * Price per day for a duration, rounded half up to the nearest 1,000 UZS.
- * Integer arithmetic (markup has two decimals), so a value that is exactly …500 is never
- * nudged below the half by floating point. `submit_order()` in the database uses the same rule.
+ * Price per day for a duration, rounded half up to the nearest 1,000 UZS: base × (100 + markup) × (100 − deal) / 10 000,
+ * where `dealPct` is the trial deal's percent off (trialDealPct() in ./trial-deal.ts; 0 for every other duration).
+ * Integer arithmetic (markup has two decimals, the deal is a whole percent), so a value that is exactly …500 is never
+ * nudged below the half by floating point. `private.order_plan_price()` in the database (migration 0041), which
+ * `submit_order()` and `staff_create_order()` price orders with, uses the same rule.
  */
-export function pricePerDay(basePrice: number, markupPct: number): number {
-  const scaled = Math.round(basePrice) * Math.round(10_000 + Number(markupPct) * 100); // base × (100 + markup) × 100
-  return Math.round(scaled / 10_000_000) * 1000;
+export function pricePerDay(basePrice: number, markupPct: number, dealPct = 0): number {
+  // base × (100 + markup) × 100 × (100 − deal): at most ~10^12 for any real price, well inside a safe integer.
+  const scaled = Math.round(basePrice) * Math.round(10_000 + Number(markupPct) * 100) * (100 - Math.round(dealPct));
+  return Math.round(scaled / 1_000_000_000) * 1000;
 }
 
 /**
  * Whether a trial is offered at the same markup (so the same price per day) as the 7-day order, or, without a 7-day
  * order, as the shortest other one. Then the site says so next to the trial, so it never reads like a discount.
+ * `dealActive`: a trial deal applies now (./trial-deal.ts), so the trial costs less and the line would be wrong.
  */
-export function trialAtWeekPrice(durations: Duration[]): boolean {
+export function trialAtWeekPrice(durations: Duration[], dealActive = false): boolean {
+  if (dealActive) return false;
   const trial = durations.find((d) => d.is_trial);
   const others = durations.filter((d) => !d.is_trial).sort((a, b) => a.days - b.days);
   const week = others.find((d) => d.days === 7) ?? others[0];

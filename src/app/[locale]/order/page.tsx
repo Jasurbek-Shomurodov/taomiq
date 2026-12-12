@@ -8,6 +8,7 @@ import { isLocale, type Locale } from "@/i18n/config";
 import { getDurations, getOrderSettings, getProgramIngredients, getPrograms } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
 import { stripIngredients } from "@/lib/data/program-ingredients";
+import { activeTrialDeal, tashkentToday, trialDealLine, trialDealRule } from "@/lib/data/trial-deal";
 import { trialAtWeekPrice } from "@/lib/data/types";
 import { getCustomer } from "@/lib/account/auth";
 import { parseExclusions } from "@/lib/allergens";
@@ -118,7 +119,12 @@ async function OrderLoader({
     if (value) source[key] = value.slice(0, SOURCE_VALUE_MAX);
   }
 
-  const { earliest, latest } = startDateRange(new Date(), settings.cutoffHour);
+  const now = new Date();
+  const { earliest, latest } = startDateRange(now, settings.cutoffHour);
+  // The trial deal as it applies now (the database prices the order by the same rule). The form checks the last day
+  // against the clock again, so a page left open past the deal's end stops showing it.
+  const today = tashkentToday(now);
+  const deal = activeTrialDeal(settings.trialDeal, today);
   const customer = await customerPromise;
   const profile = customer?.profile;
 
@@ -186,6 +192,17 @@ async function OrderLoader({
       initialPhone={profile?.phone ? phoneDigits(profile.phone) : ""}
       turnstileKey={turnstileWidgetKey}
       trialNote={trialAtWeekPrice(durations) ? t.durations.trialSamePrice : ""}
+      today={today}
+      trialDeal={
+        deal && durations.some((d) => d.is_trial)
+          ? {
+              ...deal,
+              line: trialDealLine(deal, t.durations),
+              rule: trialDealRule(deal, t.durations, t.order.monthNames),
+              regularPrice: t.durations.regularPrice,
+            }
+          : null
+      }
       prefill={prefill}
       canSaveDelivery={Boolean(customer)}
       pauseInAccount={isAccountEnabled}

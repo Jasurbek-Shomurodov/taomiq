@@ -9,6 +9,7 @@ import { formatPhone } from "@/lib/admin/orders";
 import { listDurations, listPrograms } from "@/lib/admin/queries";
 import { loadBusinessSettings } from "@/lib/admin/settings-queries";
 import { tashkentDay } from "@/lib/admin/stats";
+import { activeTrialDeal, trialDealPct } from "@/lib/data/trial-deal";
 import { EmptyState } from "../../../kit/EmptyState";
 import { Notice } from "../../../kit/Notice";
 import { Panel } from "../../../kit/Panel";
@@ -68,7 +69,12 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/admin/o
             .map((v) => ({ id: v.id, kcal: v.kcal, price: v.price_per_day })),
         }))
         .filter((p) => p.variants.length > 0),
-      durations: durations.map((d) => ({ days: d.days, markup: Number(d.markup_pct) })),
+      // The trial deal as it applies today (migration 0041): staff_create_order prices with it too.
+      durations: durations.map((d) => ({
+        days: d.days,
+        markup: Number(d.markup_pct),
+        dealPct: trialDealPct(activeTrialDeal(settings.trialDeal, today), d),
+      })),
       windows: settings.deliveryWindows,
     };
   } catch (error) {

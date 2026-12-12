@@ -47,6 +47,10 @@
 //    opening=eq.true) and ends with a change from per kg to per piece. ingredient_price_moves answers unit_before,
 //    unit_after, unit_changed and effect_unknown_reason by the rule of 0039 (the rice is on the menu in a unit that
 //    does not convert).
+//  - Settings (GET /rest/v1/settings, with eq. filters): only the trial deal (migration 0041), switched on at 20 % without
+//    an end date, so this build's site shows the trial with the deal (e2e/trial-deal-on.spec.ts); every other key is
+//    missing, so the app's defaults apply (delivery windows, cutoff, cycle anchor), as before. The demo build has no deal
+//    (e2e/trial-deal-off.spec.ts).
 // The customer is made up (e2e/account-fixture.json). Nothing here is a real key or a real person.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -100,6 +104,9 @@ const durations = [
   { days: 14, markup_pct: 5, is_trial: false },
   { days: 30, markup_pct: 0, is_trial: false },
 ];
+
+/** public.settings rows: the trial deal on (20 %, no last day). Read by the public site and the back office alike. */
+const SETTINGS = [{ key: "trial_deal", value: { enabled: true, percent_off: 20, ends_on: null } }];
 
 const dish = (id, name_uz, name_ru, weight, kcal_100) => ({
   id,
@@ -1322,6 +1329,8 @@ export function startMockSupabase(port) {
       case "/rest/v1/rpc/ingredient_prices_save":
         if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
         return pricesRpc(req, sessionOf(token), send);
+      case "/rest/v1/settings":
+        return rows(SETTINGS.filter((row) => matches(row, url.searchParams)));
       case "/rest/v1/programs":
         return rows([program]);
       case "/rest/v1/durations":

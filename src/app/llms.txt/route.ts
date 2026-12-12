@@ -1,6 +1,7 @@
 import { localeNameEn, locales } from "@/i18n/config";
-import { getDurations, getPrograms } from "@/lib/data/catalog";
+import { getActiveTrialDeal, getDurations, getPrograms } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
+import { trialDealPct } from "@/lib/data/trial-deal";
 import { pricePerDay } from "@/lib/data/types";
 import { site } from "@/lib/site";
 
@@ -10,7 +11,7 @@ import { site } from "@/lib/site";
  * is built from site.url. States only what the site itself shows.
  */
 export async function GET() {
-  const [programs, durations] = await Promise.all([getPrograms(), getDurations()]);
+  const [programs, durations, deal] = await Promise.all([getPrograms(), getDurations(), getActiveTrialDeal()]);
   const url = (locale: string, path = "") => `${site.url}/${locale}${path}`;
   const everyLocale = (path: string) => locales.map((l) => `${l}: ${url(l, path)}`).join(" · ");
   const sum = (n: number) => `${Math.round(n).toLocaleString("en-US").replace(/,/g, " ")} UZS`;
@@ -24,7 +25,7 @@ export async function GET() {
       "",
       ...program.variants.map((v) => {
         // Per-day price for each order length, as the price table on the program page shows it.
-        const prices = durations.length > 0 ? durations.map((d) => pricePerDay(v.price_per_day, d.markup_pct)) : [v.price_per_day];
+        const prices = durations.length > 0 ? durations.map((d) => pricePerDay(v.price_per_day, d.markup_pct, trialDealPct(deal, d))) : [v.price_per_day];
         const low = Math.min(...prices);
         const high = Math.max(...prices);
         const price =
@@ -40,8 +41,13 @@ export async function GET() {
   const languages =
     languageList.length > 1 ? `${languageList.slice(0, -1).join(", ")} and ${languageList.at(-1)}` : languageList[0];
 
+  // The trial deal while it applies (as the price pages state it).
   const durationText = durations
-    .map((d) => `${d.days} days${d.is_trial ? " (trial)" : ""}`)
+    .map((d) => {
+      const pct = trialDealPct(deal, d);
+      const offer = pct > 0 ? `, ${pct}% off the price per day${deal?.endsOn ? ` until ${deal.endsOn} inclusive` : ""}` : "";
+      return `${d.days} days${d.is_trial ? ` (trial${offer})` : ""}`;
+    })
     .join(", ");
 
   const body = [

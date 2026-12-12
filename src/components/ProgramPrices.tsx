@@ -2,6 +2,8 @@ import { ArrowRight } from "./icons";
 import Link from "next/link";
 import type { Dictionary } from "@/i18n";
 import { formatSum, plural, type Locale } from "@/i18n/config";
+import { DealBadge } from "./DealBadge";
+import { trialDealPct, type ActiveTrialDeal } from "@/lib/data/trial-deal";
 import { pricePerDay, type Duration, type Program } from "@/lib/data/types";
 
 /**
@@ -9,15 +11,20 @@ import { pricePerDay, type Duration, type Program } from "@/lib/data/types";
  * each level linking to the order form with that program and level chosen. Phones get one card per level,
  * from md a table. Used on the program page and on /prices, so both always show the same figures; the order
  * form and the Offer structured data compute them with the same pricePerDay().
+ *
+ * `deal`: the trial deal while it applies (getActiveTrialDeal): the trial's column gets a «−20%» badge, and each of its
+ * prices the regular one struck through before the price with the deal.
  */
 export function ProgramPrices({
   program,
   durations,
+  deal = null,
   locale,
   t,
 }: {
   program: Program;
   durations: Duration[];
+  deal?: ActiveTrialDeal | null;
   locale: Locale;
   t: Dictionary;
 }) {
@@ -25,6 +32,18 @@ export function ProgramPrices({
   // "2 дня", "7 дней": Russian agrees the noun with the number; both Uzbek dictionaries repeat one form.
   const durationLabel = (d: Duration) =>
     `${d.is_trial ? `${t.durations.trial} · ` : ""}${d.days} ${plural(d.days, t.durations.dayForms)}`;
+  const dealBadge = (d: Duration) => {
+    const pct = trialDealPct(deal, d);
+    return pct > 0 ? <DealBadge pct={pct} className="ml-2" /> : null;
+  };
+  /** The regular price struck through, before the price with the deal; nothing without a deal. */
+  const wasPrice = (variant: Program["variants"][number], d: Duration) =>
+    trialDealPct(deal, d) > 0 ? (
+      <s className="mr-1.5 text-sm font-normal text-muted-foreground" data-regular-price>
+        <span className="sr-only">{t.durations.regularPrice}: </span>
+        {formatSum(pricePerDay(variant.price_per_day, d.markup_pct))}
+      </s>
+    ) : null;
 
   return (
     <>
@@ -40,11 +59,15 @@ export function ProgramPrices({
             </p>
             <dl className="mt-4 divide-y divide-border border-y border-border tabular-nums">
               {durations.map((d) => {
-                const perDay = pricePerDay(variant.price_per_day, d.markup_pct);
+                const perDay = pricePerDay(variant.price_per_day, d.markup_pct, trialDealPct(deal, d));
                 return (
                   <div key={d.days} className="flex items-baseline justify-between gap-4 py-3">
-                    <dt className="text-sm text-foreground">{durationLabel(d)}</dt>
+                    <dt className="text-sm text-foreground">
+                      {durationLabel(d)}
+                      {dealBadge(d)}
+                    </dt>
                     <dd className="text-right">
+                      {wasPrice(variant, d)}
                       <span className="font-semibold text-foreground">{formatSum(perDay)}</span>
                       <span className="block text-xs text-muted-foreground">
                         {t.durations.perDay} · {formatSum(perDay * d.days)} {t.durations.total}
@@ -71,6 +94,7 @@ export function ProgramPrices({
               {durations.map((d) => (
                 <th key={d.days} className="label p-4 text-muted-foreground">
                   {durationLabel(d)}
+                  {dealBadge(d)}
                 </th>
               ))}
             </tr>
@@ -91,9 +115,10 @@ export function ProgramPrices({
                   </Link>
                 </th>
                 {durations.map((d) => {
-                  const perDay = pricePerDay(variant.price_per_day, d.markup_pct);
+                  const perDay = pricePerDay(variant.price_per_day, d.markup_pct, trialDealPct(deal, d));
                   return (
                     <td key={d.days} className="p-4">
+                      {wasPrice(variant, d)}
                       <span className="font-semibold text-foreground">{formatSum(perDay)}</span>
                       <span className="block text-xs text-muted-foreground">
                         {t.durations.perDay} · {formatSum(perDay * d.days)} {t.durations.total}
@@ -109,3 +134,4 @@ export function ProgramPrices({
     </>
   );
 }
+

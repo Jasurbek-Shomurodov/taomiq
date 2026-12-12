@@ -14,7 +14,14 @@ import { ProgramPrices } from "@/components/ProgramPrices";
 import { RationLabel } from "@/components/RationLabel";
 import { getDictionary } from "@/i18n";
 import { isLocale, locales } from "@/i18n/config";
-import { getDurations, getMenuDay, getProgramIngredients, getPrograms, isDemoCatalog } from "@/lib/data/catalog";
+import {
+  getActiveTrialDeal,
+  getDurations,
+  getMenuDay,
+  getProgramIngredients,
+  getPrograms,
+  isDemoCatalog,
+} from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
 import { CYCLE_DAYS, lowestPricePerDay, sumNutrition } from "@/lib/data/types";
 import { brandWith, directAnswer, joinWords } from "@/lib/direct-answer";
@@ -55,7 +62,12 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
   if (!isLocale(locale)) notFound();
   const t = getDictionary(locale);
 
-  const [programs, durations, ingredients] = await Promise.all([getPrograms(), getDurations(), getProgramIngredients()]);
+  const [programs, durations, ingredients, deal] = await Promise.all([
+    getPrograms(),
+    getDurations(),
+    getProgramIngredients(),
+    getActiveTrialDeal(),
+  ]);
   const program = programs.find((p) => p.slug === slug);
   if (!program) notFound();
 
@@ -106,7 +118,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
 
   return (
     <PageTransition>
-      <JsonLd data={programProduct(program, durations, locale, t.programs.kcal)} />
+      <JsonLd data={programProduct(program, durations, locale, t.programs.kcal, deal)} />
       <section>
         {/* Above the photo on phones too: the hero grid below orders the photo first. */}
         <Breadcrumbs
@@ -176,7 +188,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
         <h2 className="display-lg text-foreground">{t.durations.title}</h2>
 
         <div className="mt-6">
-          <ProgramPrices program={program} durations={durations} locale={locale} t={t} />
+          <ProgramPrices program={program} durations={durations} deal={deal} locale={locale} t={t} />
         </div>
 
         {/* The goal pages this program serves */}

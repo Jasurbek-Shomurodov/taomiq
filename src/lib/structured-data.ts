@@ -4,6 +4,7 @@
  */
 import { htmlLang, type Locale } from "@/i18n/config";
 import { localized } from "@/lib/data/localized";
+import { trialDealPct, type ActiveTrialDeal } from "@/lib/data/trial-deal";
 import { pricePerDay, type Duration, type Program } from "@/lib/data/types";
 import { site } from "@/lib/site";
 
@@ -70,8 +71,14 @@ export function faqPage(items: readonly { q: string; a: string }[], locale: Loca
  * A program as a Product (program page). One Offer per calorie level and duration, priced per day
  * exactly as the price table on the page shows it.
  */
-export function programProduct(program: Program, durations: Duration[], locale: Locale, kcalWord: string) {
-  return { "@context": CONTEXT, ...programProductNode(program, durations, locale, kcalWord) };
+export function programProduct(
+  program: Program,
+  durations: Duration[],
+  locale: Locale,
+  kcalWord: string,
+  deal: ActiveTrialDeal | null = null,
+) {
+  return { "@context": CONTEXT, ...programProductNode(program, durations, locale, kcalWord, deal) };
 }
 
 /**
@@ -84,6 +91,7 @@ export function programPriceList(
   locale: Locale,
   kcalWord: string,
   name: string,
+  deal: ActiveTrialDeal | null = null,
 ) {
   return {
     "@context": CONTEXT,
@@ -93,7 +101,7 @@ export function programPriceList(
     itemListElement: programs.map((program, index) => ({
       "@type": "ListItem",
       position: index + 1,
-      item: programProductNode(program, durations, locale, kcalWord),
+      item: programProductNode(program, durations, locale, kcalWord, deal),
     })),
   };
 }
@@ -117,11 +125,22 @@ export function programList(programs: Pick<Program, "slug" | "name">[], locale: 
   };
 }
 
-function programProductNode(program: Program, durations: Duration[], locale: Locale, kcalWord: string) {
+/**
+ * `deal`: the trial deal while it applies: the trial's Offers carry the price with the deal, as the page shows and the
+ * order is charged, and, when the deal has a last day, priceValidUntil.
+ */
+function programProductNode(
+  program: Program,
+  durations: Duration[],
+  locale: Locale,
+  kcalWord: string,
+  deal: ActiveTrialDeal | null,
+) {
   const url = `${site.url}/${locale}/programs/${program.slug}`;
   const offers = program.variants.flatMap((variant) =>
     durations.map((duration) => {
-      const price = pricePerDay(variant.price_per_day, duration.markup_pct);
+      const dealPct = trialDealPct(deal, duration);
+      const price = pricePerDay(variant.price_per_day, duration.markup_pct, dealPct);
       return {
         "@type": "Offer",
         name: `${site.name} ${program.name} / ${variant.kcal} ${kcalWord}`,
@@ -134,6 +153,7 @@ function programProductNode(program: Program, durations: Duration[], locale: Loc
           unitCode: "DAY",
         },
         eligibleQuantity: { "@type": "QuantitativeValue", value: duration.days, unitCode: "DAY" },
+        ...(dealPct > 0 && deal?.endsOn ? { priceValidUntil: deal.endsOn } : {}),
         url: `${site.url}/${locale}/order?program=${program.slug}&kcal=${variant.kcal}`,
       };
     }),

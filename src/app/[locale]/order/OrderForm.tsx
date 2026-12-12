@@ -18,6 +18,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { DealBadge } from "@/components/DealBadge";
 import { IngredientStrip, type StripIngredient } from "@/components/IngredientStrip";
 import { Turnstile } from "@/components/Turnstile";
 import type { Dictionary } from "@/i18n";
@@ -31,6 +32,7 @@ import {
   type AllergenKey,
 } from "@/lib/allergens";
 import { track } from "@/lib/analytics/client";
+import { tashkentToday, trialDealPct, type ActiveTrialDeal } from "@/lib/data/trial-deal";
 import { pricePerDay, type Duration } from "@/lib/data/types";
 import { haptic, invalidFeedback } from "@/lib/feedback";
 import { submitOrder, type OrderGeneralError, type OrderState } from "@/lib/order/actions";
@@ -110,6 +112,13 @@ type Props = {
   turnstileKey: string;
   /** "The trial costs the same per day as a week", under the durations; "" when that is not so (trialAtWeekPrice). */
   trialNote?: string;
+  /** The Tashkent day the page was rendered on ("YYYY-MM-DD"): the trial deal's last day is compared with it. */
+  today?: string;
+  /**
+   * The trial deal while it applies (docs/plans/trial-deals.md), with its words in the page's language: the summary's
+   * line, the rule shown instead of trialNote, and the screen readers' name of a struck-through price. null: none.
+   */
+  trialDeal?: (ActiveTrialDeal & { line: string; rule: string; regularPrice: string }) | null;
   prefill?: OrderPrefill;
   /** Signed in: the "Save for next time" checkbox is shown (unticked). */
   canSaveDelivery?: boolean;
@@ -137,6 +146,12 @@ type Props = {
 /** The order length chosen at first: a week, else the shortest one that is not a trial, else the first. */
 function defaultDays(durations: Duration[]): number {
   return (durations.find((d) => d.days === 7) ?? durations.find((d) => !d.is_trial) ?? durations[0]).days;
+}
+
+/** The clock, for the trial deal's last day: checked every minute while the form is open. */
+function subscribeMinute(onChange: () => void) {
+  const timer = window.setInterval(onChange, 60_000);
+  return () => window.clearInterval(timer);
 }
 
 /** How many start dates are offered as chips. */
@@ -273,6 +288,8 @@ function OrderFormBody({
   initialPhone = "",
   turnstileKey,
   trialNote = "",
+  today = "",
+  trialDeal = null,
   prefill,
   canSaveDelivery = false,
   pauseInAccount = false,
@@ -419,7 +436,12 @@ function OrderFormBody({
   const program = programs.find((p) => p.slug === programSlug) ?? programs[0];
   const variant = program.variants.find((v) => v.id === variantId) ?? program.variants[0];
   const duration = durations.find((d) => d.days === days) ?? durations[0];
-  const perDay = pricePerDay(variant.price, duration.markup_pct);
+  // The trial deal, until its last day ends in Tashkent: a form left open past midnight stops showing it, as the
+  // database stops charging it. The server's day first (no hydration mismatch), then the clock.
+  const todayNow = useSyncExternalStore(subscribeMinute, () => tashkentToday(new Date()), () => today);
+  const deal = trialDeal && (trialDeal.endsOn === null || trialDeal.endsOn >= todayNow) ? trialDeal : null;
+  const dealPct = trialDealPct(deal, duration);
+  const perDay = pricePerDay(variant.price, duration.markup_pct, dealPct);
   const total = perDay * duration.days;
 
   const choices: DraftChoices = {
@@ -984,18 +1006,26 @@ function OrderFormBody({
                       {d.is_trial && (
                         <span className="label mb-1 inline-block rounded-full bg-warm-tint px-2 py-0.5 text-warm-ink">{t.trial}</span>
                       )}
+                      {trialDealPct(deal, d) > 0 && <DealBadge pct={trialDealPct(deal, d)} className="mb-1 ml-1.5" />}
                       <span className="block text-2xl font-bold leading-tight tracking-tight tabular-nums">
                         {d.days} <span className="text-base font-semibold tracking-normal">{daysWord(d.days)}</span>
                       </span>
                       <span className="mt-1 block text-xs tabular-nums opacity-75">
-                        {formatSum(pricePerDay(variant.price, d.markup_pct))} {t.perDay}
+                        {deal && trialDealPct(deal, d) > 0 && (
+                          <s className="mr-1 opacity-75" data-regular-price>
+                            <span className="sr-only">{deal.regularPrice}: </span>
+                            {formatSum(pricePerDay(variant.price, d.markup_pct))}
+                          </s>
+                        )}
+                        {formatSum(pricePerDay(variant.price, d.markup_pct, trialDealPct(deal, d)))} {t.perDay}
                       </span>
                     </Choice>
                   ))}
                 </div>
                 <p id="order-days-note" className="mt-2 text-sm text-muted-foreground">
                   {t.daysNote}
-                  {trialNote && ` ${trialNote}`}
+                  {/* While the deal applies, the trial does not cost the same as a week: the deal is said instead. */}
+                  {deal ? ` ${deal.rule}` : trialNote && ` ${trialNote}`}
                 </p>
                 <FieldError id={fieldId("duration")} text={errorText("duration")} />
               </fieldset>
@@ -1419,6 +1449,11 @@ function OrderFormBody({
               <p className="mt-1 text-sm text-muted-foreground tabular-nums" data-order-total>
                 {totalLine}
               </p>
+              {deal && dealPct > 0 && (
+                <p className="mt-1 text-sm font-semibold text-warm-ink" data-order-trial-deal>
+                  {deal.line}
+                </p>
+              )}
             </div>
             <button
               type="submit"
@@ -1444,6 +1479,8 @@ function OrderFormBody({
             <PerDay amount={money(perDay)} unit={t.dayForms[0]} label={t.perDay} className="text-xl text-foreground" />
             <p className="truncate text-xs text-muted-foreground tabular-nums" data-order-total>
               {totalLine}
+              {/* The phone bar has no room for the deal's line: its percent closes the total's line. */}
+              {dealPct > 0 && <span className="font-semibold text-warm-ink" data-order-trial-deal-short> · −{dealPct}%</span>}
             </p>
           </div>
           {/* Two different buttons (keys), so React never turns the Next under a finger into the Order button:

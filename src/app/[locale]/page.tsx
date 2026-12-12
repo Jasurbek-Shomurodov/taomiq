@@ -13,7 +13,15 @@ import { HowItWorks, Included } from "@/components/ServiceSections";
 import { WeekCarousel, type WeekCard } from "@/components/WeekCarousel";
 import { getDictionary } from "@/i18n";
 import { formatSum, isLocale } from "@/i18n/config";
-import { getDurations, getMenuDay, getPrograms, getTodayCycleDay, isDemoCatalog } from "@/lib/data/catalog";
+import {
+  getActiveTrialDeal,
+  getDurations,
+  getMenuDay,
+  getPrograms,
+  getTodayCycleDay,
+  isDemoCatalog,
+} from "@/lib/data/catalog";
+import { trialDealRule } from "@/lib/data/trial-deal";
 import { localized } from "@/lib/data/localized";
 import { getMenuWeek } from "@/lib/data/menu-week";
 import { lowestPricePerDay, sumNutrition, trialAtWeekPrice } from "@/lib/data/types";
@@ -71,10 +79,13 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       : [];
 
   // The final call to action invites a trial: where the trial costs the same per day as a week, it says so, so the
-  // trial never reads like a discount. Left out if the durations cannot be read.
+  // trial never reads like a discount; while the trial deal applies, it states the deal instead. Left out if the
+  // durations cannot be read.
   let trialNote = "";
   try {
-    if (trialAtWeekPrice(await getDurations())) trialNote = t.durations.trialSamePrice;
+    const [durations, deal] = await Promise.all([getDurations(), getActiveTrialDeal()]);
+    if (deal && durations.some((d) => d.is_trial)) trialNote = trialDealRule(deal, t.durations, t.order.monthNames);
+    else if (trialAtWeekPrice(durations)) trialNote = t.durations.trialSamePrice;
   } catch (error) {
     console.error("home: durations unavailable", error);
   }

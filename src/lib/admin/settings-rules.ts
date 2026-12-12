@@ -1,3 +1,9 @@
+import {
+  TRIAL_DEAL_KEY,
+  TRIAL_DEAL_LIMITS,
+  isCalendarDate,
+  type TrialDeal,
+} from "@/lib/data/trial-deal";
 import { CYCLE_DAYS } from "@/lib/data/types";
 import { PHONE_RE, phoneDigits } from "@/lib/order/rules";
 import { isCalendarDay } from "./finance/month";
@@ -15,6 +21,8 @@ import { isCalendarDay } from "./finance/month";
  *   cycle_anchor       "2026-12-01"        a JSON string
  *   contact_phone      "+998901234567"     or ""
  *   contact_telegram   "taomiq_uz"         a username without "@", or ""
+ *   trial_deal         { "enabled": false, "percent_off": 20, "ends_on": null | "YYYY-MM-DD" }
+ *                      (migration 0041, private.check_trial_deal_setting; lib/data/trial-deal.ts)
  */
 
 export const SETTING_KEYS = {
@@ -23,6 +31,7 @@ export const SETTING_KEYS = {
   cycleAnchor: "cycle_anchor",
   contactPhone: "contact_phone",
   contactTelegram: "contact_telegram",
+  trialDeal: TRIAL_DEAL_KEY,
 } as const;
 
 export type BusinessSettingName = keyof typeof SETTING_KEYS;
@@ -42,6 +51,7 @@ export type BusinessSettings = {
   cycleAnchor: string;
   contactPhone: string;
   contactTelegram: string;
+  trialDeal: TrialDeal;
 };
 
 // ---------- delivery windows ----------
@@ -129,4 +139,28 @@ export function readContactTelegram(raw: string): string | null {
     .replace(/\/$/, "");
   if (text === "") return "";
   return TELEGRAM_RE.test(text) ? text : null;
+}
+
+// ---------- trial deal (migration 0041) ----------
+
+export type TrialDealError = "percent" | "date" | "past";
+
+/**
+ * The Trial deal panel's fields as a deal: the switch, the percent ("20", 5..90) and the last day ("" for none, else
+ * "YYYY-MM-DD"). A last day before `today` (Tashkent) is refused while the deal is switched on (it would never apply);
+ * switched off, any real day is kept, so an ended deal can be switched off as it is.
+ */
+export function readTrialDealInput(
+  input: { enabled: boolean; percent: string; endsOn: string },
+  today: string,
+): { deal: TrialDeal } | { error: TrialDealError } {
+  const percentText = input.percent.trim();
+  if (!/^\d{1,2}$/.test(percentText)) return { error: "percent" };
+  const percentOff = Number(percentText);
+  if (percentOff < TRIAL_DEAL_LIMITS.percentMin || percentOff > TRIAL_DEAL_LIMITS.percentMax) return { error: "percent" };
+  const endsText = input.endsOn.trim();
+  if (endsText !== "" && !isCalendarDate(endsText)) return { error: "date" };
+  const endsOn = endsText === "" ? null : endsText;
+  if (input.enabled && endsOn !== null && endsOn < today) return { error: "past" };
+  return { deal: { enabled: input.enabled, percentOff, endsOn } };
 }

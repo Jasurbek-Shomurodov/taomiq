@@ -6,6 +6,15 @@ import { PAUSE_MAX_DAYS_DEFAULT, PAUSE_MAX_DAYS_KEY, parsePauseMax } from "@/lib
 import { DEFAULT_CUTOFF_HOUR, DEFAULT_DELIVERY_WINDOWS } from "@/lib/order/rules";
 import { DEMO_ANCHOR, demoDishes, demoDurations, demoMenu, demoProgramIngredients, demoPrograms } from "./demo";
 import { groupProgramIngredients, type ProgramIngredients } from "./program-ingredients";
+import {
+  TRIAL_DEAL_KEY,
+  TRIAL_DEAL_OFF,
+  activeTrialDeal,
+  parseTrialDeal,
+  tashkentToday,
+  type ActiveTrialDeal,
+  type TrialDeal,
+} from "./trial-deal";
 import { cycleDayFor, type Dish, type Duration, type MenuEntry, type Program } from "./types";
 
 /** Cache tag for everything the back office can change. */
@@ -154,9 +163,14 @@ export type OrderSettings = {
   cutoffHour: number;
   /** The cap of paused delivery days per order (pause_max_days, migration 0028). */
   pauseMaxDays: number;
+  /**
+   * The trial deal as stored (trial_deal, migration 0041), whether or not it applies today: a page that renders per
+   * request checks its end date against the clock (activeTrialDeal); a static page reads getActiveTrialDeal().
+   */
+  trialDeal: TrialDeal;
 };
 
-/** Delivery windows and the order cutoff from the settings table. */
+/** Delivery windows, the order cutoff, the pause cap and the trial deal from the settings table. */
 export async function getOrderSettings(): Promise<OrderSettings> {
   "use cache";
   cacheTag(CATALOG_TAG);
@@ -166,13 +180,15 @@ export async function getOrderSettings(): Promise<OrderSettings> {
     deliveryWindows: DEFAULT_DELIVERY_WINDOWS,
     cutoffHour: DEFAULT_CUTOFF_HOUR,
     pauseMaxDays: PAUSE_MAX_DAYS_DEFAULT,
+    // The demo catalogue has no deal (e2e/trial-deal-off.spec.ts checks the regular price there).
+    trialDeal: TRIAL_DEAL_OFF,
   };
   if (!isSupabaseConfigured) return settings;
 
   const { data, error } = await createPublicClient()
     .from("settings")
     .select("key, value")
-    .in("key", ["delivery_windows", "order_cutoff_hour", PAUSE_MAX_DAYS_KEY]);
+    .in("key", ["delivery_windows", "order_cutoff_hour", PAUSE_MAX_DAYS_KEY, TRIAL_DEAL_KEY]);
   if (error) throw new Error(`settings: ${error.message}`);
 
   for (const row of data ?? []) {
@@ -189,8 +205,37 @@ export async function getOrderSettings(): Promise<OrderSettings> {
       if (Number.isInteger(hour) && hour >= 0 && hour <= 24) settings.cutoffHour = hour;
     }
     if (row.key === PAUSE_MAX_DAYS_KEY) settings.pauseMaxDays = parsePauseMax(row.value);
+    if (row.key === TRIAL_DEAL_KEY) settings.trialDeal = parseTrialDeal(row.value);
   }
   return settings;
+}
+
+/**
+ * The trial deal when it applies today (Tashkent), for static pages (prices, program pages, home, calculator,
+ * llms.txt, structured data): the day is read inside the cache, so the answer is kept with the page. On the deal's
+ * last day it is kept for minutes instead of hours, so it ends on the site soon after midnight, not up to an hour
+ * later. The order form checks the end date against the clock itself (it renders per request), and the database
+ * charges by the same rule, so a stale page can never make an order cost less than the database says.
+ *
+ * A failed settings read is no deal (logged; kept for minutes): the regular price is shown, never a made-up one.
+ */
+export async function getActiveTrialDeal(): Promise<ActiveTrialDeal | null> {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+
+  let deal: TrialDeal;
+  try {
+    deal = (await getOrderSettings()).trialDeal;
+  } catch (error) {
+    console.error("trial deal: settings read failed", error instanceof Error ? error.message : error);
+    cacheLife("minutes");
+    return null;
+  }
+  const today = tashkentToday(new Date());
+  const active = activeTrialDeal(deal, today);
+  if (active?.endsOn === today) cacheLife("minutes");
+  else cacheLife("hours");
+  return active;
 }
 
 /** The cycle's anchor date (settings.cycle_anchor; the demo's anchor without a database). */

@@ -3,6 +3,7 @@
 import { refresh, updateTag } from "next/cache";
 import { getAdminDictionary } from "@/i18n/admin";
 import { CATALOG_TAG } from "@/lib/data/catalog";
+import { tashkentToday, trialDealValue } from "@/lib/data/trial-deal";
 import { notifySiteChange } from "@/lib/indexnow/ping";
 import type { PublicSetting } from "@/lib/indexnow/shared";
 import type { FormState } from "./actions";
@@ -16,6 +17,7 @@ import {
   readContactTelegram,
   readCutoffHour,
   readCycleAnchor,
+  readTrialDealInput,
   type BusinessSettingName,
 } from "./settings-rules";
 
@@ -38,7 +40,7 @@ type Session = Awaited<ReturnType<typeof requireOwner>>;
 async function write(
   { supabase, staff }: Session,
   name: BusinessSettingName,
-  value: string | number | string[],
+  value: string | number | string[] | Record<string, unknown>,
   publicSite: boolean,
 ): Promise<FormState> {
   const t = getAdminDictionary(staff.locale).settings;
@@ -53,6 +55,8 @@ async function write(
   if (publicSite) {
     updateTag(CATALOG_TAG);
     if (isPublicSetting(name)) notifySiteChange({ kind: "setting", name });
+    // The trial deal changes the trial's price per day: the same pages as a change of the durations' markups.
+    if (name === "trialDeal") notifySiteChange({ kind: "durations" });
   }
   refresh();
   return { ok: t.saved };
@@ -113,4 +117,24 @@ export async function saveContactTelegram(_prev: FormState, form: FormData): Pro
   const username = readContactTelegram(text(form, "value"));
   if (username === null) return { error: e.telegram };
   return write(session, "contactTelegram", username, false);
+}
+
+/**
+ * The trial deal (docs/plans/trial-deals.md, migration 0041): the switch (`enabled` = "on"), the percent off the trial's
+ * price per day (`percent`, 5..90) and the last day (`ends_on`, "" for none). The site and the order prices follow at
+ * once: the catalogue cache is expired, and the database prices every new order with the saved deal.
+ */
+export async function saveTrialDeal(_prev: FormState, form: FormData): Promise<FormState> {
+  const session = await requireOwner();
+  const e = getAdminDictionary(session.staff.locale).settings.errors;
+  const input = readTrialDealInput(
+    { enabled: form.get("enabled") === "on", percent: text(form, "percent"), endsOn: text(form, "ends_on") },
+    tashkentToday(new Date()),
+  );
+  if ("error" in input) {
+    if (input.error === "percent") return { error: e.dealPercent };
+    if (input.error === "past") return { error: e.dealPast };
+    return { error: e.dealDate };
+  }
+  return write(session, "trialDeal", trialDealValue(input.deal), true);
 }

@@ -210,6 +210,13 @@ const ru = {
     trial: "Пробные",
     /** Shown where a trial is offered at the same price per day as a week (trialAtWeekPrice). */
     trialSamePrice: "Пробные дни стоят столько же в день, сколько при заказе на неделю.",
+    /** The trial deal (docs/plans/trial-deals.md): the summary's line, and the rule where trialSamePrice would be. */
+    dealLine: "Акция на пробные дни −{pct}%",
+    /** {pct}: the percent off; dealRuleUntil adds {until}, the last day ("31 дек"). */
+    dealRule: "Акция: пробные дни на {pct}% дешевле.",
+    dealRuleUntil: "Акция: пробные дни на {pct}% дешевле — до {until} включительно.",
+    /** Read before a struck-through price by screen readers. */
+    regularPrice: "Обычная цена",
     perDay: "в день",
     total: "всего",
   },

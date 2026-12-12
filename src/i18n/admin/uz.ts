@@ -611,6 +611,8 @@ const uz: AdminDictionary = {
     language: "Mijoz tili",
     pricePerDay: "Kunlik narx",
     total: "Jami",
+    trialDeal: (pct: number) => `Sinov kunlariga aksiya: −${pct}%`,
+    regularPrice: "Odatiy narx",
     priceHint: "Taxminiy: yakuniy narxni server xuddi shu qoidalar boʻyicha hisoblaydi.",
     create: "Buyurtma yaratish",
     creating: "Yaratilmoqda…",
@@ -1751,6 +1753,10 @@ const uz: AdminDictionary = {
         title: "Kontaktlar",
         lead: "Hozirdan saqlanadi; saytda keyinroq, kontaktlar sahifasi bilan birga chiqadi.",
       },
+      deal: {
+        title: "Sinov kunlariga aksiya",
+        lead: "Sinov muddatining kunlik narxiga chegirma — barcha dasturlar va kaloriyalar uchun, saytda ham, qoʻlda qoʻshilgan buyurtmalarda ham. Rasmiylashtirilgan buyurtmalar oʻzgarmaydi.",
+      },
       finance: {
         title: "Moliya",
         lead: "Moliyadagi «Oy» boʻlimi prognozi uchun kerak. Boʻsh maydon — sozlama berilmagan.",
@@ -1804,6 +1810,27 @@ const uz: AdminDictionary = {
       label: "Telegram",
       hint: "Foydalanuvchi nomi yoki t.me havolasi. Boʻsh maydon — Telegram koʻrsatilmaydi.",
       placeholder: "@taomiq",
+    },
+    deal: {
+      label: "Aksiya",
+      hint: "Yoqilgan aksiya saytda darhol koʻrinadi, yangi buyurtmalar esa chegirmali narxda rasmiylashtiriladi.",
+      enabled: "Aksiya yoqilgan",
+      percent: "Chegirma, %",
+      percentHint: "5 dan 90 gacha butun son.",
+      endsOn: "Oxirgi kun",
+      endsOnHint: "Shu kun ham kiradi, Toshkent vaqti bilan. Boʻsh maydon — oʻchirmaguningizcha.",
+      badgeOn: "Amalda",
+      badgeOff: "Oʻchirilgan",
+      badgeEnded: "Tugagan",
+      statusOn: (pct: number, until: string | null) =>
+        until === null
+          ? `Saytda: sinov kunlariga −${pct}%, aksiya oʻchirilmaguncha.`
+          : `Saytda: sinov kunlariga −${pct}%, ${until} gacha (shu kun ham).`,
+      statusOff: "Oʻchirilgan: saytda odatiy narxlar.",
+      statusEnded: (day: string) =>
+        `${day} kuni tugagan: saytda odatiy narxlar. Aksiyani oʻchiring yoki yangi oxirgi kunni tanlang.`,
+      auditValue: (on: boolean, pct: number, until: string | null) =>
+        `${on ? "yoqilgan" : "oʻchirilgan"}, −${pct}%${until === null ? "" : `, ${until} gacha`}`,
     },
     appearance: {
       language: "Panel tili",
@@ -1927,6 +1954,9 @@ const uz: AdminDictionary = {
       anchor: "Sanani tanlang.",
       phone: "Oʻzbekistondagi raqam: +998 va 9 ta raqam.",
       telegram: "Telegram foydalanuvchi nomi: 5–32 ta lotin harfi, raqam yoki «_», birinchisi — harf.",
+      dealPercent: "Chegirma — 5 dan 90 gacha butun son.",
+      dealDate: "Sanani tanlang yoki maydonni boʻsh qoldiring.",
+      dealPast: "Bu kun oʻtib ketgan: bugungi yoki keyingi kunni tanlang yoki maydonni boʻsh qoldiring.",
       denied: "Baza oʻzgarishni rad etdi: egasi sifatida qayta kiring.",
       invalid: "Baza qiymatni rad etdi: maydonni tekshiring.",
       saveFailed: "Saqlab boʻlmadi. Qayta urinib koʻring.",

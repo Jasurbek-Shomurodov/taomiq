@@ -298,6 +298,7 @@ const SETTING_LABELS: Record<string, (t: AdminDictionary) => string> = {
   cycle_anchor: (t) => t.settings.anchor.label,
   contact_phone: (t) => t.settings.phone.label,
   contact_telegram: (t) => t.settings.telegram.label,
+  trial_deal: (t) => t.settings.sections.deal.title,
   finance_monthly_rent: (t) => t.finance.settings.fields.monthlyRent,
   finance_break_even_daily: (t) => t.finance.settings.fields.breakEvenDaily,
   finance_tax_rate_pct: (t) => t.finance.settings.fields.taxRatePct,
@@ -326,6 +327,15 @@ function settingValue(key: string, value: unknown, ctx: Ctx): string {
     return String(value);
   }
   if (typeof value === "boolean") return value ? t.order.yes : t.order.no;
+  // The trial deal (migration 0041): { enabled, percent_off, ends_on }.
+  if (key === "trial_deal") {
+    const deal = record(value);
+    const pct = num(deal.percent_off);
+    const until = str(deal.ends_on);
+    if (typeof deal.enabled === "boolean" && pct !== null) {
+      return t.settings.deal.auditValue(deal.enabled, pct, until && DAY_RE.test(until) ? formatDay(until, locale) : null);
+    }
+  }
   // A bank fee rate (migration 0024): { method, rate_bp, effective_from }.
   if (key === "finance_fee_rates") {
     const rate = record(value);

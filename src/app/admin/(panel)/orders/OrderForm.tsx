@@ -36,7 +36,8 @@ import { TopBarActions } from "../../shell/TopBarSlot";
 export type NewOrderInitial = { name: string; phone: string; address: string; window?: string };
 
 export type FormProgram = { id: string; name: string; variants: { id: string; kcal: number; price: number }[] };
-export type FormDuration = { days: number; markup: number };
+/** `dealPct`: the trial deal's percent off this duration today (lib/data/trial-deal.ts), 0 for none. */
+export type FormDuration = { days: number; markup: number; dealPct: number };
 
 type Schedule = "daily" | "weekdays";
 
@@ -455,7 +456,8 @@ export function NewOrderForm({
     clear(field);
   };
 
-  const perDay = variant && duration ? pricePerDay(variant.price, duration.markup) : null;
+  const perDay = variant && duration ? pricePerDay(variant.price, duration.markup, duration.dealPct) : null;
+  const regularPerDay = variant && duration && duration.dealPct > 0 ? pricePerDay(variant.price, duration.markup) : null;
   const sum = (amount: number) => `${formatSum(amount)} ${t.common.currency}`;
   const planProblem = problem("plan");
   const durationProblem = problem("duration");
@@ -540,7 +542,7 @@ export function NewOrderForm({
                 >
                   {durations.map((d) => (
                     <option key={d.days} value={d.days}>
-                      {f.daysOption(d.days)}
+                      {`${f.daysOption(d.days)}${d.dealPct > 0 ? ` · −${d.dealPct}%` : ""}`}
                     </option>
                   ))}
                 </select>
@@ -621,7 +623,17 @@ export function NewOrderForm({
             <dl className="grid gap-2" aria-live="polite">
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-sm text-adm-muted">{f.pricePerDay}</dt>
-                <dd className="tabular-nums text-adm-text">{perDay !== null ? sum(perDay) : "—"}</dd>
+                <dd className="tabular-nums text-adm-text">
+                  {regularPerDay !== null && (
+                    <>
+                      <s className="text-adm-muted">
+                        <span className="sr-only">{f.regularPrice}: </span>
+                        {sum(regularPerDay)}
+                      </s>{" "}
+                    </>
+                  )}
+                  {perDay !== null ? sum(perDay) : "—"}
+                </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-sm text-adm-muted">{f.total}</dt>
@@ -630,6 +642,11 @@ export function NewOrderForm({
                 </dd>
               </div>
             </dl>
+            {duration && duration.dealPct > 0 && (
+              <p className="mt-2 text-sm font-medium text-adm-positive" data-order-trial-deal>
+                {f.trialDeal(duration.dealPct)}
+              </p>
+            )}
             <p className="adm-caption mt-3">{f.priceHint}</p>
           </Panel>
         </aside>

@@ -11,6 +11,7 @@ import { composeExclusions, normalizeTags, type AllergenKey } from "@/lib/allerg
 import { captureServerEvent } from "@/lib/analytics/server";
 import type { ServerEventProperties } from "@/lib/analytics/events";
 import { getDurations, getOrderSettings, getPrograms } from "@/lib/data/catalog";
+import { activeTrialDeal, tashkentToday, trialDealPct } from "@/lib/data/trial-deal";
 import { pricePerDay } from "@/lib/data/types";
 import { createSecretClient, isOrderingConfigured, supabaseSecretKey } from "@/lib/supabase/secret";
 import { TURNSTILE_FIELD } from "@/lib/turnstile/shared";
@@ -331,8 +332,15 @@ async function placeOrder(form: FormData): Promise<OrderState | number> {
         program: program?.slug ?? "",
         kcal: variant?.kcal ?? 0,
         days: input.days,
-        // The price the form showed, by the same formula as submit_order().
-        total_uzs: variant && duration ? pricePerDay(variant.price_per_day, duration.markup_pct) * input.days : 0,
+        // The price the form showed, by the same formula as submit_order() (with the trial deal, as it applies today).
+        total_uzs:
+          variant && duration
+            ? pricePerDay(
+                variant.price_per_day,
+                duration.markup_pct,
+                trialDealPct(activeTrialDeal(settings.trialDeal, tashkentToday(new Date())), duration),
+              ) * input.days
+            : 0,
         order_number: number,
         locale,
       },
