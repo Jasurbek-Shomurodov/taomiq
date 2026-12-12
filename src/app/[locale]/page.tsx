@@ -10,10 +10,12 @@ import { ProgramCards } from "@/components/ProgramCards";
 import { AnatomyScrollCue, RationAnatomy } from "@/components/RationAnatomy";
 import { RationLabel } from "@/components/RationLabel";
 import { HowItWorks, Included } from "@/components/ServiceSections";
+import { WeekCarousel, type WeekCard } from "@/components/WeekCarousel";
 import { getDictionary } from "@/i18n";
 import { formatSum, isLocale } from "@/i18n/config";
 import { getDurations, getMenuDay, getPrograms, getTodayCycleDay, isDemoCatalog } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
+import { getMenuWeek } from "@/lib/data/menu-week";
 import { lowestPricePerDay, sumNutrition, trialAtWeekPrice } from "@/lib/data/types";
 import { directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
@@ -52,6 +54,21 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   // on the menu): a half-filled day would print a total the customer never gets.
   const previewTotals =
     featuredVariant && preview.length >= featuredVariant.meals_per_day ? sumNutrition(preview) : undefined;
+
+  // The week on a curve (docs/plans/menu-week-carousel.md): the next menu days of the same level, from today on. With
+  // fewer than three filled days it is left out.
+  const week = featured && featuredVariant ? await getMenuWeek(featuredVariant.id, today) : [];
+  const weekCards: WeekCard[] =
+    featured && featuredVariant && week.length >= 3
+      ? week.map(({ day, entries }) => ({
+          day,
+          label: `${t.menu.day} ${day}`,
+          kcal: `${formatSum(sumNutrition(entries).kcal)} ${t.programs.kcal}`,
+          today: day === today ? t.menu.todayMark : undefined,
+          href: `/${locale}/menu?program=${featured.slug}&kcal=${featuredVariant.kcal}&day=${day}`,
+          meals: entries.map((entry) => ({ slot: t.slots[entry.slot], name: localized(entry.dish, "name", locale) })),
+        }))
+      : [];
 
   // The final call to action invites a trial: where the trial costs the same per day as a week, it says so, so the
   // trial never reads like a discount. Left out if the durations cannot be read.
@@ -202,6 +219,22 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             <MenuDay entries={preview} targetKcal={featuredVariant.kcal} locale={locale} t={t} />
           </div>
           {isDemoCatalog && <p className="mt-4 rounded-(--radius-card) bg-info-tint px-4 py-3 text-sm text-foreground">{t.menu.demoNote}</p>}
+        </section>
+      )}
+
+      {/* The week on a curve: the row runs edge to edge, so the arch has the whole width. */}
+      {featured && featuredVariant && weekCards.length > 0 && (
+        <section className="overflow-hidden pb-16 md:pb-20" data-week-section>
+          <div className="container-page">
+            <p className="label label-wide tabular">
+              TAOMIQ {featured.name} / {featuredVariant.kcal}
+            </p>
+            <h2 className="reveal mt-2 display-lg text-foreground">{t.menu.week.title}</h2>
+            <p className="mt-3 max-w-xl text-muted-foreground">{t.menu.week.lead}</p>
+          </div>
+          <div className="mt-6">
+            <WeekCarousel cards={weekCards} labels={t.menu.week} />
+          </div>
         </section>
       )}
 

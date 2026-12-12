@@ -2147,3 +2147,106 @@ body {
     }
   }
 }
+
+/* ---------------------------------------------------------------------------------------
+   The week on a curve (components/WeekCarousel.tsx, docs/plans/menu-week-carousel.md): the home page's day cards on
+   an arch. The component writes each card's distance from the middle of the row to --d (signed, about -1.6…1.6) and
+   --a (its absolute value); here that becomes the drop, the tilt, a slight shrink and the fade. Without JavaScript
+   both stay 0: a flat, scrollable row. The row fades out at both ends (mask), so cards arrive and leave softly.
+   --------------------------------------------------------------------------------------- */
+.week {
+  --week-arc: 2.5rem;
+  --week-tilt: 5deg;
+  position: relative;
+}
+@media (min-width: 768px) {
+  .week {
+    --week-arc: 4.5rem;
+    --week-tilt: 7deg;
+  }
+}
+.week-scroller {
+  position: relative;
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* Room for the lowest card of the arch and its shadow. */
+  padding-block: 1.5rem calc(var(--week-arc) * 1.6 + 3rem);
+  --week-fade: 6%;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--week-fade), #000 calc(100% - var(--week-fade)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--week-fade), #000 calc(100% - var(--week-fade)), transparent);
+}
+@media (min-width: 768px) {
+  .week-scroller {
+    --week-fade: 14%;
+  }
+}
+.week-scroller::-webkit-scrollbar {
+  display: none;
+}
+.week-track {
+  display: flex;
+  flex: none;
+  gap: 1.25rem;
+  padding-inline: 0.625rem;
+}
+.week-card {
+  --d: 0;
+  --a: 0;
+  display: flex;
+  flex-direction: column;
+  width: 15rem;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  padding: 1.25rem;
+  transform-origin: 50% 100%;
+  translate: 0 calc(var(--a) * var(--a) * var(--week-arc));
+  rotate: calc(var(--d) * var(--week-tilt));
+  scale: calc(1 - var(--a) * 0.05);
+  opacity: clamp(0.2, calc(1.8 - var(--a) * 1.15), 1);
+  transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-base) var(--ease-out);
+}
+@media (min-width: 768px) {
+  .week-card {
+    width: 17rem;
+  }
+}
+@media (hover: hover) {
+  .week-card:hover {
+    border-color: color-mix(in srgb, var(--foreground) 18%, var(--border));
+    box-shadow: var(--shadow-float);
+  }
+}
+/* Pause / play: shown once the script runs, and never under reduced motion (nothing moves by itself there). */
+.week-toggle {
+  display: none;
+  position: absolute;
+  inset: auto auto 0 50%;
+  translate: -50% 0;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--card);
+  padding: 0 1.1rem;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+.week-toggle:hover {
+  color: var(--foreground);
+}
+.week[data-ready] .week-toggle {
+  display: inline-flex;
+}
+@media (prefers-reduced-motion: reduce) {
+  .week[data-ready] .week-toggle {
+    display: none;
+  }
+}

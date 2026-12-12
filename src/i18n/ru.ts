@@ -146,6 +146,14 @@ const ru = {
     allergens: "Аллергены",
     demoNote: "Показано демонстрационное меню. Финальные блюда и значения появятся после проверки технологических карт.",
     full: "Всё меню на 30 дней",
+    /** The home page's week on a curve (components/WeekCarousel.tsx). */
+    week: {
+      title: "Что вы будете есть на неделе",
+      lead: "Каждый день новое меню. Здесь блюда ближайших дней: нажмите на карточку, чтобы открыть день целиком.",
+      region: "Меню ближайших дней",
+      pause: "Пауза",
+      play: "Продолжить",
+    },
     prevDay: "Предыдущий день",
     nextDay: "Следующий день",
     /** /menu, when the chosen calorie level has no dishes on any day yet. */

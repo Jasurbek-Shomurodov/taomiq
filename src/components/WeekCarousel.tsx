@@ -1,0 +1,237 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+
+/** One day of the carousel, every text already in the page's language. */
+export type WeekCard = {
+  day: number;
+  /** "Kun 12" */
+  label: string;
+  /** "1 798 kkal" */
+  kcal: string;
+  /** The mark on the day the kitchen cooks today ("bugun tayyorlanadi"); absent on the other days. */
+  today?: string;
+  /** That day on /menu. */
+  href: string;
+  meals: { slot: string; name: string }[];
+};
+
+/** Drift speed, px per second, and how long a touch holds the drift after the finger lifts. */
+const SPEED = 28;
+const TOUCH_HOLD_MS = 2500;
+/** The cards are repeated until there are at least this many, so the loop never shows its end on a wide screen. */
+const MIN_CARDS = 24;
+
+/**
+ * The home page's week on a curve (docs/plans/menu-week-carousel.md): day cards drifting slowly along an arch, each
+ * naming that day's meals. A native horizontal scroller, so a finger, a trackpad and the keyboard scroll it, and
+ * without JavaScript it is a plain scrollable row. One frame loop moves it and tells each card how far it is from the
+ * middle (--d signed, --a absolute); globals.css (.week-card) turns that into the drop, tilt, scale and fade.
+ *
+ * It moves only while it is on screen in a visible tab, and stops under a pointer, a touch, keyboard focus and the
+ * pause button. Under reduced motion it never moves by itself (the button is hidden in CSS); the arch stays.
+ */
+export function WeekCarousel({
+  cards,
+  labels,
+}: {
+  cards: WeekCard[];
+  labels: { region: string; pause: string; play: string };
+}) {
+  const root = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const [stopped, setStopped] = useState(false);
+  const stoppedRef = useRef(false);
+
+  useEffect(() => {
+    const el = scroller.current;
+    const box = root.current;
+    if (!el || !box) return;
+    const items = Array.from(el.querySelectorAll<HTMLElement>("[data-week-card]"));
+    const copies = Array.from(el.querySelectorAll<HTMLElement>("[data-week-copy]"));
+    if (items.length === 0 || copies.length < 3) return;
+
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let loop = 0; // one copy's width: the loop's period
+    let half = 0;
+    let reach = 1;
+    let centers: number[] = [];
+    let pos = 0;
+    let written = 0;
+    let last = 0;
+    let frame = 0;
+    let visible = false;
+    let hover = false;
+    let touchUntil = 0;
+
+    const measure = () => {
+      loop = copies[1].offsetLeft - copies[0].offsetLeft;
+      half = el.clientWidth / 2;
+      reach = Math.max(half, 300);
+      centers = items.map((item) => item.offsetLeft + item.offsetWidth / 2);
+    };
+    const paint = (at: number) => {
+      for (let i = 0; i < items.length; i++) {
+        const d = Math.max(-1.6, Math.min(1.6, (centers[i] - at - half) / reach));
+        items[i].style.setProperty("--d", d.toFixed(4));
+        items[i].style.setProperty("--a", Math.abs(d).toFixed(4));
+      }
+    };
+    // Keep the view inside the middle copies, so there is always more row on both sides. Not while a card has
+    // keyboard focus: the browser has just scrolled to it, and a jump would take it away.
+    const wrap = (at: number) => {
+      if (loop <= 0 || el.contains(document.activeElement)) return at;
+      if (at >= loop * 2) return at - loop;
+      if (at < loop * 0.5) return at + loop;
+      return at;
+    };
+    const moving = (now: number) =>
+      visible && !document.hidden && !reduce.matches && !stoppedRef.current && !hover && now >= touchUntil &&
+      !el.contains(document.activeElement);
+
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      const dt = Math.min(64, now - (last || now)) / 1000;
+      last = now;
+      const run = moving(now);
+      box.dataset.state = run ? "running" : "paused";
+      if (!run) return;
+      // A scroll that was not ours (a finger, a trackpad) moves the starting point.
+      if (Math.abs(el.scrollLeft - written) > 1.5) pos = el.scrollLeft;
+      pos = wrap(pos + SPEED * dt);
+      el.scrollLeft = pos;
+      written = el.scrollLeft;
+      paint(written);
+    };
+    const start = () => {
+      if (frame) return;
+      last = 0;
+      frame = requestAnimationFrame(tick);
+    };
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+    };
+
+    const onScroll = () => {
+      if (Math.abs(el.scrollLeft - written) <= 1.5) return; // our own step: already painted
+      const at = wrap(el.scrollLeft);
+      if (at !== el.scrollLeft) el.scrollLeft = at;
+      pos = written = el.scrollLeft;
+      paint(written);
+    };
+    const onEnter = (event: PointerEvent) => {
+      if (event.pointerType === "mouse") hover = true;
+    };
+    const onLeave = () => {
+      hover = false;
+    };
+    const onTouch = () => {
+      touchUntil = performance.now() + TOUCH_HOLD_MS;
+    };
+    const onResize = () => {
+      measure();
+      paint(el.scrollLeft);
+    };
+
+    measure();
+    pos = loop;
+    el.scrollLeft = pos;
+    pos = written = el.scrollLeft;
+    paint(written);
+    box.dataset.ready = "";
+
+    el.addEventListener("scroll", onScroll, { passive: true });
+    el.addEventListener("pointerenter", onEnter);
+    el.addEventListener("pointerleave", onLeave);
+    el.addEventListener("touchstart", onTouch, { passive: true });
+    el.addEventListener("touchmove", onTouch, { passive: true });
+    el.addEventListener("touchend", onTouch, { passive: true });
+    window.addEventListener("resize", onResize);
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver(([entry]) => {
+            visible = Boolean(entry?.isIntersecting);
+            if (visible) start();
+            else stop();
+          });
+    if (observer) observer.observe(el);
+    else {
+      visible = true;
+      start();
+    }
+
+    return () => {
+      stop();
+      observer?.disconnect();
+      el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("pointerenter", onEnter);
+      el.removeEventListener("pointerleave", onLeave);
+      el.removeEventListener("touchstart", onTouch);
+      el.removeEventListener("touchmove", onTouch);
+      el.removeEventListener("touchend", onTouch);
+      window.removeEventListener("resize", onResize);
+      delete box.dataset.ready;
+      delete box.dataset.state;
+    };
+  }, [cards.length]);
+
+  if (cards.length === 0) return null;
+  const copies = Math.max(3, Math.ceil(MIN_CARDS / cards.length));
+
+  return (
+    <div ref={root} className="week" data-week-carousel>
+      <div ref={scroller} className="week-scroller" role="region" aria-label={labels.region} tabIndex={0}>
+        {Array.from({ length: copies }, (_, copy) => {
+          // The second copy is the real one (the view starts on it); the others only fill the loop.
+          const real = copy === 1;
+          return (
+            <ul key={copy} className="week-track" data-week-copy={copy} aria-hidden={real ? undefined : true} inert={!real}>
+              {cards.map((card) => (
+                <li key={card.day} className="flex">
+                  <Link href={card.href} className="week-card" data-week-card tabIndex={real ? undefined : -1}>
+                    <span className="flex items-baseline justify-between gap-3">
+                      <span className="label label-wide tabular text-foreground">{card.label}</span>
+                      <span className="tabular text-sm font-semibold text-foreground">{card.kcal}</span>
+                    </span>
+                    {card.today && (
+                      <span className="mt-2 self-start rounded-full bg-warm-tint px-2 py-0.5 text-[11px] font-semibold uppercase tracking-label text-warm-ink">
+                        {card.today}
+                      </span>
+                    )}
+                    <span className="mt-4 grid gap-3">
+                      {card.meals.map((meal, i) => (
+                        <span key={i} className="grid gap-0.5 border-t border-border pt-3 first:border-t-0 first:pt-0">
+                          <span className="text-[11px] font-semibold uppercase tracking-label text-muted-foreground">
+                            {meal.slot}
+                          </span>
+                          <span className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{meal.name}</span>
+                        </span>
+                      ))}
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        className="week-toggle press"
+        aria-pressed={stopped}
+        onClick={() => {
+          stoppedRef.current = !stoppedRef.current;
+          setStopped(stoppedRef.current);
+        }}
+      >
+        <svg aria-hidden viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
+          {stopped ? <path d="M4 2.5v11l9-5.5z" /> : <path d="M3.5 2.5h3v11h-3zM9.5 2.5h3v11h-3z" />}
+        </svg>
+        {stopped ? labels.play : labels.pause}
+      </button>
+    </div>
+  );
+}

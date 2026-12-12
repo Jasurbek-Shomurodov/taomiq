@@ -1,0 +1,59 @@
+import type { Page } from "@playwright/test";
+import ru from "../src/i18n/ru";
+import { expect, test } from "./fixtures";
+
+/**
+ * The home page's week on a curve (docs/plans/menu-week-carousel.md), on the demo build: BALANCE 1800's day cards on
+ * an arch, drifting by themselves, with a pause button; still under reduced motion.
+ */
+const tw = ru.menu.week;
+const scroller = (page: Page) => page.getByRole("region", { name: tw.region });
+const position = (page: Page) => scroller(page).evaluate((el) => el.scrollLeft);
+
+async function open(page: Page) {
+  await page.goto("/ru");
+  await page.locator("[data-week-section]").scrollIntoViewIfNeeded();
+  await expect(page.locator("[data-week-carousel][data-ready]")).toBeVisible();
+}
+
+test("week carousel: each day card names its meals and opens that day on the menu", async ({ page }) => {
+  await open(page);
+  await expect(page.getByRole("heading", { name: tw.title })).toBeVisible();
+  // Only one copy of the days is exposed; the others fill the loop.
+  const cards = scroller(page).getByRole("link");
+  expect(await cards.count()).toBeGreaterThanOrEqual(3);
+  const first = cards.first();
+  await expect(first).toHaveAttribute("href", /^\/ru\/menu\?program=balance&kcal=1800&day=\d+$/);
+  await expect(first).toContainText(ru.slots.breakfast);
+  await expect(first).toContainText(ru.slots.dinner);
+  // The page itself never scrolls sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("week carousel: it drifts by itself, sits on an arch, and the pause button stops it", async ({ page }) => {
+  await open(page);
+  const before = await position(page);
+  await expect.poll(() => position(page)).toBeGreaterThan(before + 5);
+  // The arch: some card away from the middle is lowered and tilted.
+  const bent = await page
+    .locator("[data-week-card]")
+    .evaluateAll((cards) => cards.some((card) => Math.abs(Number((card as HTMLElement).style.getPropertyValue("--d"))) > 0.3));
+  expect(bent).toBe(true);
+
+  await page.getByRole("button", { name: tw.pause }).click();
+  const resume = page.getByRole("button", { name: tw.play });
+  await expect(resume).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("[data-week-carousel]")).toHaveAttribute("data-state", "paused");
+  const stoppedAt = await position(page);
+  await page.waitForTimeout(600);
+  expect(await position(page)).toBe(stoppedAt);
+});
+
+test("week carousel: under reduced motion it does not move and offers no pause button", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open(page);
+  const before = await position(page);
+  await page.waitForTimeout(600);
+  expect(await position(page)).toBe(before);
+  await expect(page.getByRole("button", { name: tw.pause })).toBeHidden();
+});

@@ -131,6 +131,14 @@ const uz: Dictionary = {
     allergens: "Allergenlar",
     demoNote: "Namunaviy menyu koʻrsatilgan. Yakuniy taomlar va koʻrsatkichlar texnologik kartalar tekshirilgach chiqadi.",
     full: "30 kunlik toʻliq menyu",
+    /** The home page's week on a curve (components/WeekCarousel.tsx). */
+    week: {
+      title: "Hafta davomida nima yeysiz",
+      lead: "Har kuni yangi menyu. Yaqin kunlarning taomlari shu yerda: kartani bosib, kunni toʻliq koʻring.",
+      region: "Yaqin kunlar menyusi",
+      pause: "Toʻxtatish",
+      play: "Davom ettirish",
+    },
     prevDay: "Oldingi kun",
     nextDay: "Keyingi kun",
     unpublished: "Menyu ishga tushirishdan oldin eʼlon qilinadi",
