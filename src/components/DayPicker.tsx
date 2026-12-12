@@ -58,13 +58,13 @@ export function DayPicker({
               aria-current={isActive ? "true" : undefined}
               className={`press ${DAY_CIRCLE} ${
                 isActive
-                  ? "border-transparent font-semibold text-background"
+                  ? "border-transparent font-semibold text-on-selected"
                   : "border-border bg-card text-foreground hover:border-foreground"
               }`}
             >
               {isActive && (
                 <ViewTransition name="menu-day-indicator" share="day-glide" default="none">
-                  <span aria-hidden className="absolute -inset-px rounded-full bg-foreground" />
+                  <span aria-hidden className="absolute -inset-px rounded-full bg-selected" />
                 </ViewTransition>
               )}
               <PendingRing />

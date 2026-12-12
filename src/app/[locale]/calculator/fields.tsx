@@ -25,7 +25,7 @@ export function Option({
       <span
         className={`block h-full border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(color:--focus-ring) ${
           compact ? "rounded-(--radius-control) px-3.5 py-2.5" : "rounded-(--radius-card) p-4"
-        } ${checked ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:border-foreground"}`}
+        } ${checked ? "border-selected bg-selected text-on-selected" : "border-border bg-card text-foreground hover:border-foreground"}`}
       >
         {children}
       </span>

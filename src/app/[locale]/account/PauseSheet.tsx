@@ -249,7 +249,7 @@ export function PauseSheet({
                         aria-label={short(cell.day)}
                         className={`press flex min-h-11 flex-col items-center justify-center rounded-(--radius-control) border text-sm font-semibold tabular-nums ${
                           selected
-                            ? "border-foreground bg-foreground text-background"
+                            ? "border-selected bg-selected text-on-selected"
                             : "border-border text-foreground hover:border-foreground"
                         }`}
                       >

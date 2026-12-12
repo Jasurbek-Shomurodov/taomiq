@@ -60,30 +60,32 @@
 .bg-forest-deep,
 .bg-forest-soft,
 .surface-light {
-  --background: #fafafa;
-  --card: #ffffff;
-  --popover: #ffffff;
-  --muted: #f4f4f5;
-  --secondary: #f4f4f5;
-  --accent: #f0f0f1;
-  --foreground: #0a0a0a;
-  --muted-foreground: #5f5f66;
-  --primary: #0a0a0a;
-  --primary-foreground: #ffffff;
-  /* The primary button under the pointer: a step lighter than the ink. */
-  --primary-hover: #2a2a2d;
-  --border: #e5e5e5;
-  --input: #d9d9dc;
-  --ring: #0a0a0a;
-  --mark-bg: #0a0a0a;
-  --mark-fg: #ffffff;
+  /* Warm paper (13 December 2026): a cream page, warm-white cards and sand panels instead of white and grey, the
+     brand's graphite for text instead of black, and forest for filled controls. Easier on the eyes, same ratios. */
+  --background: #f8f5ef;
+  --card: #fffdfa;
+  --popover: #fffdfa;
+  --muted: #f1ece3;
+  --secondary: #f1ece3;
+  --accent: #ebe5da;
+  --foreground: #2b2a27;
+  --muted-foreground: #5f5d55;
+  --primary: #183c34;
+  --primary-foreground: #fbf8f2;
+  /* The primary button under the pointer: a step lighter than the forest. */
+  --primary-hover: #23493f;
+  --border: #e7e0d4;
+  --input: #d5cdbf;
+  --ring: #183c34;
+  --mark-bg: #183c34;
+  --mark-fg: #fbf8f2;
   /* The logo's TAOM and TQ on a page surface (components/Logo.tsx, onDark={false}): forest here, ivory in dark. */
   --brand-ink: #183c34;
-  --color-gold-ink: #806226;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 4%), 0 20px 40px -20px rgb(0 0 0 / 18%);
-  --shadow-float: 0 2px 6px rgb(0 0 0 / 5%), 0 28px 48px -20px rgb(0 0 0 / 26%);
+  --color-gold-ink: #7a5d22;
+  --shadow-card: 0 1px 2px rgb(70 52 24 / 5%), 0 20px 40px -20px rgb(70 52 24 / 20%);
+  --shadow-float: 0 2px 6px rgb(70 52 24 / 6%), 0 28px 48px -20px rgb(70 52 24 / 28%);
   /* Behind the sheets (MobileNav, DishSheet). */
-  --scrim: rgb(10 10 10 / 0.45);
+  --scrim: rgb(38 32 22 / 0.45);
 
   /* Macro colours (data marks: always with their label next to them). 3:1 and up on the page, card and panel. Here,
      so the ivory ration label (.surface-light) keeps the light ones in the dark theme. */
@@ -94,6 +96,12 @@
 }
 :root {
   color-scheme: light;
+
+  /* The chosen option (a selected chip, radio card, day, the progress fills): forest under an ivory label in light,
+     near-white under ink in dark; ivory under forest inside the forest bands (below). bg-selected, text-on-selected,
+     border-selected. */
+  --selected: #183c34;
+  --on-selected: #fbf8f2;
 
   /* Warm accent (apricot): the one colour for ordering. --warm is a fill only, always under an --on-warm label
      (7.65:1); #f08a4b on white is 2.3:1, so text, icons and thin marks in the warm colour use --warm-ink. */
@@ -209,6 +217,8 @@
     --shadow-card: 0 1px 2px rgb(0 0 0 / 30%), 0 20px 40px -20px rgb(0 0 0 / 70%);
     --shadow-float: 0 2px 4px rgb(0 0 0 / 30%), 0 28px 48px -20px rgb(0 0 0 / 80%);
     --scrim: rgb(0 0 0 / 0.6);
+    --selected: #fafafa;
+    --on-selected: #0a0a0a;
 
     --warm-ink: #f5a673;
     --warm-tint: #2b180d;
@@ -224,6 +234,12 @@
     --macro-fat: #e0b252;
     --macro-carbs: #f08a4b;
   }
+}
+
+/* Inside the forest bands the chosen option inverts, in both themes: ivory under forest. */
+:is(.hero-ground, .anatomy, .bg-forest, .bg-forest-deep, .bg-forest-soft) {
+  --selected: var(--color-ivory);
+  --on-selected: var(--color-forest);
 }
 
 /* The roles as Tailwind colours (bg-background, bg-card, bg-secondary, text-foreground, text-muted-foreground,
@@ -254,6 +270,8 @@
   --color-negative: var(--negative);
   --color-caution: var(--caution);
   --color-brand-ink: var(--brand-ink);
+  --color-selected: var(--selected);
+  --color-on-selected: var(--on-selected);
 
   /* Warm accent: bg-warm text-on-warm (a fill under a dark label), text-warm-ink, bg-warm-tint. */
   --color-warm: var(--warm);
@@ -800,7 +818,7 @@ h2[tabindex="-1"]:focus-visible {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    background: var(--foreground);
+    background: var(--selected);
     transform-origin: left center;
     scale: 0 1;
     transition: scale var(--motion-slow) var(--ease-out);
@@ -898,9 +916,9 @@ label:active > input:is([type="radio"], [type="checkbox"]).sr-only:not(:checked,
   --chip-fill: var(--accent);
 }
 .chip[data-selected] {
-  --chip-line: var(--foreground);
-  --chip-fill: var(--foreground);
-  --chip-ink: var(--background);
+  --chip-line: var(--selected);
+  --chip-fill: var(--selected);
+  --chip-ink: var(--on-selected);
 }
 
 /* Generic press: everything tappable that has no press class of its own (header and footer links, breadcrumbs, text
@@ -962,9 +980,9 @@ label:active > input:is([type="radio"], [type="checkbox"]).sr-only:not(:checked,
    - a button that is a link dims and keeps its size;
    - a card or row stays pressed; a plain link or .press control stays dimmed. */
 [data-chip-group] .chip[data-nav-pending]:not([data-selected]) {
-  --chip-line: var(--foreground);
-  --chip-fill: var(--foreground);
-  --chip-ink: var(--background);
+  --chip-line: var(--selected);
+  --chip-fill: var(--selected);
+  --chip-ink: var(--on-selected);
 }
 [data-chip-group="single"]:has(.chip[data-nav-pending]) .chip[data-selected]:not([data-nav-pending]),
 [data-chip-group="multi"] .chip[data-selected][data-nav-pending] {
@@ -1019,7 +1037,7 @@ a.btn[data-nav-pending] {
   inset: 0 0 auto;
   z-index: 60;
   height: 2px;
-  background: var(--foreground);
+  background: var(--selected);
   pointer-events: none;
   transform-origin: left center;
   scale: 0 1;
@@ -1673,7 +1691,7 @@ body {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    var(--foreground) 0 var(--fill, 50%),
+    var(--selected) 0 var(--fill, 50%),
     var(--border) var(--fill, 50%) 100%
   );
 }
@@ -1685,7 +1703,7 @@ body {
 .range::-moz-range-progress {
   height: 0.375rem;
   border-radius: 999px;
-  background: var(--foreground);
+  background: var(--selected);
 }
 .range::-webkit-slider-thumb {
   -webkit-appearance: none;
@@ -1695,7 +1713,7 @@ body {
   margin-top: -0.6875rem;
   border-radius: 999px;
   background: var(--card);
-  border: 2px solid var(--foreground);
+  border: 2px solid var(--selected);
   box-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 4px 10px -4px rgb(0 0 0 / 30%);
   transition: scale var(--duration-fast) var(--ease-spring);
 }
@@ -1704,7 +1722,7 @@ body {
   height: 1.375rem;
   border-radius: 999px;
   background: var(--card);
-  border: 2px solid var(--foreground);
+  border: 2px solid var(--selected);
   box-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 4px 10px -4px rgb(0 0 0 / 30%);
 }
 /* The thumb grows a little under a finger; under reduced motion it keeps its size. */

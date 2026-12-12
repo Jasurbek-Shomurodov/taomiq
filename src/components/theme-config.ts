@@ -8,4 +8,4 @@ export type SiteTheme = "light" | "dark";
 export const THEME_STORAGE_KEY = "taomiq-theme";
 
 /** The browser bar per theme: the page colour (--background in globals.css). */
-export const BAR_COLOR: Record<SiteTheme, string> = { light: "#fafafa", dark: "#0a0a0a" };
+export const BAR_COLOR: Record<SiteTheme, string> = { light: "#f8f5ef", dark: "#0a0a0a" };

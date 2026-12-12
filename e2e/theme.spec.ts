@@ -9,7 +9,7 @@ import { expect, test, watchPageProblems } from "./fixtures";
  */
 
 const DARK_BODY = "rgb(10, 10, 10)";
-const LIGHT_BODY = "rgb(250, 250, 250)";
+const LIGHT_BODY = "rgb(248, 245, 239)";
 
 /** Records data-theme on <html> when <body> is first parsed: before the first paint, before any app script ran. */
 async function recordThemeAtFirstBody(page: Page) {
@@ -73,7 +73,7 @@ test.describe("with a dark device theme", () => {
     state = await themeState(page);
     expect(state.atBody).toBe("light");
     expect(state.body).toBe(LIGHT_BODY);
-    expect(state.bar).toEqual(["#fafafa"]);
+    expect(state.bar).toEqual(["#f8f5ef"]);
 
     // Another page, loaded fresh, and one reached by a link inside the site.
     await page.goto("/ru/menu");

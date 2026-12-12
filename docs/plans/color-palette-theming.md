@@ -273,3 +273,28 @@ All four slices are on `main`: slices 1 and 2 in `6ae333a`, slice 3 in `e323017`
   themes, and the public account, login and order-success pages in dark. The demo build cannot sign in.
 - Open: program colour dots in admin lists that only hold the order's saved program name (needs the catalogue
   colour in those queries).
+
+## Update, 13 December 2026: warm paper light theme
+
+Jasurbek found the light theme too stark (white page, black text, black selected cards). The light roles moved to a
+warm paper family; the dark theme, the warm accent, the semantic tones and the back office's own `--adm-*` neutrals
+are unchanged. These values replace the "Light" column of the neutrals table above.
+
+| Role | Light now | Was |
+|---|---|---|
+| `--background` | `#f8f5ef` (cream) | `#fafafa` |
+| `--card`, `--popover` | `#fffdfa` (warm white) | `#ffffff` |
+| `--secondary`, `--muted` | `#f1ece3` (sand) | `#f4f4f5` |
+| `--accent` | `#ebe5da` | `#f0f0f1` |
+| `--foreground` | `#2b2a27` (graphite, 13.5:1 on the page) | `#0a0a0a` |
+| `--muted-foreground` | `#5f5d55` | `#5f5f66` |
+| `--primary` / `--primary-foreground` / `--primary-hover` | forest `#183c34` / `#fbf8f2` / `#23493f` | ink / white / `#2a2a2d` |
+| `--border` / `--input` | `#e7e0d4` / `#d5cdbf` | `#e5e5e5` / `#d9d9dc` |
+| `--ring`, `--mark-bg` | forest `#183c34` | ink |
+| `--color-gold-ink` | `#7a5d22` | `#806226` |
+| shadows, scrim | warm brown tint | black |
+
+New role **`--selected` / `--on-selected`** (`bg-selected`, `text-on-selected`, `border-selected`): the chosen option
+(selected chips, radio cards, the day disc, range and progress fills). Forest under ivory in light, near-white under
+ink in dark (as before), ivory under forest inside the forest bands. Selected states no longer read `--foreground`.
+The browser bar colour (`theme-config.ts`, `manifest.ts`) follows the page. `scripts/check-contrast.mjs` passes.

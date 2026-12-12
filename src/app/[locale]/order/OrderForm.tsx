@@ -1693,7 +1693,7 @@ function Choice({
         className={`block h-full border transition-colors peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(color:--focus-ring) peer-disabled:opacity-35 ${
           // compact: 11 px + one 20 px line + 11 px + borders = a 44 px tap target.
           compact ? "rounded-(--radius-control) px-3.5 py-[0.6875rem]" : "rounded-(--radius-card) p-4"
-        } ${checked ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:border-foreground"}`}
+        } ${checked ? "border-selected bg-selected text-on-selected" : "border-border bg-card text-foreground hover:border-foreground"}`}
       >
         {children}
       </span>

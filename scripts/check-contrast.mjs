@@ -25,6 +25,10 @@ const PAIRS = [
   ["--primary-foreground", "--primary", "text"],
   ["--primary-foreground", "--primary-hover", "text"],
   ["--mark-fg", "--mark-bg", "text"],
+  // The chosen option (selected chips, radio cards, the day): its label on its fill, and the fill on the page and card.
+  ["--on-selected", "--selected", "text"],
+  ["--selected", "--background", "ui"],
+  ["--selected", "--card", "ui"],
   ["--brand-ink", "--background", "text"],
   ["--brand-ink", "--card", "text"],
   ["--ring", "--background", "ui"],

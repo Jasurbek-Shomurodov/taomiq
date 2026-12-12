@@ -296,7 +296,7 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
                 </dd>
                 <dd className="mt-2 h-1 overflow-hidden rounded-full bg-secondary">
                   <span
-                    className="grow-x grow-live block h-full rounded-full bg-foreground"
+                    className="grow-x grow-live block h-full rounded-full bg-selected"
                     style={{ "--bar": Math.min(ratio, 1).toFixed(3) } as CSSProperties}
                   />
                 </dd>
@@ -422,7 +422,7 @@ function Choice({
       <input type="radio" name={name} checked={checked} onChange={onChange} className="peer sr-only" />
       <span
         className={`flex min-h-14 items-center justify-between gap-4 rounded-(--radius-control) border px-4 py-3 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(color:--focus-ring) ${
-          checked ? "border-foreground bg-foreground text-background" : "border-border bg-card text-foreground hover:border-foreground"
+          checked ? "border-selected bg-selected text-on-selected" : "border-border bg-card text-foreground hover:border-foreground"
         }`}
       >
         <span className="min-w-0">
