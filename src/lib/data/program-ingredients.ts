@@ -1,5 +1,6 @@
 import type { Locale } from "@/i18n/config";
 import { DEFAULT_CATEGORY_ICON, iconKeyOr, type IngredientIconKey } from "@/lib/ingredient-icons";
+import { ingredientImage } from "@/lib/ingredient-images";
 import { localized } from "./localized";
 
 /*
@@ -39,6 +40,12 @@ export type LevelIngredient = {
   name_uz: string;
   name_uzc: string;
   icon: IngredientIconKey;
+  /**
+   * The card's picture (/ingredients/tomato.webp), else null and the card shows `icon`. Today a generic picture picked
+   * from the Russian name (src/lib/ingredient-images.ts), worked out here on the server so the mapping never ships to
+   * the browser; a product's own photo, once the catalogue has one, would take its place.
+   */
+  image: string | null;
   rank: number;
 };
 
@@ -104,12 +111,14 @@ export function groupProgramIngredients(rows: unknown): ProgramIngredients {
       }
       if (group.items.some((item) => item.id === id)) continue;
       const rank = num(raw.rank);
+      const icon = iconKeyOr(raw.icon, DEFAULT_CATEGORY_ICON);
       group.items.push({
         id,
         name_ru: nameRu,
         name_uz: nameUz,
         name_uzc: str(raw.name_uzc).trim(),
-        icon: iconKeyOr(raw.icon, DEFAULT_CATEGORY_ICON),
+        icon,
+        image: ingredientImage(nameRu, icon),
         rank: Number.isFinite(rank) ? rank : Number.MAX_SAFE_INTEGER,
       });
     }
@@ -147,6 +156,11 @@ export function topIngredients(level: LevelIngredients | undefined, size = STRIP
 export function stripIngredients(
   level: LevelIngredients | undefined,
   locale: Locale,
-): { id: string; name: string; icon: IngredientIconKey }[] {
-  return topIngredients(level).map((item) => ({ id: item.id, name: localized(item, "name", locale), icon: item.icon }));
+): { id: string; name: string; icon: IngredientIconKey; image: string | null }[] {
+  return topIngredients(level).map((item) => ({
+    id: item.id,
+    name: localized(item, "name", locale),
+    icon: item.icon,
+    image: item.image,
+  }));
 }

@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { ArrowRight } from "./icons";
-import { IngredientIcon, ingredientIconTone, type IngredientIconKey } from "@/lib/ingredient-icons";
-import { INGREDIENT_TONE } from "./ingredient-styles";
+import type { IngredientIconKey } from "@/lib/ingredient-icons";
+import { IngredientMark } from "./IngredientMark";
 
-/** One card of the strip: the name already in the page's language. */
-export type StripIngredient = { id: string; name: string; icon: IngredientIconKey };
+/**
+ * One card of the strip: the name already in the page's language, the picture's path (or null: the icon) worked out on
+ * the server (src/lib/data/program-ingredients.ts, stripIngredients).
+ */
+export type StripIngredient = { id: string; name: string; icon: IngredientIconKey; image: string | null };
 
 /**
  * The chosen level's most used ingredients on /order and /menu (docs/plans/ingredient-catalogue-program-cards.md,
@@ -61,12 +64,7 @@ export function IngredientStrip({
               key={item.id}
               className="flex shrink-0 snap-start items-center gap-2 rounded-xl border border-border bg-card py-1.5 pl-1.5 pr-3"
             >
-              <span
-                aria-hidden="true"
-                className={`${INGREDIENT_TONE[ingredientIconTone(item.icon)]} grid size-7 shrink-0 place-items-center rounded-full`}
-              >
-                <IngredientIcon icon={item.icon} className="size-3.5" />
-              </span>
+              <IngredientMark icon={item.icon} image={item.image} size="sm" />
               <span className="whitespace-nowrap text-[13px] font-medium leading-tight text-foreground">{item.name}</span>
             </li>
           ))}

@@ -34,6 +34,27 @@ test("menu: the chosen level's strip links to its list on the program page", asy
   await expect(page.getByRole("heading", { level: 2, name: ti.title })).toBeInViewport();
 });
 
+test("a product with a picture shows it in its chip, and the file is served", async ({ page, request }) => {
+  await page.goto("/ru/menu?program=light&kcal=1500&day=1");
+  await expect(stripCards(page)).toHaveCount(12);
+  // Every chip of the demo's top twelve has a picture (src/lib/ingredient-images.ts): no line icon left.
+  await expect(strip(page).locator("[data-ingredient-picture] img")).toHaveCount(12);
+  await expect(strip(page).locator("[data-ingredient-icon]")).toHaveCount(0);
+
+  const chicken = stripCards(page).filter({ hasText: "Куриное филе" }).locator("img");
+  await expect(chicken).toHaveAttribute("src", "/ingredients/poultry.webp");
+  await expect(chicken).toHaveAttribute("alt", "");
+  await expect(chicken).toHaveAttribute("loading", "lazy");
+  // The picture is decoration: the chip says the name alone.
+  await expect(stripCards(page).filter({ hasText: "Куриное филе" })).toHaveText("Куриное филе");
+  const response = await request.get("/ingredients/poultry.webp");
+  expect(response.status()).toBe(200);
+  expect(response.headers()["content-type"]).toBe("image/webp");
+
+  await chicken.scrollIntoViewIfNeeded();
+  await expect.poll(() => chicken.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth)).toBe(128);
+});
+
 test("menu: a level without a list has no strip", async ({ page }) => {
   await page.goto("/ru/menu?program=protein&kcal=2500&day=1");
   await expect(page.getByRole("heading", { level: 2, name: /PROTEIN \/ 2500/ })).toBeVisible();

@@ -38,6 +38,7 @@ ingredients to the public site: `ingredients` is readable by owners and managers
    must type nutrition for every ingredient" risk of [nutrition-from-tech-cards.md](nutrition-from-tech-cards.md).
 7. **Average price stays the existing `usual_price`** (whole UZS per purchase unit). Seeded ingredients have it
    empty. A price sheet makes typing a hundred prices one sitting.
+8. 13 Dec 2026: on the public site the line icons give way to generic food pictures (Fluent Emoji 3D, MIT, public/ingredients), by the owner's request; the admin keeps the icons.
 
 ## User flow
 

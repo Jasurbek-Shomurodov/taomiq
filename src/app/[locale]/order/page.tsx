@@ -83,8 +83,8 @@ async function OrderLoader({
     return <Unavailable t={t} message={t.order.general.failed} />;
   }
   const [allPrograms, durations, settings] = catalog;
-  // The strip of each level's most used products under the level chips: small (names and icons, twelve per level), so
-  // every level's strip is sent with the form and a level change needs no request. Read from the cache; never blocks
+  // The strip of each level's most used products under the level chips: small (names, icons and picture paths, twelve
+  // per level), so every level's strip is sent with the form and a level change needs no request. Read from the cache; never blocks
   // the order (getProgramIngredients answers an empty list on failure).
   const ingredients = await getProgramIngredients();
   const ingredientStrips: Record<string, ReturnType<typeof stripIngredients>> = {};

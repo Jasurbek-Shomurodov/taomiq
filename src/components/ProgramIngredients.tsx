@@ -4,9 +4,8 @@ import { plural, type Locale } from "@/i18n/config";
 import { localized } from "@/lib/data/localized";
 import type { LevelIngredients, ProgramIngredients as ProgramIngredientsData } from "@/lib/data/program-ingredients";
 import type { Program } from "@/lib/data/types";
-import { IngredientIcon, ingredientIconTone } from "@/lib/ingredient-icons";
-import { INGREDIENT_TONE } from "./ingredient-styles";
 import { IngredientLevelTabs } from "./IngredientLevelTabs";
+import { IngredientMark } from "./IngredientMark";
 
 /** Cards in a row step in this many at a time (the reveal's per-card offset, globals.css .ingredient-card). */
 const STAGGER = 6;
@@ -98,12 +97,7 @@ function LevelPanel({
                     className="ingredient-card flex min-w-0 items-center gap-2.5 rounded-xl border border-border bg-card p-2 pr-3 sm:gap-3"
                     style={{ "--i": index % STAGGER } as CSSProperties}
                   >
-                    <span
-                      aria-hidden="true"
-                      className={`${INGREDIENT_TONE[ingredientIconTone(item.icon)]} grid size-9 shrink-0 place-items-center rounded-full`}
-                    >
-                      <IngredientIcon icon={item.icon} className="size-[1.125rem]" />
-                    </span>
+                    <IngredientMark icon={item.icon} image={item.image} size="md" />
                     <span className="min-w-0 break-words text-sm font-medium leading-snug text-foreground hyphens-auto">
                       {localized(item, "name", locale)}
                     </span>

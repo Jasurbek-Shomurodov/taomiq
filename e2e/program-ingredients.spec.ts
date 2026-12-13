@@ -56,6 +56,34 @@ test("the program page shows the first level's ingredients, and a chip swaps the
   await expect(tab(page, 1500)).toHaveAttribute("aria-selected", "true");
 });
 
+test("a card shows its product's picture, and keeps the line icon when no picture fits", async ({ page, request }) => {
+  await page.goto("/ru/programs/light?kcal=1500");
+  const card = (name: string) => cards(page).filter({ hasText: name });
+
+  // A mapped product: its picture, served, and no icon.
+  const tomato = card("Помидоры").locator("img");
+  await expect(tomato).toHaveAttribute("src", "/ingredients/tomato.webp");
+  await expect(tomato).toHaveAttribute("alt", "");
+  await expect(card("Помидоры").locator("svg")).toHaveCount(0);
+  await expect(card("Помидоры")).toHaveText("Помидоры");
+
+  // Tahini: no picture fits (src/lib/ingredient-images.ts), so the line icon stays.
+  await expect(card("Тахини").locator("[data-ingredient-icon] svg")).toHaveCount(1);
+  await expect(card("Тахини").locator("img")).toHaveCount(0);
+
+  // Every card has exactly one of the two, and every picture on the page is served.
+  const n = await cards(page).count();
+  await expect(panel(page).locator("li [data-ingredient-picture], li [data-ingredient-icon]")).toHaveCount(n);
+  const sources = new Set(
+    await panel(page).locator("li img").evaluateAll((imgs) => imgs.map((img) => img.getAttribute("src") ?? "")),
+  );
+  expect(sources.size).toBeGreaterThan(10);
+  for (const src of sources) {
+    expect(src).toMatch(/^\/ingredients\/[a-z-]+\.webp$/);
+    expect((await request.get(src)).status(), src).toBe(200);
+  }
+});
+
 test("?kcal= preselects a level", async ({ page }) => {
   await page.goto("/ru/programs/light?kcal=1500");
   await expect(tab(page, 1500)).toHaveAttribute("aria-selected", "true");
