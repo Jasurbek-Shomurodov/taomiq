@@ -21,7 +21,7 @@ import { Panel } from "../../kit/Panel";
 import { PhotoField } from "../../kit/PhotoField";
 import { SwitchRow } from "../../kit/SwitchRow";
 import { TopBarActions } from "../../shell/TopBarSlot";
-import { CyrillicField } from "../CyrillicField";
+import { EnglishField } from "../EnglishField";
 import { macrosText, nutritionReason } from "../tech-cards/NutritionFigures";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
@@ -167,9 +167,8 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
                   {t.dish.name} ({lang.uz})
                   <input name="name_uz" required defaultValue={dish?.name_uz} className="adm-input" />
                 </label>
-                <CyrillicField
-                  name="name_uzc" latinName="name_uz" label={`${t.dish.name} (${lang.uzc})`}
-                  defaultValue={dish?.name_uzc ?? ""} t={t.cyrillic}
+                <EnglishField
+                  name="name_en" label={`${t.dish.name} (${lang.en})`} defaultValue={dish?.name_en ?? ""} t={t.englishField}
                 />
               </div>
               <div className="grid gap-4 sm:grid-cols-3">
@@ -181,9 +180,9 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
                   {t.dish.ingredients} ({lang.uz})
                   <AutoTextarea name="ingredients_uz" rows={3} defaultValue={dish?.ingredients_uz} className="adm-input" />
                 </label>
-                <CyrillicField
-                  name="ingredients_uzc" latinName="ingredients_uz" label={`${t.dish.ingredients} (${lang.uzc})`} rows={3}
-                  defaultValue={dish?.ingredients_uzc ?? ""} t={t.cyrillic}
+                <EnglishField
+                  name="ingredients_en" label={`${t.dish.ingredients} (${lang.en})`} rows={3}
+                  defaultValue={dish?.ingredients_en ?? ""} t={t.englishField}
                 />
               </div>
             </div>

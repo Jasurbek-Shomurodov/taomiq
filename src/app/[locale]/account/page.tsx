@@ -263,7 +263,7 @@ async function MyOrders({ locale, t }: { locale: Locale; t: Dictionary }) {
               </span>
             </div>
             <p className="mt-2 text-foreground">
-              {order.program_name} · {order.kcal} {o.kcal} · {order.days} {plural(order.days, o.dayForms)}
+              {order.program_name} · {order.kcal} {o.kcal} · {order.days} {plural(order.days, o.dayForms, locale)}
               {order.weekdays_only ? ` · ${o.weekdaysShort}` : ""}
             </p>
             {progress && (

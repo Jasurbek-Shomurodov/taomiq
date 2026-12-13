@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import type { CSSProperties } from "react";
-import { Manrope, Onest } from "next/font/google";
+import { Manrope } from "next/font/google";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/JsonLd";
 import { MobileCtaBar } from "@/components/MobileCtaBar";
@@ -8,7 +7,7 @@ import { Footer, Header } from "@/components/SiteChrome";
 import { TapFeedback } from "@/components/TapFeedback";
 import { ThemeScript } from "@/components/theme";
 import { getDictionary } from "@/i18n";
-import { htmlLang, isLocale, locales, ogLocale, type Locale } from "@/i18n/config";
+import { htmlLang, isLocale, locales, ogLocale } from "@/i18n/config";
 import { getPrograms } from "@/lib/data/catalog";
 import { lowestPricePerDay, type Program } from "@/lib/data/types";
 import { site } from "@/lib/site";
@@ -18,36 +17,13 @@ import "../globals.css";
 // One sans for text and display headings (docs/plans/premium-minimal-redesign.md); the public site no longer loads the
 // serif: the logo's TQ is an SVG path (components/Logo.tsx). `subsets` only picks the files that are preloaded; every
 // subset's @font-face is still in the CSS, so a letter outside them loads its file on demand (unicode-range).
-// Preloaded: latin (Uzbek Latin, ʻ included) and cyrillic (Russian, and the Ў of Cyrillic Uzbek). Cyrillic stays
-// preloaded on the Uzbek Latin pages too: next/font preloads per layout file, not per locale, and two of the three
-// languages draw their h1 (the LCP) in it.
+// Preloaded: latin (Uzbek Latin, ʻ included, and English) and cyrillic (Russian). Cyrillic stays preloaded on the
+// Latin-script pages too: next/font preloads per layout file, not per locale.
 const sans = Manrope({
   variable: "--font-manrope",
   subsets: ["latin", "cyrillic"],
   display: "swap",
 });
-
-// Manrope has no Қ Ғ Ҳ (nor the ʻ of Latin Uzbek). Onest, a grotesque with nearly the same
-// proportions, draws just those letters on Cyrillic Uzbek pages. It is in the font stack only on
-// those pages and is not preloaded: the browser fetches its files by unicode-range when needed.
-const uzbekLetters = Onest({
-  subsets: ["cyrillic-ext"],
-  preload: false,
-  display: "swap",
-});
-
-/**
- * The sans stack per language. For Cyrillic Uzbek, Onest goes right after Manrope and before
- * Manrope's metric-matched system fallback (Arial), so a missing letter never comes from Arial.
- */
-function sansOverride(locale: Locale): CSSProperties | undefined {
-  if (locale !== "uzc") return undefined;
-  const families = (font: { style: { fontFamily: string } }) => font.style.fontFamily.split(",").map((f) => f.trim());
-  const [manrope, ...manropeFallbacks] = families(sans);
-  const [onest] = families(uzbekLetters); // without Onest's own Arial fallback: Manrope's metrics apply
-  const stack = [manrope, onest, ...manropeFallbacks, "system-ui", "sans-serif"].join(", ");
-  return { "--font-sans": stack } as CSSProperties;
-}
 
 export function generateStaticParams() {
   return locales.map((locale) => ({ locale }));
@@ -116,7 +92,6 @@ export default async function LocaleLayout({ children, params }: LayoutProps<"/[
       data-scroll-behavior="smooth"
       lang={htmlLang[locale]}
       className={`${sans.variable} antialiased`}
-      style={sansOverride(locale)}
       suppressHydrationWarning
     >
       <head>

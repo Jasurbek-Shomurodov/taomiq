@@ -1,9 +1,10 @@
 /**
  * The site's languages. Everything that lists them (static params, sitemap, hreflang, the switch,
- * the proxy, isLocale) derives from this array. The code is the URL segment, the database column
- * suffix (name_uzc) and the dictionary file name.
+ * the proxy, isLocale) derives from this array, in the switch's order. The code is the URL segment, the
+ * database column suffix (name_en) and the dictionary file name. Uzbek Cyrillic (uzc) was dropped on
+ * 13 Dec 2026 (docs/plans/english-locale.md): its old URLs redirect to uz in src/proxy.ts.
  */
-export const locales = ["uz", "uzc", "ru"] as const;
+export const locales = ["uz", "ru", "en"] as const;
 export type Locale = (typeof locales)[number];
 export const defaultLocale: Locale = "uz";
 
@@ -11,34 +12,49 @@ export function isLocale(value: string): value is Locale {
   return (locales as readonly string[]).includes(value);
 }
 
+/**
+ * A locale read from storage (staff.locale, orders.locale, the admin_locale cookie, a setting). Rows and cookies from
+ * before 13 Dec 2026 may hold the retired Uzbek Cyrillic code "uzc": it reads as "uz". null when not a locale.
+ */
+export function storedLocale(value: unknown): Locale | null {
+  if (value === "uzc") return "uz";
+  return typeof value === "string" && isLocale(value) ? value : null;
+}
+
 /** BCP 47 tag for <html lang>, hreflang and schema.org inLanguage. */
-export const htmlLang: Record<Locale, string> = { uz: "uz-Latn", uzc: "uz-Cyrl", ru: "ru" };
+export const htmlLang: Record<Locale, string> = { uz: "uz-Latn", ru: "ru", en: "en" };
 
-/** Open Graph locale. There is no script variant for Uzbek, so both scripts say uz_UZ. */
-export const ogLocale: Record<Locale, string> = { uz: "uz_UZ", uzc: "uz_UZ", ru: "ru_UZ" };
+/** Open Graph locale. */
+export const ogLocale: Record<Locale, string> = { uz: "uz_UZ", ru: "ru_UZ", en: "en_US" };
 
-/** The language switch, each label in its own language and script. */
-export const localeLabel: Record<Locale, string> = { uz: "Oʻz", uzc: "Ўз", ru: "Рус" };
+/** The language switch, each label in its own language. */
+export const localeLabel: Record<Locale, string> = { uz: "Oʻz", ru: "Рус", en: "Eng" };
 
 /** The language's full name in that language, for the switch's accessible names. */
-export const localeName: Record<Locale, string> = { uz: "Oʻzbekcha", uzc: "Ўзбекча", ru: "Русский" };
+export const localeName: Record<Locale, string> = { uz: "Oʻzbekcha", ru: "Русский", en: "English" };
 
 /** The language named in English, for machine-read summaries (/llms.txt). */
 export const localeNameEn: Record<Locale, string> = {
   uz: "Uzbek (Latin script)",
-  uzc: "Uzbek (Cyrillic script)",
   ru: "Russian",
+  en: "English",
 };
 
 /** The language named in Russian, for staff-facing text (order alerts, the admin). */
 export const localeNameRu: Record<Locale, string> = {
   uz: "узбекский",
-  uzc: "узбекский (кириллица)",
   ru: "русский",
+  en: "английский",
 };
 
-/** Russian-style plural: forms = ["день", "дня", "дней"]. Both Uzbek dictionaries repeat one form. */
-export function plural(n: number, forms: readonly string[]): string {
+/**
+ * The word for a count: forms = ["день", "дня", "дней"] (one, few, many). Russian rule by default; the Uzbek
+ * dictionary repeats one form. English (locale "en") takes forms[0] for 1 and forms[1] otherwise, so an English
+ * dictionary writes ["day", "days", "days"] (or ["day", "days"]). Pass the page's locale wherever the forms come
+ * from a dictionary.
+ */
+export function plural(n: number, forms: readonly string[], locale?: Locale): string {
+  if (locale === "en") return Math.abs(n) === 1 ? forms[0] : (forms[1] ?? forms[0]);
   const mod10 = n % 10;
   const mod100 = n % 100;
   if (mod10 === 1 && mod100 !== 11) return forms[0];

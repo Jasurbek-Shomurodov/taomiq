@@ -170,7 +170,7 @@ async function MenuBrowser({
   })}&day=`;
 
   // The line under the day: how many of its dishes hold the picked allergens, and the swap rule.
-  const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase(locale === "uz" ? "uz" : "ru") + text.slice(1);
+  const capitalized = (text: string) => text.charAt(0).toLocaleUpperCase(locale) + text.slice(1);
   const flaggedCount = entries.filter((entry) => allergensIn(entry.dish.allergens, flagged).length > 0).length;
   const flaggedWords = allergenWords(flagged, locale);
   const flaggedLine =
@@ -179,7 +179,7 @@ async function MenuBrowser({
           t.allergens.dayCount
             .replace("{names}", flaggedWords)
             .replace("{n}", String(flaggedCount))
-            .replace("{dishes}", plural(flaggedCount, t.allergens.dishForms)),
+            .replace("{dishes}", plural(flaggedCount, t.allergens.dishForms, locale)),
         )} ${t.allergens.swapNote}`
       : t.allergens.dayNone.replace("{names}", flaggedWords);
 

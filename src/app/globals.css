@@ -568,7 +568,7 @@ body:not(.admin) :is(.bg-white, .bg-ivory, .bg-ivory-deep, .bg-background, .bg-c
 
 /* Long single words in the big display headings ("конфиденциальности", "Сбалансированное") never push a phone page
    sideways: a word that cannot fit breaks, with a hyphen where the browser hyphenates the page's language (the
-   html lang is uz-Latn, uz-Cyrl or ru). Phones only for hyphens, and only words of 10+ letters, so wide screens
+   html lang is uz-Latn, ru or en). Phones only for hyphens, and only words of 10+ letters, so wide screens
    and short words are left alone. */
 h1,
 h2,

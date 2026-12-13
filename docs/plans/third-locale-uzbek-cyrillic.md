@@ -1,5 +1,7 @@
 # Plan · Three languages: Uzbek (Latin), Uzbek (Cyrillic), Russian
 
+> **Superseded on 13 Dec 2026** by [english-locale.md](english-locale.md): Uzbek Cyrillic (`uzc`) is removed from the site and the back office, English (`en`) takes its place, and `/uzc/…` addresses redirect to `/uz/…`. Kept for history.
+
 Status: approved for build, 23 Nov 2026. Owner's decisions: the third language is **Uzbek in Cyrillic script**; the **admin panel is also available in all three**; the migration below is **approved for production**, including the replacement of the `orders.locale` check.
 
 This reverses "Uzbek Cyrillic: out of scope for v1" in [04-website-spec.md](../04-website-spec.md) §12 — update that line and [08-open-questions.md](../08-open-questions.md) #9 as part of slice 1.

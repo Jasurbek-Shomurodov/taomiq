@@ -18,7 +18,7 @@ export function formIngredient(
   return {
     id: ingredient.id,
     name: localized(ingredient, "name", locale),
-    search: foldSearchText([ingredient.name_ru, ingredient.name_uz, localized(ingredient, "name", "uzc")].join(" ")),
+    search: foldSearchText([ingredient.name_ru, ingredient.name_uz, ingredient.name_en].join(" ")),
     unitLabel: t.ingredients.units[ingredient.unit],
     category: categoryName,
     archived: ingredient.archived_at !== null,

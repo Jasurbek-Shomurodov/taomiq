@@ -1,4 +1,4 @@
-import { isLocale, type Locale } from "@/i18n/config";
+import { storedLocale, type Locale } from "@/i18n/config";
 
 /*
  * The owner group's Telegram messages (docs/plans/zarkebab-feature-port.md, slice 9a): the kinds, the owner's switches
@@ -100,5 +100,5 @@ export function readTelegramSwitches(value: unknown): TelegramSwitches {
 
 /** The stored language, else the default. */
 export function readTelegramLocale(value: unknown): Locale {
-  return typeof value === "string" && isLocale(value) ? value : DEFAULT_TELEGRAM_LOCALE;
+  return storedLocale(value) ?? DEFAULT_TELEGRAM_LOCALE;
 }

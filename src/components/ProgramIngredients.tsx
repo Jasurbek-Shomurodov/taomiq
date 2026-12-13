@@ -79,7 +79,7 @@ function LevelPanel({
   return (
     <>
       <p className="text-base font-medium text-foreground tabular-nums">
-        {ti.count.replace("{n}", String(list.count)).replace("{products}", plural(list.count, ti.productForms))}
+        {ti.count.replace("{n}", String(list.count)).replace("{products}", plural(list.count, ti.productForms, locale))}
       </p>
       {/* From lg the groups flow in two columns (each group kept whole), so short groups do not leave wide gaps. */}
       <div className="mt-6 lg:columns-2 lg:gap-x-12">

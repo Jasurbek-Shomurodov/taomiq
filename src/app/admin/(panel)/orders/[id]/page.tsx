@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
-import { formatSum, isLocale } from "@/i18n/config";
+import { formatSum, storedLocale } from "@/i18n/config";
 import { requireOrdersAccess, requireStaff } from "@/lib/admin/auth";
 import {
   canChangePaymentMethod,
@@ -82,7 +82,8 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
   const location =
     order.delivery_lat !== null && order.delivery_lng !== null ? { lat: order.delivery_lat, lng: order.delivery_lng } : null;
   const sourceEntries = Object.entries(order.source ?? {}).filter(([, v]) => typeof v === "string" && v);
-  const siteLanguage = isLocale(order.locale) ? t.order.siteLocales[order.locale] : order.locale;
+  const siteLocale = storedLocale(order.locale);
+  const siteLanguage = siteLocale ? t.order.siteLocales[siteLocale] : order.locale;
   const sum = (amount: number) => `${formatSum(amount)} ${t.common.currency}`;
   // Who added it by hand: the name kept on its "created" history row (it survives a removed team member).
   const createdEvent = events?.find((event) => event.kind === "created");

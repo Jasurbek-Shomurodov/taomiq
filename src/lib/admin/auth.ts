@@ -1,7 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { isLocale, type Locale } from "@/i18n/config";
+import { storedLocale, type Locale } from "@/i18n/config";
 import { defaultAdminLocale } from "@/i18n/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSessionClient } from "@/lib/supabase/server";
@@ -55,7 +55,7 @@ export const requireStaff = cache(async () => {
     .maybeSingle();
   if (!staff) redirect("/login?error=not-staff");
 
-  const locale = typeof staff.locale === "string" && isLocale(staff.locale) ? staff.locale : defaultAdminLocale;
+  const locale = storedLocale(staff.locale) ?? defaultAdminLocale;
   return { supabase, staff: { ...staff, locale, email: user.email ?? "" } as StaffMember };
 });
 
@@ -83,7 +83,7 @@ export async function ownerSessionOrNull() {
     .eq("user_id", user.id)
     .maybeSingle();
   if (error || !staff || staff.role !== "owner") return null;
-  const locale = typeof staff.locale === "string" && isLocale(staff.locale) ? staff.locale : defaultAdminLocale;
+  const locale = storedLocale(staff.locale) ?? defaultAdminLocale;
   return { supabase, staff: { ...staff, locale, email: user.email ?? "" } as StaffMember };
 }
 

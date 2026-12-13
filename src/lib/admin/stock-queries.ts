@@ -39,13 +39,13 @@ const str = (value: unknown): string => (typeof value === "string" ? value : "")
 const milli = (value: unknown): number => parseDbQuantity(value) ?? 0;
 
 function names(raw: Record<string, unknown>): Names {
-  return { name_ru: str(raw.name_ru), name_uz: str(raw.name_uz), name_uzc: str(raw.name_uzc) };
+  return { name_ru: str(raw.name_ru), name_uz: str(raw.name_uz), name_en: str(raw.name_en) };
 }
 
 // kcal_100 … piece_weight_g: migration 0033; icon and show_on_site: migration 0034 (each applied before the code that
 // reads it is deployed). One literal: the client reads the column list from the string's type.
 const INGREDIENT_COLUMNS =
-  "id, name_ru, name_uz, name_uzc, category_id, unit, usual_price, pieces_per_unit, kcal_100, protein_100, fat_100, carbs_100, piece_weight_g, icon, show_on_site, archived_at, updated_at";
+  "id, name_ru, name_uz, name_en, category_id, unit, usual_price, pieces_per_unit, kcal_100, protein_100, fat_100, carbs_100, piece_weight_g, icon, show_on_site, archived_at, updated_at";
 
 function toIngredient(raw: Record<string, unknown>): Ingredient {
   return {
@@ -182,7 +182,7 @@ export async function loadPriceLastChanged(supabase: SupabaseClient): Promise<Ma
 export async function listCategories(supabase: SupabaseClient): Promise<IngredientCategory[]> {
   const { data, error } = await supabase
     .from("ingredient_categories")
-    .select("id, name_ru, name_uz, name_uzc, sort, icon, is_food")
+    .select("id, name_ru, name_uz, name_en, sort, icon, is_food")
     .order("sort", { ascending: true })
     .order("name_ru", { ascending: true });
   if (error) throw new Error(`ingredient_categories: ${error.code} ${error.message}`);

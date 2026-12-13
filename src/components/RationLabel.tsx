@@ -71,7 +71,7 @@ export function RationLabel({
 
       <p className={`leading-snug text-graphite ${compact ? "text-xs" : "text-sm"}`}>
         <span className="whitespace-nowrap">
-          {variant.meals_per_day} {plural(variant.meals_per_day, t.programs.mealForms)}
+          {variant.meals_per_day} {plural(variant.meals_per_day, t.programs.mealForms, locale)}
         </span>
         {/* The same separator as the data line below: the space after it is the line's only break opportunity. */}
         <span aria-hidden className="pl-[0.35em] text-line">

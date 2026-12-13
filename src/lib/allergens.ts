@@ -30,25 +30,25 @@ export type AllergenKey = (typeof ALLERGEN_KEYS)[number];
  * those are shown on the dish and kept by the dish editor, but are not offered as a choice.
  */
 const NAMES: Record<string, Record<Locale, string>> = {
-  gluten: { ru: "Глютен", uz: "Glyuten", uzc: "Глютен" },
-  milk: { ru: "Молоко", uz: "Sut", uzc: "Сут" },
-  egg: { ru: "Яйца", uz: "Tuxum", uzc: "Тухум" },
-  nuts: { ru: "Орехи", uz: "Yongʻoq", uzc: "Ёнғоқ" },
-  peanut: { ru: "Арахис", uz: "Yeryongʻoq", uzc: "Ерёнғоқ" },
-  fish: { ru: "Рыба", uz: "Baliq", uzc: "Балиқ" },
-  seafood: { ru: "Морепродукты", uz: "Dengiz mahsulotlari", uzc: "Денгиз маҳсулотлари" },
-  sesame: { ru: "Кунжут", uz: "Kunjut", uzc: "Кунжут" },
-  soy: { ru: "Соя", uz: "Soya", uzc: "Соя" },
-  mushrooms: { ru: "Грибы", uz: "Qoʻziqorin", uzc: "Қўзиқорин" },
+  gluten: { ru: "Глютен", uz: "Glyuten", en: "Gluten" },
+  milk: { ru: "Молоко", uz: "Sut", en: "Milk" },
+  egg: { ru: "Яйца", uz: "Tuxum", en: "Eggs" },
+  nuts: { ru: "Орехи", uz: "Yongʻoq", en: "Nuts" },
+  peanut: { ru: "Арахис", uz: "Yeryongʻoq", en: "Peanuts" },
+  fish: { ru: "Рыба", uz: "Baliq", en: "Fish" },
+  seafood: { ru: "Морепродукты", uz: "Dengiz mahsulotlari", en: "Seafood" },
+  sesame: { ru: "Кунжут", uz: "Kunjut", en: "Sesame" },
+  soy: { ru: "Соя", uz: "Soya", en: "Soy" },
+  mushrooms: { ru: "Грибы", uz: "Qoʻziqorin", en: "Mushrooms" },
   // Not on the fixed list: older dishes may carry it.
-  honey: { ru: "Мёд", uz: "Asal", uzc: "Асал" },
+  honey: { ru: "Мёд", uz: "Asal", en: "Honey" },
 };
 
 /**
  * The words written at the front of an order's exclusions text, in the order's language: "Без: молоко, орехи. ".
  * Staff and the kitchen read them in every place that shows the text, also where the tags are not shown.
  */
-const PREFIX: Record<Locale, string> = { ru: "Без", uz: "Boʻlmasin", uzc: "Бўлмасин" };
+const PREFIX: Record<Locale, string> = { ru: "Без", uz: "Boʻlmasin", en: "Without" };
 
 export function isAllergenKey(value: unknown): value is AllergenKey {
   return typeof value === "string" && (ALLERGEN_KEYS as readonly string[]).includes(value);
@@ -73,7 +73,7 @@ export function parseAllergenParam(value: string | string[] | undefined): Allerg
 
 /** The names joined for a sentence, lower case: "молоко, орехи". */
 export function allergenWords(tags: readonly string[], locale: Locale): string {
-  return tags.map((tag) => allergenName(tag, locale).toLocaleLowerCase(locale === "uz" ? "uz" : "ru")).join(", ");
+  return tags.map((tag) => allergenName(tag, locale).toLocaleLowerCase(locale)).join(", ");
 }
 
 /** "Без: молоко, орехи. " for the chosen keys, "" for none. */

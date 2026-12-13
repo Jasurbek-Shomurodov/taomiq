@@ -18,7 +18,7 @@ const uz: AdminDictionary = {
     p: "O",
     f: "Y",
     c: "U",
-    fieldLang: { ru: "ruscha", uz: "lotin", uzc: "kirill" },
+    fieldLang: { ru: "ruscha", uz: "oʻzbekcha", en: "inglizcha" },
   },
   switcher: {
     label: "Panel tili",
@@ -233,13 +233,8 @@ const uz: AdminDictionary = {
     nutritionFailedLocked:
       "Kartaning ozuqaviy qiymatini oʻqib boʻlmadi. «Texnologik karta boʻyicha hisoblash» yoqilgan ekan, quyidagi raqamlar qulflangan: karta tayyor boʻlsa, saqlashda ular kartaning raqamlariga almashadi. Raqamlarni qoʻlda kiritish uchun sahifani yangilang yoki almashtirgichni oʻchiring.",
   },
-  cyrillic: {
-    fill: "Lotinchadan toʻldirish",
-    replaceTitle: "Kirill yozuvidagi matn lotinchadan oʻgirilgan matn bilan almashtirilsinmi?",
-    replaceText: "Kirill yozuviga qoʻlda kiritilgan tuzatishlar yoʻqoladi.",
-    replace: "Almashtirish",
-    keep: "Boricha qoldirish",
-    emptyHint: "Boʻsh qolsa, sayt lotin matnini avtomatik kirillga oʻgiradi.",
+  englishField: {
+    emptyHint: "Boʻsh qolsa, saytning inglizcha versiyasida ruscha matn koʻrinadi.",
   },
   menu: {
     title: "30 kunlik menyu",
@@ -442,9 +437,9 @@ const uz: AdminDictionary = {
     siteLanguage: (language) => `sayt tili: ${language}`,
     updatedAt: (date) => `oʻzgartirilgan: ${date}`,
     siteLocales: {
-      uz: "oʻzbekcha (lotin)",
-      uzc: "oʻzbekcha (kirill)",
+      uz: "oʻzbekcha",
       ru: "ruscha",
+      en: "inglizcha",
     },
     customer: "Mijoz",
     call: "Qoʻngʻiroq qilish",

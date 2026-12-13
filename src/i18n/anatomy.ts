@@ -2,7 +2,7 @@ import type { Locale } from "./config";
 
 /**
  * Copy for the home page's ration anatomy (src/components/RationAnatomy.tsx, docs/plans/ration-anatomy.md). Kept out
- * of ru.ts / uz.ts / uzc.ts so it does not collide with other work in those files; uz and uzc are translations of ru.
+ * of ru.ts / uz.ts / en.ts so it does not collide with other work in those files; uz and en are translations of ru.
  *
  * Every chapter's `spec` is the tracked data line under its rule, one item per entry. Chapter 4's `spec` is only the
  * fallback: with a complete day of the menu the section prints that day's real totals instead (never a made-up one).
@@ -90,40 +90,40 @@ const uz: AnatomyCopy = {
   totalsNote: "Yorliq namunasi: menyuning bir kunlik jami",
 };
 
-const uzc: AnatomyCopy = {
-  eyebrow: "Рацион анатомияси",
-  title: "Ҳар бир идиш нимадан йиғилади",
-  lead: "Ҳар кеча йиғадиган тўрт қатлам: асос, оқсил, сабзавотлар ва соус. Сўнг қопқоқ ва таркиби ёзилган ёрлиқ.",
+const en: AnatomyCopy = {
+  eyebrow: "Anatomy of a ration",
+  title: "What goes into every container",
+  lead: "Four layers we put together every night: the base, the protein, the vegetables and the sauce. Then a lid and a label with the ingredients.",
   chapters: [
     {
-      eyebrow: "Асос",
-      title: "Тўлдирувчи эмас — ёрма",
-      text: "Ҳар бир овқат бутун ёрма ёки гарнирдан бошланади. Порция сиз танлаган калория даражасига боғлиқ.",
-      spec: ["Қўнғир гуруч", "булғур", "киноа"],
+      eyebrow: "Base",
+      title: "Grains, not filler",
+      text: "Every meal starts with a whole grain or a side. The portion depends on the calorie level you chose.",
+      spec: ["Brown rice", "bulgur", "quinoa"],
     },
     {
-      eyebrow: "Оқсил",
-      title: "Ҳар бир овқатда оқсил",
-      text: "Товуқ, мол гўшти ёки балиқ — таомга қараб. Граммлар аниқ, оқсил, ёғ ва углеводлар ҳисобланган.",
-      spec: ["Товуқ", "мол гўшти", "балиқ", "граммигача тортилган"],
+      eyebrow: "Protein",
+      title: "Protein in every meal",
+      text: "Chicken, beef or fish, depending on the dish. Weighed to the gram, with protein, fat and carbs counted.",
+      spec: ["Chicken", "beef", "fish", "weighed to the gram"],
     },
     {
-      eyebrow: "Сабзавотлар",
-      title: "Ранг, клетчатка ва тароват",
-      text: "Мавсумий сабзавот ва кўкатлар — ҳар бир рационда, соус — меъёрида. Кечаси тайёрлаймиз, эрталабгача ҳаммаси янги.",
-      spec: ["Мавсумий сабзавотлар", "кўкатлар", "кечаси тайёрланади"],
+      eyebrow: "Vegetables",
+      title: "Colour, fibre, freshness",
+      text: "Seasonal vegetables and herbs in every ration, sauce in moderation. We cook at night, so it is all fresh by morning.",
+      spec: ["Seasonal vegetables", "herbs", "cooked at night"],
     },
     {
-      eyebrow: "Қадоқ",
-      title: "Ёпилган ва ёрлиқланган",
-      text: "Идиш қопқоқ билан ёпилади, ёрлиқда номи, таркиби ва кўрсаткичлари. Эрталаб рацион эшигингиз олдида.",
-      spec: ["Таркиб", "ккал", "оқсил, ёғ, углевод ҳар бир ёрлиқда"],
+      eyebrow: "Packing",
+      title: "Sealed and labelled",
+      text: "Each container is sealed with a lid; the label shows the name, ingredients and nutrition. In the morning the ration is at your door.",
+      spec: ["Ingredients", "kcal", "protein, fat and carbs on every label"],
     },
   ],
-  totalsNote: "Ёрлиқ намунаси: менюнинг бир кунлик жами",
+  totalsNote: "Sample label: the total for one day of the menu",
 };
 
-const anatomy: Record<Locale, AnatomyCopy> = { uz, uzc, ru };
+const anatomy: Record<Locale, AnatomyCopy> = { uz, ru, en };
 
 export function getAnatomyCopy(locale: Locale): AnatomyCopy {
   return anatomy[locale];

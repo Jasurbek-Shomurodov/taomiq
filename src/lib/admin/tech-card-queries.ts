@@ -63,7 +63,7 @@ function signedMilli(value: unknown): number {
 }
 
 function names(raw: Record<string, unknown>, prefix = "name"): Names {
-  return { name_ru: str(raw[`${prefix}_ru`]), name_uz: str(raw[`${prefix}_uz`]), name_uzc: str(raw[`${prefix}_uzc`]) };
+  return { name_ru: str(raw[`${prefix}_ru`]), name_uz: str(raw[`${prefix}_uz`]), name_en: str(raw[`${prefix}_en`]) };
 }
 
 /** Every dish that has a card, by dish id: whether it has a recipe (no money). */

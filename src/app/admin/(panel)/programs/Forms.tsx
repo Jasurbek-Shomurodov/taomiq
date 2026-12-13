@@ -9,7 +9,7 @@ import type { Duration, Program } from "@/lib/data/types";
 import { Panel } from "../../kit/Panel";
 import { PhotoField } from "../../kit/PhotoField";
 import { SwitchRow } from "../../kit/SwitchRow";
-import { CyrillicField } from "../CyrillicField";
+import { EnglishField } from "../EnglishField";
 import { pct, resultClass, sumText } from "../finance/figures";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
@@ -235,10 +235,7 @@ export function ProgramForm({
                 {lang.uz}
                 <input name="tagline_uz" defaultValue={program.tagline_uz} className="adm-input" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
               </label>
-              <CyrillicField
-                name="tagline_uzc" latinName="tagline_uz" label={lang.uzc}
-                defaultValue={program.tagline_uzc ?? ""} t={t.cyrillic} onFill={markEdited}
-              />
+              <EnglishField name="tagline_en" label={lang.en} defaultValue={program.tagline_en ?? ""} t={t.englishField} />
             </div>
           </Row>
 
@@ -252,9 +249,8 @@ export function ProgramForm({
                 {lang.uz}
                 <AutoTextarea name="description_uz" rows={2} defaultValue={program.description_uz} className="adm-input" />
               </label>
-              <CyrillicField
-                name="description_uzc" latinName="description_uz" label={lang.uzc} rows={2}
-                defaultValue={program.description_uzc ?? ""} t={t.cyrillic} onFill={markEdited}
+              <EnglishField
+                name="description_en" label={lang.en} rows={2} defaultValue={program.description_en ?? ""} t={t.englishField}
               />
             </div>
           </Row>

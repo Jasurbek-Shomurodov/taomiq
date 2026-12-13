@@ -1,6 +1,6 @@
 import "server-only";
 import { cookies } from "next/headers";
-import { isLocale, type Locale } from "@/i18n/config";
+import { storedLocale, type Locale } from "@/i18n/config";
 import { defaultAdminLocale } from "@/i18n/admin";
 
 /**
@@ -20,7 +20,7 @@ export const ADMIN_LOCALE_COOKIE_OPTIONS = {
 
 export async function cookieLocale(): Promise<Locale> {
   const value = (await cookies()).get(ADMIN_LOCALE_COOKIE)?.value ?? "";
-  return isLocale(value) ? value : defaultAdminLocale;
+  return storedLocale(value) ?? defaultAdminLocale;
 }
 
 /**
@@ -28,7 +28,8 @@ export async function cookieLocale(): Promise<Locale> {
  * the staff member's staff.locale on this device for the next login page. Ignores anything that is not a locale.
  */
 export async function rememberStaffLocale(value: unknown): Promise<void> {
-  if (typeof value === "string" && isLocale(value)) {
-    (await cookies()).set(ADMIN_LOCALE_COOKIE, value, ADMIN_LOCALE_COOKIE_OPTIONS);
+  const locale = storedLocale(value);
+  if (locale) {
+    (await cookies()).set(ADMIN_LOCALE_COOKIE, locale, ADMIN_LOCALE_COOKIE_OPTIONS);
   }
 }

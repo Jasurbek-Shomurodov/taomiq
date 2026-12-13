@@ -76,7 +76,8 @@ const fill = (template: string, values: Record<string, string | number>) =>
   Object.entries(values).reduce((text, [key, value]) => text.replaceAll(`{${key}}`, String(value)), template);
 
 /** 2.4 → "2,4", 1300 → "1 300". */
-const formatAmount = (value: number) => (Number.isInteger(value) ? formatSum(value) : formatDecimal(value, 1));
+const formatAmount = (value: number, locale: Locale) =>
+  Number.isInteger(value) ? formatSum(value) : formatDecimal(value, 1, locale);
 
 /**
  * The calculator: sex, age, height, weight and muscularity now, a goal weight and muscularity, and activity give
@@ -162,15 +163,15 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
   ] as const;
   const proteinShare = (result.protein * 4) / result.kcal;
   const proteinNote = fill(tool.proteinPerKg, {
-    value: formatDecimal(result.proteinPerKg),
-    ref: Number.isInteger(result.referenceWeight) ? result.referenceWeight : formatDecimal(result.referenceWeight),
+    value: formatDecimal(result.proteinPerKg, 1, locale),
+    ref: Number.isInteger(result.referenceWeight) ? result.referenceWeight : formatDecimal(result.referenceWeight, 1, locale),
   });
-  const water = `${formatDecimal(result.water.min)}–${formatDecimal(result.water.max)} ${tool.litres}`;
-  const bmiText = `${formatDecimal(result.bmi.bmi)} · ${tool.bmiCategories[result.bmi.category]}`;
+  const water = `${formatDecimal(result.water.min, 1, locale)}–${formatDecimal(result.water.max, 1, locale)} ${tool.litres}`;
+  const bmiText = `${formatDecimal(result.bmi.bmi, 1, locale)} · ${tool.bmiCategories[result.bmi.category]}`;
   const bmiNormal = fill(tool.bmiNormal, { min: result.bmi.normalMin, max: result.bmi.normalMax });
   const paceText =
     result.weeklyKg != null && result.weeklyKg > 0
-      ? fill(tool.pace, { kg: formatDecimal(result.weeklyKg, result.weeklyKg < 0.25 ? 2 : 1) })
+      ? fill(tool.pace, { kg: formatDecimal(result.weeklyKg, result.weeklyKg < 0.25 ? 2 : 1, locale) })
       : null;
   const timelineText = result.timeline
     ? fill(result.timeline.monthsMin === result.timeline.monthsMax ? tool.timelineOne : tool.timeline, {
@@ -552,7 +553,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
         </div>
       </aside>
 
-      <Micronutrients sex={sex} age={age} tool={tool} />
+      <Micronutrients sex={sex} age={age} tool={tool} locale={locale} />
 
       {/* Phones: mini result bar with the order button, while the result card is out of view below. */}
       <div
@@ -590,7 +591,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
  * The adult reference intakes of key vitamins and minerals for this sex and age (src/lib/body-goal.ts, DRI), each
  * with everyday local foods; sodium as a limit. Phones: under the result card; from md: under the form.
  */
-function Micronutrients({ sex, age, tool }: { sex: Sex; age: number; tool: Dictionary["bodyGoal"] }) {
+function Micronutrients({ sex, age, tool, locale }: { sex: Sex; age: number; tool: Dictionary["bodyGoal"]; locale: Locale }) {
   const items: MicronutrientValue[] = micronutrients(sex, age);
   return (
     <section aria-labelledby="body-vitamins-title" className="min-w-0 md:col-start-1 md:row-start-2">
@@ -601,7 +602,7 @@ function Micronutrients({ sex, age, tool }: { sex: Sex; age: number; tool: Dicti
       <ul className="mt-6 grid gap-x-8 sm:grid-cols-2">
         {items.map((item) => {
           const copy = tool.nutrients[item.key];
-          const amount = `${formatAmount(item.amount)} ${tool.units[item.unit]}`;
+          const amount = `${formatAmount(item.amount, locale)} ${tool.units[item.unit]}`;
           return (
             <li key={item.key} className="border-b border-border py-3">
               <div className="flex items-baseline justify-between gap-3">

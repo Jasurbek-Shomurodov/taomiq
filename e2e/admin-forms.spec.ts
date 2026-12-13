@@ -28,7 +28,7 @@ test("the one date formatter writes a day with dots in every language and reads 
 });
 
 test("every language writes the same day and moment, with dots", () => {
-  for (const locale of ["ru", "uz", "uzc"] as const) {
+  for (const locale of ["ru", "uz", "en"] as const) {
     expect(formatDay("2026-12-13", locale), locale).toMatch(/^\S+, 13\.12\.2026$/);
     expect(orderDay("2026-12-13", locale), locale).toBe(formatDay("2026-12-13", locale));
     // 09:05 UTC is 14:05 in Tashkent.
@@ -117,7 +117,7 @@ test("programs: descriptions show whole, language fields line up, and each level
   expect(await clipped()).toBe(0);
 
   // The three language fields of a text share their left edge and width.
-  const names = ["tagline_ru", "tagline_uz", "tagline_uzc"];
+  const names = ["tagline_ru", "tagline_uz", "tagline_en"];
   const boxes = await Promise.all(names.map(async (name) => (await page.locator(`[name=${name}]`).first().boundingBox())!));
   for (const box of boxes) {
     expect(Math.abs(box.x - boxes[0].x)).toBeLessThanOrEqual(1);

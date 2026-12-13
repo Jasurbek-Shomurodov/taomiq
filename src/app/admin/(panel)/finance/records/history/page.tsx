@@ -110,7 +110,7 @@ export default async function FinanceHistoryPage({ searchParams }: PageProps<"/a
   // Read the clock only after the session and the address (request-time reads).
   const today = tashkentDay(new Date())!;
   const categories = q
-    ? matchingCategories(q, (["ru", "uz", "uzc"] as const).map((code) => getAdminDictionary(code).finance.categories))
+    ? matchingCategories(q, (["ru", "uz", "en"] as const).map((code) => getAdminDictionary(code).finance.categories))
     : [];
 
   const [history, locked] = await Promise.allSettled([

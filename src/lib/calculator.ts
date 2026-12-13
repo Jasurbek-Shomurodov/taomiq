@@ -5,6 +5,8 @@
  * quizBodyGoal()). Estimates for choosing a ration, not a medical prescription.
  */
 
+import type { Locale } from "@/i18n/config";
+
 export type Sex = "female" | "male";
 export type Activity = "low" | "light" | "moderate" | "high";
 export type Goal = "lose" | "maintain" | "gain";
@@ -189,9 +191,10 @@ export function waterNeed(input: { weight: number; activity: Activity }): WaterR
   return { min: Math.min(min, WATER_CAP_L.min), max: WATER_CAP_L.max, capped: true };
 }
 
-/** A number with one decimal and the comma all three site languages write: 22.5 → "22,5", 3 → "3,0". */
-export function formatDecimal(value: number, digits = 1): string {
-  return value.toFixed(digits).replace(".", ",");
+/** A number with one decimal: a comma in Uzbek and Russian (22.5 → "22,5", 3 → "3,0"), a point in English ("22.5"). */
+export function formatDecimal(value: number, digits = 1, locale?: Locale): string {
+  const text = value.toFixed(digits);
+  return locale === "en" ? text : text.replace(".", ",");
 }
 
 /* ---------------------------------------------------------------------------------------

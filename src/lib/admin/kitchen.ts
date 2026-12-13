@@ -90,7 +90,7 @@ export function isFirm(status: string): boolean {
 }
 
 /** The dish columns the sheet needs. */
-export type SheetDish = Pick<Dish, "id" | "name_uz" | "name_ru" | "name_uzc" | "active" | "verified">;
+export type SheetDish = Pick<Dish, "id" | "name_uz" | "name_ru" | "name_en" | "active" | "verified">;
 
 export type SheetMenuItem = Pick<MenuItem, "variant_id" | "slot" | "dish_id" | "weight_g">;
 
@@ -363,7 +363,7 @@ async function readMenuDay(
   try {
     const { data, error } = await supabase
       .from("menu_items")
-      .select("variant_id, slot, dish_id, weight_g, dishes(id, name_uz, name_ru, name_uzc, active, verified)")
+      .select("variant_id, slot, dish_id, weight_g, dishes(id, name_uz, name_ru, name_en, active, verified)")
       .eq("cycle_day", cycleDay);
     if (error) throw new Error(error.message);
     rows = (data ?? []) as unknown as Row[];

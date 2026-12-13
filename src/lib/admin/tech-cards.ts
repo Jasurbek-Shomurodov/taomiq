@@ -199,7 +199,7 @@ export function previewKey(batch: number | null, payload: readonly { line: TechL
 // ---------- shapes read from the database ----------
 
 /** Names in three languages, as the functions return them. */
-export type Names = { name_ru: string; name_uz: string; name_uzc: string };
+export type Names = { name_ru: string; name_uz: string; name_en: string };
 
 export type RecipeLine = Names & {
   ingredientId: string;

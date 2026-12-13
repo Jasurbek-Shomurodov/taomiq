@@ -57,7 +57,7 @@ async function errorText(
   if (code === "pause_limit") {
     const max = Number(error.details);
     if (!Number.isInteger(max) || max < 1) return e.failed;
-    return e.pause_limit.replace("{max}", String(max)).replace("{days}", plural(max, t.order.dayForms));
+    return e.pause_limit.replace("{max}", String(max)).replace("{days}", plural(max, t.order.dayForms, locale));
   }
   if (code === "pause_too_soon" || code === "pause_locked") return e[code].replace("{hour}", String(await cutoffHour()));
   return e[code];

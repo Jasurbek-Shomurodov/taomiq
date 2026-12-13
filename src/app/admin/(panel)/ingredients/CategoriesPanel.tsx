@@ -12,7 +12,7 @@ import { DEFAULT_CATEGORY_ICON, ingredientIconTone } from "@/lib/ingredient-icon
 import { IconPicker, IngredientIconChip } from "../../kit/IconPicker";
 import { Panel } from "../../kit/Panel";
 import { SwitchRow } from "../../kit/SwitchRow";
-import { CyrillicField } from "../CyrillicField";
+import { EnglishField } from "../EnglishField";
 
 export type CategoryRow = IngredientCategory & { used: number };
 
@@ -119,12 +119,12 @@ function CategoryForm({
           {tc.name} ({lang.uz})
           <input name="name_uz" required maxLength={60} defaultValue={category?.name_uz} className="adm-input" />
         </label>
-        <CyrillicField
-          name="name_uzc"
-          latinName="name_uz"
-          label={`${tc.name} (${lang.uzc})`}
-          defaultValue={category?.name_uzc ?? ""}
-          t={t.cyrillic}
+        <EnglishField
+          name="name_en"
+          label={`${tc.name} (${lang.en})`}
+          maxLength={60}
+          defaultValue={category?.name_en ?? ""}
+          t={t.englishField}
         />
       </div>
       <IconPicker name="icon" legend={tc.icon} locale={locale} defaultValue={category?.icon ?? DEFAULT_CATEGORY_ICON} />

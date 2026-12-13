@@ -148,7 +148,7 @@ test("robots.txt: search and AI crawlers allowed by name, private paths disallow
       expect(group, line).toContain(line);
     }
     // Pages with their own noindex stay fetchable, so crawlers can read it.
-    expect(group).not.toMatch(/Disallow: \/(uz|uzc|ru)\b/);
+    expect(group).not.toMatch(/Disallow: \/(uz|ru|en)\b/);
   }
   expect(text).toMatch(/^Sitemap: .+\/sitemap\.xml$/m);
 
@@ -167,7 +167,7 @@ test("ownership tags: the ones set are on every public page, the unset one is le
   adminURL,
 }) => {
   // scripts/e2e-server.mjs sets made-up Google and Yandex values and leaves Bing empty.
-  for (const path of ["/uz", "/ru/menu", "/uzc/programs/light"]) {
+  for (const path of ["/uz", "/ru/menu", "/en/programs/light"]) {
     await page.goto(path);
     await expect(page.locator('meta[name="google-site-verification"]'), path).toHaveAttribute(
       "content",

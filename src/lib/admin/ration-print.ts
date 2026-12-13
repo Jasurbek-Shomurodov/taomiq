@@ -1,4 +1,4 @@
-import { isLocale, type Locale } from "@/i18n/config";
+import { storedLocale, type Locale } from "@/i18n/config";
 import { CYCLE_DAYS, portionNutrition, SLOTS, type Dish, type MenuItem, type Nutrition, type Slot } from "@/lib/data/types";
 import type { CardNutritionState, DishNutrition } from "./nutrition";
 import type { Names } from "./tech-cards";
@@ -45,7 +45,7 @@ export function parsePrintParams(query: Record<string, string | string[] | undef
     day: Number.isInteger(day) && day >= 1 && day <= CYCLE_DAYS ? day : 1,
     days: days === 7 ? 7 : 1,
     view: view === "labels" ? "labels" : "sheet",
-    lang: lang !== undefined && isLocale(lang) ? lang : panelLocale,
+    lang: storedLocale(lang) ?? panelLocale,
   };
 }
 

@@ -19,8 +19,8 @@
 //    /rest/v1/ingredients answer a small catalogue, kept per staff session like the pauses, and
 //    POST /rest/v1/rpc/ingredient_prices_save writes its prices with the database's checks. A session whose id starts with
 //    "staff-admin-" is an admin (the kitchen's view: recipes without money) instead of the owner. The panel is in
-//    Russian; a session whose id starts with "staff-uz-" or "staff-uzc-" is the owner with the panel in Uzbek (Latin
-//    or Cyrillic), for the layout checks in the longer languages (e2e/admin-layout.spec.ts).
+//    Russian; a session whose id starts with "staff-uz-" or "staff-en-" is the owner with the panel in Uzbek or
+//    English, for the layout checks in the other languages (e2e/admin-layout.spec.ts).
 //  - Tech cards and dish nutrition (e2e/admin-nutrition.spec.ts, migrations 0023 and 0033): staff sessions also get three
 //    dishes of their own (GET, PATCH and POST /rest/v1/dishes, with the trigger that keeps a dish on "from the card"
 //    equal to its card) with fixed tech cards (tech_card_recipes, tech_card_overview), and dish_nutrition and
@@ -88,10 +88,10 @@ const program = {
   tag_color: "#C7A86B",
   tagline_uz: "Kundalik muvozanat",
   tagline_ru: "Ежедневный баланс",
-  tagline_uzc: "",
+  tagline_en: "Everyday balance",
   description_uz: "Har kungi hayot uchun muvozanatli ovqatlanish.",
   description_ru: "Сбалансированное питание на каждый день.",
-  description_uzc: "",
+  description_en: "Balanced meals for every day.",
   photo_url: null,
   sort: 1,
   active: true,
@@ -114,7 +114,7 @@ const dish = (id, name_uz, name_ru, weight, kcal_100) => ({
   id,
   name_uz,
   name_ru,
-  name_uzc: "",
+  name_en: "",
   photo_url: null,
   default_weight_g: weight,
   kcal_100,
@@ -123,7 +123,7 @@ const dish = (id, name_uz, name_ru, weight, kcal_100) => ({
   carbs_100: 12,
   ingredients_uz: "",
   ingredients_ru: "",
-  ingredients_uzc: "",
+  ingredients_en: "",
   allergens: [],
   verified: false,
   active: true,
@@ -299,31 +299,31 @@ async function repeatRpc(req, send) {
 
 /**
  * The back office's staff row for a "staff-" session: the owner (an admin for "staff-admin-"), Russian panel; Uzbek
- * for "staff-uz-" (Latin) and "staff-uzc-" (Cyrillic). Made up.
+ * for "staff-uz-", English for "staff-en-". Made up.
  */
 const staffRow = { user_id: fixture.user.id, name: "E2E Owner", role: "owner", locale: "ru" };
 const isStaffSession = (session) => session.startsWith("staff-");
 const staffRowOf = (session) => {
   if (session.startsWith("staff-admin-")) return { ...staffRow, name: "E2E Admin", role: "admin" };
-  if (session.startsWith("staff-uzc-")) return { ...staffRow, locale: "uzc" };
+  if (session.startsWith("staff-en-")) return { ...staffRow, locale: "en" };
   if (session.startsWith("staff-uz-")) return { ...staffRow, locale: "uz" };
   return staffRow;
 };
 
 /** Four ingredient categories with their icons (0034) and whether they are food (0035): packaging is not. */
 const ingredientCategories = [
-  { id: "e2e00000-0000-4000-8000-0000000000c1", name_ru: "Мясо и птица", name_uz: "Goʻsht va parranda", name_uzc: "Гўшт ва парранда", sort: 10, icon: "meat", is_food: true },
-  { id: "e2e00000-0000-4000-8000-0000000000c2", name_ru: "Овощи", name_uz: "Sabzavotlar", name_uzc: "Сабзавотлар", sort: 40, icon: "vegetable", is_food: true },
-  { id: "e2e00000-0000-4000-8000-0000000000c3", name_ru: "Молочное и яйца", name_uz: "Sut mahsulotlari va tuxum", name_uzc: "Сут маҳсулотлари ва тухум", sort: 30, icon: "egg", is_food: true },
-  { id: "e2e00000-0000-4000-8000-0000000000c4", name_ru: "Упаковка", name_uz: "Qadoq", name_uzc: "Қадоқ", sort: 90, icon: "package", is_food: false },
-  { id: "e2e00000-0000-4000-8000-0000000000c5", name_ru: "Крупы", name_uz: "Yormalar", name_uzc: "Ёрмалар", sort: 20, icon: "grain", is_food: true },
+  { id: "e2e00000-0000-4000-8000-0000000000c1", name_ru: "Мясо и птица", name_uz: "Goʻsht va parranda", name_en: "Meat and poultry", sort: 10, icon: "meat", is_food: true },
+  { id: "e2e00000-0000-4000-8000-0000000000c2", name_ru: "Овощи", name_uz: "Sabzavotlar", name_en: "Vegetables", sort: 40, icon: "vegetable", is_food: true },
+  { id: "e2e00000-0000-4000-8000-0000000000c3", name_ru: "Молочное и яйца", name_uz: "Sut mahsulotlari va tuxum", name_en: "Dairy and eggs", sort: 30, icon: "egg", is_food: true },
+  { id: "e2e00000-0000-4000-8000-0000000000c4", name_ru: "Упаковка", name_uz: "Qadoq", name_en: "Packaging", sort: 90, icon: "package", is_food: false },
+  { id: "e2e00000-0000-4000-8000-0000000000c5", name_ru: "Крупы", name_uz: "Yormalar", name_en: "Grains", sort: 20, icon: "grain", is_food: true },
 ];
 
 const ingredient = (n, category, name_ru, name_uz, unit, usual_price, extra = {}) => ({
   id: `e2e00000-0000-4000-8000-00000000000${n}`,
   name_ru,
   name_uz,
-  name_uzc: "",
+  name_en: "",
   category_id: ingredientCategories[category].id,
   unit,
   usual_price,
@@ -490,7 +490,7 @@ async function usageRpc(req, send) {
             ingredient_id: chicken.id,
             name_ru: chicken.name_ru,
             name_uz: chicken.name_uz,
-            name_uzc: "",
+            name_en: "",
             category_id: chicken.category_id,
             unit: "kg",
             usual_price: 52000,
@@ -700,7 +700,7 @@ function recipesRows(session, ids) {
           ingredient_id: ing.id,
           name_ru: ing.name_ru,
           name_uz: ing.name_uz,
-          name_uzc: ing.name_uzc,
+          name_uzc: "",
           ingredient_unit: ing.unit,
           quantity,
           unit,
@@ -735,7 +735,7 @@ function compositionRows(session, ids) {
       return {
         dish_id: d.id,
         state: lines.length === 0 ? "empty" : "ok",
-        items: lines.map(({ ing }) => ({ ingredient_id: ing.id, name_ru: ing.name_ru, name_uz: ing.name_uz, name_uzc: ing.name_uzc })),
+        items: lines.map(({ ing }) => ({ ingredient_id: ing.id, name_ru: ing.name_ru, name_uz: ing.name_uz, name_uzc: "" })),
         unordered: lines.filter((line) => line.grams === null).length,
       };
     });
@@ -792,12 +792,14 @@ function programIngredientRows() {
       ingredient_id: ing.id,
       name_ru: ing.name_ru,
       name_uz: ing.name_uz,
-      name_uzc: ing.name_uzc,
+      name_uzc: "",
+      name_en: ing.name_en,
       icon: ing.icon ?? category.icon,
       category_id: category.id,
       category_name_ru: category.name_ru,
       category_name_uz: category.name_uz,
-      category_name_uzc: category.name_uzc,
+      category_name_uzc: "",
+      category_name_en: category.name_en,
       category_sort: category.sort,
       total,
     };
@@ -1171,7 +1173,7 @@ function priceMovesBody(session, from, to) {
       ingredient_id: id,
       name_ru: ing.name_ru,
       name_uz: ing.name_uz,
-      name_uzc: ing.name_uzc,
+      name_uzc: "",
       category_id: ing.category_id,
       unit: ing.unit,
       archived: ing.archived_at !== null,

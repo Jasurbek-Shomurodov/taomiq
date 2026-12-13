@@ -639,7 +639,7 @@ function QuickAdd({
       const result = await quickAddIngredient({
         name_ru: nameRu,
         name_uz: nameUz,
-        name_uzc: "",
+        name_en: "",
         category_id: categoryId,
         unit,
         usual_price: price,

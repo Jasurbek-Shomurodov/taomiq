@@ -38,7 +38,7 @@ export async function loadPurchaseFormData(
   if (locked.status === "rejected") console.error("purchases: locked day failed", String(locked.reason));
 
   const names = new Map(categories.value.map((c) => [c.id, localized(c, "name", locale)]));
-  const collator = new Intl.Collator(locale === "ru" ? "ru" : "uz");
+  const collator = new Intl.Collator(locale);
   return {
     ingredients: ingredients.value
       .map((ingredient) => formIngredient(ingredient, names.get(ingredient.category_id) ?? "—", t, locale))

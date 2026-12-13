@@ -43,7 +43,7 @@ export async function generateMetadata(): Promise<Metadata> {
 type LevelVariant = Variant & { program: Program };
 
 /**
- * The ration print (`/menu/print?variant=…&day=…`, optional `days=7`, `view=labels`, `lang=ru|uz|uzc`;
+ * The ration print (`/menu/print?variant=…&day=…`, optional `days=7`, `view=labels`, `lang=ru|uz|en`;
  * docs/plans/ingredient-catalogue-program-cards.md, slice 4), opened from the menu editor for the level and day shown.
  *
  *   Day sheet  for the kitchen, in the panel's language: per meal the dish, portion grams, kcal, protein, fat and carbs

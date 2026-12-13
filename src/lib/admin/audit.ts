@@ -1,6 +1,5 @@
 import { formatSum, htmlLang, type Locale } from "@/i18n/config";
 import type { AdminDictionary } from "@/i18n/admin/ru";
-import { translit } from "@/lib/translit";
 import { isExpenseCategory, isPaymentMethod, rowKind } from "./finance/categories";
 import { formatMonth } from "./finance/month";
 import { formatFeeRate, isFeeMethod } from "./finance/fees";
@@ -593,9 +592,9 @@ export function auditLine(item: AuditItem, t: AdminDictionary, locale: Locale): 
       const more = num(s.more) ?? 0;
       const notes = items.map((change) => {
         const name =
-          (locale === "ru" ? str(change.name_ru) : str(change.name_uz)) ?? str(change.name_ru) ?? str(change.name_uz) ?? "—";
+          (locale === "uz" ? str(change.name_uz) : str(change.name_ru)) ?? str(change.name_ru) ?? str(change.name_uz) ?? "—";
         return d.priceChange(
-          locale === "uzc" ? translit(name) : name,
+          name,
           money(change.from, ctx) ?? d.noPrice,
           money(change.to, ctx) ?? d.noPrice,
         );

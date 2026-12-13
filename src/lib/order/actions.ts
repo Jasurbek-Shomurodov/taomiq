@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
-import { isLocale } from "@/i18n/config";
+import { storedLocale } from "@/i18n/config";
 import { getCustomerId } from "@/lib/account/auth";
 import { saveDelivery } from "@/lib/account/delivery";
 import { composeExclusions, normalizeTags, type AllergenKey } from "@/lib/allergens";
@@ -185,7 +185,7 @@ async function saveDeliveryIfAsked(form: FormData, customerId: string | null): P
 export async function submitOrder(_prev: OrderState, form: FormData): Promise<OrderState> {
   const number = await placeOrder(form);
   if (typeof number !== "number") return number;
-  redirect(`/${text(form, "locale")}/order/success?n=${number}`);
+  redirect(`/${storedLocale(text(form, "locale")) ?? "uz"}/order/success?n=${number}`);
 }
 
 async function placeOrder(form: FormData): Promise<OrderState | number> {
@@ -193,8 +193,9 @@ async function placeOrder(form: FormData): Promise<OrderState | number> {
     // Honeypot: a hidden field people never see. Bots that fill every input are turned away.
     if (text(form, "website")) return { error: "failed" };
 
-    const locale = text(form, "locale");
-    if (!isLocale(locale)) return { error: "failed" };
+    // A form loaded on a Cyrillic page before that language was retired still sends "uzc": treat it as Latin Uzbek.
+    const locale = storedLocale(text(form, "locale"));
+    if (!locale) return { error: "failed" };
 
     // One order per tap: the form sends one random id per form round, the same on every retry of that round. A retry of
     // a submission already saved (the first answer was lost) gets that order's number back, before anything is checked

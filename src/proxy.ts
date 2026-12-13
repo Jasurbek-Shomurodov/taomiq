@@ -8,6 +8,9 @@ import { withoutTrailingSlash } from "@/lib/url-path";
 /** How long the proxy waits for Supabase to refresh a customer's session before letting the page render anyway. */
 const SESSION_REFRESH_TIMEOUT_MS = 3000;
 
+/** The retired Uzbek Cyrillic locale segment: /uzc/… redirects to /uz/…. */
+const LEGACY_CYRILLIC = "uzc";
+
 /** A request for a file (a dot extension at the end), not a page. */
 const FILE_PATH = /\.[a-zA-Z0-9]+$/;
 
@@ -19,9 +22,8 @@ function noindex(response: NextResponse): NextResponse {
 /**
  * The site language for a first visit with no locale in the path, from Accept-Language: the
  * supported language the browser weights highest (q, 1 when absent; q=0 means "not acceptable"),
- * the earlier one on a tie. A language tag cannot tell the two Uzbek scripts apart unless it names
- * the script, so uz-Cyrl → uzc and any other uz → uz (Latin). Once a visitor picks a language, the
- * path carries it and this is not consulted again.
+ * the earlier one on a tie. Any uz tag (either script) → uz, ru → ru, en → en. Once a visitor picks a
+ * language, the path carries it and this is not consulted again.
  */
 function preferredLocale(acceptLanguage: string): Locale {
   let best: Locale = defaultLocale;
@@ -30,8 +32,9 @@ function preferredLocale(acceptLanguage: string): Locale {
     const [rawTag, ...params] = part.split(";");
     const tag = rawTag.trim();
     let locale: Locale;
-    if (tag === "uz" || tag.startsWith("uz-")) locale = tag.split("-").includes("cyrl") ? "uzc" : "uz";
+    if (tag === "uz" || tag.startsWith("uz-")) locale = "uz";
     else if (tag === "ru" || tag.startsWith("ru-")) locale = "ru";
+    else if (tag === "en" || tag.startsWith("en-")) locale = "en";
     else continue;
 
     const q = params.map((param) => param.trim()).find((param) => param.startsWith("q="));
@@ -92,7 +95,7 @@ async function refreshSession(request: NextRequest): Promise<NextResponse> {
 
 /**
  * Two sites, one app:
- *  - taomiq.uz        → /[locale]/…  (client site, uz + uzc + ru)
+ *  - taomiq.uz        → /[locale]/…  (client site, uz + ru + en)
  *  - admin.taomiq.uz  → /admin/…     (back office)
  * In development use http://localhost:5555 and http://admin.localhost:5555.
  */
@@ -139,6 +142,15 @@ export function proxy(request: NextRequest): NextResponse | Promise<NextResponse
   }
 
   const [, first = "", section] = pathname.split("/");
+
+  // Uzbek Cyrillic was a site language until 13 Dec 2026 (docs/plans/english-locale.md). Its indexed URLs move
+  // permanently to the same page in Uzbek Latin, query kept, so their ranking passes to the Latin pages.
+  if (first === LEGACY_CYRILLIC) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/uz${pathname.slice(LEGACY_CYRILLIC.length + 1)}`;
+    return NextResponse.redirect(url, 308);
+  }
+
   if (isLocale(first)) {
     // Only the customer's own pages touch the session; every other page stays cookie-free and static.
     if (isAccountEnabled && (section === "account" || section === "login")) return refreshSession(request);

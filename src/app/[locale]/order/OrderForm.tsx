@@ -828,7 +828,7 @@ function OrderFormBody({
       date: `${Number(iso.slice(8, 10))} ${t.monthNames[Number(iso.slice(5, 7)) - 1]}`,
     };
   }
-  const daysWord = (n: number) => plural(n, t.dayForms);
+  const daysWord = (n: number) => plural(n, t.dayForms, locale);
   const money = (amount: number) => `${formatSum(amount)} ${t.currency}`;
   const start = dateLabel(startDate);
 

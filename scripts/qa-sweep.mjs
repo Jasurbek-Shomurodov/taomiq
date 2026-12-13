@@ -23,7 +23,7 @@ const flag = (name) => process.argv.includes(`--${name}`);
 const base = arg("base", "http://localhost:5599").replace(/\/$/, "");
 const out = arg("out", "qa-sweep-report");
 const extraPaths = (arg("paths", "") || "").split(",").filter(Boolean);
-const locales = (arg("locales", "uz,ru,uzc") || "").split(",").filter(Boolean);
+const locales = (arg("locales", "uz,ru,en") || "").split(",").filter(Boolean);
 const shots = flag("shots");
 const minTap = Number(arg("min-tap", "44"));
 

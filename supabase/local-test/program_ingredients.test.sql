@@ -150,8 +150,8 @@ from r, jsonb_array_elements(r.items) with ordinality as e(item, n);
 select t.check(
   (select bool_and(
      (select string_agg(k, ',' order by k) from jsonb_object_keys(x.item) k)
-       = 'category_id,category_name_ru,category_name_uz,category_name_uzc,category_sort,icon,ingredient_id,name_ru,'
-         'name_uz,name_uzc,rank'
+       = 'category_id,category_name_en,category_name_ru,category_name_uz,category_name_uzc,category_sort,icon,'
+         'ingredient_id,name_en,name_ru,name_uz,name_uzc,rank'
    ) from x),
   'an item is only names, icon, category and order: no price, quantity, grams, unit or dish'
 );

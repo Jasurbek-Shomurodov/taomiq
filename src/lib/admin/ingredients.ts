@@ -65,7 +65,7 @@ export type IngredientCategory = {
   id: string;
   name_ru: string;
   name_uz: string;
-  name_uzc: string;
+  name_en: string;
   sort: number;
   icon: IngredientIconKey;
   /**
@@ -79,7 +79,7 @@ export type Ingredient = {
   id: string;
   name_ru: string;
   name_uz: string;
-  name_uzc: string;
+  name_en: string;
   category_id: string;
   unit: IngredientUnit;
   /** Whole UZS per unit; null when not known. */
@@ -109,7 +109,7 @@ export function hasNutrition(ingredient: Pick<Ingredient, "kcal_100">): boolean 
 export type IngredientField =
   | "name_ru"
   | "name_uz"
-  | "name_uzc"
+  | "name_en"
   | "category"
   | "unit"
   | "usual_price"
@@ -124,7 +124,7 @@ export type IngredientErrors = Partial<Record<IngredientField, IngredientProblem
 export type IngredientInput = {
   name_ru: string;
   name_uz: string;
-  name_uzc: string;
+  name_en: string;
   category_id: string;
   unit: string;
   /** As typed ("12 500"); empty means unknown. */
@@ -185,7 +185,7 @@ export function checkIngredient(input: IngredientInput, categoryIds: readonly st
     if (!value) errors[field] = "required";
     else if (length(value) > INGREDIENT_LIMITS.nameMax) errors[field] = "too_long";
   }
-  if (length(input.name_uzc.trim()) > INGREDIENT_LIMITS.nameMax) errors.name_uzc = "too_long";
+  if (length(input.name_en.trim()) > INGREDIENT_LIMITS.nameMax) errors.name_en = "too_long";
   if (!input.category_id || (categoryIds !== null && !categoryIds.includes(input.category_id))) errors.category = "required";
   if (!isIngredientUnit(input.unit)) errors.unit = "required";
 
@@ -249,7 +249,7 @@ export function ingredientRow(input: IngredientInput) {
     name_ru: input.name_ru.trim(),
     name_uz: input.name_uz.trim(),
     // Optional: empty means the panel converts the Latin name (src/lib/data/localized.ts).
-    name_uzc: input.name_uzc.trim(),
+    name_en: input.name_en.trim(),
     category_id: input.category_id,
     unit: input.unit as IngredientUnit,
     usual_price: typeof price === "number" ? price : null,

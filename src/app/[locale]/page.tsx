@@ -109,7 +109,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       const dealPct = trialDealPct(deal, trialDuration);
       trial = {
         days: trialDuration.days,
-        label: `${trialDuration.days} ${plural(trialDuration.days, t.durations.dayForms)}`,
+        label: `${trialDuration.days} ${plural(trialDuration.days, t.durations.dayForms, locale)}`,
         href: `/${locale}/order?days=${trialDuration.days}`,
         // The offer line names the cheapest level's price, so it opens the form on that level: the bar then shows
         // exactly the number the line promised.

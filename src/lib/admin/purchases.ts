@@ -237,7 +237,7 @@ export type Purchase = {
 export type Buyer = { id: string; name: string };
 
 /** Names in three languages, as the functions return them. */
-export type Names = { name_ru: string; name_uz: string; name_uzc: string };
+export type Names = { name_ru: string; name_uz: string; name_en: string };
 
 export type PurchaseListRow = {
   id: string;

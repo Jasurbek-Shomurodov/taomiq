@@ -31,7 +31,7 @@ export function ProgramPrices({
   const orderHref = (kcal: number) => `/${locale}/order?program=${program.slug}&kcal=${kcal}`;
   // "2 дня", "7 дней": Russian agrees the noun with the number; both Uzbek dictionaries repeat one form.
   const durationLabel = (d: Duration) =>
-    `${d.is_trial ? `${t.durations.trial} · ` : ""}${d.days} ${plural(d.days, t.durations.dayForms)}`;
+    `${d.is_trial ? `${t.durations.trial} · ` : ""}${d.days} ${plural(d.days, t.durations.dayForms, locale)}`;
   const dealBadge = (d: Duration) => {
     const pct = trialDealPct(deal, d);
     return pct > 0 ? <DealBadge pct={pct} className="ml-2" /> : null;
@@ -55,7 +55,7 @@ export function ProgramPrices({
               {variant.kcal} <span className="text-base text-muted-foreground">{t.programs.kcal}</span>
             </h3>
             <p className="mt-1 text-xs text-muted-foreground">
-              {variant.meals_per_day} {plural(variant.meals_per_day, t.programs.mealForms)}
+              {variant.meals_per_day} {plural(variant.meals_per_day, t.programs.mealForms, locale)}
             </p>
             <dl className="mt-4 divide-y divide-border border-y border-border tabular-nums">
               {durations.map((d) => {
@@ -105,7 +105,7 @@ export function ProgramPrices({
                 <th className="p-4 text-2xl font-bold tracking-tight text-foreground">
                   {variant.kcal} <span className="text-base text-muted-foreground">{t.programs.kcal}</span>
                   <span className="block text-xs font-normal tracking-normal text-muted-foreground">
-                    {variant.meals_per_day} {plural(variant.meals_per_day, t.programs.mealForms)}
+                    {variant.meals_per_day} {plural(variant.meals_per_day, t.programs.mealForms, locale)}
                   </span>
                   <Link
                     href={orderHref(variant.kcal)}

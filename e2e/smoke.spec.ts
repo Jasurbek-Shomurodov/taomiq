@@ -37,26 +37,43 @@ async function choose(page: Page, name: string) {
 }
 
 /**
- * The first-visit redirect in src/proxy.ts (preferredLocale): the uz or ru tag with the highest
- * q wins (the earlier one on a tie, q=0 never), a uz tag naming the Cyrillic script picks uzc, anything else
+ * The first-visit redirect in src/proxy.ts (preferredLocale): the uz, ru or en tag with the highest
+ * q wins (the earlier one on a tie, q=0 never), a uz tag of either script picks uz, anything else
  * falls back to the default.
  */
 const acceptLanguageCases: { header: string; expected: Locale }[] = [
   { header: "", expected: defaultLocale },
-  { header: "en-US,en;q=0.9", expected: defaultLocale },
+  { header: "en-US,en;q=0.9", expected: "en" },
+  { header: "fr-FR,fr;q=0.9", expected: defaultLocale },
   { header: "ru-RU,ru;q=0.9,en;q=0.8", expected: "ru" },
   { header: "uz-UZ,uz;q=0.9,ru;q=0.8", expected: "uz" },
-  { header: "uz-Cyrl-UZ,uz;q=0.9,ru;q=0.8", expected: "uzc" },
-  { header: "en-US,ru;q=0.8,uz;q=0.5", expected: "ru" },
+  { header: "uz-Cyrl-UZ,uz;q=0.9,ru;q=0.8", expected: "uz" },
+  { header: "en-US,ru;q=0.8,uz;q=0.5", expected: "en" },
+  { header: "de,ru;q=0.8,uz;q=0.5", expected: "ru" },
   { header: "ru;q=0.5,uz;q=0.9", expected: "uz" },
-  { header: "en;q=0.9, ru;q=0.4, uz-Cyrl;q=0.8", expected: "uzc" },
-  { header: "ru;q=0,en", expected: defaultLocale },
-  { header: "ru;q=0,uz-Cyrl;q=0.1", expected: "uzc" },
+  { header: "en;q=0.9, ru;q=0.4, uz-Cyrl;q=0.8", expected: "en" },
+  { header: "ru;q=0,en", expected: "en" },
+  { header: "ru;q=0,fr", expected: defaultLocale },
+  { header: "ru;q=0,uz-Cyrl;q=0.1", expected: "uz" },
 ];
 
+test("old Uzbek Cyrillic addresses move permanently to the same page in Uzbek Latin, query kept", async ({ request }) => {
+  for (const [path, target] of [
+    ["/uzc", "/uz"],
+    ["/uzc/menu", "/uz/menu"],
+    ["/uzc/programs/light?kcal=1500", "/uz/programs/light?kcal=1500"],
+  ]) {
+    const response = await request.get(path, { maxRedirects: 0 });
+    expect(response.status(), path).toBe(308);
+    const location = new URL(response.headers()["location"], "http://localhost");
+    expect(`${location.pathname}${location.search}`, path).toBe(target);
+  }
+});
+
 test("/ sends visitors to their language, the default locale otherwise", async ({ page, request }) => {
+  // The test browser asks for English (Playwright's en-US): a site language, so it lands on /en.
   await page.goto("/");
-  await expect(page).toHaveURL(new RegExp(`/${defaultLocale}$`));
+  await expect(page).toHaveURL(/\/en$/);
 
   for (const { header, expected } of acceptLanguageCases) {
     for (const [path, target] of [["/", `/${expected}`], ["/menu", `/${expected}/menu`]]) {

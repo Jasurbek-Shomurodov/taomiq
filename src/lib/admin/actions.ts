@@ -145,8 +145,8 @@ export async function saveDish(_prev: FormState, form: FormData): Promise<FormSt
   const row = {
     name_ru: text(form, "name_ru"),
     name_uz: text(form, "name_uz"),
-    // Optional: empty means the site converts the Latin name (src/lib/data/localized.ts).
-    name_uzc: text(form, "name_uzc"),
+    // Optional: empty means the English site shows the Russian name (src/lib/data/localized.ts).
+    name_en: text(form, "name_en"),
     photo_url: text(form, "photo_url") || null,
     default_weight_g: Math.round(num(form, "default_weight_g")),
     kcal_100: num(form, "kcal_100"),
@@ -155,7 +155,7 @@ export async function saveDish(_prev: FormState, form: FormData): Promise<FormSt
     carbs_100: num(form, "carbs_100"),
     ingredients_ru: text(form, "ingredients_ru"),
     ingredients_uz: text(form, "ingredients_uz"),
-    ingredients_uzc: text(form, "ingredients_uzc"),
+    ingredients_en: text(form, "ingredients_en"),
     // Each code once. The checkboxes offer the fixed list (src/lib/allergens.ts) and keep any older code the dish had.
     allergens: [...new Set(form.getAll("allergens").map(String))].filter((code) => /^[a-z_]{1,32}$/.test(code)),
     verified: form.get("verified") === "on",
@@ -367,9 +367,9 @@ export async function saveProgram(_prev: FormState, form: FormData): Promise<For
     tagline_uz: text(form, "tagline_uz"),
     description_ru: text(form, "description_ru"),
     description_uz: text(form, "description_uz"),
-    // Optional: empty means the site converts the Latin text (src/lib/data/localized.ts).
-    tagline_uzc: text(form, "tagline_uzc"),
-    description_uzc: text(form, "description_uzc"),
+    // Optional: empty means the English site shows the Russian text (src/lib/data/localized.ts).
+    tagline_en: text(form, "tagline_en"),
+    description_en: text(form, "description_en"),
     active: form.get("active") === "on",
   };
   let update = supabase

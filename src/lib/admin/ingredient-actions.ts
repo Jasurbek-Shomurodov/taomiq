@@ -56,7 +56,7 @@ function readInput(form: FormData): IngredientInput {
   return {
     name_ru: text(form, "name_ru"),
     name_uz: text(form, "name_uz"),
-    name_uzc: text(form, "name_uzc"),
+    name_en: text(form, "name_en"),
     category_id: text(form, "category_id"),
     unit: text(form, "unit"),
     usual_price: text(form, "usual_price"),
@@ -150,7 +150,7 @@ export async function saveIngredient(_prev: IngredientFormState, form: FormData)
 const SITE_FIELDS = [
   "name_ru",
   "name_uz",
-  "name_uzc",
+  "name_en",
   "category_id",
   "icon",
   "show_on_site",
@@ -209,7 +209,7 @@ export async function quickAddIngredient(
   const clean: IngredientInput = {
     name_ru: String(input?.name_ru ?? "").trim(),
     name_uz: String(input?.name_uz ?? "").trim(),
-    name_uzc: String(input?.name_uzc ?? "").trim(),
+    name_en: String(input?.name_en ?? "").trim(),
     category_id: String(input?.category_id ?? "").trim(),
     unit: String(input?.unit ?? "").trim(),
     usual_price: String(input?.usual_price ?? "").trim(),
@@ -229,7 +229,7 @@ export async function quickAddIngredient(
     .from("ingredients")
     .insert(ingredientRow(clean))
     .select(
-      "id, name_ru, name_uz, name_uzc, category_id, unit, usual_price, pieces_per_unit, icon, show_on_site, archived_at, updated_at",
+      "id, name_ru, name_uz, name_en, category_id, unit, usual_price, pieces_per_unit, icon, show_on_site, archived_at, updated_at",
     )
     .single();
   if (error || !data) {
@@ -245,7 +245,7 @@ export async function quickAddIngredient(
       id: String(raw.id),
       name_ru: String(raw.name_ru ?? ""),
       name_uz: String(raw.name_uz ?? ""),
-      name_uzc: String(raw.name_uzc ?? ""),
+      name_en: String(raw.name_en ?? ""),
       category_id: String(raw.category_id),
       unit: isIngredientUnit(raw.unit) ? raw.unit : "pcs",
       usual_price: raw.usual_price === null ? null : Number(raw.usual_price),
@@ -273,12 +273,12 @@ export async function saveCategory(_prev: FormState, form: FormData): Promise<Fo
   const row = {
     name_ru: text(form, "name_ru"),
     name_uz: text(form, "name_uz"),
-    name_uzc: text(form, "name_uzc"),
+    name_en: text(form, "name_en"),
     icon,
     // Not food (packaging, supplies): never printed as a dish's composition.
     is_food: form.get("is_food") === "on",
   };
-  if (checkCategoryName(row.name_ru) || checkCategoryName(row.name_uz) || [...row.name_uzc].length > 60) {
+  if (checkCategoryName(row.name_ru) || checkCategoryName(row.name_uz) || [...row.name_en].length > 60) {
     return { error: t.required };
   }
   if (!isIngredientIconKey(icon)) return { error: t.failed };

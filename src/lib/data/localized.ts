@@ -1,23 +1,22 @@
 import type { Locale } from "@/i18n/config";
-import { translit } from "@/lib/translit";
 
-/** A catalogue row with a text field in every language: name_uz, name_ru and (optionally filled) name_uzc. */
+/** A catalogue row with a text field in every language: name_uz, name_ru and (optionally filled) name_en. */
 type LocalizedRow<F extends string> = { [K in `${F}_uz` | `${F}_ru`]: string } & {
-  [K in `${F}_uzc`]?: string | null;
+  [K in `${F}_en`]?: string | null;
 };
 
 /**
- * The one way to read catalogue text (programs, dishes) in a site language.
- * Cyrillic Uzbek uses the hand-written *_uzc value when there is one, otherwise the Latin text
- * converted on the fly, so the site is complete in Cyrillic before staff fill anything in.
+ * The one way to read catalogue text (programs, dishes, ingredients, categories) in a site language.
+ * English uses the *_en value when there is one, otherwise the Russian text, so an English page is complete
+ * before staff write every English field. Rows without *_en (RPC payloads that carry only name_ru and name_uz,
+ * or a database before migration 0043) read Russian in English too.
  */
 export function localized<F extends string>(row: LocalizedRow<F>, field: F, locale: Locale): string {
   // The signature checks the field names; inside, read the row as plain strings.
   const text = row as Record<string, string | null | undefined>;
-  const latin = text[`${field}_uz`] ?? "";
-  if (locale === "ru") return text[`${field}_ru`] ?? "";
-  if (locale === "uz") return latin;
-  const cyrillic = text[`${field}_uzc`];
-  // A database without the *_uzc columns yet (before migration 0005) also lands here.
-  return typeof cyrillic === "string" && cyrillic.trim() !== "" ? cyrillic : translit(latin);
+  const russian = text[`${field}_ru`] ?? "";
+  if (locale === "ru") return russian;
+  if (locale === "uz") return text[`${field}_uz`] ?? "";
+  const english = text[`${field}_en`];
+  return typeof english === "string" && english.trim() !== "" ? english : russian;
 }

@@ -24,9 +24,9 @@ const ROUTES = [
   "/ru/faq",
   "/ru/quiz",
   "/ru/calculator",
-  "/uzc/calculator",
+  "/en/calculator",
   "/uz",
-  "/uzc/menu",
+  "/en/menu",
 ];
 
 for (const route of ROUTES) {
@@ -76,12 +76,12 @@ for (const route of ROUTES) {
 const NARROW_ROUTES = [
   "/ru/privacy",
   "/uz/privacy",
-  "/uzc/privacy",
+  "/en/privacy",
   "/ru/goals/balanced",
   "/ru/goals/high-protein",
-  "/uzc/goals/balanced",
+  "/en/goals/balanced",
   "/ru",
-  "/uzc",
+  "/en",
   "/ru/programs",
   "/ru/calculator",
   "/ru/quiz",
@@ -116,7 +116,7 @@ test.describe("at 360 px", () => {
  * drawing with all seven layers. With reduced motion it is the plain, finished version: no layer animates and every
  * layer is fully drawn (CSS only, so nothing waits for script).
  */
-for (const route of ["/ru", "/uz", "/uzc"]) {
+for (const route of ["/ru", "/uz", "/en"]) {
   test(`anatomy: ${route} renders the section with four chapters`, async ({ page }) => {
     await page.goto(route);
     const section = page.locator("section.anatomy");

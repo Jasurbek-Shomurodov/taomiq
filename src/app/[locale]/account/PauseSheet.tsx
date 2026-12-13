@@ -125,7 +125,7 @@ export function PauseSheet({
     const e = p.errors;
     switch (check.error) {
       case "pause_limit":
-        return e.pause_limit.replace("{max}", String(max)).replace("{days}", plural(max, p.dayForms));
+        return e.pause_limit.replace("{max}", String(max)).replace("{days}", plural(max, p.dayForms, locale));
       case "pause_too_soon":
         return e.pause_too_soon.replace("{hour}", hour);
       default:
@@ -274,7 +274,7 @@ export function PauseSheet({
                 )}
                 {preview && preview.added > 0 && (
                   <p className="text-muted-foreground">
-                    {p.moved.replace("{n}", String(preview.added)).replace("{days}", plural(preview.added, p.dayForms))}
+                    {p.moved.replace("{n}", String(preview.added)).replace("{days}", plural(preview.added, p.dayForms, locale))}
                   </p>
                 )}
                 {error && <p className="font-semibold text-danger">{error}</p>}

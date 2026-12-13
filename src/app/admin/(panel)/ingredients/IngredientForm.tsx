@@ -28,7 +28,6 @@ import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { SwitchRow } from "../../kit/SwitchRow";
 import { TopBarActions } from "../../shell/TopBarSlot";
-import { CyrillicField } from "../CyrillicField";
 
 const FORM_ID = "ingredient-form";
 
@@ -85,7 +84,7 @@ function initialInput(ingredient: Ingredient | null, defaultCategory: string): I
   return {
     name_ru: ingredient?.name_ru ?? "",
     name_uz: ingredient?.name_uz ?? "",
-    name_uzc: ingredient?.name_uzc ?? "",
+    name_en: ingredient?.name_en ?? "",
     category_id: ingredient?.category_id ?? defaultCategory,
     unit: ingredient?.unit ?? "kg",
     usual_price: ingredient?.usual_price === null || ingredient?.usual_price === undefined ? "" : String(ingredient.usual_price),
@@ -108,7 +107,7 @@ function readForm(form: HTMLFormElement): IngredientInput {
   return {
     name_ru: get("name_ru"),
     name_uz: get("name_uz"),
-    name_uzc: get("name_uzc"),
+    name_en: get("name_en"),
     category_id: get("category_id"),
     unit: get("unit"),
     usual_price: get("usual_price"),
@@ -236,14 +235,16 @@ export function IngredientForm({
                   className="adm-input"
                 />
               </Field>
-              <CyrillicField
-                name="name_uzc"
-                latinName="name_uz"
-                label={`${ti.name} (${lang.uzc})`}
-                defaultValue={initial.name_uzc}
-                t={t.cyrillic}
-                onFill={() => setDirty(true)}
-              />
+              <Field label={`${ti.name} (${lang.en})`} hint={t.englishField.emptyHint} error={problem("name_en")}>
+                <input
+                  name="name_en"
+                  lang="en"
+                  maxLength={INGREDIENT_LIMITS.nameMax}
+                  defaultValue={initial.name_en}
+                  aria-invalid={Boolean(errors.name_en) || undefined}
+                  className="adm-input"
+                />
+              </Field>
             </div>
           </Panel>
 

@@ -301,7 +301,7 @@ export type PriceMove = {
   ingredientId: string;
   name_ru: string;
   name_uz: string;
-  name_uzc: string;
+  name_en: string;
   unit: string;
   archived: boolean;
   changes: number;
@@ -340,7 +340,7 @@ export async function loadPriceMoves(supabase: SupabaseClient, from: string, to:
     ingredientId: str(row.ingredient_id),
     name_ru: str(row.name_ru),
     name_uz: str(row.name_uz),
-    name_uzc: str(row.name_uzc),
+    name_en: str(row.name_en),
     unit: str(row.unit),
     archived: row.archived === true,
     changes: count(row.changes),

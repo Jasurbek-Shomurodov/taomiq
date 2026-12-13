@@ -15,14 +15,14 @@ export type ProgramIngredientItem = {
   ingredient_id: string;
   name_ru: string;
   name_uz: string;
-  /** Empty: the site converts the Latin name (src/lib/data/localized.ts). */
-  name_uzc: string;
+  /** Empty (or absent before migration 0043): the site shows the Russian name (src/lib/data/localized.ts). */
+  name_en: string;
   /** The ingredient's own icon, else its category's (an icon key of src/lib/ingredient-icons.ts). */
   icon: string;
   category_id: string;
   category_name_ru: string;
   category_name_uz: string;
-  category_name_uzc: string;
+  category_name_en: string;
   category_sort: number;
   /** 1, 2, 3 … within the level: the ingredient used most over the 30-day menu first. */
   rank: number;
@@ -38,7 +38,7 @@ export type LevelIngredient = {
   id: string;
   name_ru: string;
   name_uz: string;
-  name_uzc: string;
+  name_en: string;
   icon: IngredientIconKey;
   /**
    * The card's picture (/ingredients/tomato.webp), else null and the card shows `icon`. Today a generic picture picked
@@ -53,7 +53,7 @@ export type LevelIngredientGroup = {
   id: string;
   name_ru: string;
   name_uz: string;
-  name_uzc: string;
+  name_en: string;
   items: LevelIngredient[];
 };
 
@@ -103,7 +103,7 @@ export function groupProgramIngredients(rows: unknown): ProgramIngredients {
           id: categoryId,
           name_ru: str(raw.category_name_ru),
           name_uz: str(raw.category_name_uz),
-          name_uzc: str(raw.category_name_uzc),
+          name_en: str(raw.category_name_en),
           sort: Number.isFinite(sort) ? sort : Number.MAX_SAFE_INTEGER,
           items: [],
         };
@@ -116,7 +116,7 @@ export function groupProgramIngredients(rows: unknown): ProgramIngredients {
         id,
         name_ru: nameRu,
         name_uz: nameUz,
-        name_uzc: str(raw.name_uzc).trim(),
+        name_en: str(raw.name_en).trim(),
         icon,
         image: ingredientImage(nameRu, icon),
         rank: Number.isFinite(rank) ? rank : Number.MAX_SAFE_INTEGER,
@@ -132,7 +132,7 @@ export function groupProgramIngredients(rows: unknown): ProgramIngredients {
         id: group.id,
         name_ru: group.name_ru,
         name_uz: group.name_uz,
-        name_uzc: group.name_uzc,
+        name_en: group.name_en,
         items: group.items.sort((a, b) => a.rank - b.rank || a.name_ru.localeCompare(b.name_ru, "ru")),
       }));
     result[variantId] = { count: list.reduce((sum, group) => sum + group.items.length, 0), groups: list };

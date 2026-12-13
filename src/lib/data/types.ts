@@ -20,11 +20,11 @@ export type Program = {
   tag_color: string;
   tagline_uz: string;
   tagline_ru: string;
-  /** Hand-written Cyrillic Uzbek; empty means "convert the Latin text" (src/lib/data/localized.ts). */
-  tagline_uzc: string;
+  /** English; empty means "show the Russian text" (src/lib/data/localized.ts). */
+  tagline_en: string;
   description_uz: string;
   description_ru: string;
-  description_uzc: string;
+  description_en: string;
   /** Cover photo in the program-photos bucket; null means no photo (the site shows the text-only card). */
   photo_url: string | null;
   sort: number;
@@ -42,8 +42,8 @@ export type Dish = {
   id: string;
   name_uz: string;
   name_ru: string;
-  /** Hand-written Cyrillic Uzbek; empty means "convert the Latin text" (src/lib/data/localized.ts). */
-  name_uzc: string;
+  /** English; empty means "show the Russian text" (src/lib/data/localized.ts). */
+  name_en: string;
   photo_url: string | null;
   default_weight_g: number;
   kcal_100: number;
@@ -52,7 +52,7 @@ export type Dish = {
   carbs_100: number;
   ingredients_uz: string;
   ingredients_ru: string;
-  ingredients_uzc: string;
+  ingredients_en: string;
   allergens: string[];
   verified: boolean;
   active: boolean;

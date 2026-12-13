@@ -31,7 +31,7 @@ import type { OutboxStatus, TelegramKind } from "@/lib/telegram/rules";
 const stop = (text: string) => (text.endsWith(".") ? text : `${text}.`);
 
 /**
- * Back-office texts in Russian: the reference dictionary. uz.ts and uzc.ts are typed as
+ * Back-office texts in Russian: the reference dictionary. uz.ts and en.ts are typed as
  * AdminDictionary (the shape of this object), so a missing or extra key does not compile.
  * Server actions read their messages from here too, in the signed-in person's language.
  */
@@ -57,7 +57,7 @@ const ru = {
     f: "Ж",
     c: "У",
     /** How a content field names its language: "Название (русский)", "Название (oʻzbekcha)". */
-    fieldLang: { ru: "русский", uz: "oʻzbekcha", uzc: "ўзбекча" } satisfies Record<Locale, string>,
+    fieldLang: { ru: "русский", uz: "oʻzbekcha", en: "English" } satisfies Record<Locale, string>,
   },
   switcher: {
     label: "Язык панели",
@@ -289,13 +289,9 @@ const ru = {
     nutritionFailedLocked:
       "Не удалось прочитать КБЖУ техкарты. Пока включено «Считать по техкарте», цифры ниже заблокированы: если техкарта готова, при сохранении их заменят её цифры. Обновите страницу или выключите переключатель, чтобы ввести цифры вручную.",
   },
-  cyrillic: {
-    fill: "Заполнить из латиницы",
-    replaceTitle: "Заменить текст в кириллице переводом из латиницы?",
-    replaceText: "Правки, внесённые в кириллицу вручную, пропадут.",
-    replace: "Заменить",
-    keep: "Оставить как есть",
-    emptyHint: "Пусто — сайт покажет латиницу, переведённую автоматически.",
+  /** The optional English fields of programs, dishes, ingredients and categories. */
+  englishField: {
+    emptyHint: "Пусто — английская версия сайта покажет русский текст.",
   },
   menu: {
     title: "Меню на 30 дней",
@@ -519,8 +515,8 @@ const ru = {
     /** The customer's site language, named in this dictionary's language. */
     siteLocales: {
       uz: "узбекский",
-      uzc: "узбекский (кириллица)",
       ru: "русский",
+      en: "английский",
     } satisfies Record<Locale, string>,
     customer: "Клиент",
     call: "Позвонить",

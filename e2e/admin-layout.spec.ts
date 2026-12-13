@@ -18,7 +18,7 @@ import { expect, test } from "./fixtures";
  * (A5, A7, A9, A10). Each check was proved once by planting its bug.
  */
 const ru = getAdminDictionary("ru");
-const ROLE_WORDS = (["ru", "uz", "uzc"] as const).flatMap((locale) => Object.values(getAdminDictionary(locale).roles));
+const ROLE_WORDS = (["ru", "uz", "en"] as const).flatMap((locale) => Object.values(getAdminDictionary(locale).roles));
 
 const OWNER_WINDOW = { width: 2494, height: 1289 };
 const LAPTOP_WINDOW = { width: 1440, height: 900 };
@@ -60,8 +60,8 @@ const ALIGNED_PAGES = [
   "/audit",
 ];
 
-/** `locale` is the owner's language: the mock's "staff-uz-" and "staff-uzc-" sessions read in Uzbek. */
-async function signIn(page: Page, adminURL: (path?: string) => string, title: string, project: string, locale: "ru" | "uz" | "uzc" = "ru") {
+/** `locale` is the owner's language: the mock's "staff-uz-" and "staff-en-" sessions read in Uzbek and English. */
+async function signIn(page: Page, adminURL: (path?: string) => string, title: string, project: string, locale: "ru" | "uz" | "en" = "ru") {
   const session = `staff-${locale === "ru" ? "" : `${locale}-`}${project}-layout-${title.length}-${Date.now()}`;
   await page.context().addCookies([{ name: SESSION_COOKIE, value: sessionCookie(session), url: adminURL("/") }]);
 }
@@ -136,8 +136,8 @@ test.describe("wide windows", () => {
     { window: SMALL_LAPTOP, locale: "ru" },
     { window: LAPTOP_WINDOW, locale: "ru" },
     { window: SMALL_LAPTOP, locale: "uz" },
-    { window: SMALL_LAPTOP, locale: "uzc" },
-    { window: LAPTOP_WINDOW, locale: "uzc" },
+    { window: SMALL_LAPTOP, locale: "en" },
+    { window: LAPTOP_WINDOW, locale: "uz" },
   ] as const) {
     test(`at ${window.width} in ${locale} every page shows its words whole and its rows lined up`, async ({ page, adminURL }, info) => {
       test.slow();
@@ -186,7 +186,7 @@ test.describe("wide windows", () => {
 
   /** A7: the year's nine money columns fit the 1440 window; narrower panels get the stacked months instead. */
   test("at 1440 the year table fits its panel", async ({ page, adminURL }, info) => {
-    for (const locale of ["ru", "uz", "uzc"] as const) {
+    for (const locale of ["ru", "uz", "en"] as const) {
       await signIn(page, adminURL, info.title, info.project.name, locale);
       await page.setViewportSize(LAPTOP_WINDOW);
       await page.goto(adminURL("/finance/year"));

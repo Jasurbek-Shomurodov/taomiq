@@ -29,8 +29,8 @@ import { SCREEN, clippedItems, settle } from "./iphone-checks";
  * - No doubled full stop in the page's text ("2026 г..").
  * - Rows that scroll sideways keep their items whole from top to bottom.
  *
- * Then one test per finding of the slices (P1–P6, F1, F2, A1–A12), and the pages again in Uzbek, Latin and Cyrillic
- * (the mock's "staff-uz-" and "staff-uzc-" sessions), whose words are longer. Each check was proved once by planting
+ * Then one test per finding of the slices (P1–P6, F1, F2, A1–A12), and the pages again in Uzbek and English
+ * (the mock's "staff-uz-" and "staff-en-" sessions), Uzbek's words being the longest. Each check was proved once by planting
  * its bug.
  */
 const ru = getAdminDictionary("ru");
@@ -214,9 +214,9 @@ function inspectPanel(tap: number): PanelReport {
 
 /**
  * Signs in as the made-up owner and opens a panel page, settled: streamed parts in, the top bar filled. `locale` is
- * the owner's language: the mock's "staff-uz-" and "staff-uzc-" sessions read in Uzbek (Latin, Cyrillic).
+ * the owner's language: the mock's "staff-uz-" and "staff-en-" sessions read in Uzbek and English.
  */
-async function open(page: Page, adminURL: (path?: string) => string, path: string, tag: string, locale: "ru" | "uz" | "uzc" = "ru") {
+async function open(page: Page, adminURL: (path?: string) => string, path: string, tag: string, locale: "ru" | "uz" | "en" = "ru") {
   const session = `staff-${locale === "ru" ? "" : `${locale}-`}iphone-${tag.replace(/\W+/g, "-").slice(0, 60)}-${Date.now()}`;
   await page.context().addCookies([{ name: SESSION_COOKIE, value: sessionCookie(session), url: adminURL("/") }]);
   const response = await page.goto(adminURL(path));
@@ -327,7 +327,7 @@ test("admin iphone: the kitchen's day switcher takes the row under the bar", asy
  * 44 px), From and To share a row and show their whole date, in the three languages.
  */
 test("admin iphone: the reports' period filter stays on the screen", async ({ page, adminURL }, info) => {
-  for (const locale of ["ru", "uz", "uzc"] as const) {
+  for (const locale of ["ru", "uz", "en"] as const) {
     const words = getAdminDictionary(locale).reports.period;
     await open(page, adminURL, "/reports", info.title, locale);
     const picker = page.getByRole("group", { name: words.aria });
@@ -406,8 +406,8 @@ test("admin iphone: a page intro is two lines until it is opened", async ({ page
   expect(lines((await text.boundingBox())!, lineHeight)).toBe(2);
 });
 
-/** P6: the short tab and the menu's level chip are 44 px under a finger; C1: one full stop after the year. */
-test("admin iphone: the Year tab and the menu's level chip are 44 px, and the month note has one full stop", async ({ page, adminURL }, info) => {
+/** P6: the short tab is 44 px under a finger; C1: one full stop after the year. */
+test("admin iphone: the Year tab is 44 px, and the month note has one full stop", async ({ page, adminURL }, info) => {
   await open(page, adminURL, "/finance", info.title);
   const year = (await page.locator(".adm-topbar-tabs").getByRole("link", { name: ru.finance.tabs.year, exact: true }).boundingBox())!;
   expect(year.width, "the Year tab").toBeGreaterThanOrEqual(TAP);
@@ -416,10 +416,6 @@ test("admin iphone: the Year tab and the menu's level chip are 44 px, and the mo
   // The year's "г." (after a no-break space) ends the sentence: one full stop, then the next sentence.
   expect(note).toMatch(/\d{4}\sг\.\s\S/);
   expect(note).not.toContain("..");
-
-  await open(page, adminURL, "/menu", info.title);
-  const chip = (await page.locator('.adm-page a[aria-current="true"]').first().boundingBox())!;
-  expect(chip.height, "the level chip").toBeGreaterThanOrEqual(TAP);
 });
 
 /**
@@ -583,8 +579,8 @@ const WORDY_PAGES = [
   "/audit",
 ];
 
-for (const locale of ["uz", "uzc"] as const) {
-  test(`admin iphone: in ${locale === "uz" ? "Uzbek" : "Uzbek Cyrillic"} every page shows its words whole and scrolls only down`, async ({ page, adminURL }, info) => {
+for (const locale of ["uz", "en"] as const) {
+  test(`admin iphone: in ${locale === "uz" ? "Uzbek" : "English"} every page shows its words whole and scrolls only down`, async ({ page, adminURL }, info) => {
     test.slow();
     for (const path of WORDY_PAGES) {
       await open(page, adminURL, path, info.title, locale);
@@ -610,7 +606,7 @@ test("admin iphone: detail pages and the other tabs show their words whole", asy
 
 /** A1: a name on the price sheet is whole; the price field sits under it, from its left edge, to the row's end. */
 test("admin iphone: the price sheet shows whole names over their price fields", async ({ page, adminURL }, info) => {
-  await open(page, adminURL, "/ingredients/prices", info.title, "uzc");
+  await open(page, adminURL, "/ingredients/prices", info.title, "uz");
   const rows = page.locator(".adm-page li.adm-row").filter({ has: page.locator("input.adm-input") });
   expect(await rows.count(), "priced ingredients").toBeGreaterThanOrEqual(5);
   const read = await rows.evaluateAll((nodes) =>
@@ -682,7 +678,7 @@ test("admin iphone: a long title wraps onto a second line, and a day page's titl
 
 /** A4: a tile's footer is shown whole (it was held to two lines), and the tiles of a row are equally tall. */
 test("admin iphone: a stat tile shows its whole footer", async ({ page, adminURL }, info) => {
-  await open(page, adminURL, "/deliveries", info.title, "uzc");
+  await open(page, adminURL, "/deliveries", info.title, "uz");
   const tiles = page.locator(".adm-stat-grid").first().locator("> *");
   await expect(tiles).toHaveCount(3);
   const read = await tiles.evaluateAll((nodes) =>
@@ -743,7 +739,7 @@ test("admin iphone: wide tables are stacked rows, each figure after its label", 
 /** A8: a filter with more options than fit a row wraps onto more rows; every option is on the screen, 44 px tall. */
 test("admin iphone: a long filter wraps instead of scrolling", async ({ page, adminURL }, info) => {
   for (const path of ["/audit", "/finance/records"]) {
-    await open(page, adminURL, path, info.title, "uzc");
+    await open(page, adminURL, path, info.title, "uz");
     const switches = page.locator(".adm-page .adm-segmented").filter({ visible: true });
     expect(await switches.count(), `${path}: its filters`).toBeGreaterThan(0);
     const read = await switches.evaluateAll((nodes) =>

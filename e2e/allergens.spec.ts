@@ -38,10 +38,10 @@ test("exclusions text: the chosen allergens in words first, and taken apart agai
   expect(composeExclusions(["milk", "nuts"], "", "ru")).toBe("Без: молоко, орехи.");
   expect(composeExclusions([], "  лук ", "ru")).toBe("лук");
   expect(composeExclusions(["egg", "mushrooms"], "piyoz", "uz")).toBe("Boʻlmasin: tuxum, qoʻziqorin. piyoz");
-  expect(composeExclusions(["seafood"], "", "uzc")).toBe("Бўлмасин: денгиз маҳсулотлари.");
+  expect(composeExclusions(["seafood"], "", "en")).toBe("Without: seafood.");
 
   // Back from any language, as a repeated order is prefilled.
-  for (const locale of ["ru", "uz", "uzc"] as const) {
+  for (const locale of ["ru", "uz", "en"] as const) {
     const text = composeExclusions(["gluten", "peanut", "soy"], "лук, перец", locale);
     expect(parseExclusions(text)).toEqual({ tags: ["gluten", "peanut", "soy"], other: "лук, перец" });
   }
@@ -58,7 +58,7 @@ test("exclusions text: the chosen allergens in words first, and taken apart agai
   // All ten chosen still leave room for the free text inside the order's limit.
   expect(composeExclusions([...ALLERGEN_KEYS], "", "ru").length).toBeLessThan(LIMITS.exclusions / 4);
   for (const key of ALLERGEN_KEYS) {
-    for (const locale of ["ru", "uz", "uzc"] as const) expect(allergenName(key, locale)).not.toBe(key);
+    for (const locale of ["ru", "uz", "en"] as const) expect(allergenName(key, locale)).not.toBe(key);
   }
 });
 
