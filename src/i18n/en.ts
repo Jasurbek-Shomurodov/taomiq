@@ -51,7 +51,7 @@ const en: Dictionary = {
     title: "How it works",
     steps: [
       { title: "Choose a program", text: "To suit your goal and calorie needs. Not sure? We will help you choose." },
-      { title: "We cook overnight", text: "Fresh produce, precise portions, verified nutrition values." },
+      { title: "We cook overnight", text: "Fresh produce, with calories and macros checked." },
       { title: "Your day's food at the door", text: "The whole day's set in a branded bag. Heat and eat." },
     ],
   },
@@ -112,7 +112,7 @@ const en: Dictionary = {
   menu: {
     metaTitle: "Healthy menu for a week and 30 days",
     metaDescription:
-      "A healthy menu for every day: dishes, portions, calories and macros. See the 30-day menu of the LIGHT, BALANCE and PROTEIN programs before you order.",
+      "A healthy menu for every day: dishes, calories and macros. See the 30-day menu of the LIGHT, BALANCE and PROTEIN programs before you order.",
     title: "Menu",
     today: "On today's menu",
     day: "Day",
@@ -609,7 +609,7 @@ const en: Dictionary = {
           },
           {
             q: "Where can I see calories and macros?",
-            a: "On the menu: every dish shows its weight, calories, protein, fat and carbs, with the daily total below. You can see the 30-day menu before you order.",
+            a: "On the menu: every dish shows its calories, protein, fat and carbs, with the daily total below. You can see the 30-day menu before you order.",
           },
           {
             q: "Can I leave out foods I don't eat?",
@@ -630,7 +630,7 @@ const en: Dictionary = {
           },
           {
             q: "Where can I see how much protein is in a plan?",
-            a: "On the menu: every dish shows its weight, calories, protein, fat and carbs, with the daily total below. The 30-day menu is open before you order.",
+            a: "On the menu: every dish shows its calories, protein, fat and carbs, with the daily total below. The 30-day menu is open before you order.",
           },
         ],
       },
@@ -664,7 +664,7 @@ const en: Dictionary = {
           },
           {
             q: "Where can I see what is in each dish?",
-            a: "On the menu: every dish shows its ingredients, allergens, weight, calories and macros. The 30-day menu is open before you order.",
+            a: "On the menu: every dish shows its ingredients, allergens, calories and macros. The 30-day menu is open before you order.",
           },
         ],
       },
@@ -716,9 +716,9 @@ const en: Dictionary = {
     programKind: "a meal program",
     prices:
       "{brand} meal plan prices, delivered across Tashkent, are shown per day, with the total for the whole order beside them for every program and calorie level.",
-    menu: "The 30-day menu of {brand} programs, delivered across Tashkent: every dish shows its weight, calories and macros, and you see it before you pay.",
+    menu: "The 30-day menu of {brand} programs, delivered across Tashkent: every dish shows its calories and macros, and you see it before you pay.",
     menuSoon:
-      "The 30-day menu of {brand} programs, delivered across Tashkent, is published before launch — with the portion weight, calories and macros of every dish.",
+      "The 30-day menu of {brand} programs, delivered across Tashkent, is published before launch — with the calories and macros of every dish.",
     delivery:
       "{brand} delivers a full day's food every morning within the Tashkent Ring Road (TKAD) — in the two-hour window you choose, 7 days a week or weekdays only.",
     calculator:

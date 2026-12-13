@@ -15,7 +15,6 @@ export type DishDetail = {
   allergens: string[];
   /** Badge texts in the page's language. */
   badges: string[];
-  weight: number;
   kcal: number;
   protein: number;
   fat: number;
@@ -111,7 +110,6 @@ export function DishSheet({
                 protein={dish.protein}
                 fat={dish.fat}
                 carbs={dish.carbs}
-                weight={dish.weight}
                 labels={labels}
                 className="mt-2"
               />

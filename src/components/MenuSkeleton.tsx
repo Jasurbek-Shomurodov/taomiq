@@ -70,7 +70,7 @@ export function MenuSkeleton({ t }: { t: Dictionary }) {
                 <span className={`${block} mt-2 h-5 w-4/5 animate-pulse sm:mt-1`} />
                 <span className={`${block} mt-3 h-3.5 w-full animate-pulse`} />
                 <span className={`${block} mt-2 h-3.5 w-2/3 animate-pulse`} />
-                {/* The data line: kcal · Б · Ж · У · weight. */}
+                {/* The data line: kcal · Б · Ж · У. */}
                 <span className="mt-auto pt-3 sm:pt-4">
                   <span className={`${block} block h-3.5 w-3/4 animate-pulse`} />
                 </span>

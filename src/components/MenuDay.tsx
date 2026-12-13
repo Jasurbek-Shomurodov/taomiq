@@ -19,7 +19,7 @@ const DISH_CARD_ACTION =
 const DISH_CARD_FLAGGED = "!border-warning ring-1 ring-warning";
 
 /**
- * One day's meals as cards (the kcal · Б · Ж · У · weight data line, data badges), plus the day total. All dish text is in
+ * One day's meals as cards (the kcal · Б · Ж · У data line, no portion weight; data badges), plus the day total. All dish text is in
  * the server-rendered card; a tap on a card opens its detail sheet (DishSheet). With `flagged` allergens (the menu's
  * filter), a dish that holds any of them is outlined and says which, in the warning tone. The day total's bars take the
  * macro colours, each with a dot before its label.
@@ -63,7 +63,6 @@ export function MenuDay({
       // An unknown code is shown as stored rather than hidden: an allergen must never disappear.
       allergens: entry.dish.allergens.map((code) => allergenName(code, locale)),
       badges: dishBadges(n).map((badge) => badgeText[badge]),
-      weight: entry.weight_g,
       ...n,
     };
   });
@@ -149,7 +148,6 @@ export function MenuDay({
                 protein={dish.protein}
                 fat={dish.fat}
                 carbs={dish.carbs}
-                weight={dish.weight}
                 labels={labels}
                 className="mt-auto pt-3 sm:pt-4"
               />

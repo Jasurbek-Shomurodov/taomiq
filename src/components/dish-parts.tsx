@@ -14,8 +14,12 @@ export type NutritionLabels = {
   carbsFull: string;
 };
 
-/** `weight` is the portion's net weight; leave it out for a whole day's totals (the ration label). */
-type Nutrition = { kcal: number; protein: number; fat: number; carbs: number; weight?: number };
+/**
+ * Calories and macros only. Customers never see a dish's or portion's weight in grams: a cooked portion's weight
+ * moves with its water, so the site shows what does not (owner's call, 13 December 2026). `labels.weight` is the
+ * gram unit of the macros themselves.
+ */
+type Nutrition = { kcal: number; protein: number; fat: number; carbs: number };
 
 export type Macro = "protein" | "fat" | "carbs" | "kcal";
 
@@ -33,7 +37,7 @@ export function MacroDot({ macro, className = "" }: { macro: Macro; className?: 
 }
 
 /**
- * The brandbook's data line: `297 ккал · Б 11 · Ж 8 · У 46 · 270 г`, tracked sans, kcal in forest and the rest muted.
+ * The brandbook's data line: `297 ккал · Б 11 · Ж 8 · У 46` (no portion weight), tracked sans, kcal in forest and the rest muted.
  * Screen readers get the full macro words; the line wraps between items, never inside one. `dots`: a macro colour dot
  * before Б, Ж and У (the ration label's day totals).
  */
@@ -42,7 +46,6 @@ export function DishDataLine({
   protein,
   fat,
   carbs,
-  weight,
   labels,
   dots = false,
   className = "",
@@ -79,14 +82,6 @@ export function DishDataLine({
           </span>
         </span>
       ))}
-      {weight !== undefined && (
-        <>
-          {dot}
-          <span className="whitespace-nowrap">
-            {weight} {labels.weight}
-          </span>
-        </>
-      )}
     </p>
   );
 }
