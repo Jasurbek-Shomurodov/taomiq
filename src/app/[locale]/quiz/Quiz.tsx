@@ -166,13 +166,13 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
   let content: ReactNode;
   if (step === 0) {
     content = (
-      <fieldset>
-        <legend>
-          <h2 ref={heading} tabIndex={-1} className={headingClass}>
-            {t.goal}
-          </h2>
-        </legend>
-        <div className="mt-6 grid gap-3">
+      // A radiogroup named by its heading, not a fieldset: a fieldset does not pass a stretched height on to its
+      // content, and on phones the choices share the free height above the pinned button.
+      <div role="radiogroup" aria-labelledby="quiz-q-goal" className="min-w-0 max-md:flex max-md:flex-1 max-md:flex-col">
+        <h2 id="quiz-q-goal" ref={heading} tabIndex={-1} className={headingClass}>
+          {t.goal}
+        </h2>
+        <div className="mt-6 grid gap-3 max-md:flex-1 max-md:auto-rows-[minmax(3.5rem,5.5rem)]">
           {GOALS.map((value) => (
             <Choice
               key={value}
@@ -184,17 +184,17 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
             />
           ))}
         </div>
-      </fieldset>
+      </div>
     );
   } else if (step === 1) {
     content = (
-      <fieldset>
-        <legend>
-          <h2 ref={heading} tabIndex={-1} className={headingClass}>
-            {t.activity}
-          </h2>
-        </legend>
-        <div className="mt-6 grid gap-3">
+      // A radiogroup named by its heading, not a fieldset: a fieldset does not pass a stretched height on to its
+      // content, and on phones the choices share the free height above the pinned button.
+      <div role="radiogroup" aria-labelledby="quiz-q-activity" className="min-w-0 max-md:flex max-md:flex-1 max-md:flex-col">
+        <h2 id="quiz-q-activity" ref={heading} tabIndex={-1} className={headingClass}>
+          {t.activity}
+        </h2>
+        <div className="mt-6 grid gap-3 max-md:flex-1 max-md:auto-rows-[minmax(3.5rem,5.5rem)]">
           {ACTIVITIES.map((value) => (
             <Choice
               key={value}
@@ -206,7 +206,7 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
             />
           ))}
         </div>
-      </fieldset>
+      </div>
     );
   } else if (step === 2) {
     const labels: Record<NumericField, { label: string; unit: string }> = {
@@ -362,7 +362,8 @@ export function Quiz({ locale, t, c, aboveLargest, programs, telegramUrl }: Prop
       >
         {/* Same place, the next question: the old one fades out, the new one fades in and rises 12 px. */}
         <ViewTransition key={step} name="quiz-step" share="quiz-step" default="none">
-          <div className="pb-8 pt-6 md:pt-8">{content}</div>
+          {/* Phones: a column, so a step of choices can stretch to the pinned button (the choices share the free height). */}
+          <div className="pb-8 pt-6 max-md:flex max-md:flex-1 max-md:flex-col md:pt-8">{content}</div>
         </ViewTransition>
 
         <div className="sticky bottom-0 z-20 -mx-5 mt-auto border-t border-border bg-background px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:mx-0 md:border-0 md:px-0 md:pb-12">
@@ -418,10 +419,10 @@ function Choice({
   hint?: string;
 }) {
   return (
-    <label className="relative block cursor-pointer">
+    <label className="relative block h-full cursor-pointer">
       <input type="radio" name={name} checked={checked} onChange={onChange} className="peer sr-only" />
       <span
-        className={`flex min-h-14 items-center justify-between gap-4 rounded-(--radius-control) border px-4 py-3 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(color:--focus-ring) ${
+        className={`flex h-full min-h-14 items-center justify-between gap-4 rounded-(--radius-control) border px-4 py-3 peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(color:--focus-ring) ${
           checked ? "border-selected bg-selected text-on-selected" : "border-border bg-card text-foreground hover:border-foreground"
         }`}
       >

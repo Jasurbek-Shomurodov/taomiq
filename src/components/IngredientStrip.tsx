@@ -53,7 +53,7 @@ export function IngredientStrip({
         role="region"
         aria-label={regionLabel}
         tabIndex={0}
-        className="mt-1 snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-xl pb-1 outline-offset-2 [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-(color:--focus-ring)"
+        className="snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-xl py-1 outline-offset-2 [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-(color:--focus-ring)"
       >
         <ul className="flex w-max gap-2">
           {items.map((item) => (
