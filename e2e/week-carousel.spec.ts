@@ -34,11 +34,24 @@ test("week carousel: it drifts by itself, sits on an arch, and the pause button 
   await open(page);
   const before = await position(page);
   await expect.poll(() => position(page)).toBeGreaterThan(before + 5);
-  // The arch: some card away from the middle is lowered and tilted.
-  const bent = await page
-    .locator("[data-week-card]")
-    .evaluateAll((cards) => cards.some((card) => Math.abs(Number((card as HTMLElement).style.getPropertyValue("--d"))) > 0.3));
-  expect(bent).toBe(true);
+  // The arch, on a wide screen with a mouse: some card away from the middle is lowered and tilted. Phones and touch
+  // screens get a straight row (data-week-flat): no card is moved, turned or faded there.
+  const flat = await page.locator("[data-week-carousel]").evaluate((el) => el.hasAttribute("data-week-flat"));
+  const cards = page.locator("[data-week-card]");
+  if (flat) {
+    const plain = await cards.evaluateAll((all) =>
+      all.every((card) => {
+        const style = getComputedStyle(card);
+        return style.rotate === "none" && style.translate === "none" && style.opacity === "1";
+      }),
+    );
+    expect(plain).toBe(true);
+  } else {
+    const bent = await cards.evaluateAll((all) =>
+      all.some((card) => Math.abs(Number((card as HTMLElement).style.getPropertyValue("--d"))) > 0.3),
+    );
+    expect(bent).toBe(true);
+  }
 
   await page.getByRole("button", { name: tw.pause }).click();
   const resume = page.getByRole("button", { name: tw.play });

@@ -53,6 +53,12 @@ export function WeekCarousel({
     if (items.length === 0 || copies.length < 3) return;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    // Phones and other touch screens get a straight row: no arch, tilt or fade. Writing two properties on every card
+    // on every frame makes the browser redraw the whole row each frame, and iPhone Safari, busy with a fast page
+    // scroll, then shows the row blank. A flat row is drawn once and only slides.
+    const flatQuery = window.matchMedia("(max-width: 47.999rem), (pointer: coarse)");
+    let flat = flatQuery.matches;
+    let pageScrollUntil = 0;
     let loop = 0; // one copy's width: the loop's period
     let half = 0;
     let reach = 1;
@@ -72,6 +78,7 @@ export function WeekCarousel({
       centers = items.map((item) => item.offsetLeft + item.offsetWidth / 2);
     };
     const paint = (at: number) => {
+      if (flat) return;
       for (let i = 0; i < items.length; i++) {
         const d = Math.max(-1.6, Math.min(1.6, (centers[i] - at - half) / reach));
         // At the clamp the card is well outside the screen on either side (reach is at least half the row): mark it,
@@ -93,6 +100,7 @@ export function WeekCarousel({
     };
     const moving = (now: number) =>
       visible && !document.hidden && !reduce.matches && !stoppedRef.current && !hover && now >= touchUntil &&
+      now >= pageScrollUntil &&
       !el.contains(document.activeElement);
 
     const tick = (now: number) => {
@@ -137,11 +145,23 @@ export function WeekCarousel({
     const onTouch = () => {
       touchUntil = performance.now() + TOUCH_HOLD_MS;
     };
+    const applyFlat = () => {
+      flat = flatQuery.matches;
+      box.toggleAttribute("data-week-flat", flat);
+      if (flat) for (const item of items) item.removeAttribute("data-week-far");
+    };
     const onResize = () => {
+      applyFlat();
       measure();
       paint(el.scrollLeft);
     };
+    // The row holds still while the page itself scrolls, and for a moment after: nothing in it changes then, so the
+    // browser has nothing to redraw in the middle of the scroll.
+    const onPageScroll = () => {
+      pageScrollUntil = performance.now() + 250;
+    };
 
+    applyFlat();
     measure();
     pos = loop;
     el.scrollLeft = pos;
@@ -156,6 +176,7 @@ export function WeekCarousel({
     el.addEventListener("touchmove", onTouch, { passive: true });
     el.addEventListener("touchend", onTouch, { passive: true });
     window.addEventListener("resize", onResize);
+    window.addEventListener("scroll", onPageScroll, { passive: true });
     const observer =
       typeof IntersectionObserver === "undefined"
         ? null
@@ -180,6 +201,8 @@ export function WeekCarousel({
       el.removeEventListener("touchmove", onTouch);
       el.removeEventListener("touchend", onTouch);
       window.removeEventListener("resize", onResize);
+      window.removeEventListener("scroll", onPageScroll);
+      box.removeAttribute("data-week-flat");
       delete box.dataset.ready;
       delete box.dataset.state;
     };

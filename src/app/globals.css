@@ -2337,6 +2337,21 @@ body {
     box-shadow: var(--shadow-float);
   }
 }
+/* Touch screens and phones (the component sets data-week-flat): a straight row. No arch, tilt, shrink, fade or edge
+   mask, so nothing in the row is restyled while it drifts and iPhone Safari never has to redraw it mid-scroll. */
+.week[data-week-flat] {
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+.week[data-week-flat] .week-scroller {
+  padding-block: 1rem 4.25rem;
+}
+.week[data-week-flat] .week-card {
+  translate: none;
+  rotate: none;
+  scale: none;
+  opacity: 1;
+}
 /* Pause / play: shown once the script runs, and never under reduced motion (nothing moves by itself there). */
 .week-toggle {
   display: none;
