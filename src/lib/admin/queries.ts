@@ -41,6 +41,32 @@ export async function listMenu(supabase: SupabaseClient, variantId: string): Pro
   return data as MenuItem[];
 }
 
+/** A menu entry without its row id: what the menu day board reads of the whole menu. */
+export type MenuCell = Omit<MenuItem, "id">;
+
+const MENU_PAGE = 1000;
+
+/**
+ * The whole 30-day menu of every calorie level (870 rows on 13 December 2026), five small columns. Read in pages of
+ * 1000, the most PostgREST answers at once, so a larger menu is never cut short.
+ */
+export async function listWholeMenu(supabase: SupabaseClient): Promise<MenuCell[]> {
+  const all: MenuCell[] = [];
+  for (let from = 0; ; from += MENU_PAGE) {
+    const { data, error } = await supabase
+      .from("menu_items")
+      .select("variant_id, cycle_day, slot, dish_id, weight_g")
+      .order("variant_id")
+      .order("cycle_day")
+      .order("slot")
+      .range(from, from + MENU_PAGE - 1);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as MenuCell[];
+    all.push(...page);
+    if (page.length < MENU_PAGE) return all;
+  }
+}
+
 /** How many menu entries each calorie level has, for the progress overview. */
 export async function menuCounts(supabase: SupabaseClient): Promise<Map<string, { items: number; days: number }>> {
   const { data, error } = await supabase.from("menu_items").select("variant_id, cycle_day");

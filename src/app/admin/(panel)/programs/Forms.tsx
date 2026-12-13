@@ -1,10 +1,12 @@
 "use client";
 
-import { CircleCheck, LoaderCircle, TriangleAlert } from "lucide-react";
+import { CalendarRange, CircleCheck, LoaderCircle, TriangleAlert } from "lucide-react";
+import Link from "next/link";
 import { useActionState, useId, useState, type ReactNode } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { saveDurations, saveProgram, type FormState } from "@/lib/admin/actions";
+import { cycleHref } from "@/lib/admin/menu-board";
 import type { Duration, Program } from "@/lib/data/types";
 import { Panel } from "../../kit/Panel";
 import { PhotoField } from "../../kit/PhotoField";
@@ -184,6 +186,13 @@ export function ProgramForm({
           <span aria-hidden="true" className="h-6 w-1.5 shrink-0 rounded-full" style={{ background: program.tag_color }} />
           <span className="min-w-0 [overflow-wrap:anywhere]">{program.name}</span>
         </span>
+      }
+      actions={
+        // The program's 30-day menu (/menu/cycle; docs/plans/menu-day-board.md, slice 3).
+        <Link href={cycleHref(program)} aria-label={p.menuAria(program.name)} className="adm-btn adm-btn-outline adm-btn-sm">
+          <CalendarRange aria-hidden="true" />
+          {p.menu}
+        </Link>
       }
     >
       <form action={action} onChange={markEdited} onSubmit={markSubmitted}>

@@ -37,7 +37,7 @@ export type SiteChange =
   | { kind: "durations" }
   /** A dish's name, photo, nutrition, ingredients, allergens, active flag or archive state (saveDish, setDishArchived). */
   | { kind: "dish" }
-  /** A menu day of one calorie level, or all 30 days copied into it (saveMenuDay, copyMenuFromVariant). */
+  /** A menu day of one calorie level (saveMenuBoardDay, once per level it changed). */
   | { kind: "menu"; variantId: string }
   /** A setting the public site shows. */
   | { kind: "setting"; name: PublicSetting };

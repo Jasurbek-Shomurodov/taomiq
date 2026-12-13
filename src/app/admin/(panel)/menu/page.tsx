@@ -4,14 +4,17 @@ import Link from "next/link";
 import { getAdminDictionary } from "@/i18n/admin";
 import { htmlLang } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
-import { listDishes, listMenu, listPrograms } from "@/lib/admin/queries";
+import { foldSearchText } from "@/lib/admin/dish-status";
+import { servedSlots, type BoardProgram, type BoardRow } from "@/lib/admin/menu-board";
+import { listDishes, listPrograms, listWholeMenu, type MenuCell } from "@/lib/admin/queries";
 import { localized } from "@/lib/data/localized";
-import { CYCLE_DAYS, type Dish, type MenuItem, type Program } from "@/lib/data/types";
+import { CYCLE_DAYS, type Dish, type Program } from "@/lib/data/types";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
 import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
-import { DayEditor } from "./DayEditor";
+import { DayBoard } from "./DayBoard";
+import type { PickerDish } from "./DishPicker";
 import { MenuWorkspace, type PickerProps } from "./MenuWorkspace";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,40 +22,43 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: getAdminDictionary(staff.locale).menu.title };
 }
 
+/**
+ * The menu day board (docs/plans/menu-day-board.md, slice 1): `/menu?day=5`, day 1 by default. The programs, the
+ * dishes and the whole menu (every level, 30 days) are read once; the board gets the day's rows and, per dish, the
+ * cycle days it is on. `?variant=` of older links is ignored.
+ */
 export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/menu">) {
   const { supabase, staff } = await requireStaff();
   const t = getAdminDictionary(staff.locale);
   const query = await searchParams;
-  const pick = (key: string) => {
-    const value = query[key];
-    return Array.isArray(value) ? value[0] : value;
-  };
-
-  // The menu of the level in the address is read beside the catalogue; it is used only when the catalogue confirms
-  // that level (else the first level's menu is read after it). Settled, so it never rejects unhandled.
-  const requestedVariant = pick("variant");
-  const requestedMenu = requestedVariant
-    ? listMenu(supabase, requestedVariant).then(
-        (items) => ({ ok: true as const, items }),
-        (error: unknown) => ({ ok: false as const, error }),
-      )
-    : null;
+  const raw = query.day;
+  const requestedDay = Number(Array.isArray(raw) ? raw[0] : raw);
+  const day = Number.isInteger(requestedDay) && requestedDay >= 1 && requestedDay <= CYCLE_DAYS ? requestedDay : 1;
 
   let programs: Program[];
   let dishes: Dish[];
+  let menu: MenuCell[];
   try {
-    [programs, dishes] = await Promise.all([listPrograms(supabase), listDishes(supabase)]);
+    [programs, dishes, menu] = await Promise.all([listPrograms(supabase), listDishes(supabase), listWholeMenu(supabase)]);
   } catch (error) {
-    console.error("menu catalogue failed", error instanceof Error ? error.message : error);
-    return <LoadFailed message={t.menu.loadFailed} retry={t.common.retry} href="/menu" />;
+    console.error("menu board read failed", error instanceof Error ? error.message : error);
+    return <LoadFailed message={t.menu.loadFailed} retry={t.common.retry} href={`/menu?day=${day}`} />;
   }
 
-  const variants = programs.flatMap((p) => p.variants.map((v) => ({ ...v, program: p })));
-  const variant = variants.find((v) => v.id === requestedVariant) ?? variants[0];
+  const board: BoardProgram[] = programs
+    .filter((program) => program.variants.length > 0)
+    .map((program) => ({
+      id: program.id,
+      name: program.name,
+      color: program.tag_color,
+      active: program.active,
+      levels: program.variants.map((v) => ({ id: v.id, kcal: v.kcal, mealsPerDay: v.meals_per_day })),
+    }));
+  const levels = board.flatMap((program) => program.levels);
 
-  if (!variant) {
+  if (levels.length === 0) {
     return (
-      <div className="adm-page adm-page-form">
+      <div className="adm-page">
         <Panel>
           <EmptyState icon={CalendarDays}>{t.menu.noVariant}</EmptyState>
         </Panel>
@@ -60,50 +66,63 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
     );
   }
 
-  const requestedDay = Number(pick("day"));
-  const day = Number.isInteger(requestedDay) && requestedDay >= 1 && requestedDay <= CYCLE_DAYS ? requestedDay : 1;
-  const retryHref = `/menu?variant=${variant.id}&day=${day}`;
-
-  let menu: MenuItem[];
-  try {
-    if (requestedMenu && variant.id === requestedVariant) {
-      const result = await requestedMenu;
-      if (!result.ok) throw result.error;
-      menu = result.items;
-    } else {
-      menu = await listMenu(supabase, variant.id);
-    }
-  } catch (error) {
-    console.error("menu items failed", error instanceof Error ? error.message : error);
-    return <LoadFailed message={t.menu.loadFailed} retry={t.common.retry} href={retryHref} />;
-  }
-
-  const collator = new Intl.Collator(htmlLang[staff.locale]);
-  const filledByDay = Array.from({ length: CYCLE_DAYS }, () => 0);
+  // The day grid: per cycle day, each level's saved meals up to its meals a day.
+  const levelIds = new Set(levels.map((level) => level.id));
+  const perLevelDay = new Map<string, number>();
+  const daysOfDish = new Map<string, Set<number>>();
   for (const item of menu) {
-    if (item.cycle_day >= 1 && item.cycle_day <= CYCLE_DAYS) filledByDay[item.cycle_day - 1] += 1;
+    if (!levelIds.has(item.variant_id) || item.cycle_day < 1 || item.cycle_day > CYCLE_DAYS) continue;
+    const key = `${item.variant_id}|${item.cycle_day}`;
+    perLevelDay.set(key, (perLevelDay.get(key) ?? 0) + 1);
+    const days = daysOfDish.get(item.dish_id) ?? new Set<number>();
+    days.add(item.cycle_day);
+    daysOfDish.set(item.dish_id, days);
   }
-
+  const filledByDay = Array.from({ length: CYCLE_DAYS }, (_, i) =>
+    levels.reduce((sum, level) => sum + Math.min(perLevelDay.get(`${level.id}|${i + 1}`) ?? 0, servedSlots(level.mealsPerDay).length), 0),
+  );
   const picker: PickerProps = {
-    variants: variants.map((v) => ({
-      id: v.id,
-      label: `${v.program.name} / ${v.kcal}`,
-      name: v.program.name,
-      kcal: v.kcal,
-      color: v.program.tag_color,
-    })),
-    variantId: variant.id,
     day,
     filledByDay,
-    mealsPerDay: variant.meals_per_day,
+    needed: levels.reduce((sum, level) => sum + servedSlots(level.mealsPerDay).length, 0),
     locale: staff.locale,
   };
 
+  // The picker's dishes in the reader's language, the second language under the name, every name searchable.
+  const second = staff.locale === "ru" ? "uz" : "ru";
+  const collator = new Intl.Collator(htmlLang[staff.locale]);
+  const pickerDishes: PickerDish[] = dishes
+    .map((d) => {
+      const name = localized(d, "name", staff.locale);
+      const alt = localized(d, "name", second);
+      const names = Object.entries(d)
+        .filter(([key, value]) => key.startsWith("name_") && typeof value === "string")
+        .map(([, value]) => value as string);
+      return {
+        id: d.id,
+        name,
+        alt: alt && foldSearchText(alt) !== foldSearchText(name) ? alt : "",
+        search: foldSearchText([name, ...names].join(" ")),
+        kcal: Number(d.kcal_100),
+        protein: Number(d.protein_100),
+        fat: Number(d.fat_100),
+        carbs: Number(d.carbs_100),
+        weight: d.default_weight_g,
+        active: d.active && !d.archived_at,
+        days: [...(daysOfDish.get(d.id) ?? [])].sort((a, b) => a - b),
+      };
+    })
+    .sort((a, b) => collator.compare(a.name, b.name));
+
+  const saved: BoardRow[] = menu
+    .filter((item) => item.cycle_day === day && levelIds.has(item.variant_id))
+    .map((item) => ({ variant_id: item.variant_id, slot: item.slot, dish_id: item.dish_id, weight_g: item.weight_g }));
+
   return (
-    <div className="adm-page adm-page-form">
+    <div className="adm-page">
       <PageIntro>{t.menu.lead(CYCLE_DAYS)}</PageIntro>
 
-      {/* The picker lives in the workspace, outside the keyed editor, so a day switch keeps it (and focus). */}
+      {/* The day grid lives in the workspace, outside the keyed board, so a day switch keeps it (and focus). */}
       <MenuWorkspace picker={picker}>
         {dishes.length === 0 ? (
           <Panel>
@@ -116,32 +135,8 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
             </EmptyState>
           </Panel>
         ) : (
-          <DayEditor
-            // Remount when the selection changes so the form starts from the saved state.
-            key={`${variant.id}-${day}`}
-            variantId={variant.id}
-            variantLabel={`${variant.program.name} / ${variant.kcal}`}
-            targetKcal={variant.kcal}
-            mealsPerDay={variant.meals_per_day}
-            day={day}
-            locale={staff.locale}
-            dishes={dishes
-              .filter((d) => d.active)
-              .map((d) => ({
-                id: d.id,
-                name: localized(d, "name", staff.locale),
-                weight: d.default_weight_g,
-                kcal: Number(d.kcal_100),
-                protein: Number(d.protein_100),
-                fat: Number(d.fat_100),
-                carbs: Number(d.carbs_100),
-              }))
-              .sort((a, b) => collator.compare(a.name, b.name))}
-            saved={menu.filter((m) => m.cycle_day === day).map((m) => ({ slot: m.slot, dish_id: m.dish_id, weight_g: m.weight_g }))}
-            otherVariants={variants
-              .filter((v) => v.id !== variant.id)
-              .map((v) => ({ id: v.id, label: `${v.program.name} / ${v.kcal}` }))}
-          />
+          // Remount on a day switch so the board starts from the saved day.
+          <DayBoard key={day} day={day} locale={staff.locale} programs={board} dishes={pickerDishes} saved={saved} />
         )}
       </MenuWorkspace>
     </div>
@@ -150,7 +145,7 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
 
 function LoadFailed({ message, retry, href }: { message: string; retry: string; href: string }) {
   return (
-    <div className="adm-page adm-page-form">
+    <div className="adm-page">
       <Notice tone="negative" retry={{ href, label: retry }}>
         {message}
       </Notice>

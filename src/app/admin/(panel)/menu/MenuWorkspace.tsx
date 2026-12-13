@@ -17,22 +17,22 @@ import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { CYCLE_DAYS } from "@/lib/data/types";
 
-export const menuHref = (variant: string, day: number) => `/menu?variant=${variant}&day=${day}`;
+/** A day of the board. `?variant=` of older links is ignored: the board shows every program. */
+export const menuHref = (day: number) => `/menu?day=${day}`;
 
 export type PickerProps = {
-  variants: { id: string; label: string; name: string; kcal: number; color: string }[];
-  variantId: string;
   day: number;
-  /** Saved dishes per cycle day of the selected calorie level, day 1 first. */
+  /** Saved meals per cycle day across every calorie level (each level counted up to its meals a day), day 1 first. */
   filledByDay: number[];
-  mealsPerDay: number;
+  /** The meals a day needs: every calorie level's meals a day, added up. */
+  needed: number;
   locale: Locale;
 };
 
-/** The day editor tells the workspace whether it has unsaved changes. */
+/** The day board tells the workspace whether it has unsaved changes. */
 const DirtyContext = createContext<(dirty: boolean) => void>(() => {});
 
-/** For the day editor: report unsaved changes (and none once it unmounts or its page is hidden). */
+/** For the day board: report unsaved changes (and none once it unmounts or its page is hidden). */
 export function useReportDirty(dirty: boolean) {
   const setDirty = useContext(DirtyContext);
   useEffect(() => {
@@ -42,11 +42,10 @@ export function useReportDirty(dirty: boolean) {
 }
 
 /**
- * The menu screen's frame: the calorie level and day picker, rendered once for the route (search params keep the
- * page's state, so it does not remount when the day changes and focus stays on the day or level just chosen), and
- * the keyed day editor as children.
+ * The menu screen's frame: the day picker, rendered once for the route (search params keep the page's state, so it
+ * does not remount when the day changes and focus stays on the day just chosen), and the keyed day board as children.
  *
- * While the editor has unsaved changes, every same-site link on the page (the picker, the sidebar, the top bar)
+ * While the board has unsaved changes, every same-site link on the page (the picker, the sidebar, the top bar)
  * asks first, and closing or reloading the tab gets the browser's own question.
  */
 export function MenuWorkspace({ picker, children }: { picker: PickerProps; children: ReactNode }) {
@@ -110,7 +109,7 @@ export function MenuWorkspace({ picker, children }: { picker: PickerProps; child
       >
         <AlertDialogContent
           onOverlayClick={() => setTarget(null)}
-          // Back to the link that was pressed: on the picker it is the newly chosen day or level after leaving.
+          // Back to the link that was pressed: on the picker it is the newly chosen day after leaving.
           finalFocus={() => {
             const el = returnFocus.current;
             return el && el.isConnected && el.getClientRects().length > 0 ? el : true;
@@ -153,70 +152,26 @@ const STATE_SWATCH = {
 } as const;
 
 /**
- * The calorie levels as a scrolling pill strip and the cycle's days as a grid with a legend, in one panel. Day
- * states differ in shape as well as colour: a ring for the selected day, a fill when complete, a dot when partly
- * filled, a dashed outline when empty.
+ * The cycle's days as a grid with a legend. A day is complete when every calorie level has all its meals. Day states
+ * differ in shape as well as colour: a ring for the selected day, a fill when complete, a dot when partly filled, a
+ * dashed outline when empty.
  */
-function MenuPicker({ variants, variantId, day, filledByDay, mealsPerDay, locale }: PickerProps) {
+function MenuPicker({ day, filledByDay, needed, locale }: PickerProps) {
   const m = getAdminDictionary(locale).menu;
-
-  // Bring the selected level into view when the strip scrolls (many levels on a phone).
-  const stripRef = useRef<HTMLElement>(null);
-  const currentRef = useRef<HTMLAnchorElement>(null);
-  useEffect(() => {
-    const strip = stripRef.current;
-    const chip = currentRef.current;
-    if (!strip || !chip || strip.scrollWidth <= strip.clientWidth) return;
-    // The least scroll that shows the whole chip with the strip's own padding around it.
-    const pad = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
-    const left = chip.offsetLeft - pad;
-    const right = chip.offsetLeft + chip.offsetWidth + pad;
-    if (left < strip.scrollLeft) strip.scrollLeft = Math.max(0, left);
-    else if (right > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = right - strip.clientWidth;
-  }, [variantId]);
 
   return (
     <section className="adm-panel adm-panel-flush">
-      {/* data-scroll-x: a row that scrolls sideways on purpose (the suite allows no other inside <main> on a phone). */}
-      <nav
-        ref={stripRef}
-        aria-label={m.variantsAria}
-        data-scroll-x
-        className="relative flex gap-2 overflow-x-auto border-b border-adm-border px-4 py-3 [scrollbar-width:thin] sm:px-5"
-      >
-        {variants.map((v) => {
-          const current = v.id === variantId;
-          return (
-            <Link
-              key={v.id}
-              ref={current ? currentRef : undefined}
-              href={menuHref(v.id, day)}
-              aria-current={current ? "true" : undefined}
-              // 44 px under a finger, like every control of the kit.
-              className={`flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors pointer-coarse:min-h-11 ${
-                current
-                  ? "border-adm-accent bg-adm-accent text-adm-on-accent"
-                  : "border-adm-border bg-adm-surface text-adm-text hover:border-adm-accent"
-              }`}
-            >
-              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: v.color }} />
-              {v.name} / <span className="tabular-nums">{v.kcal}</span>
-            </Link>
-          );
-        })}
-      </nav>
-
       <div className="grid gap-4 p-4 sm:p-5">
         <nav aria-label={m.daysAria} className="grid grid-cols-6 gap-2 sm:max-w-xl sm:grid-cols-10">
           {Array.from({ length: CYCLE_DAYS }, (_, i) => i + 1).map((d) => {
             const filled = filledByDay[d - 1] ?? 0;
-            const partial = filled > 0 && filled < mealsPerDay;
-            const state = d === day ? "selected" : filled >= mealsPerDay ? "complete" : partial ? "partial" : "empty";
-            const tooltip = m.dayTooltip(d, filled, mealsPerDay);
+            const partial = filled > 0 && filled < needed;
+            const state = d === day ? "selected" : needed > 0 && filled >= needed ? "complete" : partial ? "partial" : "empty";
+            const tooltip = m.dayTooltip(d, filled, needed);
             return (
               <Link
                 key={d}
-                href={menuHref(variantId, d)}
+                href={menuHref(d)}
                 title={tooltip}
                 aria-current={d === day ? "true" : undefined}
                 className={`relative flex aspect-square w-full flex-col items-center justify-center rounded-lg border text-sm tabular-nums ${STATE_CELL[state]}`}

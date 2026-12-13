@@ -1,0 +1,232 @@
+import { CalendarCheck, Layers, Repeat, TriangleAlert, UtensilsCrossed } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { getAdminDictionary } from "@/i18n/admin";
+import { requireStaff } from "@/lib/admin/auth";
+import { buildCycle, cycleHref, nearDays, type BoardProgram, type CycleMeal } from "@/lib/admin/menu-board";
+import { listDishes, listPrograms, listWholeMenu, type MenuCell } from "@/lib/admin/queries";
+import { localized } from "@/lib/data/localized";
+import { CYCLE_DAYS, SLOTS, type Dish, type Program } from "@/lib/data/types";
+import { Badge } from "../../../kit/Badge";
+import { EmptyState } from "../../../kit/EmptyState";
+import { Notice } from "../../../kit/Notice";
+import { PageIntro } from "../../../kit/PageIntro";
+import { Panel } from "../../../kit/Panel";
+import { StatTile } from "../../../kit/StatTile";
+import { TopBarBack, TopBarTitle } from "../../../shell/TopBarSlot";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { staff } = await requireStaff();
+  return { title: getAdminDictionary(staff.locale).menu.cycle.title };
+}
+
+/**
+ * A program's 30 days (`/menu/cycle?program=slug-or-id`; docs/plans/menu-day-board.md, slice 3). Read only: one row per
+ * cycle day, one column per meal with the dish in the reader's language. A meal whose calorie levels hold different
+ * dishes carries the board's "different dishes" caution; a dish the program serves again within 10 days (around the
+ * cycle's end too) is marked on both days with the other day. Each day opens the board (`/menu?day=N`). Without a
+ * program, or with an unknown one, the first program is shown. Every staff role may open it, as the board.
+ *
+ * On a narrow panel the table stacks into a block per day (admin.css, .adm-stack-lg): never a sideways scroller.
+ */
+export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/menu/cycle">) {
+  const { supabase, staff } = await requireStaff();
+  const { locale } = staff;
+  const t = getAdminDictionary(locale);
+  const m = t.menu;
+  const c = m.cycle;
+  const query = await searchParams;
+  const raw = Array.isArray(query.program) ? query.program[0] : query.program;
+
+  const head = (
+    <>
+      <TopBarBack href="/menu" label={c.back} />
+      <TopBarTitle>{c.title}</TopBarTitle>
+    </>
+  );
+
+  let programs: Program[];
+  let dishes: Dish[];
+  let menu: MenuCell[];
+  try {
+    [programs, dishes, menu] = await Promise.all([listPrograms(supabase), listDishes(supabase), listWholeMenu(supabase)]);
+  } catch (error) {
+    console.error("menu cycle read failed", error instanceof Error ? error.message : error);
+    return (
+      <div className="adm-page">
+        {head}
+        <Notice tone="negative" retry={{ href: raw ? `/menu/cycle?program=${encodeURIComponent(raw)}` : "/menu/cycle", label: t.common.retry }}>
+          {m.loadFailed}
+        </Notice>
+      </div>
+    );
+  }
+
+  if (programs.length === 0) {
+    return (
+      <div className="adm-page">
+        {head}
+        <Panel>
+          <EmptyState icon={Layers}>{m.noVariant}</EmptyState>
+        </Panel>
+      </div>
+    );
+  }
+
+  const program =
+    programs.find((p) => raw !== undefined && (p.slug === raw || p.id === raw)) ??
+    programs.find((p) => p.variants.length > 0) ??
+    programs[0];
+  const board: BoardProgram = {
+    id: program.id,
+    name: program.name,
+    color: program.tag_color,
+    active: program.active,
+    levels: program.variants.map((v) => ({ id: v.id, kcal: v.kcal, mealsPerDay: v.meals_per_day })),
+  };
+  const cycle = buildCycle(board, menu);
+  const completeDays = cycle.days.filter((d) => d.needed > 0 && d.filled >= d.needed).length;
+  const names = new Map(dishes.map((dish) => [dish.id, localized(dish, "name", locale)]));
+  // A dish the catalogue no longer has (the database's keys prevent it): its id, never a blank.
+  const dishName = (id: string) => names.get(id) || id;
+
+  /** The mark of a dish the program serves again within 10 days: the other days. */
+  const repeatMark = (id: string, day: number) => {
+    const again = nearDays(cycle.daysOfDish.get(id) ?? [], day);
+    return (
+      again.length > 0 && (
+          <Badge tone="caution" icon={<Repeat aria-hidden="true" className="size-3.5" />} className="tabular-nums">
+            {c.repeat(again)}
+          </Badge>
+      )
+    );
+  };
+  /** One column of a cell: its lines at the right while stacked (beside the meal's name), at the left in the table. */
+  const column = "inline-flex flex-col items-end gap-1 @[66rem]:items-start";
+  const mealCell = (meal: CycleMeal, day: number) => {
+    if (meal.kind === "empty") return <span className="text-adm-muted">—</span>;
+    if (meal.kind === "dish") {
+      return (
+        <span className={column}>
+          <span className="[overflow-wrap:anywhere]">{dishName(meal.dish)}</span>
+          {repeatMark(meal.dish, day)}
+        </span>
+      );
+    }
+    return (
+      <span className={column}>
+        <Badge tone="caution" icon={<TriangleAlert aria-hidden="true" className="size-3.5" />}>
+          {m.mixed}
+        </Badge>
+        {meal.levels.map((level) => {
+          const kcal = board.levels.find((l) => l.id === level.levelId)?.kcal;
+          return (
+            <span key={level.levelId} className={column}>
+              <span>
+                <span className="tabular-nums text-adm-muted">{kcal}:</span>{" "}
+                {level.dish ? <span className="[overflow-wrap:anywhere]">{dishName(level.dish)}</span> : "—"}
+              </span>
+              {level.dish && repeatMark(level.dish, day)}
+            </span>
+          );
+        })}
+      </span>
+    );
+  };
+
+  return (
+    <div className="adm-page">
+      {head}
+      <PageIntro>{c.lead}</PageIntro>
+
+      {/* Every program, in its tag colour; the rows wrap instead of scrolling. */}
+      <nav aria-label={c.programsAria} className="adm-tabs flex-wrap gap-y-1">
+        {programs.map((p) => (
+          <Link key={p.id} href={cycleHref(p)} aria-current={p.id === program.id ? "page" : undefined}>
+            <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: p.tag_color }} />
+            {p.name}
+            {!p.active && <span className="adm-caption">· {c.hidden}</span>}
+          </Link>
+        ))}
+      </nav>
+
+      {board.levels.length === 0 ? (
+        <Panel>
+          <EmptyState icon={Layers}>{c.noLevels}</EmptyState>
+        </Panel>
+      ) : (
+        <>
+          <div className="adm-stat-grid">
+            <StatTile
+              label={c.complete}
+              value={<span className="tabular-nums">{c.completeValue(completeDays, CYCLE_DAYS)}</span>}
+              icon={CalendarCheck}
+              tone={completeDays === CYCLE_DAYS ? "positive" : "caution"}
+              footer={c.completeHint}
+            />
+            <StatTile label={c.dishes} value={<span className="tabular-nums">{cycle.dishes}</span>} icon={UtensilsCrossed} footer={c.dishesHint} />
+            <StatTile
+              label={c.repeats}
+              value={<span className="tabular-nums">{cycle.repeats}</span>}
+              icon={Repeat}
+              tone={cycle.repeats > 0 ? "caution" : "positive"}
+              footer={c.repeatsHint}
+            />
+          </div>
+
+          <Panel
+            flush
+            className="@container"
+            title={
+              <span className="flex min-w-0 items-center gap-2.5">
+                {/* The program's own tag colour, from the database. */}
+                <span aria-hidden="true" className="h-6 w-1.5 shrink-0 rounded-full" style={{ background: program.tag_color }} />
+                <span className="min-w-0 [overflow-wrap:anywhere]">{program.name}</span>
+              </span>
+            }
+            description={<span className="tabular-nums">{m.levelsLine(board.levels.map((level) => `${level.kcal}`).join(" / "))}</span>}
+          >
+            <table aria-label={c.tableAria(program.name)} className="adm-stack-lg w-full table-fixed text-left text-sm">
+              <thead className="adm-table-head">
+                <tr>
+                  <th scope="col" className="w-36 px-4 py-2.5 font-medium">
+                    {c.dayColumn}
+                  </th>
+                  {SLOTS.map((slot) => (
+                    <th key={slot} scope="col" className="px-4 py-2.5 font-medium">
+                      {m.slots[slot]}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {cycle.days.map((d) => {
+                  const state = d.filled === 0 ? "empty" : d.filled >= d.needed ? "complete" : "partial";
+                  return (
+                    <tr key={d.day} className="adm-row align-top" data-testid={`cycle-day-${d.day}`}>
+                      <th scope="row" data-cell="lead" className="px-4 py-3 font-normal">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <Link href={`/menu?day=${d.day}`} title={c.openDay(d.day)} className="adm-btn adm-btn-outline adm-btn-sm tabular-nums">
+                            {m.day(d.day)}
+                          </Link>
+                          <Badge status tone={state === "complete" ? "positive" : state === "partial" ? "caution" : "neutral"}>
+                            {m.legend[state]}
+                          </Badge>
+                        </span>
+                      </th>
+                      {SLOTS.map((slot) => (
+                        <td key={slot} data-label={m.slots[slot]} className="px-4 py-3">
+                          {mealCell(d.meals[slot], d.day)}
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </Panel>
+        </>
+      )}
+    </div>
+  );
+}

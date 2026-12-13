@@ -6,7 +6,6 @@ import { RedirectType, redirect } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
 import { isLocale } from "@/i18n/config";
 import { CATALOG_TAG } from "@/lib/data/catalog";
-import { CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
 import { notifySiteChange } from "@/lib/indexnow/ping";
 import { isSupabaseConfigured, supabaseUrl } from "@/lib/supabase/env";
 import { createSessionClient } from "@/lib/supabase/server";
@@ -221,101 +220,6 @@ export async function setDishArchived(_prev: FormState, form: FormData): Promise
   refresh();
   scheduleTelegramDrain();
   return { ok: archive ? t.dishArchive.archived : t.dishArchive.restored };
-}
-
-// ---------- menu ----------
-
-export type MenuRow = { slot: Slot; dish_id: string; weight_g: number };
-
-export async function saveMenuDay(variantId: string, cycleDay: number, rows: MenuRow[]): Promise<FormState> {
-  const { supabase, staff } = await requireStaff();
-  const t = getAdminDictionary(staff.locale);
-  if (!Number.isInteger(cycleDay) || cycleDay < 1 || cycleDay > CYCLE_DAYS) return { error: t.menu.invalidDay };
-
-  const filled = rows.filter((r) => r.dish_id && SLOTS.includes(r.slot));
-  if (filled.some((r) => !(r.weight_g > 0))) return { error: t.menu.weightEach };
-  const emptySlots = SLOTS.filter((slot) => !filled.some((r) => r.slot === slot));
-
-  if (filled.length > 0) {
-    const { error } = await supabase.from("menu_items").upsert(
-      filled.map((r) => ({
-        variant_id: variantId,
-        cycle_day: cycleDay,
-        slot: r.slot,
-        dish_id: r.dish_id,
-        weight_g: Math.round(r.weight_g),
-      })),
-      { onConflict: "variant_id,cycle_day,slot" },
-    );
-    if (error) {
-      // menu_items_check_dish (0023): an archived dish is never put on the menu.
-      if (error.message.includes("dish_archived")) return { error: t.dishArchive.menuArchived };
-      return { error: t.common.saveFailed(error.message) };
-    }
-  }
-  if (emptySlots.length > 0) {
-    const { error } = await supabase
-      .from("menu_items")
-      .delete()
-      .eq("variant_id", variantId)
-      .eq("cycle_day", cycleDay)
-      .in("slot", emptySlots);
-    if (error) return { error: t.common.saveFailed(error.message) };
-  }
-
-  updateTag(CATALOG_TAG);
-  notifySiteChange({ kind: "menu", variantId });
-  scheduleTelegramDrain();
-  return { ok: t.menu.daySaved(cycleDay) };
-}
-
-/**
- * Copy a menu from another calorie level (one day, or all 30 when day is null).
- * Portion weights are scaled by the calorie ratio and rounded to 10 g.
- * Existing entries in the target are overwritten.
- */
-export async function copyMenuFromVariant(
-  targetVariantId: string,
-  sourceVariantId: string,
-  day: number | null,
-): Promise<FormState> {
-  const { supabase, staff } = await requireStaff();
-  const t = getAdminDictionary(staff.locale);
-
-  const { data: variants, error: variantsError } = await supabase
-    .from("program_variants")
-    .select("id, kcal")
-    .in("id", [targetVariantId, sourceVariantId]);
-  const target = variants?.find((v) => v.id === targetVariantId);
-  const source = variants?.find((v) => v.id === sourceVariantId);
-  if (variantsError || !target || !source) return { error: t.menu.variantNotFound };
-
-  let query = supabase.from("menu_items").select("cycle_day, slot, dish_id, weight_g").eq("variant_id", sourceVariantId);
-  if (day) query = query.eq("cycle_day", day);
-  const { data: items, error } = await query;
-  if (error) return { error: t.common.failed(error.message) };
-  if (!items?.length) return { error: t.menu.sourceEmpty };
-
-  const scale = target.kcal / source.kcal;
-  const { error: writeError } = await supabase.from("menu_items").upsert(
-    items.map((item) => ({
-      variant_id: targetVariantId,
-      cycle_day: item.cycle_day,
-      slot: item.slot,
-      dish_id: item.dish_id,
-      weight_g: Math.max(10, Math.round((item.weight_g * scale) / 10) * 10),
-    })),
-    { onConflict: "variant_id,cycle_day,slot" },
-  );
-  if (writeError) {
-    if (writeError.message.includes("dish_archived")) return { error: t.dishArchive.menuArchived };
-    return { error: t.common.saveFailed(writeError.message) };
-  }
-
-  updateTag(CATALOG_TAG);
-  notifySiteChange({ kind: "menu", variantId: targetVariantId });
-  scheduleTelegramDrain();
-  return { ok: t.menu.copied(items.length) };
 }
 
 // ---------- programs and prices ----------

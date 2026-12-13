@@ -53,6 +53,10 @@
 //    an end date, so this build's site shows the trial with the deal (e2e/trial-deal-on.spec.ts); every other key is
 //    missing, so the app's defaults apply (delivery windows, cutoff, cycle anchor), as before. The demo build has no deal
 //    (e2e/trial-deal-off.spec.ts).
+//  - Menu day board (e2e/admin-menu-board.spec.ts, docs/plans/menu-day-board.md): a staff session whose id contains
+//    "-board-" sees two programs (BALANCE 1800 / 2200 and LIGHT 1200 with four meals / 1500) and a menu of its own,
+//    kept per session: GET, POST (upsert on variant_id, cycle_day, slot) and DELETE (id=in.) of /rest/v1/menu_items,
+//    with eq. and in. filters, and GET /rest/v1/program_variants. Every other session sees what it saw before.
 // The customer is made up (e2e/account-fixture.json). Nothing here is a real key or a real person.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -761,6 +765,97 @@ const STAFF_MENU = [
   weight_g,
 }));
 
+// ---------- the menu day board (e2e/admin-menu-board.spec.ts) ----------
+
+const isBoardSession = (session) => isStaffSession(session) && session.includes("-board-");
+
+/** The board's two programs: the catalogue's BALANCE with a second level, and LIGHT with a four-meal level. */
+const BOARD_PROGRAMS = [
+  {
+    ...program,
+    variants: [
+      program.variants[0],
+      { id: "e2e-balance-2200", program_id: "e2e-balance", kcal: 2200, meals_per_day: 5, price_per_day: 285000, sort: 2, active: true },
+    ],
+  },
+  {
+    ...program,
+    id: "e2e-light",
+    slug: "light",
+    name: "LIGHT",
+    tag_color: "#7FA37A",
+    sort: 2,
+    variants: [
+      { id: "e2e-light-1200", program_id: "e2e-light", kcal: 1200, meals_per_day: 4, price_per_day: 205000, sort: 1, active: true },
+      { id: "e2e-light-1500", program_id: "e2e-light", kcal: 1500, meals_per_day: 5, price_per_day: 225000, sort: 2, active: true },
+    ],
+  },
+];
+
+/**
+ * A board session's menu, fresh per session. Day 1: the omelette, the steamed fillet and the chicken with carrots for
+ * every level, grams per level. Day 2: BALANCE's lunch differs per level (old data: the "mixed" cell). Other days empty.
+ */
+function freshBoardMenu() {
+  const rows = [];
+  const add = (variant_id, cycle_day, slot, n, weight_g) =>
+    rows.push({ id: `e2e-board-${variant_id}-${cycle_day}-${slot}`, variant_id, cycle_day, slot, dish_id: adminDishId(n), weight_g });
+  for (const [variant, grams] of [
+    ["e2e-balance-1800", [200, 350, 300]],
+    ["e2e-balance-2200", [250, 430, 370]],
+    ["e2e-light-1200", [150, 250, 200]],
+    ["e2e-light-1500", [180, 300, 250]],
+  ]) {
+    add(variant, 1, "breakfast", 3, grams[0]);
+    add(variant, 1, "lunch", 2, grams[1]);
+    add(variant, 1, "dinner", 1, grams[2]);
+  }
+  add("e2e-balance-1800", 2, "lunch", 2, 300);
+  add("e2e-balance-2200", 2, "lunch", 1, 360);
+  return rows;
+}
+
+const boardMenus = new Map();
+function boardMenu(session) {
+  let list = boardMenus.get(session);
+  if (!list) {
+    list = freshBoardMenu();
+    boardMenus.set(session, list);
+  }
+  return list;
+}
+
+/** PostgREST "in.(a,b)" filters from the query string (values unquoted, as supabase-js sends plain ids). */
+function matchesIn(row, params) {
+  for (const [key, value] of params) {
+    if (!value.startsWith("in.(") || !(key in row)) continue;
+    const values = value.slice(4, -1).split(",").map((v) => v.replace(/^"|"$/g, ""));
+    if (!values.includes(String(row[key]))) return false;
+  }
+  return true;
+}
+
+/** GET, POST (upsert) and DELETE of a board session's menu_items. */
+async function boardMenuItems(req, url, session, send, rows) {
+  const list = boardMenu(session);
+  const picked = () => list.filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams));
+  if (req.method === "POST") {
+    const body = await readBody(req);
+    for (const row of Array.isArray(body) ? body : [body]) {
+      const at = list.findIndex((r) => r.variant_id === row.variant_id && r.cycle_day === row.cycle_day && r.slot === row.slot);
+      if (at >= 0) list[at] = { ...list[at], ...row };
+      else list.push({ id: `e2e-board-${randomUUID()}`, ...row });
+    }
+    return send(201);
+  }
+  if (req.method === "DELETE") {
+    const gone = new Set(picked().map((row) => row.id));
+    for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i].id)) list.splice(i, 1);
+    return send(204);
+  }
+  return rows(paged(picked(), url.searchParams));
+}
+
 /**
  * program_ingredients (0036) for anyone: one row per level of the public menu with its items, the food ingredients on the site of the dishes'
  * tech cards, the most grams per portion over the menu first (a piece line without a piece weight last). Names, icon,
@@ -1344,10 +1439,16 @@ export function startMockSupabase(port) {
       case "/rest/v1/settings":
         return rows(SETTINGS.filter((row) => matches(row, url.searchParams)));
       case "/rest/v1/programs":
+        if (signedIn && isBoardSession(sessionOf(token))) return rows(BOARD_PROGRAMS);
         return rows([program]);
+      case "/rest/v1/program_variants":
+        // Board sessions only; every other read falls through to the empty answer, as before.
+        if (!signedIn || !isBoardSession(sessionOf(token))) return rows([]);
+        return rows(BOARD_PROGRAMS.flatMap((p) => p.variants).filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams)));
       case "/rest/v1/durations":
         return rows(durations);
       case "/rest/v1/menu_items":
+        if (signedIn && isBoardSession(sessionOf(token))) return boardMenuItems(req, url, sessionOf(token), send, rows);
         if (signedIn && isStaffSession(sessionOf(token))) return rows(STAFF_MENU.filter((row) => matches(row, url.searchParams)));
         return rows(menu.filter((row) => matches(row, url.searchParams)));
       case "/rest/v1/dishes": {
