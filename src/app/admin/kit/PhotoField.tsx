@@ -1,5 +1,6 @@
 "use client";
 
+import { ImageUp, LoaderCircle } from "lucide-react";
 import { useId, useState } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 
@@ -10,6 +11,9 @@ export type PhotoFieldLabels = {
   hint: string;
   /** Inside the empty preview box. */
   noPhoto: string;
+  /** The button that opens the file picker while there is no photo, and when there is one. */
+  choose: string;
+  replace: string;
   uploading: string;
   remove: string;
   uploadFailed: string;
@@ -35,14 +39,16 @@ async function resizeImage(file: File, maxSide = 1600): Promise<Blob> {
  * then shows a preview. The public URL goes into a hidden input called `name`, so the form's server action
  * saves it like any other field; an empty value means "no photo". A failed upload keeps the previous photo.
  *
- * Same resize-and-upload steps as the dish form (src/app/admin/(panel)/dishes/DishForm.tsx), which is to move
- * onto this component later.
+ * The picker is the kit's button, in the panel's language (docs/plans/admin-ux-pass.md, F2): the browser's own file
+ * control stays in the page for the keyboard and screen readers, undrawn, and the button is its label. Used by the
+ * dish, program and equipment forms.
  */
 export function PhotoField({
   bucket,
   name,
   defaultUrl,
   aspect = "3 / 2",
+  stacked = false,
   labels,
   inputId,
   onUploadingChange,
@@ -53,6 +59,8 @@ export function PhotoField({
   defaultUrl: string | null;
   /** CSS aspect ratio of the preview, the shape the site shows the photo in. */
   aspect?: string;
+  /** The preview above the button at every width, for a narrow column (the dish form's side panel). */
+  stacked?: boolean;
   labels: PhotoFieldLabels;
   /**
    * The file picker's id, for a form that labels the picker with its own `<label htmlFor>` (a settings row). The
@@ -71,6 +79,8 @@ export function PhotoField({
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const hintId = useId();
+  const ownId = useId();
+  const pickerId = inputId ?? ownId;
 
   function change(next: string) {
     setUrl(next);
@@ -107,9 +117,9 @@ export function PhotoField({
   const body = (
     <>
       <input type="hidden" name={name} value={url} />
-      <div className="grid gap-4 sm:grid-cols-[14rem_1fr] sm:items-start">
+      <div className={stacked ? "grid gap-3" : "grid gap-4 sm:grid-cols-[14rem_1fr] sm:items-start"}>
         <span
-          className={`relative block w-full max-w-56 overflow-hidden rounded-adm-control ${
+          className={`relative block w-full overflow-hidden rounded-adm-control ${stacked ? "max-w-xs" : "max-w-56"} ${
             url ? "bg-adm-surface-muted" : "border border-dashed border-adm-border"
           }`}
           style={{ aspectRatio: aspect }}
@@ -124,21 +134,24 @@ export function PhotoField({
             </span>
           )}
         </span>
-        <div className="grid gap-2 text-sm">
-          <input
-            id={inputId} type="file" accept="image/*" onChange={onFile} disabled={uploading}
-            aria-busy={uploading || undefined} aria-describedby={hintId}
-          />
+        <div className="grid justify-items-start gap-2 text-sm">
+          <span className="flex flex-wrap items-center gap-x-1 gap-y-2">
+            {/* The browser's control, undrawn; the button after it is its label (admin.css, .adm-file). */}
+            <input
+              id={pickerId} type="file" accept="image/*" onChange={onFile} disabled={uploading}
+              aria-busy={uploading || undefined} aria-describedby={hintId} className="adm-file sr-only"
+            />
+            <label htmlFor={pickerId} className="adm-btn adm-btn-outline">
+              {uploading ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <ImageUp aria-hidden="true" />}
+              {url ? labels.replace : labels.choose}
+            </label>
+            {url && !uploading && (
+              <button type="button" onClick={() => change("")} className="adm-btn adm-btn-ghost adm-btn-danger">
+                {labels.remove}
+              </button>
+            )}
+          </span>
           <span id={hintId} className="text-adm-muted" aria-live="polite">{uploading ? labels.uploading : labels.hint}</span>
-          {url && !uploading && (
-            <button
-              type="button"
-              onClick={() => change("")}
-              className="adm-btn adm-btn-ghost adm-btn-danger adm-btn-sm w-fit -ml-3"
-            >
-              {labels.remove}
-            </button>
-          )}
           {error && <span role="alert" className="text-adm-negative">{error}</span>}
         </div>
       </div>

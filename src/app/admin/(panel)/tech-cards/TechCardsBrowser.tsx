@@ -19,6 +19,7 @@ import {
   type TechCardFilter,
 } from "@/lib/admin/tech-cards";
 import { Badge, type Tone } from "../../kit/Badge";
+import { CheckBox, CheckRow } from "../../kit/CheckRow";
 import { EmptyState } from "../../kit/EmptyState";
 import { Panel } from "../../kit/Panel";
 import { SearchInput } from "../../kit/SearchField";
@@ -211,10 +212,9 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
         )}
         <div className="ml-auto flex flex-wrap items-center gap-3">
           {stock && (
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" name="cost" value="1" />
+            <CheckRow name="cost" value="1">
               {tc.printWithCost}
-            </label>
+            </CheckRow>
           )}
           <button type="submit" disabled={selected.size === 0} className="adm-btn adm-btn-outline adm-btn-sm">
             <Printer aria-hidden="true" />
@@ -248,9 +248,10 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
           <table className="w-full min-w-[46rem] text-left text-sm">
             <thead className="adm-table-head">
               <tr>
-                <th className="w-10 px-4 py-2.5">
-                  <input
-                    type="checkbox"
+                {/* The tick's 44 px square (kit/CheckRow.tsx, CheckBox) fills the cell; the box inside it starts on
+                    the panel's 16 px edge like the text of the other columns. */}
+                <th className="w-11 py-0 pl-[3px] pr-0">
+                  <CheckBox
                     aria-label={tc.selectAll}
                     checked={allShownSelected}
                     onChange={(event) => toggleAll(event.target.checked)}
@@ -268,9 +269,8 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
             <tbody>
               {shown.map((item) => (
                 <tr key={item.id} className="adm-row">
-                  <td className="px-4 py-3">
-                    <input
-                      type="checkbox"
+                  <td className="py-0 pl-[3px] pr-0">
+                    <CheckBox
                       name="id"
                       value={item.id}
                       aria-label={tc.selectOne(item.title)}

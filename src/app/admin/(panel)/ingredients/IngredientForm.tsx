@@ -26,6 +26,7 @@ import { BeforeHydration } from "../../kit/BeforeHydration";
 import { IconPicker } from "../../kit/IconPicker";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
+import { SwitchRow } from "../../kit/SwitchRow";
 import { TopBarActions } from "../../shell/TopBarSlot";
 import { CyrillicField } from "../CyrillicField";
 
@@ -349,19 +350,14 @@ export function IngredientForm({
 
         <div className="grid min-w-0 content-start gap-5">
           <Panel title={ti.site.title}>
-            <label className="flex items-start gap-3 text-sm">
-              <input
-                type="checkbox"
-                name="show_on_site"
-                value="1"
-                defaultChecked={initial.show_on_site === "1"}
-                className="mt-0.5 size-4 shrink-0"
-              />
-              <span>
-                <span className="font-medium text-adm-text">{ti.site.label}</span>
-                <span className="adm-caption mt-1 block">{ti.site.hint}</span>
-              </span>
-            </label>
+            <SwitchRow
+              label={ti.site.label}
+              hint={ti.site.hint}
+              name="show_on_site"
+              value="1"
+              defaultChecked={initial.show_on_site === "1"}
+              className="-my-1.5"
+            />
           </Panel>
           <Panel>
             <IconPicker

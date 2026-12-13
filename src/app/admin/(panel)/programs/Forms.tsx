@@ -8,6 +8,7 @@ import { saveDurations, saveProgram, type FormState } from "@/lib/admin/actions"
 import type { Duration, Program } from "@/lib/data/types";
 import { Panel } from "../../kit/Panel";
 import { PhotoField } from "../../kit/PhotoField";
+import { SwitchRow } from "../../kit/SwitchRow";
 import { CyrillicField } from "../CyrillicField";
 
 /**
@@ -126,11 +127,16 @@ export function ProgramForm({ program, locale }: { program: Program; locale: Loc
       <form action={action} onChange={markEdited} onSubmit={markSubmitted}>
         <input type="hidden" name="id" value={program.id} />
         <div>
-          <Row label={p.showOnSite} hint={p.showOnSiteHint} htmlFor={`program-active-${id}`}>
-            <span className="flex min-h-11 items-center">
-              <input id={`program-active-${id}`} type="checkbox" name="active" defaultChecked={program.active} className="size-4" />
-            </span>
-          </Row>
+          {/* A row like the others, but all of it is the switch's label: on phones the switch sits at the end of the
+              row, from sm up where the other rows' fields start. */}
+          <SwitchRow
+            label={p.showOnSite}
+            hint={p.showOnSiteHint}
+            name="active"
+            defaultChecked={program.active}
+            className="adm-row px-4 py-4 font-semibold sm:justify-start sm:gap-x-6 sm:px-5"
+            textClassName="sm:w-48 sm:shrink-0"
+          />
 
           <Row label={p.photo} htmlFor={`program-photo-${id}`}>
             {/* What this form was loaded with: saveProgram refuses to replace a photo that changed elsewhere. */}
@@ -144,6 +150,8 @@ export function ProgramForm({ program, locale }: { program: Program; locale: Loc
               labels={{
                 hint: p.photoHint,
                 noPhoto: p.noPhoto,
+                choose: p.choosePhoto,
+                replace: p.replacePhoto,
                 uploading: p.uploading,
                 remove: p.removePhoto,
                 uploadFailed: p.uploadFailed,
@@ -218,13 +226,13 @@ export function ProgramForm({ program, locale }: { program: Program; locale: Loc
                     defaultValue={variant.meals_per_day} className="adm-input tabular-nums"
                   />
                 </label>
-                <label className="flex min-h-11 items-center gap-2 text-sm text-adm-text">
-                  <input
-                    aria-label={p.showAria(variant.kcal)}
-                    type="checkbox" name={`active_${variant.id}`} defaultChecked={variant.active} className="size-4"
-                  />
-                  {p.onSite}
-                </label>
+                <SwitchRow
+                  label={p.onSite}
+                  aria-label={p.showAria(variant.kcal)}
+                  name={`active_${variant.id}`}
+                  defaultChecked={variant.active}
+                  className="basis-full sm:basis-auto sm:gap-3"
+                />
               </div>
             </Row>
           ))}

@@ -15,6 +15,7 @@ import {
 import { TELEGRAM_KINDS, type OutboxStatus, type TelegramKind, type TelegramSwitches } from "@/lib/telegram/rules";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { Badge, type Tone } from "../../kit/Badge";
+import { SwitchRow } from "../../kit/SwitchRow";
 import { FormMessage } from "../finance/payroll/FormMessage";
 import { SaveLine, SettingRow, useSave } from "./Controls";
 
@@ -26,7 +27,7 @@ import { SaveLine, SettingRow, useSave } from "./Controls";
 
 const switchesKey = (switches: TelegramSwitches) => TELEGRAM_KINDS.map((kind) => (switches[kind] ? "1" : "0")).join("");
 
-/** One checkbox per kind, saved together. */
+/** One switch per kind, saved together. */
 export function TelegramSwitchesField({ initial, locale }: { initial: TelegramSwitches; locale: Locale }) {
   const tg = getAdminDictionary(locale).settings.tg;
   const id = useId();
@@ -38,30 +39,23 @@ export function TelegramSwitchesField({ initial, locale }: { initial: TelegramSw
   return (
     <SettingRow label={tg.kinds} hint={tg.kindsHint}>
       <form action={formAction} className="grid gap-3">
-        <ul className="grid gap-2 sm:pt-2">
+        <ul className="grid sm:max-w-md">
           {TELEGRAM_KINDS.map((kind: TelegramKind) => (
             <li key={kind}>
-              {/* Under a finger each row is 44 px: the padding, with half the list's gap taken back. */}
-              <label
-                htmlFor={`${id}-${kind}`}
-                className="flex items-start gap-2.5 text-sm text-adm-text pointer-coarse:-my-1 pointer-coarse:py-3"
-              >
-                <input
-                  id={`${id}-${kind}`}
-                  type="checkbox"
-                  name="on"
-                  value={kind}
-                  checked={switches[kind]}
-                  disabled={pending}
-                  onChange={(event) => {
-                    const on = event.currentTarget.checked;
-                    setSwitches((prev) => ({ ...prev, [kind]: on }));
-                    if (message.ok || message.error) clear();
-                  }}
-                  className="mt-0.5 size-4 shrink-0"
-                />
-                <span>{tg.kindNames[kind]}</span>
-              </label>
+              <SwitchRow
+                label={tg.kindNames[kind]}
+                id={`${id}-${kind}`}
+                name="on"
+                value={kind}
+                checked={switches[kind]}
+                disabled={pending}
+                onChange={(event) => {
+                  const on = event.currentTarget.checked;
+                  setSwitches((prev) => ({ ...prev, [kind]: on }));
+                  if (message.ok || message.error) clear();
+                }}
+                className="font-normal"
+              />
             </li>
           ))}
         </ul>

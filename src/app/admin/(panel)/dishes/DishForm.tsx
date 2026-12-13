@@ -11,32 +11,21 @@ import { MacroDot } from "@/components/dish-parts";
 import { ALLERGEN_KEYS, allergenName, isAllergenKey } from "@/lib/allergens";
 import { localized } from "@/lib/data/localized";
 import type { Dish } from "@/lib/data/types";
-import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
+import { CheckRow } from "../../kit/CheckRow";
 import { MacroLine } from "../../kit/MacroLine";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
+import { PhotoField } from "../../kit/PhotoField";
+import { SwitchRow } from "../../kit/SwitchRow";
 import { TopBarActions } from "../../shell/TopBarSlot";
 import { CyrillicField } from "../CyrillicField";
 import { macrosText, nutritionReason } from "../tech-cards/NutritionFigures";
 
 /** The editor form's id: the top bar's Save button submits it with form=. */
 const FORM_ID = "dish-form";
-
-/** Downscale a photo in the browser so uploads stay small on a phone connection. */
-async function resizeImage(file: File, maxSide = 1600): Promise<Blob> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("resize failed"))), "image/jpeg", 0.85),
-  );
-}
 
 /** The four fields per 100 g, in the dish's column names, and the matching key of the card's values. */
 const FIELDS = [
@@ -77,9 +66,9 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
   const t = getAdminDictionary(locale);
   const lang = t.common.fieldLang;
 
-  const [photoUrl, setPhotoUrl] = useState(dish?.photo_url ?? "");
+  // The photo is the kit's field (kit/PhotoField.tsx): it uploads at once and posts the URL as photo_url. Save waits
+  // for an upload that is still running.
   const [uploading, setUploading] = useState(false);
-  const [uploadError, setUploadError] = useState("");
 
   // Live preview of one portion, so the cook can sanity-check the per-100 g numbers.
   const [weight, setWeight] = useState(String(dish?.default_weight_g ?? 300));
@@ -131,25 +120,6 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
     return { tone: "text-adm-caution", text: t.dish.fromCardUnknown(nutritionReason(t, card) ?? "") };
   })();
 
-  async function onPhoto(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    setUploading(true);
-    setUploadError("");
-    try {
-      const blob = await resizeImage(file);
-      const path = `${crypto.randomUUID()}.jpg`;
-      const supabase = createBrowserSupabase();
-      const { error } = await supabase.storage.from("dish-photos").upload(path, blob, { contentType: "image/jpeg" });
-      if (error) throw error;
-      setPhotoUrl(supabase.storage.from("dish-photos").getPublicUrl(path).data.publicUrl);
-    } catch {
-      setUploadError(t.dish.uploadFailed);
-    } finally {
-      setUploading(false);
-    }
-  }
-
   const label = "adm-label";
 
   // A failed save is reported at the top of the form; Save sits in the top bar, so bring the message into view.
@@ -178,7 +148,6 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
 
       <form id={FORM_ID} action={action} className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         {dish && <input type="hidden" name="id" value={dish.id} />}
-        <input type="hidden" name="photo_url" value={photoUrl} />
 
         <div ref={errorRef} className="empty:hidden xl:col-span-2">
           {state.error && <Notice tone="negative">{state.error}</Notice>}
@@ -227,20 +196,15 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
                 {/* The switch as this form loaded it: saveDish writes the switch only when it was changed here, so a
                     form left open while someone else changed it does not turn it back. */}
                 {dish && <input type="hidden" name="nutrition_from_card_was" value={savedFromCard ? "1" : "0"} />}
-                <label className="flex items-start gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    name="nutrition_from_card"
-                    checked={fromCard}
-                    onChange={(event) => setFromCard(event.target.checked)}
-                    aria-describedby={status ? statusId : undefined}
-                    className="mt-0.5"
-                  />
-                  <span>
-                    <span className="font-semibold text-adm-text">{t.dish.fromCard}</span>
-                    <span className="adm-caption block">{t.dish.fromCardHint}</span>
-                  </span>
-                </label>
+                <SwitchRow
+                  label={t.dish.fromCard}
+                  hint={t.dish.fromCardHint}
+                  name="nutrition_from_card"
+                  checked={fromCard}
+                  onChange={(event) => setFromCard(event.target.checked)}
+                  aria-describedby={status ? statusId : undefined}
+                  className="font-semibold sm:max-w-xl"
+                />
                 {status && (
                   <p id={statusId} className={`text-[15px] font-medium ${status.tone}`} aria-live="polite">
                     {status.text}
@@ -309,16 +273,15 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
                   that is no longer on the list (honey) stays ticked below it, so a save never drops it silently. */}
               <fieldset aria-describedby="dish-allergens-hint">
                 <legend className="text-sm font-semibold text-adm-text">{t.dish.allergens}</legend>
-                <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                <div className="mt-1 flex flex-wrap gap-x-6">
                   {[...ALLERGEN_KEYS, ...(dish?.allergens ?? []).filter((code) => !isAllergenKey(code))].map((code) => (
-                    <label key={code} className="flex min-h-8 items-center gap-2">
-                      <input type="checkbox" name="allergens" value={code} defaultChecked={dish?.allergens.includes(code)} />
+                    <CheckRow key={code} name="allergens" value={code} defaultChecked={dish?.allergens.includes(code)}>
                       {allergenName(code, locale)}
-                      {!isAllergenKey(code) && <span className="text-adm-muted">({t.dish.allergensOld})</span>}
-                    </label>
+                      {!isAllergenKey(code) && <span className="text-adm-muted"> ({t.dish.allergensOld})</span>}
+                    </CheckRow>
                   ))}
                 </div>
-                <p id="dish-allergens-hint" className="mt-2 text-xs text-adm-muted">
+                <p id="dish-allergens-hint" className="mt-1 text-xs text-adm-muted">
                   {t.dish.allergensHint}
                 </p>
               </fieldset>
@@ -328,44 +291,38 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
 
         <div className="grid min-w-0 content-start gap-5">
           <Panel title={t.dish.photo}>
-            <div className="grid gap-3">
-              <span className="relative block aspect-[4/3] w-full max-w-xs overflow-hidden rounded-adm-control bg-adm-surface-muted">
-                {/* Plain <img>: the preview may be a just-uploaded file not yet known to the image optimizer. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                {photoUrl && <img src={photoUrl} alt="" className="h-full w-full object-cover" />}
-              </span>
-              <div className="grid gap-2 text-sm">
-                <input type="file" accept="image/*" onChange={onPhoto} disabled={uploading} aria-label={t.dish.photo} />
-                <span className="text-adm-muted">{uploading ? t.dish.uploading : t.dish.photoHint}</span>
-                {photoUrl && (
-                  <button type="button" onClick={() => setPhotoUrl("")} className="adm-btn adm-btn-ghost adm-btn-danger adm-btn-sm w-fit -ml-3">
-                    {t.dish.removePhoto}
-                  </button>
-                )}
-                {uploadError && <span role="alert" className="text-adm-negative">{uploadError}</span>}
-              </div>
-            </div>
+            <PhotoField
+              bucket="dish-photos"
+              name="photo_url"
+              defaultUrl={dish?.photo_url ?? null}
+              aspect="4 / 3"
+              stacked
+              labels={{
+                hint: t.dish.photoHint,
+                noPhoto: t.dish.noPhoto,
+                choose: t.dish.choosePhoto,
+                replace: t.dish.replacePhoto,
+                uploading: t.dish.uploading,
+                remove: t.dish.removePhoto,
+                uploadFailed: t.dish.uploadFailed,
+              }}
+              onUploadingChange={setUploading}
+            />
           </Panel>
 
           <Panel title={t.dish.visibilityTitle}>
-            <div className="grid gap-3 text-sm">
-              <label className="flex items-start gap-2">
-                {/* An archived dish is never shown on the site (dishes_archived_not_active, 0023): restore it first. */}
-                <input
-                  type="checkbox" name="active" defaultChecked={archived ? false : (dish?.active ?? true)}
-                  disabled={archived} className="mt-0.5"
-                />
-                <span>
-                  {t.dish.active}
-                  {archived && <span className="adm-caption block">{t.dishArchive.activeHint}</span>}
-                </span>
-              </label>
-              <label className="flex items-start gap-2">
-                <input type="checkbox" name="verified" defaultChecked={dish?.verified ?? false} className="mt-0.5" />
-                {t.dish.verified}
-              </label>
+            <div className="grid gap-1 text-sm">
+              {/* An archived dish is never shown on the site (dishes_archived_not_active, 0023): restore it first. */}
+              <SwitchRow
+                label={t.dish.active}
+                hint={archived ? t.dishArchive.activeHint : undefined}
+                name="active"
+                defaultChecked={archived ? false : (dish?.active ?? true)}
+                disabled={archived}
+              />
+              <SwitchRow label={t.dish.verified} name="verified" defaultChecked={dish?.verified ?? false} />
               {dish && (
-                <Link href={`/tech-cards/${dish.id}`} className="adm-btn adm-btn-ghost adm-btn-sm -ml-3 w-fit">
+                <Link href={`/tech-cards/${dish.id}`} className="adm-btn adm-btn-ghost adm-btn-sm -ml-3 mt-2 w-fit">
                   <ClipboardList aria-hidden="true" />
                   {t.techCards.openCard}
                 </Link>

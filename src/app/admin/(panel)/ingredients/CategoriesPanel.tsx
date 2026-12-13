@@ -11,6 +11,7 @@ import { localized } from "@/lib/data/localized";
 import { DEFAULT_CATEGORY_ICON, ingredientIconTone } from "@/lib/ingredient-icons";
 import { IconPicker, IngredientIconChip } from "../../kit/IconPicker";
 import { Panel } from "../../kit/Panel";
+import { SwitchRow } from "../../kit/SwitchRow";
 import { CyrillicField } from "../CyrillicField";
 
 export type CategoryRow = IngredientCategory & { used: number };
@@ -127,13 +128,13 @@ function CategoryForm({
         />
       </div>
       <IconPicker name="icon" legend={tc.icon} locale={locale} defaultValue={category?.icon ?? DEFAULT_CATEGORY_ICON} />
-      <label className="flex min-h-11 items-start gap-2 text-sm">
-        <input type="checkbox" name="is_food" defaultChecked={category?.is_food ?? true} className="mt-0.5" />
-        <span>
-          <span className="font-semibold text-adm-text">{tc.isFood}</span>
-          <span className="adm-caption block">{tc.isFoodHint}</span>
-        </span>
-      </label>
+      <SwitchRow
+        label={tc.isFood}
+        hint={tc.isFoodHint}
+        name="is_food"
+        defaultChecked={category?.is_food ?? true}
+        className="font-semibold sm:max-w-xl"
+      />
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={pending} aria-busy={pending || undefined} className="adm-btn adm-btn-outline adm-btn-sm">
           {pending ? t.common.saving : t.common.save}

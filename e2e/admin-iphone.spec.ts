@@ -16,13 +16,16 @@ import { SCREEN, clippedItems, settle } from "./iphone-checks";
  * - The top-bar title shows its whole text or at least 12 characters.
  * - A top-bar button of the page shows its icon alone and still has a name.
  * - Buttons, links, selects, fields and tabs are at least 44 px tall, and not under 32 px wide unless they are a
- *   field (the rules of scripts/qa-sweep.mjs). Checkboxes, radios and file fields are slice 3. A link inside
- *   running text is exempt (WCAG 2.5.8).
+ *   field (the rules of scripts/qa-sweep.mjs). A link inside running text is exempt (WCAG 2.5.8).
+ * - A tick or a switch is drawn by the kit, not the browser, and what takes its tap (the box with its label row) is
+ *   at least 44 px both ways (slice 3, F1).
+ * - No browser file control shows ("Choose File No file chosen"): the picker is there, undrawn, and its button is at
+ *   least 44 px tall (slice 3, F2).
  * - A row of stat tiles keeps every tile's content inside the tile.
  * - No doubled full stop in the page's text ("2026 г..").
  * - Rows that scroll sideways keep their items whole from top to bottom.
  *
- * Then one test per finding of the slice (P1–P6). Each check was proved once by planting its bug.
+ * Then one test per finding of the slices (P1–P6, F1, F2). Each check was proved once by planting its bug.
  */
 const ru = getAdminDictionary("ru");
 const PAGES = [
@@ -55,6 +58,8 @@ type PanelReport = {
   smallTargets: string[];
   tiles: { count: number; rows: number; spilled: string[] }[];
   doubledStops: string[];
+  boxes: { count: number; problems: string[] };
+  filePickers: { count: number; problems: string[] };
 };
 
 /** Runs in the page: everything the per-page test asserts, read in one pass. Self-contained (serialised into the page). */
@@ -142,7 +147,8 @@ function inspectPanel(tap: number): PanelReport {
     if (!label) barButtons.push(`${name(el)}: no accessible name`);
   }
 
-  // Tap targets (the rules of scripts/qa-sweep.mjs, without the checkboxes, radios and file fields of slice 3).
+  // Tap targets (the rules of scripts/qa-sweep.mjs). Ticks, switches and file pickers have their own checks below;
+  // a radio is a visually hidden input inside its card.
   const smallTargets: string[] = [];
   const controls = Array.from(
     document.querySelectorAll<HTMLElement>(
@@ -188,6 +194,38 @@ function inspectPanel(tap: number): PanelReport {
       return { count: items.length, rows: new Set(items.map((item) => Math.round(item.getBoundingClientRect().top))).size, spilled };
     });
 
+  // Ticks and switches: the kit draws them (appearance: none), and the box together with its label is a 44 px target.
+  const boxes = { count: 0, problems: [] as string[] };
+  for (const el of Array.from(document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]'))) {
+    if (!shown(el) || el.closest('[aria-hidden="true"], [inert]')) continue;
+    boxes.count += 1;
+    const labels = Array.from(el.labels ?? []).filter(shown);
+    const words = (el.getAttribute("aria-label") || labels[0]?.innerText || el.name).replace(/\s+/g, " ").trim().slice(0, 40);
+    if (getComputedStyle(el).appearance !== "none") boxes.problems.push(`"${words}": the browser's own box`);
+    const areas = [el, ...labels].map((part) => part.getBoundingClientRect());
+    const width = Math.max(...areas.map((area) => area.width));
+    const height = Math.max(...areas.map((area) => area.height));
+    if (width < tap - 0.5 || height < tap - 0.5) boxes.problems.push(`"${words}": ${Math.round(width)}×${Math.round(height)} under a finger`);
+  }
+
+  // File pickers: the browser's control is not drawn (a 1 px box), and a button that is its label opens it.
+  const filePickers = { count: 0, problems: [] as string[] };
+  for (const el of Array.from(document.querySelectorAll<HTMLInputElement>('input[type="file"]'))) {
+    if (!el.checkVisibility() || el.closest('[aria-hidden="true"], [inert]')) continue;
+    filePickers.count += 1;
+    const box = el.getBoundingClientRect();
+    const buttons = Array.from(el.labels ?? []).filter((label) => shown(label) && label.classList.contains("adm-btn"));
+    const words = (buttons[0]?.innerText || el.getAttribute("aria-label") || el.id).replace(/\s+/g, " ").trim().slice(0, 40);
+    if (box.width > 1.5 || box.height > 1.5) {
+      filePickers.problems.push(`"${words}": the browser's file control shows, ${Math.round(box.width)}×${Math.round(box.height)}`);
+    }
+    if (buttons.length === 0) filePickers.problems.push(`"${words}": no button opens the picker`);
+    for (const button of buttons) {
+      const area = button.getBoundingClientRect();
+      if (area.height < tap - 0.5) filePickers.problems.push(`"${words}": the button is ${Math.round(area.height)} px tall`);
+    }
+  }
+
   const doubledStops = (column.innerText.match(/[^\n.…]{0,24}(?<![.…])\.\.(?![.…])[^\n]{0,12}/g) ?? []).map((found) => found.trim());
 
   return {
@@ -199,6 +237,8 @@ function inspectPanel(tap: number): PanelReport {
     smallTargets,
     tiles,
     doubledStops,
+    boxes,
+    filePickers,
   };
 }
 
@@ -241,6 +281,8 @@ for (const path of PAGES) {
     expect.soft(report.smallTargets, `controls under ${TAP} px`).toEqual([]);
     expect.soft(report.tiles.flatMap((row) => row.spilled), "content running out of a stat tile").toEqual([]);
     expect.soft(report.doubledStops, "doubled full stops").toEqual([]);
+    expect.soft(report.boxes.problems, "ticks and switches the kit does not draw, or under 44 px").toEqual([]);
+    expect.soft(report.filePickers.problems, "file pickers showing the browser's control").toEqual([]);
     expect.soft(await clippedItems(page), "row items clipped at the top or bottom").toEqual([]);
   });
 }
@@ -369,4 +411,127 @@ test("admin iphone: the Year tab and the menu's level chip are 44 px, and the mo
   await open(page, adminURL, "/menu", info.title);
   const chip = (await page.locator('.adm-page a[aria-current="true"]').first().boundingBox())!;
   expect(chip.height, "the level chip").toBeGreaterThanOrEqual(TAP);
+});
+
+/**
+ * F1 and F2 on every form that has a tick, a switch or a photo: the pages of the list above, and the editors that are
+ * not on it. Each row says how many it must find, so a page that lost its controls does not pass by having none.
+ */
+const CONTROL_PAGES: { path: string; boxes: number; pickers: number; open?: (page: Page) => Promise<void> }[] = [
+  // "From the tech card", ten allergens, "active" and "verified"; the photo.
+  { path: "/dishes/new", boxes: 13, pickers: 1 },
+  // Per program: "show on the site" and one switch per calorie level; its photo.
+  { path: "/programs", boxes: 2, pickers: 1 },
+  // The trial deal's switch and the eight kinds of Telegram message.
+  { path: "/settings", boxes: 9, pickers: 0 },
+  // "Print with cost", "select all" and three dishes.
+  { path: "/tech-cards", boxes: 5, pickers: 0 },
+  { path: "/ingredients/new", boxes: 1, pickers: 0 },
+  {
+    path: "/ingredients",
+    boxes: 1,
+    pickers: 0,
+    open: async (page) => {
+      const tc = ru.ingredients.categories;
+      await page.getByRole("button", { name: tc.editAria("Упаковка") }).filter({ visible: true }).first().tap();
+      await expect(page.getByRole("checkbox", { name: tc.isFood })).toBeVisible();
+    },
+  },
+  { path: "/equipment/new", boxes: 0, pickers: 1 },
+];
+
+for (const form of CONTROL_PAGES) {
+  test(`admin iphone: ${form.path} draws its ticks, switches and photo button, 44 px under a finger`, async ({ page, adminURL }, info) => {
+    await open(page, adminURL, form.path, info.title);
+    await form.open?.(page);
+    const report = await page.evaluate(inspectPanel, TAP);
+    expect.soft(report.boxes.count, "ticks and switches on the page").toBeGreaterThanOrEqual(form.boxes);
+    expect.soft(report.boxes.problems, "ticks and switches the kit does not draw, or under 44 px").toEqual([]);
+    expect.soft(report.filePickers.count, "photo pickers on the page").toBeGreaterThanOrEqual(form.pickers);
+    expect.soft(report.filePickers.problems, "file pickers showing the browser's control").toEqual([]);
+    expect.soft(report.sideways.main, "<main> scrolls sideways").toBeLessThanOrEqual(0);
+    expect.soft(report.pastEdge, "elements past the right edge of the screen").toEqual([]);
+  });
+}
+
+/** F1: the whole row is the switch's label, the switch is 44 × 26 at its end, and it still posts as a checkbox. */
+test("admin iphone: a switch flips from anywhere on its row", async ({ page, adminURL }, info) => {
+  await open(page, adminURL, "/dishes/new", info.title);
+  const verified = page.getByRole("checkbox", { name: ru.dish.verified });
+  const row = page.locator("label.adm-switch-row").filter({ has: verified });
+  await expect(verified).toHaveAttribute("name", "verified");
+  await expect(verified).not.toBeChecked();
+  const track = (await verified.boundingBox())!;
+  const area = (await row.boundingBox())!;
+  expect([track.width, track.height], "the switch").toEqual([44, 26]);
+  expect(area.height, "the row under a finger").toBeGreaterThanOrEqual(TAP);
+  expect(track.x + track.width, "the switch ends the row").toBeGreaterThan(area.x + area.width - 1);
+  const off = await verified.evaluate((node) => getComputedStyle(node).backgroundColor);
+
+  // The words, at the far end from the switch.
+  await row.tap({ position: { x: 12, y: area.height / 2 } });
+  await expect(verified).toBeChecked();
+  await expect(verified, "on is the accent: ink").toHaveCSS("background-color", "rgb(10, 10, 10)");
+  expect(off, "off is a grey, not the accent").not.toBe("rgb(10, 10, 10)");
+  await verified.tap();
+  await expect(verified).not.toBeChecked();
+
+  // The keyboard: focus shows a ring, Space flips it.
+  await verified.focus();
+  await page.keyboard.press("Space");
+  await expect(verified).toBeChecked();
+  expect(await verified.evaluate((node) => node.matches(":focus-visible") && getComputedStyle(node).outlineStyle), "a focus ring").toBe("solid");
+
+  // A tick: the 18 px box, and its row takes the tap.
+  const milk = page.getByRole("checkbox", { name: "Молоко", exact: true });
+  const box = (await milk.boundingBox())!;
+  expect([box.width, box.height], "the tick").toEqual([18, 18]);
+  const tickRow = page.locator("label.adm-check-row").filter({ has: milk });
+  const tickArea = (await tickRow.boundingBox())!;
+  expect(tickArea.height, "the tick's row under a finger").toBeGreaterThanOrEqual(TAP);
+  // The far top corner of the row, well off the box.
+  await tickRow.tap({ position: { x: tickArea.width - 4, y: 4 } });
+  await expect(milk).toBeChecked();
+  await expect(milk).toHaveAttribute("name", "allergens");
+  await expect(milk).toHaveAttribute("value", "milk");
+});
+
+/** F1: a tick with no words (a table's row) is tapped through the 44 px square around it. */
+test("admin iphone: a tech card is ticked through the square around its box", async ({ page, adminURL }, info) => {
+  await open(page, adminURL, "/tech-cards", info.title);
+  const tc = ru.techCards;
+  const all = page.getByRole("checkbox", { name: tc.selectAll });
+  const square = page.locator("label.adm-check-hit").filter({ has: all });
+  const area = (await square.boundingBox())!;
+  expect([area.width, area.height], "the square").toEqual([44, 44]);
+  // A corner of the square, well off the 18 px box.
+  await square.tap({ position: { x: 4, y: 4 } });
+  await expect(all).toBeChecked();
+  const rows = page.locator('tbody input[type="checkbox"][name="id"]');
+  await expect(rows).toHaveCount(3);
+  for (const tick of await rows.all()) await expect(tick).toBeChecked();
+  await expect(page.getByRole("button", { name: tc.printSelected(3) })).toBeEnabled();
+});
+
+/** F2: the photo is picked with the kit's button, in the panel's language; the browser's control is not drawn. */
+test("admin iphone: the dish photo is picked with a button", async ({ page, adminURL }, info) => {
+  await open(page, adminURL, "/dishes/new", info.title);
+  const panel = page.locator(".adm-panel").filter({ has: page.getByRole("heading", { name: ru.dish.photo }) });
+  const picker = panel.locator('input[type="file"]');
+  await expect(picker).toHaveCount(1);
+  await expect(picker).toHaveAccessibleName(ru.dish.choosePhoto);
+  await expect(picker).toHaveAttribute("accept", "image/*");
+  const control = (await picker.boundingBox())!;
+  expect(Math.max(control.width, control.height), "the browser's control is not drawn").toBeLessThanOrEqual(1.5);
+  const button = panel.locator("label.adm-btn", { hasText: ru.dish.choosePhoto });
+  await expect(button).toBeVisible();
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(TAP);
+  await expect(panel).toContainText(ru.dish.noPhoto);
+  await expect(panel).toContainText(ru.dish.photoHint);
+  // The form still posts the photo's address as photo_url (empty: no photo).
+  await expect(page.locator('#dish-form input[type="hidden"][name="photo_url"]')).toHaveValue("");
+  // The button is the picker's label: a tap on it opens the file chooser.
+  const chooser = page.waitForEvent("filechooser");
+  await button.tap();
+  expect((await chooser).isMultiple()).toBe(false);
 });

@@ -246,6 +246,10 @@ const ru = {
     photo: "Фото блюда",
     uploading: "Загружаем…",
     photoHint: "Реальное фото порции, горизонтальное. Без стоковых картинок.",
+    /** The photo field (kit/PhotoField.tsx): the empty preview, and the button that opens the file picker. */
+    noPhoto: "Нет фото",
+    choosePhoto: "Выбрать фото",
+    replacePhoto: "Заменить фото",
     removePhoto: "Убрать фото",
     uploadFailed: "Не удалось загрузить фото. Попробуйте ещё раз.",
     nutrition: "Пищевая ценность на 100 г готового блюда",
@@ -421,6 +425,8 @@ const ru = {
     photoHint: "Горизонтальное, не меньше 1600 px в ширину, еда в центре: на телефоне края могут обрезаться. Только наша еда, без стоковых картинок.",
     noPhoto: "Нет фото",
     uploading: "Загружаем…",
+    choosePhoto: "Выбрать фото",
+    replacePhoto: "Заменить фото",
     removePhoto: "Убрать фото",
     uploadFailed: "Не удалось загрузить фото. Попробуйте ещё раз.",
     // Server action messages
@@ -3381,6 +3387,8 @@ const ru = {
       hint: "Чтобы позицию было легко узнать. Фото уменьшается перед загрузкой.",
       noPhoto: "Нет фото",
       uploading: "Загружаем фото…",
+      choose: "Выбрать фото",
+      replace: "Заменить фото",
       remove: "Убрать фото",
       uploadFailed: "Не удалось загрузить фото. Попробуйте ещё раз.",
     },

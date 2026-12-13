@@ -47,6 +47,7 @@ import {
 } from "@/lib/admin/settings-rules";
 import { TRIAL_DEAL_LIMITS, activeTrialDeal, trialDealEnded, type TrialDeal } from "@/lib/data/trial-deal";
 import { Badge } from "../../kit/Badge";
+import { SwitchRow } from "../../kit/SwitchRow";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { setAdminTheme, useAdminTheme } from "../../shell/theme";
 import { FormMessage } from "../finance/payroll/FormMessage";
@@ -391,24 +392,20 @@ export function TrialDealField({ initial, today, locale }: { initial: TrialDeal;
           </p>
         </div>
 
-        {/* Under a finger the row is 44 px: the padding, with the gap taken back. */}
-        <label htmlFor={`${id}-on`} className="flex items-center gap-2.5 text-sm font-medium text-adm-text pointer-coarse:-my-1 pointer-coarse:py-3">
-          <input
-            id={`${id}-on`}
-            type="checkbox"
-            role="switch"
-            name="enabled"
-            value="on"
-            checked={enabled}
-            disabled={pending}
-            onChange={(event) => {
-              setEnabled(event.currentTarget.checked);
-              onEdit();
-            }}
-            className="size-4 shrink-0"
-          />
-          {d.enabled}
-        </label>
+        <SwitchRow
+          label={d.enabled}
+          id={`${id}-on`}
+          role="switch"
+          name="enabled"
+          value="on"
+          checked={enabled}
+          disabled={pending}
+          onChange={(event) => {
+            setEnabled(event.currentTarget.checked);
+            onEdit();
+          }}
+          className="-my-1.5 sm:max-w-sm"
+        />
 
         <div className="flex flex-wrap gap-x-5 gap-y-3">
           <div className="grid gap-1">
