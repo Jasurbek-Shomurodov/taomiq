@@ -1343,6 +1343,28 @@ export function startMockSupabase(port) {
         if (req.method === "PATCH" || req.method === "POST") return writeDish(req, url, sessionOf(token), send);
         return rows(sessionDishes(sessionOf(token)).filter((row) => matches(row, url.searchParams)));
       }
+      case "/rest/v1/rpc/ration_costs":
+        // The owner's live ration cost (migration 0023), one level: 28 of the 30 days costed, one day's menu not full
+        // and one with a dish of unknown cost. Programs and prices and Finance read it (e2e/admin-forms.spec.ts).
+        if (!signedIn || !isStaffSession(sessionOf(token))) return send(200, null);
+        return send(200, {
+          levels: program.variants.map((variant) => ({
+            variant_id: variant.id,
+            program_name: program.name,
+            kcal: variant.kcal,
+            price_per_day: variant.price_per_day,
+            meals_per_day: variant.meals_per_day,
+            active: variant.active,
+            days_with_menu: 29,
+            days_complete: 28,
+            days_not_full: 1,
+            days_no_cost: 1,
+            avg_cost: 96400,
+            avg_margin: variant.price_per_day - 96400,
+            avg_margin_pct: Math.round(((variant.price_per_day - 96400) * 1000) / variant.price_per_day) / 10,
+            days: [],
+          })),
+        });
       case "/rest/v1/rpc/program_ingredients":
         return send(200, programIngredientRows());
       case "/rest/v1/rpc/dish_compositions":

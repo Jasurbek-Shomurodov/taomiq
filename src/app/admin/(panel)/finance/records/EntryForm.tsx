@@ -17,6 +17,8 @@ import {
 } from "@/lib/admin/finance/categories";
 import { formatEntryDay } from "@/lib/admin/finance/month";
 import { backdateEarliest } from "@/lib/admin/finance/settings";
+import { DateInput } from "../../../kit/DateInput";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 /**
  * One record of the ledger: what it is (expense, investor money, other income), the date, the category (expenses
@@ -109,18 +111,16 @@ export function EntryForm({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="adm-label" htmlFor={`${id}-date`}>
           {r.date}
-          <input
+          <DateInput
             id={`${id}-date`}
-            type="date"
             name="entry_date"
             required
             min={earliest}
             max={today}
             value={date}
-            onChange={(event) => edit(setDate)(event.currentTarget.value)}
+            onValueChange={edit(setDate)}
             disabled={pending}
             aria-describedby={backdateDays === null ? undefined : `${id}-date-hint`}
-            className="adm-input tabular-nums"
           />
           {backdateDays !== null && (
             <span id={`${id}-date-hint`} className="adm-caption font-normal">
@@ -217,7 +217,7 @@ export function EntryForm({
             {r.note}
             <span className="font-normal text-adm-muted"> ({r.optional})</span>
           </span>
-          <textarea
+          <AutoTextarea
             id={`${id}-note`}
             name="note"
             rows={2}

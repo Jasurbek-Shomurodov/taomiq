@@ -26,7 +26,7 @@ const PHOTO_TIMEOUT_MS = 15_000;
 
 function alertText(order: OrderAlert): string {
   return [
-    `Новый заказ № ${order.number}`,
+    `Новая заявка № ${order.number}`,
     `${order.programName} / ${order.kcal} ккал · ${order.days} дн., ${order.weekdaysOnly ? "только будни" : "каждый день"}`,
     `Старт: ${formatDay(order.startDate)} · ${order.window}`,
     `Язык сайта: ${isLocale(order.locale) ? localeNameRu[order.locale] : order.locale}`,

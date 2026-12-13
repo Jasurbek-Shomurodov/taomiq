@@ -11,6 +11,8 @@ import { formatEntryDay } from "@/lib/admin/finance/month";
 import { PAYROLL_LIMITS, SALARY_EVENT_KINDS, type SalaryEventKind } from "@/lib/admin/finance/payroll";
 import { backdateEarliest } from "@/lib/admin/finance/settings";
 import { FormMessage } from "../FormMessage";
+import { DateInput } from "../../../../kit/DateInput";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 /**
  * A payment, bonus, fine or absence for one person. A payment asks how it was paid, a fine for its reason (required),
@@ -93,18 +95,16 @@ export function EventForm({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="adm-label" htmlFor={`${id}-date`}>
           {p.date}
-          <input
+          <DateInput
             id={`${id}-date`}
-            type="date"
             name="event_date"
             required
             min={earliest}
             max={today}
             value={date}
-            onChange={(event) => edit(setDate)(event.currentTarget.value)}
+            onValueChange={edit(setDate)}
             disabled={pending}
             aria-describedby={backdateDays === null ? undefined : `${id}-date-hint`}
-            className="adm-input tabular-nums"
           />
           {backdateDays !== null && (
             <span id={`${id}-date-hint`} className="adm-caption font-normal">
@@ -159,7 +159,7 @@ export function EventForm({
             {isFine ? p.fineReason : p.note}
             {!isFine && <span className="font-normal text-adm-muted"> ({p.optional})</span>}
           </span>
-          <textarea
+          <AutoTextarea
             id={`${id}-note`}
             name="note"
             rows={2}

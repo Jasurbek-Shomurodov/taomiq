@@ -26,6 +26,8 @@ import { Notice } from "../../kit/Notice";
 import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { TopBarActions } from "../../shell/TopBarSlot";
+import { DateInput } from "../../kit/DateInput";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 /*
  * The back office's order form (docs/plans/zarkebab-feature-port.md, slice 2): NewOrderForm (/orders/new) adds an order
@@ -228,7 +230,7 @@ function ContactFields({
       <Panel title={f.sections.delivery}>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label={f.address} error={p.address.message} errorId={p.address.id} className="sm:col-span-2">
-            <textarea
+            <AutoTextarea
               name="address"
               required
               rows={2}
@@ -261,7 +263,7 @@ function ContactFields({
             </select>
           </Field>
           <Field label={f.comment} error={p.comment.message} errorId={p.comment.id} className="sm:col-span-2">
-            <textarea
+            <AutoTextarea
               name="comment"
               rows={2}
               maxLength={LIMITS.comment}
@@ -274,7 +276,7 @@ function ContactFields({
             />
           </Field>
           <Field label={f.exclusions} error={p.exclusions.message} errorId={p.exclusions.id} className="sm:col-span-2">
-            <textarea
+            <AutoTextarea
               name="exclusions"
               rows={2}
               maxLength={LIMITS.exclusions}
@@ -337,16 +339,14 @@ function ScheduleFields({
         <input type="hidden" name="schedule" value={schedule} />
       </fieldset>
       <Field label={f.startDate} hint={f.startHint} error={problem.message} errorId={problem.id}>
-        <input
+        <DateInput
           name="start_date"
-          type="date"
           required
           min={range.earliest}
           max={range.latest}
           value={startDate}
-          onChange={(event) => onStartDate(event.target.value)}
+          onValueChange={onStartDate}
           disabled={disabled}
-          className="adm-input font-normal tabular-nums"
           aria-invalid={problem.invalid || undefined}
           aria-describedby={problem.message ? problem.id : undefined}
         />
@@ -590,7 +590,7 @@ export function NewOrderForm({
           <Panel title={f.sections.team}>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={f.note} error={noteProblem.message} errorId={noteProblem.id} className="sm:col-span-2">
-                <textarea
+                <AutoTextarea
                   name="staff_note"
                   rows={3}
                   maxLength={STAFF_NOTE_MAX}
@@ -768,7 +768,7 @@ export function EditOrderForm({
             setAttempt((n) => n + 1);
           }
         }}
-        className="grid max-w-4xl gap-5"
+        className="grid gap-5"
       >
         <input type="hidden" name="id" value={order.id} />
         <input type="hidden" name="loaded_at" value={order.updated_at} />

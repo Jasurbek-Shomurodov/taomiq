@@ -8,6 +8,7 @@ import type { FormState } from "@/lib/admin/actions";
 import { saveCustomerNote } from "@/lib/admin/customer-actions";
 import { CUSTOMER_NOTE_MAX } from "@/lib/admin/customers";
 import { FormMessage } from "../../finance/payroll/FormMessage";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 /**
  * The staff note on a customer page. It saves on its own, like a Settings control: its own Save, off until the text
@@ -56,7 +57,7 @@ export function CustomerNote({
       <label htmlFor={id} className="adm-heading block">
         {c.note}
       </label>
-      <textarea
+      <AutoTextarea
         id={id}
         name="note"
         rows={5}

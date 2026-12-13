@@ -5,7 +5,7 @@ import { expect, test } from "./fixtures";
 
 /**
  * The back office on wide windows (docs/plans/admin-ux-pass.md, slice 1). The owner's own window is 2494 × 1289: there
- * a list page uses the room, a form keeps its 72 rem column, and nothing scrolls sideways. At 1440 the column is the
+ * every page, list or form, has the same 90 rem column, and nothing scrolls sideways. At 1440 the column is the
  * 72 rem it always was, the five tech-card tiles share one row and the dish names have room. The role beside the
  * sidebar's lockup is the whole word for every role in the three languages, on the desktop rail and in the phone
  * drawer. Runs only in the `account` projects, on admin.localhost against the local Supabase mock, whose "staff-"
@@ -42,32 +42,25 @@ test.describe("wide windows", () => {
   // A phone is never this wide; the phone project checks the drawer below.
   test.skip(({ isMobile }) => isMobile, "desktop windows only");
 
-  for (const path of ["/orders", "/ingredients", "/tech-cards"]) {
-    test(`${path} uses the owner's wide window and does not scroll sideways`, async ({ page, adminURL }, info) => {
+  // One width for every kind of page: a list, a table, a form and a settings page share the same column.
+  for (const path of ["/orders", "/ingredients", "/tech-cards", "/settings", "/programs", "/purchases"]) {
+    test(`${path} has the shared 90 rem column on the owner's wide window and does not scroll sideways`, async ({ page, adminURL }, info) => {
       await signIn(page, adminURL, info.title, info.project.name);
       await page.setViewportSize(OWNER_WINDOW);
       await page.goto(adminURL(path));
       const wide = await measure(page);
-      expect(wide.widestPanel, "the content takes the room").toBeGreaterThan(1500);
+      expect(wide.column, "the same column on every page").toBe(1440);
+      expect(wide.widestPanel, "the content takes the column").toBeGreaterThan(1300);
       expect(wide.sideways, "no sideways scroll").toBeLessThanOrEqual(0);
 
       // At 1440 the column is the 72 rem it always was.
       await page.setViewportSize(LAPTOP_WINDOW);
       const laptop = await measure(page);
       expect(laptop.column).toBe(1152);
+      expect(laptop.widestPanel, "the content takes the column").toBeGreaterThan(1000);
       expect(laptop.sideways).toBeLessThanOrEqual(0);
     });
   }
-
-  test("a form keeps its 72 rem column on the wide window", async ({ page, adminURL }, info) => {
-    await signIn(page, adminURL, info.title, info.project.name);
-    await page.setViewportSize(OWNER_WINDOW);
-    await page.goto(adminURL("/settings"));
-    const settings = await measure(page);
-    expect(settings.column).toBeLessThanOrEqual(1152);
-    expect(settings.widestPanel).toBeGreaterThan(0);
-    expect(settings.sideways).toBeLessThanOrEqual(0);
-  });
 
   test("at 1440 the five tech-card tiles share one row and dish names have room", async ({ page, adminURL }, info) => {
     await signIn(page, adminURL, info.title, info.project.name);

@@ -20,6 +20,7 @@ import { ProgressRow, TONE_FILL } from "../kit/ProgressRow";
 import { Segmented } from "../kit/Segmented";
 import { StatTile } from "../kit/StatTile";
 import { ORDER_STATUS_TONES } from "./orders/StatusBadge";
+import { formatDayMonth } from "@/lib/dates";
 
 export type ChartMode = "orders" | "value";
 
@@ -137,7 +138,6 @@ function OrderBreakdowns({
   const t = getAdminDictionary(locale);
   const lang = htmlLang[locale];
   const longDay = new Intl.DateTimeFormat(lang, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
-  const shortDay = new Intl.DateTimeFormat(lang, { timeZone: "UTC", day: "2-digit", month: "2-digit" });
   const pick = (tally: Tally) => (chart === "value" ? tally.value : tally.orders);
   const show = (tally: Tally) => (chart === "value" ? sum(tally.value) : String(tally.orders));
   const last = summary.days.length - 1;
@@ -148,7 +148,7 @@ function OrderBreakdowns({
     display: show(day),
     label: day.isToday ? `${t.home.today}, ${longDay.format(dayDate(day.day))}` : longDay.format(dayDate(day.day)),
     // Today and every seventh day back from it.
-    axis: (last - i) % 7 === 0 ? shortDay.format(dayDate(day.day)) : undefined,
+    axis: (last - i) % 7 === 0 ? formatDayMonth(day.day) : undefined,
     current: day.isToday,
   }));
   const top = Math.max(0, ...bars.map((bar) => bar.value));

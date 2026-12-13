@@ -1,3 +1,4 @@
+import { DateInput } from "./DateInput";
 import { ScrollFade } from "./ScrollFade";
 import { Segmented } from "./Segmented";
 
@@ -51,29 +52,30 @@ export function PeriodPicker({
         ))}
         <label className="flex min-w-0 items-center gap-1.5">
           <span className="adm-caption font-medium">{labels.from}</span>
-          <input
+          <DateInput
             // Remount on a new period, so the field shows it after a preset or Back in the browser.
             key={`from-${from}`}
-            type="date"
             name="from"
             required
             defaultValue={from}
             min={min}
             max={max}
-            className="adm-input adm-input-compact max-sm:min-w-0 max-sm:flex-1 sm:w-[10.5rem]"
+            className="max-sm:min-w-0 max-sm:flex-1 sm:w-[10.5rem]"
+            inputClassName="adm-input-compact"
           />
         </label>
         <label className="flex min-w-0 items-center gap-1.5">
           <span className="adm-caption font-medium">{labels.to}</span>
-          <input
+          <DateInput
+            // Remount on a new period, so the field shows it after a preset or Back in the browser.
             key={`to-${to}`}
-            type="date"
             name="to"
             required
             defaultValue={to}
             min={min}
             max={max}
-            className="adm-input adm-input-compact max-sm:min-w-0 max-sm:flex-1 sm:w-[10.5rem]"
+            className="max-sm:min-w-0 max-sm:flex-1 sm:w-[10.5rem]"
+            inputClassName="adm-input-compact"
           />
         </label>
         <button type="submit" className="adm-btn adm-btn-outline adm-btn-sm max-sm:col-span-2">

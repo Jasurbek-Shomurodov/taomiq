@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import type { AdminDictionary } from "@/i18n/admin";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { translit } from "@/lib/translit";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 /**
  * A Cyrillic Uzbek text field next to its Latin sibling. "Fill from Latin" converts the Latin field's
@@ -58,8 +59,22 @@ export function CyrillicField({
 
   return (
     <div ref={rootRef} className="adm-label">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <label htmlFor={id}>{label}</label>
+      <label htmlFor={id}>{label}</label>
+      {rows ? (
+        <AutoTextarea
+          id={id} name={name} rows={rows} value={value} lang="uz-Cyrl"
+          onChange={(e) => setValue(e.target.value)} className="adm-input"
+        />
+      ) : (
+        <input
+          id={id} name={name} value={value} lang="uz-Cyrl"
+          autoCorrect="off" autoCapitalize="off" spellCheck={false}
+          onChange={(e) => setValue(e.target.value)} className="adm-input"
+        />
+      )}
+      {/* Under the field, not between the label and the field: beside its Russian and Latin siblings the three
+          fields then start on one line. */}
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <ConfirmDialog
           trigger={t.fill}
           // Under a finger the link is 44 px tall; the negative margin keeps the line where it was.
@@ -71,19 +86,8 @@ export function CyrillicField({
           shouldAsk={wouldOverwrite}
           onConfirm={fill}
         />
+        <span className="text-[15px] font-normal text-adm-muted">{t.emptyHint}</span>
       </div>
-      {rows ? (
-        <textarea
-          id={id} name={name} rows={rows} value={value} lang="uz-Cyrl"
-          onChange={(e) => setValue(e.target.value)} className="adm-input"
-        />
-      ) : (
-        <input
-          id={id} name={name} value={value} lang="uz-Cyrl"
-          onChange={(e) => setValue(e.target.value)} className="adm-input"
-        />
-      )}
-      <span className="text-[15px] font-normal text-adm-muted">{t.emptyHint}</span>
     </div>
   );
 }

@@ -351,8 +351,8 @@ test("admin iphone: the reports' period filter stays on the screen", async ({ pa
   await expect(frame).toHaveAttribute("data-fade-start", "");
   await expect(frame).not.toHaveAttribute("data-fade-end", "");
 
-  const from = (await picker.locator("input[name=from]").boundingBox())!;
-  const to = (await picker.locator("input[name=to]").boundingBox())!;
+  const from = (await picker.locator(".adm-date:has(input[name=from]) > input[type=text]").boundingBox())!;
+  const to = (await picker.locator(".adm-date:has(input[name=to]) > input[type=text]").boundingBox())!;
   expect(Math.abs(from.y - to.y), "From and To share a row").toBeLessThan(2);
   expect(to.x + to.width, "To ends on the screen").toBeLessThanOrEqual(SCREEN.width);
   for (const field of [from, to]) expect(field.height).toBeGreaterThanOrEqual(TAP);

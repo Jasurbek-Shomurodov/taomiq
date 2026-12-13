@@ -9,6 +9,7 @@ import { endEmployment, resumeEmployment } from "@/lib/admin/finance/actions";
 import { formatEntryDay } from "@/lib/admin/finance/month";
 import { PAYROLL_LIMITS } from "@/lib/admin/finance/payroll";
 import { FormMessage } from "../FormMessage";
+import { DateInput } from "../../../../kit/DateInput";
 
 /**
  * A person's employment: while they work, their last working day and "Record leaving" (asked first); once they have
@@ -68,17 +69,15 @@ function End({
       <input type="hidden" name="employee_id" value={employeeId} />
       <label className="adm-label max-w-xs" htmlFor={`${id}-ended`}>
         {p.endedAt}
-        <input
+        <DateInput
           id={`${id}-ended`}
-          type="date"
           name="ended_at"
           required
           min={joinedAt}
           max={today}
           value={day}
-          onChange={(event) => setDay(event.currentTarget.value)}
+          onValueChange={setDay}
           disabled={pending}
-          className="adm-input tabular-nums"
         />
       </label>
       <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2">

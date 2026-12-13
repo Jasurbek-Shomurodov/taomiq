@@ -1,4 +1,5 @@
-import { htmlLang, type Locale } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
+import { formatDateTime as formatMoment, formatDay as formatWeekDay } from "@/lib/dates";
 import { PAYMENT_METHODS, isPaymentMethod, type PaymentMethod } from "./finance/categories";
 
 /**
@@ -178,30 +179,14 @@ export function formatPhone(phone: string): string {
   return m ? `+998 ${m[1]} ${m[2]}-${m[3]}-${m[4]}` : phone;
 }
 
-/** Date formats per language; Russian by default (the Telegram order card is always Russian). */
-const DATE_LOCALE: Record<Locale, string> = { ...htmlLang, ru: "ru-RU" };
-
-/** Timestamp in Tashkent time: "23.11.2026, 14:05" (ru), "23/11/2026, 14:05" (uz). */
-export function formatDateTime(iso: string, locale: Locale = "ru"): string {
-  return new Date(iso).toLocaleString(DATE_LOCALE[locale], {
-    timeZone: "Asia/Tashkent",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+/** Timestamp in Tashkent time: "23.11.2026, 14:05" in every language (lib/dates.ts, the one date formatter). */
+// The language no longer changes the form; the parameter stays for the callers.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function formatDateTime(iso: string, _locale: Locale = "ru"): string {
+  return formatMoment(iso);
 }
 
-/** A calendar date (YYYY-MM-DD) with the weekday: "пн, 24.11.2026" (ru), "Dush, 24/11/2026" (uz). */
+/** A calendar date (YYYY-MM-DD) with the weekday: "пн, 24.11.2026" (ru), "Dush, 24.11.2026" (uz). */
 export function formatDay(date: string, locale: Locale = "ru"): string {
-  const [y, m, d] = date.split("-").map(Number);
-  if (!y || !m || !d) return date;
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString(DATE_LOCALE[locale], {
-    timeZone: "UTC",
-    weekday: "short",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
+  return formatWeekDay(date, locale);
 }

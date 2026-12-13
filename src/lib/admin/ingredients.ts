@@ -1,4 +1,5 @@
-import { htmlLang, type Locale } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
+import { formatDate as formatDateOnly } from "@/lib/dates";
 import { isIngredientIconKey, type IngredientIconKey } from "@/lib/ingredient-icons";
 import { FINANCE_LIMITS } from "./finance/categories";
 
@@ -339,15 +340,10 @@ export function priceUnitLabel(
  * The day of a price change in Tashkent, numeric ("03.12.2026" in ru) so the server and the browser print the same
  * string. "" when it does not parse. The price sheet uses it.
  */
-export function formatChangeDay(iso: string, locale: Locale): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleDateString(locale === "ru" ? "ru-RU" : htmlLang[locale], {
-    timeZone: "Asia/Tashkent",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
+// The language no longer changes the form; the parameter stays for the callers.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function formatChangeDay(iso: string, _locale: Locale): string {
+  return formatDateOnly(iso);
 }
 
 /** How many changes the ingredient form shows; older ones are counted, not listed. */

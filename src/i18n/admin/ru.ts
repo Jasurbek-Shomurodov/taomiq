@@ -37,6 +37,8 @@ const stop = (text: string) => (text.endsWith(".") ? text : `${text}.`);
  */
 const ru = {
   common: {
+    /** kit/DateInput.tsx: the calendar button's name and the empty field's hint. */
+    date: { pick: "Открыть календарь", placeholder: "дд.мм.гггг" },
     save: "Сохранить",
     saving: "Сохраняем…",
     deleting: "Удаляем…",
@@ -118,7 +120,7 @@ const ru = {
     collapse: "Свернуть боковую панель",
     home: "TAOMIQ: обзор",
     groups: { sales: "Продажи", kitchen: "Кухня", business: "Бизнес" },
-    newOrders: (count: number) => `Новых заказов: ${count}`,
+    newOrders: (count: number) => `Новых заявок: ${count}`,
     loading: "Загружаем…",
     // A page's intro paragraph on a phone (kit/PageIntro.tsx): two lines, and this toggle opens the rest.
     intro: { more: "Ещё", less: "Свернуть" },
@@ -126,7 +128,7 @@ const ru = {
     theme: { dark: "Тёмная тема", toDark: "Включить тёмную тему", toLight: "Включить светлую тему" },
     // Live updates (shell/live.tsx): the toast when new orders arrive and the top bar's connection notice.
     live: {
-      newOrders: (count: number) => (count === 1 ? "Новый заказ" : `Новых заказов: ${count}`),
+      newOrders: (count: number) => (count === 1 ? "Новая заявка" : `Новых заявок: ${count}`),
       open: "Открыть",
       dismiss: "Закрыть уведомление",
       offline: "Нет связи — цифры могут быть устаревшими",
@@ -135,7 +137,7 @@ const ru = {
   },
   home: {
     hello: (name: string) => (name ? `Здравствуйте, ${name}` : "Здравствуйте"),
-    newOrders: "Новые заказы",
+    newOrders: "Новые заявки",
     dishes: "Блюд в базе",
     unverified: "Без проверенной техкарты",
     noPhoto: "Без фотографии",
@@ -415,6 +417,16 @@ const ru = {
     loadFailed: "Не удалось загрузить программы и цены. Обновите страницу через минуту.",
     empty: "Программ пока нет.",
     noDurations: "Сроков пока нет.",
+    /** Each calorie level's real food cost and margin beside its price (public.ration_costs, as in Finance). */
+    cost: {
+      title: "Себестоимость дня",
+      margin: "Маржа",
+      days: (counted: number, all: number) => `в среднем за ${counted} из ${all} дней меню`,
+      unknown: "не посчитана",
+      hint: "Себестоимость — продукты одного дня рациона: меню на 30 дней, техкарты и сегодняшние обычные цены ингредиентов. Маржа — цена дня минус себестоимость, от сохранённой цены.",
+      failed: "Не удалось посчитать себестоимость рационов.",
+      toTechCards: "Техкарты",
+    },
     variantsTitle: "Калорийность и цены",
     showOnSiteHint: "Выключите, чтобы скрыть программу с сайта.",
     durationsHint: "Процент, который добавляется к цене за день при заказе на этот срок.",
@@ -437,12 +449,12 @@ const ru = {
   },
   orders: {
     title: "Заказы",
-    lead: "Новые сверху. Позвоните клиенту, подтвердите заказ и отметьте оплату.",
+    lead: "Заявки с сайта — сверху: это ещё не заказы. Свяжитесь с клиентом, а когда придёт оплата, примите заказ.",
     statusesAria: "Статусы заказов",
     all: "Все",
     statuses: {
-      new: "Новый",
-      confirmed: "Подтверждён",
+      new: "Заявка",
+      confirmed: "Ждёт оплаты",
       paid: "Оплачен",
       active: "Доставляется",
       completed: "Завершён",
@@ -450,8 +462,8 @@ const ru = {
     } satisfies Record<OrderStatus, string>,
     /** Tab titles on the orders list (plural). */
     tabs: {
-      new: "Новые",
-      confirmed: "Подтверждённые",
+      new: "Заявки",
+      confirmed: "Ждут оплаты",
       paid: "Оплаченные",
       active: "Доставляются",
       completed: "Завершённые",
@@ -459,14 +471,14 @@ const ru = {
     } satisfies Record<OrderStatus, string>,
     /** Button text for the one forward step from each open status. */
     nextAction: {
-      new: "Подтвердить",
-      confirmed: "Отметить оплату",
+      new: "Связались, ждём оплату",
+      confirmed: "Принять: оплата пришла",
       paid: "Начать доставку",
       active: "Завершить",
     } satisfies Record<ForwardStatus, string>,
     pageEmpty: "На этой странице заказов нет.",
     statusEmpty: (tab: string) => `Нет заказов в разделе «${tab}».`,
-    none: "Заказов пока нет. Они появятся здесь, как только клиент оформит заказ на сайте.",
+    none: "Заявок пока нет. Они появятся здесь, как только клиент оставит заявку на сайте.",
     number: "№",
     created: "Создан",
     customer: "Клиент",
@@ -568,8 +580,8 @@ const ru = {
     methodSaved: "Способ оплаты сохранён.",
     methodRequired: "Выберите способ оплаты.",
     methodNotPaid: "Способ оплаты указывается только у оплаченного заказа.",
-    markPaidTitle: "Отметить оплату?",
-    markPaidText: (total: string) => `Заказ на ${total}. Выберите, как клиент оплатил.`,
+    markPaidTitle: "Принять заказ?",
+    markPaidText: (total: string) => `Заявка на ${total}. Оплата пришла? Выберите, как клиент оплатил.`,
     // Cancelling
     cancelReason: "Причина отмены",
     cancelReasonPlaceholder: "Например: клиент передумал, не дозвонились",
@@ -584,7 +596,7 @@ const ru = {
     actorStaff: "Сотрудник",
     actorSystem: "Система",
     events: {
-      createdSite: "Заказ оформлен на сайте",
+      createdSite: "Заявка оставлена на сайте",
       createdStaff: "Заказ добавлен вручную",
       status: (from: string, to: string) => `Статус: ${from} → ${to}`,
       paidWith: (method: string) => `Способ оплаты: ${method}`,
@@ -616,7 +628,7 @@ const ru = {
       endsInstead: (end: string, was: string) => `${end} вместо ${was}`,
       skipped: (count: number, max: number) => `На паузе ${count} из ${max} ${plural(max, ["дня", "дней", "дней"])} доставки.`,
       none: "Пауз нет.",
-      notPausable: "Паузу можно поставить, пока заказ подтверждён, оплачен или доставляется.",
+      notPausable: "Паузу можно поставить, пока заказ ждёт оплаты, оплачен или доставляется.",
       add: "Поставить на паузу",
       pickTitle: "Пауза доставки",
       pickText: "Выберите первый и последний день паузы. В календаре только дни доставки этого заказа.",
@@ -649,7 +661,7 @@ const ru = {
       errors: {
         bad_range: "Проверьте даты паузы: не длиннее 93 дней, последний день не раньше первого.",
         pause_too_soon: "Пауза может начаться не раньше завтрашнего дня.",
-        not_pausable: "Паузу можно поставить, пока заказ подтверждён, оплачен или доставляется.",
+        not_pausable: "Паузу можно поставить, пока заказ ждёт оплаты, оплачен или доставляется.",
         no_delivery_days: "В эти дни у заказа нет доставок (или они уже на паузе).",
         pause_limit: "Слишком много дней на паузе.",
         already_cancelled: "Эта пауза уже убрана.",
@@ -669,7 +681,7 @@ const ru = {
     newTitle: "Новый заказ",
     editTitle: (number: number) => `Изменить заказ № ${number}`,
     backToOrder: "К заказу",
-    lead: "Заказ, принятый по телефону или в Telegram. Он сразу будет подтверждён; цена считается как на сайте.",
+    lead: "Заказ, принятый по телефону или в Telegram. Он сразу попадёт в «Ждут оплаты»; цена считается как на сайте.",
     editLead: "Изменения попадут в историю заказа.",
     fixed: "Программу, срок и цену изменить нельзя: отмените заказ и добавьте новый.",
     sections: {

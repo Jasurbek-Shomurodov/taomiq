@@ -18,6 +18,7 @@ import {
   type PaymentMethod,
 } from "@/lib/admin/orders";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 function Result({ state }: { state: FormState }) {
   if (state.ok) return <p role="status" className="text-sm text-adm-positive">{state.ok}</p>;
@@ -161,7 +162,7 @@ export function StatusControls({
               >
                 <label htmlFor={reasonId} className="adm-label">
                   {t.order.cancelReason}
-                  <textarea
+                  <AutoTextarea
                     id={reasonId}
                     rows={3}
                     maxLength={CANCEL_REASON_MAX}
@@ -254,7 +255,7 @@ export function NoteForm({ id, note, locale }: { id: string; note: string; local
       <label htmlFor="staff_note" className="adm-heading block">
         {t.order.note}
       </label>
-      <textarea
+      <AutoTextarea
         id="staff_note"
         name="staff_note"
         rows={5}

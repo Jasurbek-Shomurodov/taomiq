@@ -8,6 +8,7 @@ import type { FormState } from "@/lib/admin/actions";
 import { closeFinanceMonth, reopenFinanceMonth } from "@/lib/admin/finance/actions";
 import { CLOSE_LIMITS } from "@/lib/admin/finance/settings";
 import { FormMessage } from "../payroll/FormMessage";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 /**
  * "Close <month>": asks first, naming the result the month will be frozen with, then closes it. The database counts
@@ -83,7 +84,7 @@ export function ReopenMonthForm({
       <input type="hidden" name="month_start" value={monthStart} />
       <label className="adm-label" htmlFor={`${id}-reason`}>
         {c.reason}
-        <textarea
+        <AutoTextarea
           id={`${id}-reason`}
           name="reason"
           required

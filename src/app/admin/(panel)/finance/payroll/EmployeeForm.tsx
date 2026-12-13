@@ -9,6 +9,7 @@ import { addEmployee } from "@/lib/admin/finance/actions";
 import { FINANCE_LIMITS } from "@/lib/admin/finance/categories";
 import { PAYROLL_LIMITS, RATE_UNITS, type RateUnit } from "@/lib/admin/finance/payroll";
 import { FormMessage } from "./FormMessage";
+import { DateInput } from "../../../kit/DateInput";
 
 /**
  * A new person on the payroll: name, job title, first working day and the first rate (per month or per day), which
@@ -96,17 +97,15 @@ export function EmployeeForm({ locale, today }: { locale: Locale; today: string 
 
         <label className="adm-label" htmlFor={`${id}-joined`}>
           {p.joinedAt}
-          <input
+          <DateInput
             id={`${id}-joined`}
-            type="date"
             name="joined_at"
             required
             min={FINANCE_LIMITS.firstDay}
             max={today}
             value={joined}
-            onChange={(event) => edit(setJoined)(event.currentTarget.value)}
+            onValueChange={edit(setJoined)}
             disabled={pending}
-            className="adm-input tabular-nums"
           />
         </label>
 

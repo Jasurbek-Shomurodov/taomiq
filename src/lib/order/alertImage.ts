@@ -116,7 +116,7 @@ export function orderAlertSvg(order: OrderAlert, monogram: string | null = null)
     <rect y="${HEADER - 4}" width="${WIDTH}" height="4" fill="${GOLD}"/>
     ${mark}
     <text x="${wordmarkX}" y="${HEADER / 2 + 18}" font-size="54" font-weight="700" letter-spacing="8.3" fill="${IVORY}">TAOM<tspan fill="${GOLD}">IQ</tspan></text>
-    <text x="${WIDTH - PAD}" y="80" text-anchor="end" font-size="20" font-weight="700" letter-spacing="4" fill="${GOLD}">НОВЫЙ ЗАКАЗ</text>
+    <text x="${WIDTH - PAD}" y="80" text-anchor="end" font-size="20" font-weight="700" letter-spacing="4" fill="${GOLD}">НОВАЯ ЗАЯВКА</text>
     <text x="${WIDTH - PAD}" y="148" text-anchor="end" font-family="${ALERT_FONT_SERIF}" font-size="60" font-weight="500" fill="${IVORY}">${escapeXml(`№ ${order.number}`)}</text>
 
     <circle cx="${PAD + 12}" cy="${programY - 15}" r="12" fill="${escapeXml(safeColor(order.tagColor))}"/>
@@ -139,9 +139,9 @@ export function orderAlertSvg(order: OrderAlert, monogram: string | null = null)
 </svg>`;
 }
 
-/** Plain-text caption under the photo, e.g. "Новый заказ № 1001 · BALANCE 1800 ккал · 562 000 сум". */
+/** Plain-text caption under the photo, e.g. "Новая заявка № 1001 · BALANCE 1800 ккал · 562 000 сум". */
 export function orderAlertCaption(order: OrderAlert): string {
-  const parts = [`Новый заказ № ${order.number}`, `${order.programName} ${order.kcal} ккал`];
+  const parts = [`Новая заявка № ${order.number}`, `${order.programName} ${order.kcal} ккал`];
   if (order.total !== null) parts.push(`${formatSum(order.total)} сум`);
   return parts.join(" · ");
 }

@@ -22,6 +22,7 @@ import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { PhotoField } from "../../kit/PhotoField";
 import { TopBarActions } from "../../shell/TopBarSlot";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 const FORM_ID = "equipment-form";
 
@@ -193,7 +194,7 @@ export function EquipmentForm({
               )}
             </div>
             <Field label={te.note} hint={te.noteHint(EQUIPMENT_LIMITS.noteMax)} error={problem("note")}>
-              <textarea
+              <AutoTextarea
                 name="note"
                 rows={3}
                 maxLength={EQUIPMENT_LIMITS.noteMax}

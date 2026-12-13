@@ -96,7 +96,7 @@ export default async function SettingsPage() {
 
   return (
     <div className="adm-page adm-page-form">
-      <div className="grid w-full max-w-4xl gap-5">
+      <div className="grid w-full gap-5">
         <PageIntro>{s.lead}</PageIntro>
 
         <Section id="delivery" title={s.sections.delivery.title} lead={s.sections.delivery.lead}>

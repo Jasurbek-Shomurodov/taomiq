@@ -23,6 +23,7 @@ import { SwitchRow } from "../../kit/SwitchRow";
 import { TopBarActions } from "../../shell/TopBarSlot";
 import { CyrillicField } from "../CyrillicField";
 import { macrosText, nutritionReason } from "../tech-cards/NutritionFigures";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 /** The editor form's id: the top bar's Save button submits it with form=. */
 const FORM_ID = "dish-form";
@@ -174,11 +175,11 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
               <div className="grid gap-4 sm:grid-cols-3">
                 <label className={label}>
                   {t.dish.ingredients} ({lang.ru})
-                  <textarea name="ingredients_ru" rows={3} defaultValue={dish?.ingredients_ru} className="adm-input" />
+                  <AutoTextarea name="ingredients_ru" rows={3} defaultValue={dish?.ingredients_ru} className="adm-input" />
                 </label>
                 <label className={label}>
                   {t.dish.ingredients} ({lang.uz})
-                  <textarea name="ingredients_uz" rows={3} defaultValue={dish?.ingredients_uz} className="adm-input" />
+                  <AutoTextarea name="ingredients_uz" rows={3} defaultValue={dish?.ingredients_uz} className="adm-input" />
                 </label>
                 <CyrillicField
                   name="ingredients_uzc" latinName="ingredients_uz" label={`${t.dish.ingredients} (${lang.uzc})`} rows={3}

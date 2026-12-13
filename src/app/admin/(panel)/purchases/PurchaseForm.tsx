@@ -38,11 +38,13 @@ import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { Notice } from "../../kit/Notice";
 import { PageIntro } from "../../kit/PageIntro";
+import { DateInput } from "../../kit/DateInput";
 import { Panel } from "../../kit/Panel";
 import { TopBarActions } from "../../shell/TopBarSlot";
 import { ingredientProblem } from "../ingredients/IngredientForm";
 import { formIngredient, type FormIngredient } from "./form-ingredient";
 import { IngredientPicker } from "./IngredientPicker";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 /*
  * The purchase form (docs/plans/zarkebab-feature-port.md, slice 6): a new market receipt (/purchases, tab New) or the
@@ -296,18 +298,16 @@ export function PurchaseForm({
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <label className="adm-label">
                 {tp.day}
-                <input
-                  type="date"
+                <DateInput
                   required
                   min={purchase && purchase.day < earliest ? purchase.day : earliest}
                   max={range.latest}
                   value={day}
-                  onChange={(event) => {
-                    setDay(event.target.value);
+                  onValueChange={(next) => {
+                    setDay(next);
                     touch();
                   }}
                   aria-invalid={!dayAllowed || formError("day") || undefined}
-                  className="adm-input font-normal tabular-nums"
                 />
                 <span className="adm-caption font-normal">
                   {purchase ? tp.dayKeptHint(PURCHASE_BACKDATE_DAYS) : tp.dayHint(PURCHASE_BACKDATE_DAYS)}
@@ -341,13 +341,15 @@ export function PurchaseForm({
                 {buyers === null && <span className="adm-caption font-normal">{tp.errors.buyersFailed}</span>}
               </label>
 
-              <fieldset className="grid gap-2">
-                <legend className="mb-1.5 text-sm font-semibold text-adm-text">{tp.method}</legend>
+              {/* Laid out like the labelled fields beside it (adm-label), so the three names share a line and the
+                  choices, as tall as a field, share the next. */}
+              <div role="radiogroup" aria-labelledby={`${baseId}-method-label`} className="adm-label">
+                <span id={`${baseId}-method-label`}>{tp.method}</span>
                 <div className="grid grid-cols-3 gap-2">
                   {PAYMENT_METHODS.map((option) => (
                     <label
                       key={option}
-                      className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-adm-btn border border-adm-border px-2 py-2 text-sm text-adm-text has-checked:border-adm-accent has-checked:bg-adm-accent-tint has-disabled:cursor-default"
+                      className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-adm-btn border border-adm-border px-2 text-[15px] leading-tight font-normal text-adm-text has-checked:border-adm-accent has-checked:bg-adm-accent-tint has-disabled:cursor-default"
                     >
                       <input
                         type="radio"
@@ -364,13 +366,13 @@ export function PurchaseForm({
                     </label>
                   ))}
                 </div>
-              </fieldset>
+              </div>
 
               <label className="adm-label sm:col-span-2 lg:col-span-3">
                 <span>
                   {tp.note} <span className="font-normal text-adm-muted">({tp.optional})</span>
                 </span>
-                <textarea
+                <AutoTextarea
                   rows={2}
                   maxLength={PURCHASE_LIMITS.noteMax}
                   placeholder={tp.notePlaceholder}

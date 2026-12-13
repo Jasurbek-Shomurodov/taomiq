@@ -9,6 +9,7 @@ import { addSalaryRate } from "@/lib/admin/finance/actions";
 import { FINANCE_LIMITS } from "@/lib/admin/finance/categories";
 import { PAYROLL_LIMITS, RATE_UNITS, type RateUnit } from "@/lib/admin/finance/payroll";
 import { FormMessage } from "../FormMessage";
+import { DateInput } from "../../../../kit/DateInput";
 
 /**
  * A new rate for one person from a day on (today by default; a later day for an agreed raise, an earlier one to
@@ -70,17 +71,15 @@ export function RateForm({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <label className="adm-label" htmlFor={`${id}-from`}>
           {p.effectiveFrom}
-          <input
+          <DateInput
             id={`${id}-from`}
-            type="date"
             name="effective_from"
             required
             min={FINANCE_LIMITS.firstDay}
             max={latest}
             value={from}
-            onChange={(event) => edit(setFrom)(event.currentTarget.value)}
+            onValueChange={edit(setFrom)}
             disabled={pending}
-            className="adm-input tabular-nums"
           />
         </label>
 

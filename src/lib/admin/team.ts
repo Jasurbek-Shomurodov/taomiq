@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { htmlLang, type Locale } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
+import { formatDate as formatDateOnly } from "@/lib/dates";
 
 // The role list (STAFF_ROLES, GRANTABLE_ROLES, canHandleOrders) is in ./roles, which client components import too.
 
@@ -44,17 +45,11 @@ export async function listAccessRequests(
   return { waiting: (waiting.data ?? []) as AccessRequest[], declined: (declined.data ?? []) as AccessRequest[] };
 }
 
-/** Same date locales as formatDateTime in orders.ts. */
-const DATE_LOCALE: Record<Locale, string> = { ...htmlLang, ru: "ru-RU" };
-
-/** A day in Tashkent time, without the time: "23.11.2026" (ru). */
-export function formatDate(iso: string, locale: Locale): string {
-  return new Date(iso).toLocaleDateString(DATE_LOCALE[locale], {
-    timeZone: "Asia/Tashkent",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-  });
+/** A day in Tashkent time, without the time: "23.11.2026" in every language (lib/dates.ts). */
+// The language no longer changes the form; the parameter stays for the callers.
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function formatDate(iso: string, _locale: Locale): string {
+  return formatDateOnly(iso);
 }
 
 /** Everyone with access, in the order they joined. */

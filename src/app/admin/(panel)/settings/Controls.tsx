@@ -51,6 +51,7 @@ import { SwitchRow } from "../../kit/SwitchRow";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { setAdminTheme, useAdminTheme } from "../../shell/theme";
 import { FormMessage } from "../finance/payroll/FormMessage";
+import { DateInput } from "../../kit/DateInput";
 
 /*
  * The Settings screen's controls (docs/plans/zarkebab-feature-port.md, slice 1). Each is its own form with its own Save:
@@ -439,20 +440,19 @@ export function TrialDealField({ initial, today, locale }: { initial: TrialDeal;
             <label htmlFor={`${id}-ends`} className="text-sm font-medium text-adm-text">
               {d.endsOn}
             </label>
-            <input
+            <DateInput
               id={`${id}-ends`}
               name="ends_on"
-              type="date"
               min={enabled ? today : undefined}
               value={endsOn}
               disabled={pending}
               aria-invalid={"error" in reading && reading.error !== "percent" ? true : undefined}
               aria-describedby={`${id}-ends-hint`}
-              onChange={(event) => {
-                setEndsOn(event.currentTarget.value);
+              onValueChange={(day) => {
+                setEndsOn(day);
                 onEdit();
               }}
-              className="adm-input w-48 tabular-nums"
+              className="w-48"
             />
             <p id={`${id}-ends-hint`} className="adm-caption max-w-xs">
               {d.endsOnHint}
@@ -632,16 +632,14 @@ export function FeeRatesField({ rates, today, locale }: { rates: FeeRate[]; toda
             </label>
             <label className="adm-label w-44 text-[15px] font-medium" htmlFor={`${id}-from`}>
               {f.from}
-              <input
+              <DateInput
                 id={`${id}-from`}
                 name="effective_from"
-                type="date"
                 min={FEE_LIMITS.firstDay}
                 value={from}
-                onChange={(event) => edit(setFrom)(event.currentTarget.value)}
+                onValueChange={edit(setFrom)}
                 disabled={pending}
                 required
-                className="adm-input tabular-nums"
               />
             </label>
           </div>

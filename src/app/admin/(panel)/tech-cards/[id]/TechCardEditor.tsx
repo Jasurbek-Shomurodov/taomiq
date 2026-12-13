@@ -38,6 +38,7 @@ import { TopBarActions } from "../../../shell/TopBarSlot";
 import type { FormIngredient } from "../../purchases/form-ingredient";
 import { IngredientPicker } from "../../purchases/IngredientPicker";
 import { NutritionFigures, nutritionReason } from "../NutritionFigures";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 /*
  * The tech card editor (owners and managers; docs/plans/zarkebab-feature-port.md, slice 7): ingredient lines from the
@@ -347,7 +348,7 @@ export function TechCardEditor({
           <Panel title={tc.methodTitle}>
             <label className="adm-label">
               <span className="sr-only">{tc.methodTitle}</span>
-              <textarea
+              <AutoTextarea
                 rows={8}
                 maxLength={TECH_CARD_LIMITS.methodMax}
                 placeholder={tc.methodPlaceholder}
@@ -364,7 +365,7 @@ export function TechCardEditor({
           <Panel title={tc.notesTitle}>
             <label className="adm-label">
               <span className="sr-only">{tc.notesTitle}</span>
-              <textarea
+              <AutoTextarea
                 rows={3}
                 maxLength={TECH_CARD_LIMITS.notesMax}
                 placeholder={tc.notesPlaceholder}

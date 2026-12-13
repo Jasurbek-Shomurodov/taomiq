@@ -41,6 +41,7 @@ import { StatTile } from "../../../kit/StatTile";
 import { FinanceTabs } from "../FinanceTabs";
 import { DASH, Help, Labeled, Money, pct, resultClass, resultTone, sumText } from "../figures";
 import { CloseMonthForm, ReopenMonthForm } from "./CloseForms";
+import { formatDateTime } from "@/lib/dates";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { staff } = await requireOwner();
@@ -64,20 +65,6 @@ async function settle<T>(what: string, load: () => Promise<T>): Promise<T | null
     console.error(`finance close: ${what} failed`, error instanceof Error ? error.message : error);
     return null;
   }
-}
-
-/** "25 нояб. 2026 г., 14:03": a moment in Tashkent time. */
-function formatMoment(at: string, locale: Locale): string {
-  const date = new Date(at);
-  if (Number.isNaN(date.getTime())) return at;
-  return new Intl.DateTimeFormat(htmlLang[locale], {
-    timeZone: "Asia/Tashkent",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(date);
 }
 
 const monthKey = (start: string) => start.slice(0, 7);
@@ -289,7 +276,7 @@ function MonthsTable({ months, locale, t }: { months: CloseMonth[]; locale: Loca
       : month.status === "waiting" && firstOpen
         ? c.waitingHint(name(firstOpen))
         : month.closed
-          ? c.closedOn(formatMoment(month.closed.closed_at, locale), month.closed.closed_by_name)
+          ? c.closedOn(formatDateTime(month.closed.closed_at), month.closed.closed_by_name)
           : null;
 
   return (
@@ -498,7 +485,7 @@ function History({ log, locale, t }: { log: CloseLogEntry[]; locale: Locale; t: 
                   ? c.historyClosed(name(entry.month_start), sumText(entry.result, t))
                   : c.historyReopened(name(entry.month_start))}
               </p>
-              <p className="adm-caption tabular-nums">{c.historyBy(formatMoment(entry.at, locale), entry.actor_name)}</p>
+              <p className="adm-caption tabular-nums">{c.historyBy(formatDateTime(entry.at), entry.actor_name)}</p>
               {entry.reason && (
                 <p className="adm-caption mt-1 whitespace-pre-line break-words" data-ph-mask>
                   {entry.reason}

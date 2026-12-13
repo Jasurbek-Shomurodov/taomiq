@@ -10,6 +10,8 @@ import { Panel } from "../../kit/Panel";
 import { PhotoField } from "../../kit/PhotoField";
 import { SwitchRow } from "../../kit/SwitchRow";
 import { CyrillicField } from "../CyrillicField";
+import { pct, resultClass, sumText } from "../finance/figures";
+import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 
 /**
  * One settings row: the label (and a hint) on the left, the control on the right. On phones the control drops
@@ -95,7 +97,67 @@ function useChangedSinceSubmit() {
   };
 }
 
-export function ProgramForm({ program, locale }: { program: Program; locale: Locale }) {
+/** A calorie level's real cost of one day against its saved price (lib/admin/tech-cards.ts RationLevel, the part shown here). */
+export type LevelCost = {
+  /** Null when no day of the menu could be costed. */
+  avgCost: number | null;
+  avgMargin: number | null;
+  avgMarginPct: number | null;
+  daysComplete: number;
+  daysNotFull: number;
+  daysNoCost: number;
+};
+
+/** The days of the menu cycle the average is taken over. */
+const CYCLE_DAYS = 30;
+
+/**
+ * Under a level's price: what a day really costs in food and what is left of the price. Unknown stays unknown: a
+ * level whose menu or tech cards are not complete says why instead of showing a partial figure.
+ */
+function LevelCostLine({ cost, locale }: { cost: LevelCost | undefined; locale: Locale }) {
+  const t = getAdminDictionary(locale);
+  const c = t.programs.cost;
+  const gaps = cost && (cost.daysNotFull > 0 || cost.daysNoCost > 0) ? t.rationCost.notCounted(cost.daysNotFull, cost.daysNoCost) : "";
+  if (!cost || cost.avgCost === null) {
+    return (
+      <p className="adm-caption mt-3" data-testid="level-cost">
+        {c.title}: {c.unknown}
+        {gaps && ` (${gaps})`}
+      </p>
+    );
+  }
+  return (
+    <dl className="mt-3 flex flex-wrap items-baseline gap-x-8 gap-y-2 text-[15px]" data-testid="level-cost">
+      <div className="flex items-baseline gap-2">
+        <dt className="text-adm-muted">{c.title}</dt>
+        <dd className="font-semibold tabular-nums text-adm-text">{sumText(cost.avgCost, t)}</dd>
+      </div>
+      <div className="flex items-baseline gap-2">
+        <dt className="text-adm-muted">{c.margin}</dt>
+        <dd className={`font-semibold tabular-nums ${resultClass(cost.avgMargin) || "text-adm-text"}`}>
+          {cost.avgMargin === null ? "—" : sumText(cost.avgMargin, t)}
+          {cost.avgMarginPct !== null && <span className="ml-1.5 font-normal">({pct(cost.avgMarginPct, locale)})</span>}
+        </dd>
+      </div>
+      <div className="adm-caption">
+        {c.days(cost.daysComplete, CYCLE_DAYS)}
+        {gaps && `; ${gaps}`}
+      </div>
+    </dl>
+  );
+}
+
+export function ProgramForm({
+  program,
+  costs,
+  locale,
+}: {
+  program: Program;
+  /** By variant id; null when the costs could not be read (the page says so once). */
+  costs: Record<string, LevelCost> | null;
+  locale: Locale;
+}) {
   // The photo as this form last loaded or saved it (photo_url_prev): saveProgram replaces the photo only while the
   // row still holds this one. Not taken from later server renders, which would move it forward under an open form
   // and let a stale photo replace a colleague's; a successful save moves it to the photo this form sent, which the
@@ -161,15 +223,17 @@ export function ProgramForm({ program, locale }: { program: Program; locale: Loc
             />
           </Row>
 
+          {/* One language per line, each field as wide as the column: the three texts line up under each other and
+              a description shows whole (it grows with its text). */}
           <Row label={p.tagline}>
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid max-w-2xl gap-4">
               <label className="adm-label">
                 {lang.ru}
-                <input name="tagline_ru" defaultValue={program.tagline_ru} className="adm-input" />
+                <input name="tagline_ru" defaultValue={program.tagline_ru} className="adm-input" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
               </label>
               <label className="adm-label">
                 {lang.uz}
-                <input name="tagline_uz" defaultValue={program.tagline_uz} className="adm-input" />
+                <input name="tagline_uz" defaultValue={program.tagline_uz} className="adm-input" autoCorrect="off" autoCapitalize="off" spellCheck={false} />
               </label>
               <CyrillicField
                 name="tagline_uzc" latinName="tagline_uz" label={lang.uzc}
@@ -179,17 +243,17 @@ export function ProgramForm({ program, locale }: { program: Program; locale: Loc
           </Row>
 
           <Row label={p.description}>
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid max-w-2xl gap-4">
               <label className="adm-label">
                 {lang.ru}
-                <textarea name="description_ru" rows={3} defaultValue={program.description_ru} className="adm-input" />
+                <AutoTextarea name="description_ru" rows={2} defaultValue={program.description_ru} className="adm-input" />
               </label>
               <label className="adm-label">
                 {lang.uz}
-                <textarea name="description_uz" rows={3} defaultValue={program.description_uz} className="adm-input" />
+                <AutoTextarea name="description_uz" rows={2} defaultValue={program.description_uz} className="adm-input" />
               </label>
               <CyrillicField
-                name="description_uzc" latinName="description_uz" label={lang.uzc} rows={3}
+                name="description_uzc" latinName="description_uz" label={lang.uzc} rows={2}
                 defaultValue={program.description_uzc ?? ""} t={t.cyrillic} onFill={markEdited}
               />
             </div>
@@ -234,6 +298,7 @@ export function ProgramForm({ program, locale }: { program: Program; locale: Loc
                   className="basis-full sm:basis-auto sm:gap-3"
                 />
               </div>
+              {costs && <LevelCostLine cost={costs[variant.id]} locale={locale} />}
             </Row>
           ))}
         </div>

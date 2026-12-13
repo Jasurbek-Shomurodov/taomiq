@@ -431,22 +431,15 @@
       padding: 20px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left));
     }
   }
-  /* Wide windows (docs/plans/admin-ux-pass.md, W1): from 100 rem (1600 px) the column widens by the kind of page.
-     Lists, tables, dashboards and reports take the room, up to 120 rem. A form or an editor (.adm-page-form) keeps
-     the 72 rem column, so fields and lines of text stay readable; a record with a side column (.adm-page-detail:
-     an order, a customer) takes 88 rem. Under 100 rem the modifiers do nothing. Screen only: printed sheets keep
-     their own page. */
+  /* Wide windows: from 100 rem (1600 px) the column is 90 rem (1440 px) on every page, whatever its kind: a list,
+     a dashboard, a form and a record all start and end on the same two lines, so nothing jumps sideways when moving
+     between pages. (Before, lists took 120 rem, records 88 and forms 72, and some forms a narrower column inside.)
+     .adm-page-form and .adm-page-detail still name the kind of page but no longer change its width. Screen only:
+     printed sheets keep their own page. */
   @media screen and (min-width: 100rem) {
     .adm-page {
-      max-width: min(100%, 120rem);
+      max-width: 90rem;
       padding-inline: 40px;
-    }
-    .adm-page.adm-page-form {
-      max-width: 72rem;
-      padding-inline: 32px;
-    }
-    .adm-page.adm-page-detail {
-      max-width: 88rem;
     }
   }
 
@@ -787,13 +780,73 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--adm-ring) 16%, transparent);
     outline: none;
   }
+  /* A list is drawn like every other field. Safari keeps its own small control unless the native look is switched
+     off, so the arrow is ours: two chevrons at the right edge, in the muted text colour. */
   select.adm-input {
     cursor: pointer;
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m7 15 5 5 5-5'/%3E%3Cpath d='m7 9 5-5 5 5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px 16px;
+    text-overflow: ellipsis;
   }
   textarea.adm-input {
     min-height: 76px;
     line-height: 1.45;
     resize: vertical;
+  }
+  /* kit/AutoTextarea.tsx: as tall as its text, so there is nothing to drag and nothing to scroll. */
+  textarea.adm-input.adm-autogrow {
+    overflow: hidden;
+    resize: none;
+  }
+  /* kit/DateInput.tsx: a text field that reads "13.12.2026", the calendar button inside its right edge, and the
+     browser's own date field out of sight under it (the calendar opens from there). */
+  .adm-date {
+    position: relative;
+    display: block;
+    min-width: 0;
+  }
+  .adm-date > .adm-input {
+    padding-right: 40px;
+  }
+  .adm-date-native {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+  .adm-date-btn {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    border-radius: var(--adm-radius-control);
+    color: var(--adm-text-muted);
+    cursor: pointer;
+    transition: color var(--motion-fast) var(--ease-out);
+  }
+  .adm-date-btn:hover:not(:disabled),
+  .adm-date-btn:focus-visible {
+    color: var(--adm-text);
+  }
+  .adm-date-btn:disabled {
+    cursor: not-allowed;
+  }
+  .adm-date-btn > svg {
+    width: 16px;
+    height: 16px;
   }
   /* The field of a switcher (kit/DaySwitcher.tsx, MonthSwitcher.tsx, PeriodPicker.tsx): 34 px beside its 34 px
      arrows under a pointer; under a finger it is 44 px like every field (Touch, below). */
@@ -1650,6 +1703,9 @@
     }
     .adm-input:not(textarea) {
       min-height: 44px !important;
+    }
+    .adm-date-btn {
+      width: 44px;
     }
     .adm-nav-row,
     .adm-nav-row.adm-nav-child,

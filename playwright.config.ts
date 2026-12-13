@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  * real database, never Telegram. The `demo-mode` project runs first and stops the run if demo mode is off.
  *
  * The `account` project is the signed-in suite (e2e/account-signout.spec.ts, account-orders.spec.ts, account-pauses.spec.ts,
- * account-delivery.spec.ts), the back office (e2e/admin-prices.spec.ts, admin-nutrition.spec.ts, admin-ration-print.spec.ts, admin-cost-history.spec.ts, admin-food-cost.spec.ts, admin-layout.spec.ts: a made-up owner or admin on admin.localhost)
+ * account-delivery.spec.ts), the back office (e2e/admin-prices.spec.ts, admin-nutrition.spec.ts, admin-ration-print.spec.ts, admin-cost-history.spec.ts, admin-food-cost.spec.ts, admin-layout.spec.ts, admin-forms.spec.ts: a made-up owner or admin on admin.localhost)
  * the program page without ingredient data (e2e/program-ingredients-empty.spec.ts) and the trial deal switched on
  * (e2e/trial-deal-on.spec.ts; the mock's settings hold it, the demo build has none: e2e/trial-deal-off.spec.ts):
  * a second build, served by `scripts/e2e-server.mjs --account` against a local mock of Supabase with a made-up customer.
@@ -32,7 +32,7 @@ const accountURL = `http://localhost:${accountPort}`;
 // The public site's iPhone pass only: e2e/admin-iphone.spec.ts ends in the same words and is the back office's.
 const IPHONE_SPEC = /(^|[\\/])iphone\.spec\.ts$/;
 const ADMIN_IPHONE_SPEC = /admin-iphone\.spec\.ts$/;
-const ACCOUNT_SPEC = /(account-(signout|orders|pauses|delivery)|admin-(prices|nutrition|ration-print|cost-history|food-cost|layout)|program-ingredients-empty|trial-deal-on)\.spec\.ts$/;
+const ACCOUNT_SPEC = /(account-(signout|orders|pauses|delivery)|admin-(prices|nutrition|ration-print|cost-history|food-cost|layout|forms)|program-ingredients-empty|trial-deal-on)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "e2e",
