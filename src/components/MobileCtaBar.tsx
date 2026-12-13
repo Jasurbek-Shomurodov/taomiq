@@ -48,7 +48,7 @@ export function MobileCtaBar({
       <div className="cta-bar-space bg-background md:hidden" aria-hidden />
       <aside
         aria-label={labels.cta}
-        className="cta-bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card/95 text-foreground backdrop-blur-md md:hidden"
+        className="cta-bar fixed inset-x-0 bottom-0 z-30 border-t border-border bg-card text-foreground md:hidden"
       >
         <div className="container-page flex items-center justify-between gap-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           {fromPrice !== null ? (

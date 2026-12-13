@@ -37,7 +37,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
 
   // .site-header: named in view transitions, so it stays still while the page changes (globals.css).
   return (
-    <header className="site-header sticky top-0 z-40 border-b border-border bg-background/95 backdrop-blur-md">
+    <header className="site-header sticky top-0 z-40 border-b border-border bg-background">
       {/* One row: 56 px on phones and tablets (sections in the MobileNav sheet), 64 px from lg. */}
       <div className="container-page flex h-14 items-center justify-between gap-3 lg:h-16 lg:gap-4">
         <Link href={`/${locale}`} className="inline-flex min-h-11 items-center text-xl">

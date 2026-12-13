@@ -41,7 +41,7 @@ export async function getCalculatorPrograms(): Promise<CalculatorProgram[]> {
 export function CalculatorHero({ locale, t, title, lead }: { locale: Locale; t: Dictionary; title: string; lead: string }) {
   return (
     <section>
-      <div className="container-page py-10 md:py-14">
+      <div className="container-page pb-4 pt-10 md:py-14">
         <Breadcrumbs locale={locale} t={t} trail={[{ name: t.nav.calculator, path: "/calculator" }]} />
         <h1 className="hero-enter mt-5 display-xl">{title}</h1>
         {/* The direct answer: three lines and "read on" on phones (components/IntroAnswer.tsx). */}

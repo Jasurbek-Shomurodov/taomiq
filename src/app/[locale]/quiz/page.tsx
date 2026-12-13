@@ -33,7 +33,7 @@ export default async function QuizPage({ params }: PageProps<"/[locale]/quiz">) 
     <PageTransition>
       <JsonLd data={breadcrumbList(locale, [{ name: t.quiz.short, path: "/quiz" }])} />
       <section>
-        <div className="hero-enter container-page py-10 md:py-14">
+        <div className="hero-enter container-page pb-4 pt-10 md:py-14">
           <p className="label">TAOMIQ</p>
           <h1 className="mt-3 max-w-3xl display-xl max-sm:text-[1.875rem] lg:text-5xl">{t.quiz.title}</h1>
           <p className="mt-3 max-w-xl text-muted-foreground">{t.quiz.lead}</p>

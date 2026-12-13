@@ -1470,7 +1470,7 @@ function OrderFormBody({
       </aside>
 
       {/* Sticky (not fixed) so it stays with the form and never covers the footer. */}
-      <div className="sticky bottom-0 z-30 -mx-5 border-t border-border bg-card/95 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden">
+      <div className="sticky bottom-0 z-30 -mx-5 border-t border-border bg-card px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 md:hidden">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <p className="truncate text-xs text-muted-foreground">
