@@ -78,8 +78,11 @@ If the pull fails (offline, not logged in, or Development is missing the Supabas
 
 ### Tests
 
-`npm run test:e2e` runs the Playwright smoke suite (`e2e/`) on a phone and a desktop viewport in Chromium. It is
-the fourth step of the gate, after lint. First time on a machine: `npx playwright install chromium`.
+`npm run test:e2e` runs the Playwright smoke suite (`e2e/`) on a phone and a desktop viewport in Chromium, and on an
+iPhone in WebKit (Safari's engine: the `iphone` project, `e2e/iphone.spec.ts`, with first-screen screenshots in
+`e2e/iphone.spec.ts-snapshots`). It is the fourth step of the gate, after lint. First time on a machine:
+`npx playwright install chromium webkit`. After an intended visual change, refresh the screenshots with
+`npx playwright test --project=iphone --update-snapshots` and look at the new images before committing them.
 
 - It builds and starts its own production copy of the app on port 5599 (`scripts/e2e-server.mjs`), in `.next-e2e`,
   so the `.next` folder of `npm run dev` and `npm run build` is not touched.

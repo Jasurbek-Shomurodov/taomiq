@@ -12,11 +12,18 @@ import { defineConfig, devices } from "@playwright/test";
  * a second build, served by `scripts/e2e-server.mjs --account` against a local mock of Supabase with a made-up customer.
  * Only those specs run there, and it never runs against the demo build (where sign-in
  * is off, which e2e/account.spec.ts asserts).
+ *
+ * The `iphone` project is Safari's engine on a phone: WebKit with an iPhone profile, the viewport set to an iPhone's
+ * visible area with Safari's bars (393 × 660) and motion on. It runs only e2e/iphone.spec.ts (page-wide layout checks
+ * while scrolling, the week carousel, the chip rows, the quiz steps and first-screen screenshots in
+ * e2e/iphone.spec.ts-snapshots), against the demo build, after `demo-mode`; `phone` and `desktop` skip that file.
+ * WebKit is installed once per machine with `npx playwright install webkit` (Chromium with `npx playwright install chromium`).
  */
 const port = Number(process.env.E2E_PORT ?? 5599);
 const baseURL = `http://localhost:${port}`;
 const accountPort = Number(process.env.E2E_ACCOUNT_PORT ?? 5598);
 const accountURL = `http://localhost:${accountPort}`;
+const IPHONE_SPEC = /iphone\.spec\.ts$/;
 const ACCOUNT_SPEC = /(account-(signout|orders|pauses|delivery)|admin-(prices|nutrition|ration-print|cost-history|food-cost)|program-ingredients-empty|trial-deal-on)\.spec\.ts$/;
 
 export default defineConfig({
@@ -33,8 +40,15 @@ export default defineConfig({
   projects: [
     { name: "demo-mode", testMatch: /demo-mode\.setup\.ts$/, use: { ...devices["Desktop Chrome"] } },
     // Phones are the main audience. Pixel 7 is a Chromium device profile (mobile viewport, touch).
-    { name: "phone", dependencies: ["demo-mode"], testIgnore: ACCOUNT_SPEC, use: { ...devices["Pixel 7"] } },
-    { name: "desktop", dependencies: ["demo-mode"], testIgnore: ACCOUNT_SPEC, use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", dependencies: ["demo-mode"], testIgnore: [ACCOUNT_SPEC, IPHONE_SPEC], use: { ...devices["Pixel 7"] } },
+    { name: "desktop", dependencies: ["demo-mode"], testIgnore: [ACCOUNT_SPEC, IPHONE_SPEC], use: { ...devices["Desktop Chrome"] } },
+    // iPhone Safari: WebKit, an iPhone 15 Pro (393 px wide, touch, 3× pixels) with Safari's bars taking the screen to 660 px.
+    {
+      name: "iphone",
+      dependencies: ["demo-mode"],
+      testMatch: IPHONE_SPEC,
+      use: { ...devices["iPhone 15 Pro"], browserName: "webkit", viewport: { width: 393, height: 660 } },
+    },
     { name: "account", testMatch: ACCOUNT_SPEC, use: { ...devices["Desktop Chrome"], baseURL: accountURL } },
     { name: "account-phone", testMatch: ACCOUNT_SPEC, use: { ...devices["Pixel 7"], baseURL: accountURL } },
   ],
