@@ -109,9 +109,12 @@ export function fitDay(targetKcal: number, meals: FitMeal[], daySlots: Iterable<
   return Object.fromEntries(meals.map((meal, i) => [meal.slot, grams[i]]));
 }
 
-/** Whether a dish served on `days` of the cycle is on the menu within `within` days of `day` (the cycle wraps). */
+/**
+ * Whether a dish served on `days` of the cycle is on the menu less than `within` days from `day` (the cycle wraps).
+ * A dish that returns exactly 10 days later is allowed: the menu's rule (docs/plans/dietitian-menu.md).
+ */
 export function servedNear(days: readonly number[], day: number, within = 10): boolean {
-  return days.some((other) => other !== day && cycleDistance(other, day) <= within);
+  return days.some((other) => other !== day && cycleDistance(other, day) < within);
 }
 
 // ---------- the board's state ----------
@@ -369,7 +372,7 @@ export type ProgramCycle = {
   daysOfDish: Map<string, number[]>;
   /** Distinct dishes on the program's 30 days. */
   dishes: number;
-  /** Pairs of days that serve the same dish within 10 days of each other (around the cycle's end too). */
+  /** Pairs of days that serve the same dish less than 10 days apart (around the cycle's end too). */
   repeats: number;
 };
 
@@ -383,10 +386,10 @@ export function cycleDistance(a: number, b: number): number {
   return Math.min(apart, CYCLE_DAYS - apart);
 }
 
-/** The other days within `within` days of `day` among `days` (not the day itself), nearest first. */
+/** The other days less than `within` days from `day` among `days` (not the day itself), nearest first. */
 export function nearDays(days: readonly number[], day: number, within = 10): number[] {
   return days
-    .filter((other) => other !== day && cycleDistance(other, day) <= within)
+    .filter((other) => other !== day && cycleDistance(other, day) < within)
     .sort((a, b) => cycleDistance(a, day) - cycleDistance(b, day) || a - b);
 }
 
@@ -425,7 +428,7 @@ export function buildCycle(program: BoardProgram, rows: readonly CycleRow[]): Pr
   const sorted = new Map([...daysOfDish].map(([dish, set]) => [dish, [...set].sort((a, b) => a - b)]));
   let repeats = 0;
   for (const list of sorted.values()) {
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (cycleDistance(list[i], list[j]) <= 10) repeats++;
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (cycleDistance(list[i], list[j]) < 10) repeats++;
   }
   return { days, daysOfDish: sorted, dishes: sorted.size, repeats };
 }

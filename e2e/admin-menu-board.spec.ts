@@ -143,9 +143,11 @@ test("fit a partly filled day: the filled meals aim at their part of the target,
   expect(Math.abs(kcalOf(filled, fitDay(1800, filled)) - 1800)).toBeLessThanOrEqual(3);
 });
 
-test("a dish within 10 days of the day, around the cycle's end too, but not the day itself", () => {
+test("a dish less than 10 days from the day, around the cycle's end too, but not the day itself", () => {
   expect(servedNear([14], 5)).toBe(true);
   expect(servedNear([16], 5)).toBe(false);
+  // Exactly 10 days later is allowed (the menu's rule).
+  expect(servedNear([15], 5)).toBe(false);
   expect(servedNear([28], 5)).toBe(true);
   expect(servedNear([5], 5)).toBe(false);
   expect(servedNear([], 5)).toBe(false);
@@ -532,6 +534,7 @@ test("cycle distance and near days wrap around the cycle's end", () => {
   expect(cycleDistance(5, 15)).toBe(10);
   expect(nearDays([1, 2, 12, 25, 28], 1)).toEqual([2, 28, 25]);
   expect(nearDays([1, 12], 1)).toEqual([]);
+  expect(nearDays([11, 21], 1)).toEqual([]);
 });
 
 test("a program's 30 days from the rows: mixed and empty meals, complete days, dishes and repeats", () => {
