@@ -177,9 +177,11 @@ function MenuPicker({ variants, variantId, day, filledByDay, mealsPerDay, locale
 
   return (
     <section className="adm-panel adm-panel-flush">
+      {/* data-scroll-x: a row that scrolls sideways on purpose (the suite allows no other inside <main> on a phone). */}
       <nav
         ref={stripRef}
         aria-label={m.variantsAria}
+        data-scroll-x
         className="relative flex gap-2 overflow-x-auto border-b border-adm-border px-4 py-3 [scrollbar-width:thin] sm:px-5"
       >
         {variants.map((v) => {

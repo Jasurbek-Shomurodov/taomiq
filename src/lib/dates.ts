@@ -63,7 +63,11 @@ export function formatDateTime(iso: string): string {
 
 const weekdayFormats = new Map<Locale, Intl.DateTimeFormat>();
 
-/** "вс", "Yak", "якш": the short weekday of a calendar day in the reader's language. */
+/** "вс", "Yak", "якш": the short weekday of a calendar day in the reader's language. "" when it is not a day. */
+export function formatWeekday(day: string, locale: Locale = "ru"): string {
+  return weekday(day, locale);
+}
+
 function weekday(day: string, locale: Locale): string {
   const m = ISO_DAY.exec(day);
   if (!m) return "";

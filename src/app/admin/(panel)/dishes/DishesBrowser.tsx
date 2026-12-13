@@ -267,8 +267,9 @@ export function DishesBrowser({
                   )}
                 </span>
                 <span className="grid flex-1 content-start gap-1 p-3 sm:p-4">
-                  <span className="line-clamp-2 font-semibold leading-snug text-adm-text">{dish.title}</span>
-                  <span className="truncate text-[15px] text-adm-muted">{dish.subtitle}</span>
+                  {/* Both names whole, wrapping (docs/plans/admin-ux-pass.md, A2): cards of a row are equally tall. */}
+                  <span className="font-semibold leading-snug text-adm-text [overflow-wrap:anywhere]">{dish.title}</span>
+                  <span className="text-[15px] leading-snug text-adm-muted [overflow-wrap:anywhere]">{dish.subtitle}</span>
                   <span className="mt-1 text-[15px] tabular-nums text-adm-text">
                     <b className="font-semibold">
                       {dish.kcal} {t.common.kcal}
@@ -285,8 +286,9 @@ export function DishesBrowser({
           ))}
         </ul>
       ) : (
-        <Panel flush className="overflow-x-auto">
-          <table className="w-full min-w-[44rem] text-left text-sm">
+        // On a phone each dish is a stacked row, never a table that scrolls sideways (admin.css, .adm-stack-sm).
+        <Panel flush className="@container overflow-x-auto">
+          <table className="adm-stack-sm w-full text-left text-sm">
             <thead className="adm-table-head">
               <tr>
                 <th className="px-4 py-2.5 font-medium">{t.dishes.dish}</th>
@@ -299,7 +301,7 @@ export function DishesBrowser({
             <tbody>
               {shown.map((dish) => (
                 <tr key={dish.id} className="adm-row">
-                  <td className="px-4 py-3">
+                  <td data-cell="lead" className="px-4 py-3">
                     <Link href={`/dishes/${dish.id}`} className="flex items-center gap-3">
                       <span className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-adm-surface-muted">
                         {dish.photo_url && (
@@ -312,12 +314,12 @@ export function DishesBrowser({
                       </span>
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{dish.weight}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{dish.kcal}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-adm-muted">
+                  <td data-label={t.dishes.portion} className="px-4 py-3 text-right tabular-nums">{dish.weight}</td>
+                  <td data-label={t.dishes.kcal100} className="px-4 py-3 text-right tabular-nums">{dish.kcal}</td>
+                  <td data-label={t.dishes.pfc} className="whitespace-nowrap px-4 py-3 text-right tabular-nums text-adm-muted">
                     <MacroLine protein={dish.protein} fat={dish.fat} carbs={dish.carbs} />
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-cell="wide" className="px-4 py-3">
                     <DishBadges dish={dish} locale={locale} />
                   </td>
                 </tr>

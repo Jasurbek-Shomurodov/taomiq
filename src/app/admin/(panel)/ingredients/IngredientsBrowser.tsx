@@ -196,7 +196,8 @@ export function IngredientsBrowser({
               )
             }
           />
-          <div className="sm:col-span-2 lg:col-span-1">
+          {/* A grid, so the tile inside is as tall as the two beside it. */}
+          <div className="grid sm:col-span-2 lg:col-span-1">
             <StatTile
               label={ti.priceTiles.missing}
               value={activeNoPrice}
@@ -233,7 +234,7 @@ export function IngredientsBrowser({
           }}
           maxLength={80}
           enterKeyHint="search"
-          className="w-full sm:w-auto sm:min-w-56 sm:flex-1"
+          className="w-full sm:w-auto sm:min-w-72 sm:flex-1"
         />
         {/* On phones the category takes the whole row under the search (it used to share one with the status switch
             and collapse to a 30 px box). */}
@@ -378,7 +379,9 @@ function GroupTable({ items, locale }: { items: IngredientListItem[]; locale: Lo
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm sm:min-w-[44rem]">
-        <thead className="adm-table-head max-sm:sr-only">
+        {/* On a phone the rows are stacked blocks with no columns to head: the header is out of the layout (as a
+            1 px box its row was still laid out 479 px wide; docs/plans/admin-ux-pass.md, A12). */}
+        <thead className="adm-table-head max-sm:hidden">
           <tr>
             <th className="px-4 py-2.5 font-medium">{ti.columns.name}</th>
             <th className="px-4 py-2.5 font-medium">{ti.columns.unit}</th>
@@ -388,7 +391,7 @@ function GroupTable({ items, locale }: { items: IngredientListItem[]; locale: Lo
         </thead>
         <tbody>
           {items.map((item) => (
-            <tr key={item.id} className="adm-row max-sm:grid max-sm:grid-cols-[1fr_auto] max-sm:gap-x-3 max-sm:px-4 max-sm:py-3">
+            <tr key={item.id} className="adm-row max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 max-sm:px-4 max-sm:py-3">
               <td className="sm:px-4 sm:py-3">
                 <Link href={`/ingredients/${item.id}`} className="flex items-start gap-3">
                   <IngredientIconChip icon={item.icon} tone={item.iconTone} size="sm" />
@@ -406,17 +409,6 @@ function GroupTable({ items, locale }: { items: IngredientListItem[]; locale: Lo
                     {item.archived && (
                       <Badge tone="neutral" className="mt-1 w-fit">
                         {ti.archivedBadge}
-                      </Badge>
-                    )}
-                    {/* On a phone the nutrition column is not shown: what is missing is said under the name. */}
-                    {item.nutrition === null && (
-                      <Badge tone="caution" className="mt-1 w-fit sm:hidden">
-                        {ti.nutrition.missing}
-                      </Badge>
-                    )}
-                    {item.needsPieceWeight && (
-                      <Badge tone="caution" className="mt-1 w-fit sm:hidden">
-                        {ti.nutrition.missingPieceWeight}
                       </Badge>
                     )}
                   </span>
@@ -447,6 +439,16 @@ function GroupTable({ items, locale }: { items: IngredientListItem[]; locale: Lo
                   </>
                 )}
               </td>
+              {/* On a phone the nutrition column is not shown: what is missing is said under the name, on a line of
+                  its own across the row (beside a long price the Uzbek "ozuqaviy qiymati yoʻq" pushed the row 6 px
+                  past the panel). It starts where the name does: the 28 px chip and its 12 px gap. Drawn after the
+                  price (order), and before it in the markup, so the price stays the row's last cell. */}
+              {(item.nutrition === null || item.needsPieceWeight) && (
+                <td className="order-1 col-span-2 flex flex-wrap gap-1 pl-10 pt-1 sm:hidden">
+                  {item.nutrition === null && <Badge tone="caution">{ti.nutrition.missing}</Badge>}
+                  {item.needsPieceWeight && <Badge tone="caution">{ti.nutrition.missingPieceWeight}</Badge>}
+                </td>
+              )}
               <td className="whitespace-nowrap text-right tabular-nums sm:px-4 sm:py-3">
                 {item.price ?? <Badge tone="caution">{ti.noPrice}</Badge>}
               </td>

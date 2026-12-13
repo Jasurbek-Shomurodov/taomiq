@@ -78,29 +78,33 @@ export function Heatmap({
         ))}
         {legend.more}
       </p>
-      <table className="sr-only">
-        <caption>{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{corner}</th>
-            {columns.map((column) => (
-              <th key={column.label} scope="col">
-                {column.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, r) => (
-            <tr key={row.long}>
-              <th scope="row">{row.long}</th>
-              {columns.map((column, c) => (
-                <td key={column.label}>{values[r]?.[c] ?? 0}</td>
+      {/* The same figures as a table for screen readers. The 1 px box is a <div>: a table ignores a width and
+          would be laid out as wide as its text, off the side of a phone (docs/plans/admin-ux-pass.md, A11). */}
+      <div className="sr-only">
+        <table>
+          <caption>{caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{corner}</th>
+              {columns.map((column) => (
+                <th key={column.label} scope="col">
+                  {column.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {rows.map((row, r) => (
+              <tr key={row.long}>
+                <th scope="row">{row.long}</th>
+                {columns.map((column, c) => (
+                  <td key={column.label}>{values[r]?.[c] ?? 0}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

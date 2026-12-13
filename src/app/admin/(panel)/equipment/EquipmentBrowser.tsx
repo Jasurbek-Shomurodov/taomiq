@@ -177,7 +177,7 @@ export function EquipmentBrowser({
                 <div className="flex items-start justify-between gap-3">
                   <Link
                     href={`/equipment/${item.id}`}
-                    className="line-clamp-2 min-w-0 font-semibold leading-snug text-adm-text hover:underline"
+                    className="min-w-0 font-semibold leading-snug text-adm-text [overflow-wrap:anywhere] hover:underline"
                   >
                     {item.name}
                   </Link>
@@ -187,7 +187,7 @@ export function EquipmentBrowser({
                     </Badge>
                   )}
                 </div>
-                {item.note && <p className="line-clamp-2 break-words text-[15px] text-adm-muted">{item.note}</p>}
+                {item.note && <p className="text-[15px] text-adm-muted [overflow-wrap:anywhere]">{item.note}</p>}
                 <p className="adm-caption tabular-nums">{item.counted}</p>
                 <div className="mt-2">
                   {item.archived ? (

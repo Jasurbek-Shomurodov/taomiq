@@ -222,8 +222,9 @@ function SystemRows({ migrations, t }: { migrations: { value: AppliedMigrations 
       <SettingRow label={sys.integrations}>
         <ul className="grid gap-3 sm:pt-1.5">
           {integrations().map((item) => (
-            <li key={item.key} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-              <div className="min-w-0">
+            // The status stays at the right edge on the first line; the words beside it wrap (A10).
+            <li key={item.key} className="flex items-start justify-between gap-x-4">
+              <div className="min-w-0 flex-1">
                 <p className="text-sm font-medium text-adm-text">
                   {sys.names[item.key]}
                   {item.detail && <span className="font-normal text-adm-muted"> · {item.detail}</span>}
@@ -238,7 +239,7 @@ function SystemRows({ migrations, t }: { migrations: { value: AppliedMigrations 
                   ))}
                 </p>
               </div>
-              <Badge tone={item.on ? "positive" : "neutral"} status>
+              <Badge tone={item.on ? "positive" : "neutral"} status className="shrink-0">
                 {item.on ? sys.on : sys.off}
               </Badge>
             </li>
@@ -262,14 +263,16 @@ function TelegramConnection({ t }: { t: AdminDictionary }) {
       <div className="grid gap-3 sm:pt-1.5">
         <ul className="grid gap-3">
           {vars.map((item) => (
-            <li key={item.name} className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
-              <div className="min-w-0">
+            // The status stays at the right edge on the first line; the words beside it wrap
+            // (docs/plans/admin-ux-pass.md, A10).
+            <li key={item.name} className="flex items-start justify-between gap-x-4">
+              <div className="min-w-0 flex-1">
                 <p className="break-all text-sm font-medium text-adm-text">
                   <code className="font-mono text-[14px]">{item.name}</code>
                 </p>
                 <p className="adm-caption">{tg.vars[item.name]}</p>
               </div>
-              <Badge tone={item.on ? "positive" : "neutral"} status>
+              <Badge tone={item.on ? "positive" : "neutral"} status className="shrink-0">
                 {item.on ? tg.set : tg.notSet}
               </Badge>
             </li>

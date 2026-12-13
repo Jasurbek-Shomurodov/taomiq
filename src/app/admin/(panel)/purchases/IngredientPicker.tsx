@@ -160,7 +160,7 @@ export function IngredientPicker({
                 index === active ? "bg-adm-accent-tint" : ""
               }`}
             >
-              <span className="min-w-0 truncate font-medium text-adm-text">
+              <span className="min-w-0 font-medium text-adm-text [overflow-wrap:anywhere]">
                 {item.name}
                 {item.archived && <span className="ml-1.5 text-adm-muted">({archivedLabel})</span>}
               </span>
@@ -185,7 +185,7 @@ export function IngredientPicker({
               }`}
             >
               <Plus aria-hidden="true" className="size-4 shrink-0" />
-              <span className="min-w-0 truncate">{addLabel(typed.trim())}</span>
+              <span className="min-w-0 [overflow-wrap:anywhere]">{addLabel(typed.trim())}</span>
             </li>
           )}
         </ul>

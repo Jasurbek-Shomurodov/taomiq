@@ -294,8 +294,11 @@ export function PurchaseForm({
 
         {!purchase && <PageIntro>{tp.lead}</PageIntro>}
         <fieldset disabled={readOnly || pending} className="min-w-0">
-          <Panel>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {/* The columns follow the panel's own width, not the window's (a laptop with the rail open is a narrow
+              panel): two from 36 rem, three from 56 rem, so the three payment choices keep their words inside
+              (docs/plans/admin-ux-pass.md, slice 5). */}
+          <Panel className="@container">
+            <div className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
               <label className="adm-label">
                 {tp.day}
                 <DateInput
@@ -349,7 +352,7 @@ export function PurchaseForm({
                   {PAYMENT_METHODS.map((option) => (
                     <label
                       key={option}
-                      className="flex h-11 cursor-pointer items-center justify-center gap-2 rounded-adm-btn border border-adm-border px-2 text-[15px] leading-tight font-normal text-adm-text has-checked:border-adm-accent has-checked:bg-adm-accent-tint has-disabled:cursor-default"
+                      className="adm-as-field flex cursor-pointer items-center justify-center gap-2 rounded-adm-btn border border-adm-border px-2 text-[15px] leading-tight font-normal text-adm-text has-checked:border-adm-accent has-checked:bg-adm-accent-tint has-disabled:cursor-default"
                     >
                       <input
                         type="radio"
@@ -368,7 +371,7 @@ export function PurchaseForm({
                 </div>
               </div>
 
-              <label className="adm-label sm:col-span-2 lg:col-span-3">
+              <label className="adm-label @xl:col-span-2 @4xl:col-span-3">
                 <span>
                   {tp.note} <span className="font-normal text-adm-muted">({tp.optional})</span>
                 </span>
@@ -507,7 +510,10 @@ function LineRow({
 
   return (
     <li className="adm-row grid gap-2 px-4 py-3 sm:px-5" aria-label={tp.lineLabel(position)}>
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_10rem_auto] sm:items-start">
+      {/* One line of controls, all on the fields' centre line (docs/plans/admin-ux-pass.md, A9): the delete button is
+          shorter than a field, so the row centres it. On a phone the ingredient takes a row and the quantity, the
+          amount and the delete button share the next one. */}
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_10rem_auto] sm:items-center">
         <IngredientPicker
           ingredients={ingredients}
           value={line.ingredientId}
@@ -522,7 +528,7 @@ function LineRow({
           describedBy={message.length ? errorId : undefined}
           disabled={readOnly}
         />
-        <div className="grid grid-cols-2 gap-2 sm:contents">
+        <div className={`grid items-center gap-2 sm:contents ${readOnly ? "grid-cols-[minmax(0,4fr)_minmax(0,5fr)]" : "grid-cols-[minmax(0,4fr)_minmax(0,5fr)_auto]"}`}>
           <label className="relative block">
             <span className="sr-only">
               {tp.quantity}, {tp.lineLabel(position)}
@@ -560,18 +566,18 @@ function LineRow({
               className="adm-input w-full tabular-nums"
             />
           </label>
+          {!readOnly && (
+            <button
+              type="button"
+              onClick={onRemove}
+              aria-label={tp.removeLine(position)}
+              title={tp.removeLine(position)}
+              className="adm-btn adm-btn-ghost adm-btn-danger adm-btn-sm adm-btn-icon justify-self-end"
+            >
+              <Trash2 aria-hidden="true" />
+            </button>
+          )}
         </div>
-        {!readOnly && (
-          <button
-            type="button"
-            onClick={onRemove}
-            aria-label={tp.removeLine(position)}
-            title={tp.removeLine(position)}
-            className="adm-btn adm-btn-ghost adm-btn-danger adm-btn-sm adm-btn-icon justify-self-end"
-          >
-            <Trash2 aria-hidden="true" />
-          </button>
-        )}
       </div>
 
       <p className="adm-caption flex flex-wrap gap-x-2 tabular-nums" aria-live="polite">
@@ -708,7 +714,7 @@ function QuickAdd({
             </select>
           </label>
           <label className="adm-label">
-            <span className="truncate">{ti.columns.price}</span>
+            {ti.columns.price}
             <input
               value={price}
               onChange={(e) => setPrice(e.target.value)}

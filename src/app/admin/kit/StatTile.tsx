@@ -10,8 +10,8 @@ import type { Tone } from "./Badge";
  * when the figure needs attention. The print sheets (admin.css) read the figure as the tile's direct <p>.
  *
  * A row of tiles is a .adm-stat-grid (admin.css): on phones two tiles share a row and the tile tightens (smaller
- * padding, chip and figure; a footer's text is held to two lines). A footer that is plain text is wrapped in a span
- * for that; a footer's own spans are held the same way, its buttons and badges never.
+ * padding, chip and figure). A footer's text is shown whole and wraps; the tiles of a row are equally tall
+ * (docs/plans/admin-ux-pass.md, A4). A footer that is plain text is wrapped in a span.
  */
 export function StatTile({
   label,
@@ -40,13 +40,13 @@ export function StatTile({
       </div>
       <p className="adm-stat mt-2">{value ?? "—"}</p>
       {footer && (
-        <div className="adm-stat-foot adm-caption mt-2 flex flex-wrap items-center gap-2">
+        <div className="adm-stat-foot adm-caption">
           {typeof footer === "string" ? <span>{footer}</span> : footer}
         </div>
       )}
     </>
   );
-  const className = "adm-panel adm-stat-tile block";
+  const className = "adm-panel adm-stat-tile";
   return href ? (
     <Link href={href} className={`${className} adm-card-link`}>
       {body}

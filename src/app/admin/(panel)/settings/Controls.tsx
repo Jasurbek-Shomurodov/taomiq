@@ -408,8 +408,10 @@ export function TrialDealField({ initial, today, locale }: { initial: TrialDeal;
           className="-my-1.5 sm:max-w-sm"
         />
 
+        {/* content-start: the two blocks are as tall as the taller one (its hint has two lines); without it the
+            shorter block's rows share the spare height and its field grows and drops off the other's line. */}
         <div className="flex flex-wrap gap-x-5 gap-y-3">
-          <div className="grid gap-1">
+          <div className="grid content-start gap-1">
             <label htmlFor={`${id}-pct`} className="text-sm font-medium text-adm-text">
               {d.percent}
             </label>
@@ -436,7 +438,7 @@ export function TrialDealField({ initial, today, locale }: { initial: TrialDeal;
               {d.percentHint}
             </p>
           </div>
-          <div className="grid gap-1">
+          <div className="grid content-start gap-1">
             <label htmlFor={`${id}-ends`} className="text-sm font-medium text-adm-text">
               {d.endsOn}
             </label>
@@ -512,7 +514,8 @@ export function FinanceField({
         inputMode: name === "taxRatePct" ? "decimal" : "numeric",
         maxLength: 20,
         placeholder: f.placeholders[name],
-        className: "adm-input max-w-xs tabular-nums",
+        // On a phone the field ends where the other full-width fields do (max-w-xs is 7 px short of a 393 px screen's panel).
+        className: "adm-input tabular-nums sm:max-w-xs",
       }}
       locale={locale}
     />
@@ -613,7 +616,7 @@ export function FeeRatesField({ rates, today, locale }: { rates: FeeRate[]; toda
                 ))}
               </select>
             </label>
-            <label className="adm-label w-28 text-[15px] font-medium" htmlFor={`${id}-rate`}>
+            <label className="adm-label w-36 text-[15px] font-medium" htmlFor={`${id}-rate`}>
               {f.rate}
               <input
                 id={`${id}-rate`}
@@ -776,7 +779,7 @@ export function WindowsField({ initial, locale }: { initial: string[]; locale: L
             const bad = touched && checkWindows([item]) !== null;
             return (
               <li key={item.id} className="flex flex-wrap items-end gap-2" aria-label={s.windows.window(n)}>
-                <label className="adm-label w-32 text-[15px] font-medium">
+                <label className="adm-label w-36 text-[15px] font-medium">
                   {s.windows.from}
                   <input
                     type="time"
@@ -789,7 +792,7 @@ export function WindowsField({ initial, locale }: { initial: string[]; locale: L
                     className="adm-input tabular-nums"
                   />
                 </label>
-                <label className="adm-label w-32 text-[15px] font-medium">
+                <label className="adm-label w-36 text-[15px] font-medium">
                   {s.windows.to}
                   <input
                     type="time"
@@ -808,7 +811,7 @@ export function WindowsField({ initial, locale }: { initial: string[]; locale: L
                   disabled={pending || items.length <= 1}
                   aria-label={s.windows.remove(n)}
                   title={items.length <= 1 ? s.windows.lastOne : s.windows.remove(n)}
-                  className="adm-btn adm-btn-ghost adm-btn-icon hover:text-adm-negative"
+                  className="adm-btn adm-btn-ghost adm-btn-icon adm-as-field hover:text-adm-negative"
                 >
                   <Trash2 aria-hidden="true" />
                 </button>

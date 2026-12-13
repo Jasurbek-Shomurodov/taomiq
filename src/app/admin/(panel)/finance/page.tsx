@@ -496,7 +496,7 @@ function LargestRow({ entry, locale, t }: { entry: LargestPayment; locale: Local
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-adm-text">{name}</p>
-        <p className="adm-caption truncate">
+        <p className="adm-caption [overflow-wrap:anywhere]">
           <span className="tabular-nums">{formatEntryDay(entry.entry_date, locale)}</span>
           {who && (
             <>

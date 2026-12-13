@@ -70,8 +70,10 @@ export async function RationCostPanel({ locale }: { locale: Locale }) {
   const label = (level: RationLevel) => `${level.programName} ${level.kcal}`;
 
   return (
-    <Panel title={tr.title} description={tr.lead} actions={toCards} flush className="overflow-x-auto" data-testid="ration-cost-live">
-      <table className="w-full min-w-[40rem] text-left text-sm">
+    // In a panel narrower than the five columns need (a phone) each level is a stacked row, never a table that scrolls
+    // sideways (docs/plans/admin-ux-pass.md, A6; admin.css, .adm-stack-sm).
+    <Panel title={tr.title} description={tr.lead} actions={toCards} flush className="@container overflow-x-auto" data-testid="ration-cost-live">
+      <table className="adm-stack-sm w-full text-left text-sm">
         <thead className="adm-table-head">
           <tr>
             <th className="px-4 py-2.5 font-medium">{tr.columns.level}</th>
@@ -84,7 +86,7 @@ export async function RationCostPanel({ locale }: { locale: Locale }) {
         <tbody>
           {shown.map((level) => (
             <tr key={level.variantId} className="adm-row">
-              <td className="px-4 py-3">
+              <td data-cell="lead" className="px-4 py-3">
                 <span className="font-semibold text-adm-text">{label(level)}</span>
                 {!level.active && (
                   <Badge tone="neutral" className="ml-2">
@@ -92,15 +94,17 @@ export async function RationCostPanel({ locale }: { locale: Locale }) {
                   </Badge>
                 )}
               </td>
-              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{sumText(level.pricePerDay, t)}</td>
-              <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-adm-text">
+              <td data-label={tr.columns.price} className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                {sumText(level.pricePerDay, t)}
+              </td>
+              <td data-label={tr.columns.cost} className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-adm-text">
                 {level.avgCost === null ? DASH : sumText(level.avgCost, t)}
               </td>
-              <td className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${resultClass(level.avgMargin)}`}>
+              <td data-label={tr.columns.margin} className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${resultClass(level.avgMargin)}`}>
                 {level.avgMargin === null ? DASH : sumText(level.avgMargin, t)}
                 <span className="adm-caption block">{pct(level.avgMarginPct, locale)}</span>
               </td>
-              <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+              <td data-label={tr.columns.days} className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                 {tr.daysOf(level.daysComplete, 30)}
                 {(level.daysNotFull > 0 || level.daysNoCost > 0) && (
                   <span className="adm-caption block whitespace-normal">

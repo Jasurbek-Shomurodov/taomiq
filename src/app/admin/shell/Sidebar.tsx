@@ -209,8 +209,8 @@ export function Sidebar({
               {initial}
             </span>
             <span className="min-w-0 flex-1 leading-[1.35]">
-              <strong className="block truncate text-sm font-semibold">{displayName}</strong>
-              <span className="block truncate text-[15px] text-adm-muted">
+              <strong className="block text-sm font-semibold [overflow-wrap:anywhere]">{displayName}</strong>
+              <span className="block text-[15px] text-adm-muted [overflow-wrap:anywhere]">
                 {account.name && account.email ? account.email : account.role}
               </span>
             </span>

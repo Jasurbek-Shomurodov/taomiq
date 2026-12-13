@@ -5,6 +5,7 @@ import { getAdminDictionary } from "@/i18n/admin";
 import { requireStaff } from "@/lib/admin/auth";
 import { sheetDate } from "@/lib/admin/kitchen";
 import { formatDateTime, formatDay } from "@/lib/admin/orders";
+import { formatWeekday } from "@/lib/dates";
 import { canHandleStock } from "@/lib/admin/roles";
 import { addDays } from "@/lib/admin/stats";
 import { loadShoppingList } from "@/lib/admin/tech-card-queries";
@@ -74,7 +75,11 @@ export default async function ShoppingPage({ searchParams }: PageProps<"/admin/k
     <div className="adm-page adm-sheet">
       <TopBarBack href={`/kitchen?date=${date.day}`} label={ts.back} />
       <TopBarTitle>
-        <span className="adm-truncate">{heading}</span>
+        {/* On a phone the day switcher sits right under the title and shows the date: the title keeps the weekday.
+            A list for several days keeps its whole range (the switcher shows only its first day) and wraps
+            (docs/plans/admin-ux-pass.md, A3). */}
+        <span className="adm-truncate max-md:hidden">{heading}</span>
+        <span className="adm-truncate md:hidden">{days > 1 ? heading : `${ts.title} · ${formatWeekday(date.day, locale)}`}</span>
       </TopBarTitle>
       <TopBarTabs>
         <DaySwitcher

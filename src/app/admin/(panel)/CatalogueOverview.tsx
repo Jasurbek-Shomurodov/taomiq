@@ -95,7 +95,7 @@ export async function CatalogueOverview({ locale }: { locale: Locale }) {
               <Link
                 key={variant.id}
                 href={`/menu?variant=${variant.id}`}
-                className="adm-row flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3.5"
+                className="adm-row flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3.5 sm:px-5"
               >
                 <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ background: program.tag_color }} />
                 <span className="min-w-[10rem] flex-1 font-semibold sm:max-w-[14rem]">

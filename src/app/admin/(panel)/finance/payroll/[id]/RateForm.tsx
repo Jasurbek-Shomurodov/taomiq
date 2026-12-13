@@ -65,10 +65,13 @@ export function RateForm({
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-5">
+    <form onSubmit={submit} className="@container grid gap-5">
       <input type="hidden" name="employee_id" value={employeeId} />
       <input type="hidden" name="rate_unit" value={unit} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* The columns follow the form's own width, not the window's (a laptop with the rail open is a narrow form):
+          two from 36 rem, three from 56 rem, so a label keeps to one line and the fields of a row start level
+          (docs/plans/admin-ux-pass.md, slice 5). */}
+      <div className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
         <label className="adm-label" htmlFor={`${id}-from`}>
           {p.effectiveFrom}
           <DateInput
@@ -118,7 +121,7 @@ export function RateForm({
           </div>
         </fieldset>
 
-        <label className="adm-label sm:col-span-2 lg:col-span-3" htmlFor={`${id}-note`}>
+        <label className="adm-label @xl:col-span-2 @4xl:col-span-3" htmlFor={`${id}-note`}>
           <span>
             {p.note}
             <span className="font-normal text-adm-muted"> ({p.optional})</span>

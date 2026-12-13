@@ -128,7 +128,8 @@ export async function HistoryTab({
           </p>
           <Panel flush className="overflow-x-auto">
             <table className="w-full text-left text-sm sm:min-w-[44rem]">
-              <thead className="adm-table-head max-sm:sr-only">
+              {/* On a phone the rows are stacked blocks with no columns to head: the header is out of the layout. */}
+              <thead className="adm-table-head max-sm:hidden">
                 <tr>
                   <th className="px-4 py-2.5 font-medium">{th.columns.day}</th>
                   <th className="px-4 py-2.5 font-medium">{th.columns.items}</th>
@@ -154,8 +155,8 @@ export async function HistoryTab({
                         </Link>
                       </td>
                       <td className="text-adm-text max-sm:order-3 max-sm:col-span-2 sm:px-4 sm:py-3">
-                        <span className="line-clamp-2">{items || "—"}</span>
-                        {row.note && <span className="adm-caption block truncate sm:max-w-xs">{row.note}</span>}
+                        <span className="[overflow-wrap:anywhere]">{items || "—"}</span>
+                        {row.note && <span className="adm-caption block [overflow-wrap:anywhere] sm:max-w-xs">{row.note}</span>}
                       </td>
                       <td className="text-adm-muted max-sm:order-4 max-sm:text-[15px] sm:px-4 sm:py-3">
                         {row.buyer_name || tp.noBuyer}

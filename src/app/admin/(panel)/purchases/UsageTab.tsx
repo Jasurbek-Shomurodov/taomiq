@@ -86,8 +86,10 @@ export async function UsageTab({ period, locale }: { period: ReportPeriod; local
           <EmptyState icon={Scale}>{tu.empty}</EmptyState>
         </Panel>
       ) : (
-        <Panel title={tu.title} description={tu.lead} flush className="overflow-x-auto">
-          <table className="w-full min-w-[42rem] text-left text-sm">
+        // In a panel narrower than the four columns need (a phone) each ingredient is a stacked row, never a table that
+        // scrolls sideways (docs/plans/admin-ux-pass.md, A6; admin.css, .adm-stack-sm).
+        <Panel title={tu.title} description={tu.lead} flush className="@container overflow-x-auto">
+          <table className="adm-stack-sm w-full text-left text-sm">
             <thead className="adm-table-head">
               <tr>
                 <th className="px-4 py-2.5 font-medium">{tu.columns.ingredient}</th>
@@ -107,20 +109,20 @@ export async function UsageTab({ period, locale }: { period: ReportPeriod; local
                       : "text-adm-text";
                 return (
                   <tr key={row.ingredientId} className="adm-row">
-                    <td className="px-4 py-3">
+                    <td data-cell="lead" className="px-4 py-3">
                       <Link href={`/ingredients/${row.ingredientId}`} className="font-semibold text-adm-text hover:underline">
                         {localized(row, "name", locale)}
                       </Link>
                       {row.otherUnits && <span className="adm-caption block">{tu.otherUnits}</span>}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                    <td data-label={tu.columns.bought} className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                       {formatQuantity(row.boughtMilli, locale)} {unit(row.unit)}
                       {row.boughtAmount > 0 && <span className="adm-caption block">{sum(row.boughtAmount)}</span>}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                    <td data-label={tu.columns.used} className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                       {formatQuantity(row.usedMilli, locale)} {unit(row.unit)}
                     </td>
-                    <td className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${tone}`}>
+                    <td data-label={tu.columns.diff} className={`whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums ${tone}`}>
                       {diff.sign}
                       {formatQuantity(diff.abs, locale)} {unit(row.unit)}
                       <span className="adm-caption block font-normal">

@@ -13,6 +13,7 @@ import {
   type SheetProblem,
 } from "@/lib/admin/kitchen";
 import { formatDateTime, formatDay } from "@/lib/admin/orders";
+import { formatWeekday } from "@/lib/dates";
 import { loadShoppingList } from "@/lib/admin/tech-card-queries";
 import type { ShoppingList } from "@/lib/admin/tech-cards";
 import { DaySwitcher } from "../../kit/DaySwitcher";
@@ -96,7 +97,12 @@ export default async function KitchenPage({ searchParams }: PageProps<"/admin/ki
   return (
     <div className="adm-page adm-sheet">
       <TopBarTitle>
-        <span className="adm-truncate">{heading}</span>
+        {/* On a phone the day switcher sits right under the title and shows the date: the title keeps the weekday
+            and the cycle day (docs/plans/admin-ux-pass.md, A3). */}
+        <span className="adm-truncate max-md:hidden">{heading}</span>
+        <span className="adm-truncate md:hidden">
+          {data.cycleDay === null ? heading : t.kitchen.heading(formatWeekday(date.day, locale), data.cycleDay)}
+        </span>
       </TopBarTitle>
       <TopBarTabs>
         <DaySwitcher

@@ -310,15 +310,17 @@ export function PriceSheet({
                   const errorId = `price-error-${row.id}`;
                   const lastChanged = changedAt[row.id] ? formatChangeDay(changedAt[row.id] ?? "", locale) : "";
                   return (
+                    // The names are shown whole (docs/plans/admin-ux-pass.md, A1): on a phone they take the row beside the
+                    // icon and the price field sits under them, from their left edge; from sm up it is one line again.
                     <li
                       key={row.id}
                       data-changed={isChanged || undefined}
-                      className={`adm-row flex items-center gap-3 px-4 py-2 sm:px-5 ${isChanged ? "bg-adm-warm-tint" : ""}`}
+                      className={`adm-row grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:flex sm:px-5 sm:py-2 ${isChanged ? "bg-adm-warm-tint" : ""}`}
                     >
                       <IngredientIconChip icon={row.icon} tone={row.iconTone} size="sm" />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-adm-text">{row.title}</p>
-                        <p className="truncate text-[15px] text-adm-muted">
+                      <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                        <p className="font-semibold text-adm-text">{row.title}</p>
+                        <p className="text-[15px] text-adm-muted">
                           {isChanged ? (
                             <span className="font-medium text-adm-warm-ink">{tp.changedMark}</span>
                           ) : (
@@ -339,7 +341,7 @@ export function PriceSheet({
                           </p>
                         )}
                       </div>
-                      <label className="flex shrink-0 items-center gap-2">
+                      <label className="col-start-2 flex min-w-0 items-center gap-2 sm:shrink-0">
                         <input
                           data-price={row.id}
                           value={values[row.id] ?? ""}
@@ -353,9 +355,9 @@ export function PriceSheet({
                           aria-label={tp.fieldLabel(row.title, row.unit)}
                           aria-invalid={bad || undefined}
                           aria-describedby={bad ? errorId : undefined}
-                          className="adm-input min-h-11 w-28 text-right font-normal tabular-nums sm:w-36"
+                          className="adm-input min-h-11 min-w-0 flex-1 text-right font-normal tabular-nums sm:w-36 sm:flex-none"
                         />
-                        <span aria-hidden="true" className="w-14 text-[15px] leading-tight text-adm-muted">
+                        <span aria-hidden="true" className="text-[15px] leading-tight text-adm-muted max-sm:min-w-20 max-sm:whitespace-nowrap sm:w-14">
                           {tp.perUnit(row.unit)}
                         </span>
                       </label>

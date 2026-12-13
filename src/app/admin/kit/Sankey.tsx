@@ -130,7 +130,8 @@ export function Sankey({
 
   return (
     <figure className="m-0 grid gap-2">
-      <div className="overflow-x-auto overscroll-x-contain">
+      {/* data-scroll-x: the flow keeps a readable width and scrolls sideways on a phone, on purpose. */}
+      <div className="overflow-x-auto overscroll-x-contain" data-scroll-x>
         <svg
           viewBox={`0 0 ${WIDTH} ${height}`}
           className="block h-auto w-full min-w-[720px]"
@@ -186,35 +187,39 @@ export function Sankey({
         </svg>
       </div>
       <p className="adm-caption sm:hidden">{scrollHint}</p>
-      <table className="sr-only">
-        <caption>{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{headers.from}</th>
-            <th scope="col">{headers.to}</th>
-            <th scope="col">{headers.amount}</th>
-            <th scope="col">{headers.share}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sources.map((node) => (
-            <tr key={`t-in-${node.key}`}>
-              <td>{node.label}</td>
-              <td>{middle}</td>
-              <td>{format(node.amount)}</td>
-              <td>{share(total > 0 ? node.amount / total : 0)}</td>
+      {/* The same figures as a table for screen readers. The 1 px box is a <div>: a table ignores a width and
+          would be laid out as wide as its text, off the side of a phone (docs/plans/admin-ux-pass.md, A11). */}
+      <div className="sr-only">
+        <table>
+          <caption>{caption}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{headers.from}</th>
+              <th scope="col">{headers.to}</th>
+              <th scope="col">{headers.amount}</th>
+              <th scope="col">{headers.share}</th>
             </tr>
-          ))}
-          {targets.map((node) => (
-            <tr key={`t-out-${node.key}`}>
-              <td>{middle}</td>
-              <td>{node.label}</td>
-              <td>{format(node.amount)}</td>
-              <td>{share(total > 0 ? node.amount / total : 0)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {sources.map((node) => (
+              <tr key={`t-in-${node.key}`}>
+                <td>{node.label}</td>
+                <td>{middle}</td>
+                <td>{format(node.amount)}</td>
+                <td>{share(total > 0 ? node.amount / total : 0)}</td>
+              </tr>
+            ))}
+            {targets.map((node) => (
+              <tr key={`t-out-${node.key}`}>
+                <td>{middle}</td>
+                <td>{node.label}</td>
+                <td>{format(node.amount)}</td>
+                <td>{share(total > 0 ? node.amount / total : 0)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }

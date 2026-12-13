@@ -182,7 +182,7 @@ export function ProgramForm({
         <span className="flex min-w-0 items-center gap-3">
           {/* The program's own tag colour, from the database. */}
           <span aria-hidden="true" className="h-6 w-1.5 shrink-0 rounded-full" style={{ background: program.tag_color }} />
-          <span className="min-w-0 truncate">{program.name}</span>
+          <span className="min-w-0 [overflow-wrap:anywhere]">{program.name}</span>
         </span>
       }
     >

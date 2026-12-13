@@ -3,11 +3,11 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
 /**
- * The fixed frame around a row that scrolls sideways (its first child: .adm-tabs, .adm-segmented): on phones the edge
- * the row has more behind fades out, so a cut label reads as "there is more" (admin.css, .adm-scroll-fade). The frame
- * only marks which sides have more (data-fade-start, data-fade-end), written straight to the element on scroll and
- * resize, so scrolling never re-renders the page. A child that does not scroll (a day switcher in the tab strip)
- * gets no fade. From md up the frame has no look of its own.
+ * The fixed frame around a row that scrolls sideways (its first child: the page tabs in the top bar, .adm-tabs): the
+ * edge the row has more behind fades out, at every width, so a cut label reads as "there is more" (admin.css,
+ * .adm-scroll-fade). The frame only marks which sides have more (data-fade-start, data-fade-end), written straight to
+ * the element on scroll and resize, so scrolling never re-renders the page. A child that does not scroll (a day
+ * switcher in the tab strip, tabs that fit) gets no fade. A .adm-segmented switch never needs the frame: it wraps.
  */
 export function ScrollFade({ children, className = "" }: { children: ReactNode; className?: string }) {
   const frame = useRef<HTMLDivElement>(null);

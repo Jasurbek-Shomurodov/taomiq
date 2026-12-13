@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
+import { inspectFit, type FitReport } from "./admin-fit";
 import { expect, test } from "./fixtures";
 import { SCREEN, clippedItems, settle } from "./iphone-checks";
 
@@ -12,8 +13,11 @@ import { SCREEN, clippedItems, settle } from "./iphone-checks";
  *
  * - No sideways scroll of the page or of <main>.
  * - Nothing in the page column reaches past the right edge of the screen, unless a box that itself fits clips or
- *   scrolls it (a table in its scroller, a scrolling switch, a truncated name).
- * - The top-bar title shows its whole text or at least 12 characters.
+ *   scrolls it (the menu's level strip).
+ * - The top-bar title shows its whole text, on one line or two, inside the bar (slice 5, A3).
+ * - No words are cut with an ellipsis or a line clamp, no field cuts its value or its placeholder, and nothing inside
+ *   <main> scrolls sideways unless it is declared (data-scroll-x); the folded page intro is the one fold that stays.
+ *   Controls of one row share a centre line, and labelled fields side by side start level (slice 5; ./admin-fit.ts).
  * - A top-bar button of the page shows its icon alone and still has a name.
  * - Buttons, links, selects, fields and tabs are at least 44 px tall, and not under 32 px wide unless they are a
  *   field (the rules of scripts/qa-sweep.mjs). A link inside running text is exempt (WCAG 2.5.8).
@@ -25,7 +29,9 @@ import { SCREEN, clippedItems, settle } from "./iphone-checks";
  * - No doubled full stop in the page's text ("2026 г..").
  * - Rows that scroll sideways keep their items whole from top to bottom.
  *
- * Then one test per finding of the slices (P1–P6, F1, F2). Each check was proved once by planting its bug.
+ * Then one test per finding of the slices (P1–P6, F1, F2, A1–A12), and the pages again in Uzbek, Latin and Cyrillic
+ * (the mock's "staff-uz-" and "staff-uzc-" sessions), whose words are longer. Each check was proved once by planting
+ * its bug.
  */
 const ru = getAdminDictionary("ru");
 const PAGES = [
@@ -46,14 +52,11 @@ const PAGES = [
 ];
 /** The smallest side of a control under a finger. */
 const TAP = 44;
-/** A cut title must still show this many characters. */
-const TITLE_MIN = 12;
 
 type PanelReport = {
   coarse: boolean;
   sideways: { page: number; main: number };
   pastEdge: string[];
-  title: { text: string; whole: boolean; shown: number };
   barButtons: string[];
   smallTargets: string[];
   tiles: { count: number; rows: number; spilled: string[] }[];
@@ -103,38 +106,6 @@ function inspectPanel(tap: number): PanelReport {
   const pastEdge = Array.from(past)
     .filter((el) => !el.parentElement || !past.has(el.parentElement))
     .map((el) => `${name(el)}: right edge at ${Math.round(el.getBoundingClientRect().right)} px`);
-
-  // The title: its characters whose box ends inside what the bar shows of it.
-  const heading = document.querySelector<HTMLElement>(".adm-topbar-title")!;
-  let clipRight = heading.getBoundingClientRect().right;
-  let cut = false;
-  const rights: number[] = [];
-  const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    const holder = node.parentElement!;
-    if (!shown(holder)) continue;
-    for (let up: HTMLElement | null = holder; up && up !== heading.parentElement; up = up.parentElement) {
-      if (getComputedStyle(up).overflowX !== "visible") {
-        clipRight = Math.min(clipRight, up.getBoundingClientRect().right);
-        if (up.scrollWidth > up.clientWidth + 1) cut = true;
-      }
-    }
-    const text = node.textContent ?? "";
-    for (let i = 0; i < text.length; i++) {
-      const range = document.createRange();
-      range.setStart(node, i);
-      range.setEnd(node, i + 1);
-      rights.push(range.getBoundingClientRect().right);
-    }
-  }
-  // A cut title ends in "…", drawn over the last of the room: a character is shown when it ends before it.
-  const pen = document.createElement("canvas").getContext("2d")!;
-  const face = getComputedStyle(heading);
-  pen.font = `${face.fontWeight} ${face.fontSize} ${face.fontFamily}`;
-  const limit = cut ? clipRight - pen.measureText("…").width : clipRight;
-  const text = heading.innerText.replace(/\s+/g, " ").trim();
-  const fits = rights.filter((right) => right <= limit + 0.5).length;
-  const title = { text, whole: !cut && fits >= rights.length, shown: Math.min(fits, text.length) };
 
   // The page's buttons in the bar: the icon alone, and a name.
   const barButtons: string[] = [];
@@ -232,7 +203,6 @@ function inspectPanel(tap: number): PanelReport {
     coarse: matchMedia("(pointer: coarse)").matches,
     sideways: { page: document.documentElement.scrollWidth - screen, main: main.scrollWidth - main.clientWidth },
     pastEdge,
-    title,
     barButtons,
     smallTargets,
     tiles,
@@ -242,9 +212,12 @@ function inspectPanel(tap: number): PanelReport {
   };
 }
 
-/** Signs in as the made-up owner and opens a panel page, settled: streamed parts in, the top bar filled. */
-async function open(page: Page, adminURL: (path?: string) => string, path: string, tag: string) {
-  const session = `staff-iphone-${tag.replace(/\W+/g, "-")}-${Date.now()}`;
+/**
+ * Signs in as the made-up owner and opens a panel page, settled: streamed parts in, the top bar filled. `locale` is
+ * the owner's language: the mock's "staff-uz-" and "staff-uzc-" sessions read in Uzbek (Latin, Cyrillic).
+ */
+async function open(page: Page, adminURL: (path?: string) => string, path: string, tag: string, locale: "ru" | "uz" | "uzc" = "ru") {
+  const session = `staff-${locale === "ru" ? "" : `${locale}-`}iphone-${tag.replace(/\W+/g, "-").slice(0, 60)}-${Date.now()}`;
   await page.context().addCookies([{ name: SESSION_COOKIE, value: sessionCookie(session), url: adminURL("/") }]);
   const response = await page.goto(adminURL(path));
   expect(response?.status()).toBe(200);
@@ -255,13 +228,28 @@ async function open(page: Page, adminURL: (path?: string) => string, path: strin
     const bar = document.querySelector(".adm-topbar");
     return bar !== null && Object.keys(bar).some((key) => key.startsWith("__reactFiber"));
   });
-  // Two frames: the slots' portals are in and the intro has been measured.
+  // Two frames: the slots' portals are in, and the intro and the title have been measured.
   await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 150)))));
 }
 
 test.beforeEach(async ({ page }) => {
   expect(page.viewportSize(), "the iPhone's visible area").toEqual(SCREEN);
 });
+
+/** Slice 5 on one settled page: the title and every word whole, no undeclared sideways scroller, rows lined up. */
+function expectWhole(fit: FitReport, where: string) {
+  expect.soft(fit.title.text.length, `${where}: the bar has a title`).toBeGreaterThan(0);
+  expect.soft(fit.title.whole, `${where}: the title "${fit.title.text}" is cut`).toBe(true);
+  expect.soft(fit.title.lines, `${where}: the title "${fit.title.text}" takes one line or two`).toBeLessThanOrEqual(2);
+  expect.soft(fit.title.insideBar, `${where}: the title "${fit.title.text}" stays inside the bar`).toBe(true);
+  expect.soft(fit.cut, `${where}: words cut sideways`).toEqual([]);
+  expect.soft(fit.clamped, `${where}: words cut by a clamp or a fixed height`).toEqual([]);
+  expect.soft(fit.scrollers, `${where}: undeclared sideways scrollers inside <main>`).toEqual([]);
+  expect.soft(fit.offCentre, `${where}: controls of one row off its centre line`).toEqual([]);
+  expect.soft(fit.fieldRows, `${where}: fields of one row that do not start level`).toEqual([]);
+  expect.soft(fit.headings, `${where}: a table header aligned unlike its cells`).toEqual([]);
+  expect.soft(fit.insets, `${where}: a panel's head, rows and table start at different insets`).toEqual([]);
+}
 
 for (const path of PAGES) {
   test(`admin iphone: ${path} fits the screen, keeps its title and its tap targets`, async ({ page, adminURL }, info) => {
@@ -273,10 +261,8 @@ for (const path of PAGES) {
     expect.soft(report.sideways.page, "the page scrolls sideways").toBeLessThanOrEqual(0);
     expect.soft(report.sideways.main, "<main> scrolls sideways").toBeLessThanOrEqual(0);
     expect.soft(report.pastEdge, "elements past the right edge of the screen").toEqual([]);
-    expect.soft(report.title.text.length, "the bar has a title").toBeGreaterThan(0);
-    expect
-      .soft(report.title.whole || report.title.shown >= TITLE_MIN, `the title "${report.title.text}" shows ${report.title.shown} characters`)
-      .toBe(true);
+    const fit = await page.evaluate(inspectFit);
+    expectWhole(fit, path);
     expect.soft(report.barButtons, "top-bar buttons that are not an icon with a name").toEqual([]);
     expect.soft(report.smallTargets, `controls under ${TAP} px`).toEqual([]);
     expect.soft(report.tiles.flatMap((row) => row.spilled), "content running out of a stat tile").toEqual([]);
@@ -336,33 +322,56 @@ test("admin iphone: the kitchen's day switcher takes the row under the bar", asy
   expect((await print.boundingBox())!.width, "the print button is its icon").toBeLessThanOrEqual(48);
 });
 
-/** P3: the period switch scrolls inside its own strip with a fading edge; From and To share a row. */
+/**
+ * P3 and A8: the period's presets wrap onto rows of their own instead of scrolling (every choice on the screen, each
+ * 44 px), From and To share a row and show their whole date, in the three languages.
+ */
 test("admin iphone: the reports' period filter stays on the screen", async ({ page, adminURL }, info) => {
-  await open(page, adminURL, "/reports", info.title);
-  const picker = page.getByRole("group", { name: ru.reports.period.aria });
-  const presets = picker.getByRole("navigation", { name: ru.reports.period.presetsAria });
-  const frame = presets.locator("xpath=..");
-  expect(await presets.evaluate((row) => row.scrollWidth - row.clientWidth), "the presets scroll in their strip").toBeGreaterThan(0);
-  expect((await frame.boundingBox())!.width, "the strip fits the screen").toBeLessThanOrEqual(SCREEN.width);
-  await expect(frame).toHaveAttribute("data-fade-end", "");
-  await expect(frame).not.toHaveAttribute("data-fade-start", "");
-  expect(await frame.evaluate((node) => getComputedStyle(node).maskImage || getComputedStyle(node).webkitMaskImage), "the edge fades").toContain("gradient");
-  await presets.evaluate((row) => row.scrollTo({ left: row.scrollWidth, behavior: "instant" }));
-  await expect(frame).toHaveAttribute("data-fade-start", "");
-  await expect(frame).not.toHaveAttribute("data-fade-end", "");
+  for (const locale of ["ru", "uz", "uzc"] as const) {
+    const words = getAdminDictionary(locale).reports.period;
+    await open(page, adminURL, "/reports", info.title, locale);
+    const picker = page.getByRole("group", { name: words.aria });
+    const presets = picker.getByRole("navigation", { name: words.presetsAria });
+    expect(await presets.evaluate((row) => row.scrollWidth - row.clientWidth), `${locale}: the presets do not scroll sideways`).toBeLessThanOrEqual(0);
+    const options = await presets.locator("a").evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const box = node.getBoundingClientRect();
+        return { top: Math.round(box.top), right: box.right, height: box.height, cut: node.scrollWidth > node.clientWidth + 1 };
+      }),
+    );
+    expect(new Set(options.map((option) => option.top)).size, `${locale}: the presets take more than one row`).toBeGreaterThan(1);
+    for (const option of options) {
+      expect(option.height, `${locale}: a preset under a finger`).toBeGreaterThanOrEqual(TAP);
+      expect(option.right, `${locale}: a preset ends on the screen`).toBeLessThanOrEqual(SCREEN.width);
+      expect(option.cut, `${locale}: a preset shows its whole word`).toBe(false);
+    }
 
-  const from = (await picker.locator(".adm-date:has(input[name=from]) > input[type=text]").boundingBox())!;
-  const to = (await picker.locator(".adm-date:has(input[name=to]) > input[type=text]").boundingBox())!;
-  expect(Math.abs(from.y - to.y), "From and To share a row").toBeLessThan(2);
-  expect(to.x + to.width, "To ends on the screen").toBeLessThanOrEqual(SCREEN.width);
-  for (const field of [from, to]) expect(field.height).toBeGreaterThanOrEqual(TAP);
+    const fields = [
+      picker.locator(".adm-date:has(input[name=from]) > input[type=text]"),
+      picker.locator(".adm-date:has(input[name=to]) > input[type=text]"),
+    ];
+    const [from, to] = [(await fields[0].boundingBox())!, (await fields[1].boundingBox())!];
+    expect(Math.abs(from.y - to.y), `${locale}: From and To share a row`).toBeLessThan(2);
+    expect(to.x + to.width, `${locale}: To ends on the screen`).toBeLessThanOrEqual(SCREEN.width);
+    for (const field of fields) {
+      expect((await field.boundingBox())!.height).toBeGreaterThanOrEqual(TAP);
+      // The whole date, calendar button aside (in Uzbek the label beside the field left 71 px for 87 px of date).
+      expect(await field.evaluate((node) => node.scrollWidth - node.clientWidth), `${locale}: the field shows its whole date`).toBeLessThanOrEqual(1);
+    }
+  }
 
   // The note under the filter wraps inside the screen (it was laid out 600 px wide and cut).
   const note = (await page.locator(".adm-page .adm-intro-text").first().boundingBox())!;
   expect(note.x + note.width).toBeLessThanOrEqual(SCREEN.width);
 
-  // The page tabs in the strip under the bar fade at the edge they run past, too.
-  await expect(page.locator(".adm-topbar-tabs .adm-scroll-fade")).toHaveAttribute("data-fade-end", "");
+  // The page tabs in the strip under the bar are the one row that scrolls: its edge fades where it has more.
+  const tabs = page.locator(".adm-topbar-tabs .adm-scroll-fade");
+  await expect(tabs).toHaveAttribute("data-fade-end", "");
+  await expect(tabs).not.toHaveAttribute("data-fade-start", "");
+  expect(await tabs.evaluate((node) => getComputedStyle(node).maskImage || getComputedStyle(node).webkitMaskImage), "the edge fades").toContain("gradient");
+  await tabs.locator("> *").first().evaluate((row) => row.scrollTo({ left: row.scrollWidth, behavior: "instant" }));
+  await expect(tabs).toHaveAttribute("data-fade-start", "");
+  await expect(tabs).not.toHaveAttribute("data-fade-end", "");
 });
 
 /** P4: the category list has its own row under the search. */
@@ -534,4 +543,253 @@ test("admin iphone: the dish photo is picked with a button", async ({ page, admi
   const chooser = page.waitForEvent("filechooser");
   await button.tap();
   expect((await chooser).isMultiple()).toBe(false);
+});
+
+// ---------- slice 5: every element shown in full, and lined up ----------
+
+const DISH = "e2e00000-0000-4000-8000-0000000000d1";
+const INGREDIENT = "e2e00000-0000-4000-8000-000000000001";
+/** The pages read again in Uzbek, whose words are longer than the Russian ones: lists, forms, tabs and reports. */
+const WORDY_PAGES = [
+  "/",
+  "/orders",
+  "/orders/new",
+  "/deliveries",
+  "/customers",
+  "/kitchen",
+  "/kitchen/shopping",
+  "/menu",
+  "/dishes",
+  `/dishes/${DISH}`,
+  "/tech-cards",
+  `/tech-cards/${DISH}`,
+  "/ingredients",
+  `/ingredients/${INGREDIENT}`,
+  "/ingredients/prices",
+  "/purchases",
+  "/purchases?tab=analytics",
+  "/purchases?tab=usage",
+  "/equipment",
+  "/programs",
+  "/finance",
+  "/finance/records",
+  "/finance/payroll",
+  "/finance/close",
+  "/finance/year",
+  "/reports",
+  "/reports?tab=programs",
+  "/settings",
+  "/team",
+  "/audit",
+];
+
+for (const locale of ["uz", "uzc"] as const) {
+  test(`admin iphone: in ${locale === "uz" ? "Uzbek" : "Uzbek Cyrillic"} every page shows its words whole and scrolls only down`, async ({ page, adminURL }, info) => {
+    test.slow();
+    for (const path of WORDY_PAGES) {
+      await open(page, adminURL, path, info.title, locale);
+      const sideways = await page.evaluate(() => {
+        const main = document.querySelector("main")!;
+        return Math.max(document.documentElement.scrollWidth - window.innerWidth, main.scrollWidth - main.clientWidth);
+      });
+      expect.soft(sideways, `${path}: the page scrolls sideways`).toBeLessThanOrEqual(0);
+      expectWhole(await page.evaluate(inspectFit), path);
+    }
+  });
+}
+
+/** Pages off the first list, in Russian: detail pages and the other tabs. */
+test("admin iphone: detail pages and the other tabs show their words whole", async ({ page, adminURL }, info) => {
+  test.slow();
+  const listed = new Set(PAGES);
+  for (const path of WORDY_PAGES.filter((page) => !listed.has(page))) {
+    await open(page, adminURL, path, info.title);
+    expectWhole(await page.evaluate(inspectFit), path);
+  }
+});
+
+/** A1: a name on the price sheet is whole; the price field sits under it, from its left edge, to the row's end. */
+test("admin iphone: the price sheet shows whole names over their price fields", async ({ page, adminURL }, info) => {
+  await open(page, adminURL, "/ingredients/prices", info.title, "uzc");
+  const rows = page.locator(".adm-page li.adm-row").filter({ has: page.locator("input.adm-input") });
+  expect(await rows.count(), "priced ingredients").toBeGreaterThanOrEqual(5);
+  const read = await rows.evaluateAll((nodes) =>
+    nodes.map((row) => {
+      const lines = Array.from(row.querySelectorAll("p"));
+      const field = row.querySelector("input")!.getBoundingClientRect();
+      const last = lines[lines.length - 1].getBoundingClientRect();
+      return {
+        name: lines[0].innerText,
+        cut: lines.some((line) => line.scrollWidth > line.clientWidth + 1 || getComputedStyle(line).textOverflow === "ellipsis"),
+        under: field.top - last.bottom,
+        left: Math.abs(field.left - lines[0].getBoundingClientRect().left),
+        width: field.width,
+        height: field.height,
+      };
+    }),
+  );
+  for (const row of read) {
+    expect.soft(row.cut, `"${row.name}" is cut`).toBe(false);
+    expect.soft(row.under, `"${row.name}": the field is under the names`).toBeGreaterThanOrEqual(0);
+    expect.soft(row.left, `"${row.name}": the field starts at the name's left edge`).toBeLessThanOrEqual(1);
+    expect.soft(row.height, `"${row.name}": the field under a finger`).toBeGreaterThanOrEqual(TAP);
+  }
+  expect(new Set(read.map((row) => Math.round(row.width))).size, "the fields of the sheet are one width").toBe(1);
+});
+
+/**
+ * A3: a title too long for one line wraps onto a second at a smaller size, and the bar's first row grows with it; a
+ * title that fits stays as it was. A day page leaves the date to the switcher right under its title.
+ */
+test("admin iphone: a long title wraps onto a second line, and a day page's title leaves the date to its switcher", async ({ page, adminURL }, info) => {
+  await open(page, adminURL, "/orders/new", info.title);
+  const heading = page.locator(".adm-topbar-title");
+  const text = heading.locator(".adm-truncate").filter({ visible: true });
+  await expect(text).toHaveText(ru.orderForm.newTitle);
+  await expect(heading).not.toHaveAttribute("data-long", "");
+  await expect(heading).toHaveCSS("font-size", "18px");
+  const bar = page.locator(".adm-topbar");
+  const short = (await bar.boundingBox())!.height;
+  expect(short, "the bar is its 60 px row and a hairline").toBeLessThanOrEqual(61);
+
+  // The longest name a dish may have: the title is re-measured when its words change.
+  const long = "Куриное филе на пару с булгуром, запечёнными овощами и соусом";
+  await text.evaluate((node, words) => (node.textContent = words), long);
+  await expect(heading).toHaveAttribute("data-long", "");
+  await expect(heading).toHaveCSS("font-size", "16px");
+  const fit = await page.evaluate(inspectFit);
+  expect(fit.title, "the long title").toMatchObject({ text: long, whole: true, insideBar: true });
+  expect(fit.title.lines, "two lines or three for the longest name").toBeGreaterThanOrEqual(2);
+  expect((await bar.boundingBox())!.height, "the bar grows with its title").toBeGreaterThan(short);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), "the page still fits").toBeLessThanOrEqual(0);
+
+  await text.evaluate((node, words) => (node.textContent = words), ru.orderForm.newTitle);
+  await expect(heading).not.toHaveAttribute("data-long", "");
+  expect((await bar.boundingBox())!.height).toBe(short);
+
+  for (const path of ["/kitchen", "/deliveries", "/kitchen/shopping"]) {
+    await open(page, adminURL, path, info.title);
+    const title = (await page.evaluate(inspectFit)).title;
+    expect(title.whole, `${path}: the title "${title.text}" is whole`).toBe(true);
+    // One line, or two beside a back arrow and a print button ("Список закупки · пн").
+    expect(title.lines, `${path}: on one line or two`).toBeGreaterThanOrEqual(1);
+    expect(title.lines, `${path}: on one line or two`).toBeLessThanOrEqual(2);
+    expect(title.text, `${path}: no date in the title`).not.toMatch(/\d{2}\.\d{2}\.\d{4}/);
+    // The date is in the switcher's field, right under the title.
+    await expect(page.locator(".adm-topbar-tabs input[type=text]").first()).toHaveValue(/^\d{2}\.\d{2}\.\d{4}$/);
+  }
+});
+
+/** A4: a tile's footer is shown whole (it was held to two lines), and the tiles of a row are equally tall. */
+test("admin iphone: a stat tile shows its whole footer", async ({ page, adminURL }, info) => {
+  await open(page, adminURL, "/deliveries", info.title, "uzc");
+  const tiles = page.locator(".adm-stat-grid").first().locator("> *");
+  await expect(tiles).toHaveCount(3);
+  const read = await tiles.evaluateAll((nodes) =>
+    nodes.map((node) => ({
+      top: Math.round(node.getBoundingClientRect().top),
+      height: Math.round(node.getBoundingClientRect().height),
+      clamped: Array.from(node.querySelectorAll<HTMLElement>(".adm-stat-foot, .adm-stat-foot *")).filter(
+        (part) => part.scrollHeight > part.clientHeight + 2 && getComputedStyle(part).overflowY !== "visible",
+      ).length,
+    })),
+  );
+  for (const tile of read) expect(tile.clamped, "a footer cut by a clamp").toBe(0);
+  expect(read[0].top, "the first two tiles share a row").toBe(read[1].top);
+  expect(read[0].height, "and are equally tall").toBe(read[1].height);
+});
+
+/**
+ * A5, A6: a table that does not fit the phone is drawn as stacked rows from the same markup: no header row, the name
+ * first, then each figure after its label, one pair per line, and nothing scrolls sideways.
+ */
+test("admin iphone: wide tables are stacked rows, each figure after its label", async ({ page, adminURL }, info) => {
+  const tc = ru.techCards;
+  const tables = [
+    { path: "/tech-cards", labels: [tc.nutrition.column, tc.columns.lines, tc.columns.batch, tc.columns.cost100, tc.columns.costPortion] },
+    { path: "/purchases?tab=usage", labels: [ru.usage.columns.bought, ru.usage.columns.used, ru.usage.columns.diff] },
+    { path: "/finance", labels: [ru.rationCost.columns.price, ru.rationCost.columns.cost, ru.rationCost.columns.margin, ru.rationCost.columns.days] },
+  ];
+  for (const { path, labels } of tables) {
+    await open(page, adminURL, path, info.title);
+    const table = page.locator("table.adm-stack-sm, table.adm-stack-lg").first();
+    await expect(table, `${path}: the table`).toBeVisible();
+    const read = await table.evaluate((node) => {
+      const row = node.querySelector("tbody > tr")!;
+      const cells = Array.from(row.children) as HTMLElement[];
+      const labelled = cells.filter((cell) => cell.hasAttribute("data-label"));
+      const lead = cells.find((cell) => cell.dataset.cell === "lead")!;
+      const holder = node.parentElement!;
+      return {
+        display: getComputedStyle(node).display,
+        headings: Array.from(node.querySelectorAll("thead th")).filter((th) => !th.hasAttribute("data-cell") && th.checkVisibility()).length,
+        labels: labelled.map((cell) => getComputedStyle(cell, "::before").content.replace(/^"|"$/g, "")),
+        tops: labelled.map((cell) => Math.round(cell.getBoundingClientRect().top)),
+        leadTop: lead.getBoundingClientRect().top,
+        rights: cells.map((cell) => cell.getBoundingClientRect().right),
+        sideways: holder.scrollWidth - holder.clientWidth,
+      };
+    });
+    expect(read.display, `${path}: not drawn as a table`).toBe("block");
+    expect(read.headings, `${path}: no header row`).toBe(0);
+    expect(read.labels, `${path}: each figure says what it is`).toEqual(labels);
+    expect(new Set(read.tops).size, `${path}: one figure per line`).toBe(labels.length);
+    expect(Math.min(...read.tops), `${path}: the name comes first`).toBeGreaterThan(read.leadTop);
+    for (const right of read.rights) expect(right, `${path}: a cell ends on the screen`).toBeLessThanOrEqual(SCREEN.width);
+    expect(read.sideways, `${path}: the panel does not scroll sideways`).toBeLessThanOrEqual(0);
+  }
+});
+
+/** A8: a filter with more options than fit a row wraps onto more rows; every option is on the screen, 44 px tall. */
+test("admin iphone: a long filter wraps instead of scrolling", async ({ page, adminURL }, info) => {
+  for (const path of ["/audit", "/finance/records"]) {
+    await open(page, adminURL, path, info.title, "uzc");
+    const switches = page.locator(".adm-page .adm-segmented").filter({ visible: true });
+    expect(await switches.count(), `${path}: its filters`).toBeGreaterThan(0);
+    const read = await switches.evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const options = Array.from(node.children).map((option) => option.getBoundingClientRect());
+        return {
+          sideways: node.scrollWidth - node.clientWidth,
+          rows: new Set(options.map((box) => Math.round(box.top))).size,
+          right: Math.max(...options.map((box) => box.right)),
+          shortest: Math.min(...options.map((box) => box.height)),
+          fade: node.parentElement!.hasAttribute("data-fade-end"),
+        };
+      }),
+    );
+    for (const filter of read) {
+      expect(filter.sideways, `${path}: a filter scrolls sideways`).toBeLessThanOrEqual(0);
+      expect(filter.right, `${path}: every option is on the screen`).toBeLessThanOrEqual(SCREEN.width);
+      expect(filter.shortest, `${path}: an option under a finger`).toBeGreaterThanOrEqual(TAP);
+      expect(filter.fade, `${path}: nothing is faded out`).toBe(false);
+    }
+    expect(Math.max(...read.map((filter) => filter.rows)), `${path}: a filter that takes more than one row`).toBeGreaterThan(1);
+  }
+});
+
+/** A9: on a line of a tech card the amount, its cost and the delete button share one row and one centre line. */
+test("admin iphone: a tech card line keeps its amount, cost and delete button on one centre line", async ({ page, adminURL }, info) => {
+  await open(page, adminURL, `/tech-cards/${DISH}`, info.title);
+  const tc = ru.techCards;
+  const line = page.getByRole("listitem", { name: tc.lineLabel(1), exact: true });
+  await expect(line).toBeVisible();
+  const centre = async (part: ReturnType<Page["locator"]>) => {
+    const box = (await part.boundingBox())!;
+    return box.y + box.height / 2;
+  };
+  const amount = await centre(line.locator("input.adm-input").last());
+  const remove = await centre(line.getByRole("button", { name: tc.removeLine(1) }));
+  expect(Math.abs(amount - remove), "the delete button is on the amount's centre line").toBeLessThanOrEqual(2);
+  expect((await page.evaluate(inspectFit)).offCentre).toEqual([]);
+});
+
+/** A12: the ingredients' hidden table header is out of the layout (as a 1 px box its row was 479 px wide). */
+test("admin iphone: the ingredients' table header takes no room", async ({ page, adminURL }, info) => {
+  await open(page, adminURL, "/ingredients", info.title);
+  const heads = page.locator(".adm-page table thead");
+  expect(await heads.count()).toBeGreaterThan(0);
+  for (const head of await heads.all()) await expect(head).toBeHidden();
+  const widest = await page.locator(".adm-page table").evaluateAll((nodes) => Math.max(...nodes.map((node) => node.scrollWidth - node.parentElement!.clientWidth)));
+  expect(widest, "no table is wider than its panel").toBeLessThanOrEqual(0);
 });

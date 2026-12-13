@@ -55,9 +55,12 @@ export function EmployeeForm({ locale, today }: { locale: Locale; today: string 
   }
 
   return (
-    <form onSubmit={submit} className="grid gap-5">
+    <form onSubmit={submit} className="@container grid gap-5">
       <input type="hidden" name="rate_unit" value={unit} />
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {/* The columns follow the form's own width, not the window's (a laptop with the rail open is a narrow form):
+          two from 36 rem, three from 56 rem, so a label keeps to one line and the fields of a row start level
+          (docs/plans/admin-ux-pass.md, slice 5). */}
+      <div className="grid gap-4 @xl:grid-cols-2 @4xl:grid-cols-3">
         <label className="adm-label" htmlFor={`${id}-name`}>
           {p.name}
           <input

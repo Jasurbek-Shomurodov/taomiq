@@ -417,8 +417,10 @@ function Breakdown({ shares, t }: { shares: SalaryShare[]; t: AdminDictionary })
   const b = t.finance.close.breakdownColumns;
   const num = "whitespace-nowrap px-3 py-2 text-right tabular-nums";
   return (
-    <div className="mt-2 overflow-x-auto">
-      <table className="w-full text-left text-[15px]">
+    // In a narrow panel (a phone) each person is a stacked row, never a table that scrolls sideways (admin.css,
+    // .adm-stack-sm).
+    <div className="@container mt-2 overflow-x-auto">
+      <table className="adm-stack-sm w-full text-left text-[15px]">
         <thead className="adm-table-head">
           <tr>
             <th scope="col" className="px-3 py-2 font-medium">
@@ -444,16 +446,24 @@ function Breakdown({ shares, t }: { shares: SalaryShare[]; t: AdminDictionary })
         <tbody>
           {shares.map((share) => (
             <tr key={share.employee_id} className="adm-row">
-              <th scope="row" className="px-3 py-2 font-medium text-adm-text" data-ph-mask>
+              <th scope="row" data-cell="lead" className="px-3 py-2 font-medium text-adm-text" data-ph-mask>
                 {share.name}
               </th>
-              <td className={num}>{share.days}</td>
-              <td className={num}>{sumText(share.accrued, t)}</td>
-              <td className={`${num} ${share.bonuses > 0 ? "" : "text-adm-muted"}`}>{sumText(share.bonuses, t)}</td>
-              <td className={`${num} ${share.fines > 0 ? "text-adm-negative" : "text-adm-muted"}`}>
+              <td data-label={b.days} className={num}>
+                {share.days}
+              </td>
+              <td data-label={b.accrued} className={num}>
+                {sumText(share.accrued, t)}
+              </td>
+              <td data-label={b.bonuses} className={`${num} ${share.bonuses > 0 ? "" : "text-adm-muted"}`}>
+                {sumText(share.bonuses, t)}
+              </td>
+              <td data-label={b.fines} className={`${num} ${share.fines > 0 ? "text-adm-negative" : "text-adm-muted"}`}>
                 {share.fines > 0 ? `−${sumText(share.fines, t)}` : sumText(0, t)}
               </td>
-              <td className={`${num} font-semibold`}>{sumText(share.earned, t)}</td>
+              <td data-label={b.earned} className={`${num} font-semibold`}>
+                {sumText(share.earned, t)}
+              </td>
             </tr>
           ))}
         </tbody>

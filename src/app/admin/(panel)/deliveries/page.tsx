@@ -6,6 +6,7 @@ import { requireOrdersAccess } from "@/lib/admin/auth";
 import { buildDeliverySheet, loadDeliveryDay, telHref, type DeliveryRow } from "@/lib/admin/deliveries";
 import { sheetDate } from "@/lib/admin/kitchen";
 import { formatDateTime, formatDay, formatPhone } from "@/lib/admin/orders";
+import { formatWeekday } from "@/lib/dates";
 import { Badge } from "../../kit/Badge";
 import { DaySwitcher } from "../../kit/DaySwitcher";
 import { EmptyState } from "../../kit/EmptyState";
@@ -52,8 +53,13 @@ export default async function DeliveriesPage({ searchParams }: PageProps<"/admin
   return (
     <div className="adm-page adm-sheet">
       <TopBarTitle>
-        <span className="adm-truncate">
+        {/* On a phone the day switcher sits right under the title and shows the date: the title keeps the weekday
+            (docs/plans/admin-ux-pass.md, A3). */}
+        <span className="adm-truncate max-md:hidden">
           {t.deliveries.title} · {dayText}
+        </span>
+        <span className="adm-truncate md:hidden">
+          {t.deliveries.title} · {formatWeekday(date.day, locale)}
         </span>
       </TopBarTitle>
       <TopBarTabs>

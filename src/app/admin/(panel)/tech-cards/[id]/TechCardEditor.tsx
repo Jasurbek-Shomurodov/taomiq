@@ -555,7 +555,10 @@ function LineRow({
 
   return (
     <li className="adm-row grid gap-2 px-4 py-3 sm:px-5" aria-label={tc.lineLabel(position)}>
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:items-start">
+      {/* One line of controls, all on the fields' centre line (docs/plans/admin-ux-pass.md, A9): the cost and the
+          delete button are shorter than a field, so the row centres them. On a phone the ingredient takes a row and
+          the amount, the cost and the delete button share the next one. */}
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_8rem_auto] sm:items-center">
         <IngredientPicker
           ingredients={ingredients}
           value={line.ingredientId}
@@ -570,7 +573,7 @@ function LineRow({
           describedBy={message.length ? errorId : undefined}
           disabled={false}
         />
-        <div className="grid grid-cols-2 gap-2 sm:contents">
+        <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2 sm:contents">
           <label className="relative block">
             <span className="sr-only">
               {tc.columns.quantity}, {tc.lineLabel(position)}
@@ -592,7 +595,7 @@ function LineRow({
               </span>
             )}
           </label>
-          <p className="flex min-h-10 items-center justify-end text-right text-sm tabular-nums" aria-live="polite">
+          <p className="flex items-center justify-end text-right text-sm tabular-nums" aria-live="polite">
             <span className="sr-only">{tc.lineCost}: </span>
             {cost?.cost !== null && cost?.cost !== undefined ? (
               <span className={costPending ? "text-adm-muted" : "font-medium text-adm-text"}>{sum(cost.cost)}</span>
@@ -600,16 +603,16 @@ function LineRow({
               <span className="text-adm-muted">—</span>
             )}
           </p>
+          <button
+            type="button"
+            onClick={onRemove}
+            aria-label={tc.removeLine(position)}
+            title={tc.removeLine(position)}
+            className="adm-btn adm-btn-ghost adm-btn-danger adm-btn-sm adm-btn-icon justify-self-end"
+          >
+            <Trash2 aria-hidden="true" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onRemove}
-          aria-label={tc.removeLine(position)}
-          title={tc.removeLine(position)}
-          className="adm-btn adm-btn-ghost adm-btn-danger adm-btn-sm adm-btn-icon justify-self-end"
-        >
-          <Trash2 aria-hidden="true" />
-        </button>
       </div>
       {line.was && (
         <p className="text-[15px] font-medium text-adm-caution">

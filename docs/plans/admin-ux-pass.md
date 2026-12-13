@@ -119,6 +119,39 @@ bottom bar on phones with four role-based destinations and "Ещё" that opens t
 Обзор · Заказы · Доставки · Производство · Ещё; cook — Обзор · Производство · Меню · Техкарты · Ещё. The new-orders
 count sits on Заказы. Pages with their own bottom bar (price sheet) keep theirs above it. Not built until agreed.
 
+### 5. Alignment, and every element shown in full
+
+Requested 13 December 2026 (owner): "work on the alignments, showing fully each element". Measured with a script
+over 41 panel pages at 393, 1024, 1440 and 2494 px (text cut sideways or downwards, content past its panel or the
+screen, sideways scrollers, controls of one row with different heights or centres, page blocks off the page's edges,
+header and cell alignment in tables), then by eye on full-page screenshots. Rule for this slice: **nothing a person
+needs to read is cut with an ellipsis, a clamp or a hidden scroll**; long text wraps, and a table that does not fit a
+phone becomes stacked rows. The one deliberate fold that stays is the page intro on phones (it has its "Ещё" toggle).
+
+| # | Where | What is wrong | Fix |
+|---|---|---|---|
+| A1 | Price sheet, phone | Names are cut at 99 px ("Куриное ф…", "Tovuq filesi · …") beside the price field | The name block wraps (no `truncate`); if needed the row becomes name on top, price field and unit under it |
+| A2 | Dish cards (393 and 2494) | The second-language name is cut ("Bugʻda pishgan tovuq filesi") | Wrap |
+| A3 | Top bar, phone | Titles still cut on detail pages and day pages: "Курица с морковью", "Новый ингредиент", "Доставки · пн, 14.12.2026", "пн, 14.12.2026 · день цикла 14", "Список закупки · пн, 14.12.2026", "Меню на 30 дн…" | Under 48 rem a title that does not fit wraps to two lines at a smaller size (the bar's first row grows with it, min 60 px); no ellipsis. Kitchen / deliveries / shopping drop the date from the phone title only if the day switcher right under it already shows it |
+| A4 | Stat tiles, phone | The footer text is clamped to two lines (slice 2): "Подтверждены, не доставлять до оплаты" is cut | Remove the clamp; the tile grows |
+| A5 | Tech cards list, phone and 1024 | The table scrolls sideways: at 393 only two of seven columns show and "Отмечена проверенной" is cut | Under `lg` each dish is a stacked row (tick, names, badges, then the figures as label–value pairs); the table stays from `lg`, where it must fit 1024 without scrolling |
+| A6 | Purchases "Расход" tab and Finance food-cost table, phone | Same: sideways-scrolling tables | Stacked rows under `sm` |
+| A7 | Finance year, 1440 | The year table scrolls by 9 px | Fit it (padding or min-widths), no scroller at 1440 |
+| A8 | Filter strips on phones (audit, finance records, the period presets of reports and purchases, the records type switch) | Segmented switches scroll sideways, later choices are off screen | Under `sm` a segmented switch wraps onto more rows (each segment 44 px) instead of scrolling; drop the edge fade there |
+| A9 | Tech card editor, purchase form (all widths) | The delete icon of a row sits about 6 px above the centre of the fields beside it; the "—" cost placeholder likewise | Centre them on the field row |
+| A10 | Settings → Telegram → Подключение | One "Не задана" badge wraps under its text on the left while the others sit on the right | All status badges in that list on the right edge, first line |
+| A11 | Finance year | The "Результат" header is centred over left-aligned cells | Same alignment for a column's header and cells, here and in any other table the script reports |
+| A12 | Ingredients, phone | The script reports the list's table header row laid out 479 px wide inside a 361 px panel (not visible, but it widens nothing only by luck) | Take the hidden header out of layout on phones |
+
+Also in this slice: run the same checks in uz and uzc (words are longer: "Rasmni almashtirish", "Ingredient qoʻshish")
+and fix what they show; and look at every form for field rows whose labels, fields and hints do not share edges
+(labels on one baseline, fields of one row the same height, hints starting at the field's left edge).
+
+Tests: extend `e2e/admin-iphone.spec.ts` and `e2e/admin-layout.spec.ts` with the script's checks as assertions on the
+swept pages: no visible text element with `scrollWidth > clientWidth` under a non-scrolling overflow (outside the
+folded intro), no clamp hiding text, no sideways scroller inside `<main>` on a phone other than a declared one, a
+column's header and cells aligned the same way, and row controls sharing a centre line within 2 px.
+
 ## Data model
 
 No migration, no new reads.

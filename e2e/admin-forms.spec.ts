@@ -87,7 +87,11 @@ test("the new receipt's three top fields start on one line and are equally tall"
       page.locator(".adm-date > input[type=text]").first(),
       page.locator("select.adm-input").first(),
       page.getByRole("radiogroup", { name: ru.purchases.method }).locator("label").first(),
-    ].map(async (control) => (await control.boundingBox())!),
+    ].map(async (control) => {
+      // The form streams in: until it is swapped into the page its fields are in the document but not drawn.
+      await expect(control).toBeVisible();
+      return (await control.boundingBox())!;
+    }),
   );
   for (const box of boxes) {
     expect(Math.abs(box.y - boxes[0].y), "same top").toBeLessThanOrEqual(1);

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
+import { inspectFit } from "./admin-fit";
 import { expect, test } from "./fixtures";
 
 /**
@@ -10,15 +11,58 @@ import { expect, test } from "./fixtures";
  * sidebar's lockup is the whole word for every role in the three languages, on the desktop rail and in the phone
  * drawer. Runs only in the `account` projects, on admin.localhost against the local Supabase mock, whose "staff-"
  * sessions are the owner (scripts/e2e-mock-supabase.mjs).
+ *
+ * Slice 5 ("alignment, and every element shown in full"): on a laptop with the rail open (1024) and at 1440, in the
+ * three languages, no words are cut or clamped, a table's header is aligned like its cells, the controls of a row
+ * share a centre line and labelled fields side by side start level (./admin-fit.ts); then one test per finding
+ * (A5, A7, A9, A10). Each check was proved once by planting its bug.
  */
 const ru = getAdminDictionary("ru");
 const ROLE_WORDS = (["ru", "uz", "uzc"] as const).flatMap((locale) => Object.values(getAdminDictionary(locale).roles));
 
 const OWNER_WINDOW = { width: 2494, height: 1289 };
 const LAPTOP_WINDOW = { width: 1440, height: 900 };
+/** A small laptop: the rail is open, so the page column is 720 px. */
+const SMALL_LAPTOP = { width: 1024, height: 768 };
 
-async function signIn(page: Page, adminURL: (path?: string) => string, title: string, project: string) {
-  const session = `staff-${project}-layout-${title.length}-${Date.now()}`;
+const DISH = "e2e00000-0000-4000-8000-0000000000d1";
+/** The pages read for alignment: every list, form, table and report the made-up owner has. */
+const ALIGNED_PAGES = [
+  "/",
+  "/orders",
+  "/orders/new",
+  "/deliveries",
+  "/customers",
+  "/kitchen",
+  "/kitchen/shopping",
+  "/menu",
+  "/dishes",
+  `/dishes/${DISH}`,
+  "/tech-cards",
+  `/tech-cards/${DISH}`,
+  "/ingredients",
+  "/ingredients/new",
+  "/ingredients/prices",
+  "/purchases",
+  "/purchases?tab=analytics",
+  "/purchases?tab=usage",
+  "/equipment",
+  "/programs",
+  "/finance",
+  "/finance/records",
+  "/finance/payroll",
+  "/finance/close",
+  "/finance/year",
+  "/reports",
+  "/reports?tab=orders",
+  "/settings",
+  "/team",
+  "/audit",
+];
+
+/** `locale` is the owner's language: the mock's "staff-uz-" and "staff-uzc-" sessions read in Uzbek. */
+async function signIn(page: Page, adminURL: (path?: string) => string, title: string, project: string, locale: "ru" | "uz" | "uzc" = "ru") {
+  const session = `staff-${locale === "ru" ? "" : `${locale}-`}${project}-layout-${title.length}-${Date.now()}`;
   await page.context().addCookies([{ name: SESSION_COOKIE, value: sessionCookie(session), url: adminURL("/") }]);
 }
 
@@ -85,6 +129,133 @@ test.describe("wide windows", () => {
     expect((await dishColumn.boundingBox())!.width).toBeGreaterThanOrEqual(190);
     const table = page.locator(".adm-panel:has(> table)");
     expect(await table.evaluate((node) => node.scrollWidth - node.clientWidth), "the table does not scroll sideways").toBeLessThanOrEqual(0);
+  });
+
+  // Slice 5: every page, lined up and whole, at the two laptop widths and in the three languages.
+  for (const { window, locale } of [
+    { window: SMALL_LAPTOP, locale: "ru" },
+    { window: LAPTOP_WINDOW, locale: "ru" },
+    { window: SMALL_LAPTOP, locale: "uz" },
+    { window: SMALL_LAPTOP, locale: "uzc" },
+    { window: LAPTOP_WINDOW, locale: "uzc" },
+  ] as const) {
+    test(`at ${window.width} in ${locale} every page shows its words whole and its rows lined up`, async ({ page, adminURL }, info) => {
+      test.slow();
+      await signIn(page, adminURL, info.title, info.project.name, locale);
+      await page.setViewportSize(window);
+      for (const path of ALIGNED_PAGES) {
+        const response = await page.goto(adminURL(path));
+        expect(response?.status(), path).toBe(200);
+        await page.waitForLoadState("networkidle");
+        await page.evaluate(() => document.fonts.ready);
+        const size = await measure(page);
+        const fit = await page.evaluate(inspectFit);
+        expect.soft(size.sideways, `${path}: the page scrolls sideways`).toBeLessThanOrEqual(0);
+        expect.soft(fit.cut, `${path}: words cut sideways`).toEqual([]);
+        expect.soft(fit.clamped, `${path}: words cut by a clamp or a fixed height`).toEqual([]);
+        expect.soft(fit.scrollers, `${path}: undeclared sideways scrollers inside <main>`).toEqual([]);
+        expect.soft(fit.headings, `${path}: a table header aligned unlike its cells`).toEqual([]);
+        expect.soft(fit.offCentre, `${path}: controls of one row off its centre line`).toEqual([]);
+        expect.soft(fit.fieldRows, `${path}: fields of one row that do not start level`).toEqual([]);
+        expect.soft(fit.insets, `${path}: a panel's head, rows and table start at different insets`).toEqual([]);
+      }
+    });
+  }
+
+  /** A5: with the rail open the tech cards' eight columns do not fit, so each dish is a stacked row; at 1440 a table. */
+  test("at 1024 the tech cards are stacked rows, not a table that scrolls sideways", async ({ page, adminURL }, info) => {
+    await signIn(page, adminURL, info.title, info.project.name);
+    await page.setViewportSize(SMALL_LAPTOP);
+    await page.goto(adminURL("/tech-cards"));
+    await measure(page);
+    const table = page.locator("table.adm-stack-lg");
+    const panel = page.locator(".adm-panel:has(> table)");
+    await expect(table).toHaveCSS("display", "block");
+    expect(await panel.evaluate((node) => node.scrollWidth - node.clientWidth), "the panel does not scroll sideways").toBeLessThanOrEqual(0);
+    await expect(page.getByRole("columnheader", { name: ru.techCards.columns.dish })).toBeHidden();
+    // The ticks still post once each, and "select all" keeps its words beside its box.
+    await expect(page.locator('tbody input[type="checkbox"][name="id"]')).toHaveCount(3);
+    await expect(page.locator("thead").getByText(ru.techCards.selectAll)).toBeVisible();
+    await page.getByRole("checkbox", { name: ru.techCards.selectAll }).check();
+    await expect(page.getByRole("button", { name: ru.techCards.printSelected(3) })).toBeEnabled();
+
+    await page.setViewportSize(LAPTOP_WINDOW);
+    await expect(table).toHaveCSS("display", "table");
+    await expect(page.locator("thead").getByText(ru.techCards.selectAll)).toBeHidden();
+  });
+
+  /** A7: the year's nine money columns fit the 1440 window; narrower panels get the stacked months instead. */
+  test("at 1440 the year table fits its panel", async ({ page, adminURL }, info) => {
+    for (const locale of ["ru", "uz", "uzc"] as const) {
+      await signIn(page, adminURL, info.title, info.project.name, locale);
+      await page.setViewportSize(LAPTOP_WINDOW);
+      await page.goto(adminURL("/finance/year"));
+      await measure(page);
+      const words = getAdminDictionary(locale).finance.year.columns;
+      // The table in its scroller; the chart above has a table of its own for screen readers (.sr-only): not that one.
+      const table = page.locator("main div.overflow-x-auto > table").filter({ has: page.getByRole("columnheader", { name: words.month, exact: true }) }).filter({ visible: true });
+      await expect(table, `${locale}: the table is drawn`).toHaveCount(1);
+      const scroller = table.locator("xpath=..");
+      expect(await scroller.evaluate((node) => node.scrollWidth - node.clientWidth), `${locale}: the table does not scroll sideways`).toBeLessThanOrEqual(0);
+
+      await page.setViewportSize(SMALL_LAPTOP);
+      await expect(table, `${locale}: stacked months in a narrow panel`).toHaveCount(0);
+      await expect(page.locator('[data-testid="statement-month"]').first()).toBeVisible();
+    }
+  });
+
+  /** A9: a row's delete button and its "—" sit on the centre line of the row's fields. */
+  test("a line's delete button sits on the centre line of its fields", async ({ page, adminURL }, info) => {
+    await signIn(page, adminURL, info.title, info.project.name);
+    await page.setViewportSize(LAPTOP_WINDOW);
+    const centre = async (part: ReturnType<Page["locator"]>) => {
+      const box = (await part.boundingBox())!;
+      return box.y + box.height / 2;
+    };
+
+    await page.goto(adminURL(`/tech-cards/${DISH}`));
+    await measure(page);
+    const tc = ru.techCards;
+    const card = page.getByRole("listitem", { name: tc.lineLabel(1), exact: true });
+    const amount = await centre(card.locator("input.adm-input").last());
+    expect(Math.abs((await centre(card.getByRole("button", { name: tc.removeLine(1) }))) - amount), "the tech card's delete button").toBeLessThanOrEqual(2);
+    expect(Math.abs((await centre(card.locator("p[aria-live]"))) - amount), "the line's cost").toBeLessThanOrEqual(2);
+
+    await page.goto(adminURL("/purchases"));
+    await measure(page);
+    const tp = ru.purchases;
+    const remove = page.getByRole("button", { name: tp.removeLine(1) });
+    const row = remove.locator("xpath=ancestor::li[1]");
+    const paid = await centre(row.locator("input.adm-input").last());
+    expect(Math.abs((await centre(remove)) - paid), "the receipt's delete button").toBeLessThanOrEqual(2);
+  });
+
+  /** A10: every status badge of the settings lists is at the right edge of its row, on the row's first line. */
+  test("the settings' status badges line up at the right edge", async ({ page, adminURL }, info) => {
+    await signIn(page, adminURL, info.title, info.project.name);
+    // A narrow panel is where a badge used to drop under its words.
+    await page.setViewportSize(SMALL_LAPTOP);
+    await page.goto(adminURL("/settings"));
+    await measure(page);
+    const rows = page.locator(".adm-page li").filter({ has: page.locator("> .adm-status") });
+    expect(await rows.count(), "rows with a status").toBeGreaterThanOrEqual(4);
+    const read = await rows.evaluateAll((nodes) =>
+      nodes.map((row) => {
+        const badge = row.querySelector(":scope > .adm-status")!.getBoundingClientRect();
+        const words = row.firstElementChild!.getBoundingClientRect();
+        return {
+          text: (row as HTMLElement).innerText.replace(/\s+/g, " ").slice(0, 40),
+          fromRight: Math.round(row.getBoundingClientRect().right - badge.right),
+          drop: Math.round(badge.top - words.top),
+          besideWords: badge.left >= words.right,
+        };
+      }),
+    );
+    for (const row of read) {
+      expect.soft(row.fromRight, `"${row.text}": the badge ends the row`).toBe(0);
+      expect.soft(Math.abs(row.drop), `"${row.text}": the badge is on the first line`).toBeLessThanOrEqual(4);
+      expect.soft(row.besideWords, `"${row.text}": the badge is beside the words, not under them`).toBe(true);
+    }
   });
 });
 

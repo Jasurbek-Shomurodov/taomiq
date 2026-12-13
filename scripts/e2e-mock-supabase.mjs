@@ -18,7 +18,9 @@
 //    member, the owner (GET /rest/v1/staff); every other session is not. GET /rest/v1/ingredient_categories and
 //    /rest/v1/ingredients answer a small catalogue, kept per staff session like the pauses, and
 //    POST /rest/v1/rpc/ingredient_prices_save writes its prices with the database's checks. A session whose id starts with
-//    "staff-admin-" is an admin (the kitchen's view: recipes without money) instead of the owner.
+//    "staff-admin-" is an admin (the kitchen's view: recipes without money) instead of the owner. The panel is in
+//    Russian; a session whose id starts with "staff-uz-" or "staff-uzc-" is the owner with the panel in Uzbek (Latin
+//    or Cyrillic), for the layout checks in the longer languages (e2e/admin-layout.spec.ts).
 //  - Tech cards and dish nutrition (e2e/admin-nutrition.spec.ts, migrations 0023 and 0033): staff sessions also get three
 //    dishes of their own (GET, PATCH and POST /rest/v1/dishes, with the trigger that keeps a dish on "from the card"
 //    equal to its card) with fixed tech cards (tech_card_recipes, tech_card_overview), and dish_nutrition and
@@ -295,10 +297,18 @@ async function repeatRpc(req, send) {
   ]);
 }
 
-/** The back office's staff row for a "staff-" session: the owner (an admin for "staff-admin-"), Russian panel. Made up. */
+/**
+ * The back office's staff row for a "staff-" session: the owner (an admin for "staff-admin-"), Russian panel; Uzbek
+ * for "staff-uz-" (Latin) and "staff-uzc-" (Cyrillic). Made up.
+ */
 const staffRow = { user_id: fixture.user.id, name: "E2E Owner", role: "owner", locale: "ru" };
 const isStaffSession = (session) => session.startsWith("staff-");
-const staffRowOf = (session) => (session.startsWith("staff-admin-") ? { ...staffRow, name: "E2E Admin", role: "admin" } : staffRow);
+const staffRowOf = (session) => {
+  if (session.startsWith("staff-admin-")) return { ...staffRow, name: "E2E Admin", role: "admin" };
+  if (session.startsWith("staff-uzc-")) return { ...staffRow, locale: "uzc" };
+  if (session.startsWith("staff-uz-")) return { ...staffRow, locale: "uz" };
+  return staffRow;
+};
 
 /** Four ingredient categories with their icons (0034) and whether they are food (0035): packaging is not. */
 const ingredientCategories = [

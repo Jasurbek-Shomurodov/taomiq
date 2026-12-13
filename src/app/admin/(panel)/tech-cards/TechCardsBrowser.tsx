@@ -3,7 +3,7 @@
 import { ClipboardList, Filter, Printer, X } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import { formatSum, type Locale } from "@/i18n/config";
 import { foldSearchText } from "@/lib/admin/dish-status";
@@ -71,6 +71,10 @@ const STATE_TONE: Record<CostState | RecipeState, Tone> = {
  * column asks for 16 rem (a preferred width: it takes any slack first and never forces a scroll) and the number
  * columns sit closer together from lg up; the last one keeps its 16 px to the panel's edge. From 100 rem the table
  * has room to spare and lays itself out.
+ *
+ * In a panel narrower than its eight columns need (66 rem: a phone, a tablet, a laptop with the rail open) the table
+ * never scrolls sideways (slice 5, A5): each dish is a stacked row from the same markup (admin.css, .adm-stack-lg):
+ * the tick, the names, the badges, then the figures as label–value pairs.
  */
 const NUMBER_CELL = "lg:px-2.5";
 const LAST_NUMBER_CELL = "lg:pl-2.5";
@@ -98,6 +102,7 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
   const [status, setStatus] = useState<TechCardFilter | null>(isTechCardFilter(statusParam) ? statusParam : null);
   const [selected, setSelected] = useState<Set<string>>(() => new Set());
+  const selectAllId = useId();
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -244,18 +249,23 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
           </EmptyState>
         </Panel>
       ) : (
-        <Panel flush className="overflow-x-auto">
-          <table className="w-full min-w-[46rem] text-left text-sm">
+        <Panel flush className="@container overflow-x-auto">
+          <table className="adm-stack-lg w-full text-left text-sm">
             <thead className="adm-table-head">
               <tr>
                 {/* The tick's 44 px square (kit/CheckRow.tsx, CheckBox) fills the cell; the box inside it starts on
                     the panel's 16 px edge like the text of the other columns. */}
-                <th className="w-11 py-0 pl-[3px] pr-0">
+                <th data-cell="tick" className="w-11 py-0 pl-[3px] pr-0">
                   <CheckBox
+                    id={selectAllId}
                     aria-label={tc.selectAll}
                     checked={allShownSelected}
                     onChange={(event) => toggleAll(event.target.checked)}
                   />
+                  {/* Stacked, there is no header row to say what the lone tick does: its words show beside it. */}
+                  <label htmlFor={selectAllId} className="adm-stack-only cursor-pointer py-2.5 font-medium">
+                    {tc.selectAll}
+                  </label>
                 </th>
                 <th className="px-4 py-2.5 font-medium lg:max-[100rem]:w-64">{tc.columns.dish}</th>
                 <th className="px-4 py-2.5 font-medium">{tc.columns.state}</th>
@@ -269,7 +279,7 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
             <tbody>
               {shown.map((item) => (
                 <tr key={item.id} className="adm-row">
-                  <td className="py-0 pl-[3px] pr-0">
+                  <td data-cell="tick" className="py-0 pl-[3px] pr-0">
                     <CheckBox
                       name="id"
                       value={item.id}
@@ -278,13 +288,13 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
                       onChange={(event) => toggle(item.id, event.target.checked)}
                     />
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-cell="lead" className="px-4 py-3">
                     <Link href={`/tech-cards/${item.id}`} className="block">
                       <span className="block font-semibold text-adm-text hover:underline">{item.title}</span>
                       <span className="block text-[15px] text-adm-muted">{item.subtitle}</span>
                     </Link>
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-cell="wide" className="px-4 py-3">
                     <span className="flex flex-wrap gap-1.5">
                       <Badge tone={STATE_TONE[item.state]} status>
                         {stateLabel(item.state)}
@@ -294,7 +304,7 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
                       )}
                     </span>
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label={tc.nutrition.column} className="px-4 py-3">
                     {item.nutrition === null ? (
                       <span className="text-adm-muted">—</span>
                     ) : (
@@ -311,13 +321,23 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
                       </>
                     )}
                   </td>
-                  <td className={`px-4 py-3 text-right tabular-nums ${NUMBER_CELL}`}>{item.lines || "—"}</td>
-                  <td className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${stock ? NUMBER_CELL : LAST_NUMBER_CELL}`}>
+                  <td data-label={tc.columns.lines} className={`px-4 py-3 text-right tabular-nums ${NUMBER_CELL}`}>{item.lines || "—"}</td>
+                  <td
+                    data-label={tc.columns.batch}
+                    className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${stock ? NUMBER_CELL : LAST_NUMBER_CELL}`}
+                  >
                     {item.batchOutputG === null ? "—" : `${formatSum(item.batchOutputG)} ${t.common.g}`}
                   </td>
-                  {stock && <td className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${NUMBER_CELL}`}>{sum(item.cost100)}</td>}
                   {stock && (
-                    <td className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${LAST_NUMBER_CELL}`}>
+                    <td data-label={tc.columns.cost100} className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${NUMBER_CELL}`}>
+                      {sum(item.cost100)}
+                    </td>
+                  )}
+                  {stock && (
+                    <td
+                      data-label={tc.columns.costPortion}
+                      className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${LAST_NUMBER_CELL}`}
+                    >
                       {sum(item.costPortion)}
                       <span className="adm-caption block">{tc.portionOf(item.weight)}</span>
                     </td>

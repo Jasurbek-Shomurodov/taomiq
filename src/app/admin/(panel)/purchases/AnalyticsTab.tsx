@@ -157,8 +157,10 @@ export async function AnalyticsTab({ period, locale }: { period: ReportPeriod; l
         </Panel>
       </div>
 
-      <Panel title={ta.top} description={ta.topLead} flush className="overflow-x-auto">
-        <table className="w-full min-w-[42rem] text-left text-sm">
+      {/* In a narrow panel (a phone) each ingredient is a stacked row, never a table that scrolls sideways
+          (admin.css, .adm-stack-sm). */}
+      <Panel title={ta.top} description={ta.topLead} flush className="@container overflow-x-auto">
+        <table className="adm-stack-sm w-full text-left text-sm">
           <thead className="adm-table-head">
             <tr>
               <th className="px-4 py-2.5 font-medium">{ta.columns.name}</th>
@@ -176,7 +178,7 @@ export async function AnalyticsTab({ period, locale }: { period: ReportPeriod; l
                 trend === "up" ? "text-adm-caution" : trend === "down" ? "text-adm-positive" : "text-adm-muted";
               return (
                 <tr key={`${row.ingredientId}:${row.unit}`} className="adm-row">
-                  <td className="px-4 py-3">
+                  <td data-cell="lead" className="px-4 py-3">
                     <Link href={`/ingredients/${row.ingredientId}`} className="font-semibold text-adm-text hover:underline">
                       {localized(row, "name", locale)}
                     </Link>
@@ -184,14 +186,16 @@ export async function AnalyticsTab({ period, locale }: { period: ReportPeriod; l
                       <span className="adm-caption block">{ta.usual(perUnit(row.usualPrice, row.unit))}</span>
                     )}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                  <td data-label={ta.columns.quantity} className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                     {formatQuantity(row.milli, locale)} {unitLabel(row.unit)}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">{sum(row.amount)}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                  <td data-label={ta.columns.amount} className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums">
+                    {sum(row.amount)}
+                  </td>
+                  <td data-label={ta.columns.avg} className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                     {row.avgCost === null ? "—" : perUnit(row.avgCost, row.unit)}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                  <td data-label={ta.columns.latest} className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                     <span className="inline-flex items-center gap-1">
                       {row.latestCost === null ? "—" : perUnit(row.latestCost, row.unit)}
                       {trend && (

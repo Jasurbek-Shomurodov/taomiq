@@ -93,7 +93,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/admin/team"
               className="adm-row flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5"
             >
               <div className="min-w-0 flex-1" data-ph-mask>
-                <p className="adm-truncate font-semibold text-adm-text">{member.email || t.team.noEmail}</p>
+                <p className="font-semibold text-adm-text [overflow-wrap:anywhere]">{member.email || t.team.noEmail}</p>
                 <p className="adm-caption">
                   {[member.name, t.team.since(formatDate(member.created_at, locale))].filter(Boolean).join(" · ")}
                 </p>
@@ -140,7 +140,7 @@ function RequestRow({ request, locale, t }: { request: AccessRequest; locale: Lo
   return (
     <li className="adm-row flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
       <div className="min-w-0 flex-1" data-ph-mask>
-        <p className="adm-truncate font-semibold text-adm-text">{request.email}</p>
+        <p className="font-semibold text-adm-text [overflow-wrap:anywhere]">{request.email}</p>
         <p className="adm-caption">
           {[request.name && t.team.nameFromAccount(request.name), t.team.asked(formatDateTime(request.created_at, locale))]
             .filter(Boolean)

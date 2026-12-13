@@ -170,10 +170,10 @@ function EmployeeRow({ row, locale, t }: { row: PayrollRow; locale: Locale; t: A
         className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-adm-surface-muted sm:px-5"
       >
         <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold text-adm-text" data-ph-mask>
+          <p className="font-semibold text-adm-text [overflow-wrap:anywhere]" data-ph-mask>
             {row.name}
           </p>
-          <p className="adm-caption truncate">{[row.job_title, dates].filter(Boolean).join(" · ")}</p>
+          <p className="adm-caption [overflow-wrap:anywhere]">{[row.job_title, dates].filter(Boolean).join(" · ")}</p>
           <p className="adm-caption tabular-nums">
             {rateLine(row.rate_amount, row.rate_unit, t)}
             {(row.first_rate_from === null || rateGap(row)) && (

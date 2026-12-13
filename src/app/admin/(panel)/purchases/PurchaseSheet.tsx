@@ -75,7 +75,9 @@ export function PurchaseSheet({ rows, days, locale }: { rows: SheetRow[]; days: 
         )}
       </Panel>
 
-      <Panel flush className="overflow-x-auto">
+      {/* data-scroll-x: a day-by-ingredient sheet scrolls sideways on purpose, its first column pinned (the suite
+          allows no other sideways scroller inside <main> on a phone). */}
+      <Panel flush className="overflow-x-auto" data-scroll-x>
         <table className="w-max min-w-full border-separate border-spacing-0 text-left text-sm">
           <caption className="sr-only">{ts.caption}</caption>
           <thead className="adm-table-head">
@@ -104,9 +106,9 @@ export function PurchaseSheet({ rows, days, locale }: { rows: SheetRow[]; days: 
               <tr key={r.key}>
                 <th
                   scope="row"
-                  className="sticky left-0 z-[1] max-w-56 border-t border-adm-border bg-adm-surface px-3 py-2 font-medium text-adm-text"
+                  className="sticky left-0 z-[1] max-w-56 border-t border-adm-border bg-adm-surface px-3 py-2 font-medium text-adm-text max-sm:max-w-36"
                 >
-                  <span className="block truncate">{r.name}</span>
+                  <span className="block [overflow-wrap:anywhere]">{r.name}</span>
                   <span className="adm-caption font-normal">{r.unit}</span>
                 </th>
                 {days.map((d) => {

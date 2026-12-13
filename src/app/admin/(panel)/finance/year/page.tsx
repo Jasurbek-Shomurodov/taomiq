@@ -610,9 +610,12 @@ function Statement({
   const c = y.columns;
   const name = (month: YearMonth) => formatMonth(month.month_start.slice(0, 7), locale);
   const { totals } = year;
-  const num = "whitespace-nowrap px-4 py-3 text-right tabular-nums";
+  // Nine columns of money: the cells sit 12 px apart inside the table (16 px at its two edges, on the panel's own
+  // lines), so the table fits the 68 rem panel of a 1440 px window without scrolling (docs/plans/admin-ux-pass.md, A7).
+  const cell = "px-3 first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5";
+  const num = `whitespace-nowrap ${cell} py-3 text-right tabular-nums`;
   // The food cost cell carries its reasons under the amount: those wrap, so the wide table still fits.
-  const foodNum = "min-w-40 px-4 py-3 text-right tabular-nums";
+  const foodNum = `min-w-40 ${cell} py-3 text-right tabular-nums`;
   const monthOf = (month: YearMonth) => food?.months.get(month.month_start.slice(0, 7));
   const byMonth = new Map(
     year.months.map((month) => [month.month_start, food ? monthFood(monthOf(month), food, locale, t) : null] as const),
@@ -638,10 +641,10 @@ function Statement({
           </Notice>
         </div>
       )}
-      {/* Narrow (phones, tablets): one stacked block per month, the total last. */}
-      <ul className="@3xl:hidden">
+      {/* Narrow (phones, tablets, a laptop with the rail open): one stacked block per month, the total last. */}
+      <ul className="@min-[66rem]:hidden">
         {year.months.map((month) => (
-          <li key={month.month_start} className="adm-row grid gap-2 px-4 py-3" data-testid="statement-month" data-month={month.month_start.slice(0, 7)}>
+          <li key={month.month_start} className="adm-row grid gap-2 px-4 py-3 sm:px-5" data-testid="statement-month" data-month={month.month_start.slice(0, 7)}>
             <StatementCard
               title={name(month)}
               note={month.isCurrent ? y.soFar : null}
@@ -652,41 +655,42 @@ function Statement({
             />
           </li>
         ))}
-        <li className="adm-row grid gap-2 bg-adm-surface-muted px-4 py-3">
+        <li className="adm-row grid gap-2 bg-adm-surface-muted px-4 py-3 sm:px-5">
           <StatementCard title={y.total} note={null} figures={totals} food={totalCells} locale={locale} t={t} strong />
         </li>
       </ul>
 
-      {/* Wide (a panel of 48rem and more): the table, scrolling sideways where its columns do not fit. */}
-      <div className="hidden overflow-x-auto @3xl:block">
-        <table className="w-full min-w-[56rem] text-left text-sm">
+      {/* Wide (a panel of 66rem and more, where its nine columns fit): the table. The scroller is only a safety net
+          for a year of much larger figures. */}
+      <div className="hidden overflow-x-auto @min-[66rem]:block">
+        <table className="w-full text-left text-sm">
           <thead className="adm-table-head">
             <tr>
-              <th scope="col" className="px-4 py-2.5 font-medium">
+              <th scope="col" className={`${cell} py-2.5 font-medium`}>
                 {c.month}
               </th>
-              <th scope="col" className="px-4 py-2.5 text-right font-medium">
+              <th scope="col" className={`${cell} py-2.5 text-right font-medium`}>
                 {c.revenue}
               </th>
-              <th scope="col" className="px-4 py-2.5 text-right font-medium">
+              <th scope="col" className={`${cell} py-2.5 text-right font-medium`}>
                 {c.otherIncome}
               </th>
-              <th scope="col" className="px-4 py-2.5 text-right font-medium">
+              <th scope="col" className={`${cell} py-2.5 text-right font-medium`}>
                 {c.spent}
               </th>
-              <th scope="col" className="px-4 py-2.5 text-right font-medium">
+              <th scope="col" className={`${cell} py-2.5 text-right font-medium`}>
                 {c.salaries}
               </th>
-              <th scope="col" className="px-4 py-2.5 text-right font-medium">
+              <th scope="col" className={`${cell} py-2.5 text-right font-medium`}>
                 {c.result}
               </th>
-              <th scope="col" className="px-4 py-2.5 text-right font-medium">
+              <th scope="col" className={`${cell} py-2.5 text-right font-medium`}>
                 {c.margin}
               </th>
-              <th scope="col" className="px-4 py-2.5 text-right font-medium">
+              <th scope="col" className={`${cell} py-2.5 text-right font-medium`}>
                 {c.investor}
               </th>
-              <th scope="col" className="px-4 py-2.5 text-right font-medium">
+              <th scope="col" className={`${cell} py-2.5 text-right font-medium`}>
                 {c.foodCost}
               </th>
             </tr>
@@ -701,7 +705,7 @@ function Statement({
                   data-testid="statement-month"
                   data-month={month.month_start.slice(0, 7)}
                 >
-                  <th scope="row" className="px-4 py-3 font-medium text-adm-text">
+                  <th scope="row" className={`${cell} py-3 font-medium text-adm-text`}>
                     {name(month)}
                     {month.isCurrent && <span className="block text-[15px] font-normal text-adm-muted">{y.soFar}</span>}
                   </th>
@@ -723,7 +727,7 @@ function Statement({
           </tbody>
           <tfoot>
             <tr className="adm-row bg-adm-surface-muted font-semibold">
-              <th scope="row" className="px-4 py-3 text-adm-text">
+              <th scope="row" className={`${cell} py-3 text-adm-text`}>
                 {y.total}
               </th>
               <td className={num}>{sumText(totals.revenue, t)}</td>

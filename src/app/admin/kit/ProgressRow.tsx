@@ -34,7 +34,7 @@ export function ProgressRow({
   return (
     <div className="grid gap-1.5">
       <div className="flex items-baseline justify-between gap-3">
-        <span className="min-w-0 truncate text-sm font-medium text-adm-text">{label}</span>
+        <span className="min-w-0 text-sm font-medium text-adm-text [overflow-wrap:anywhere]">{label}</span>
         <span className="shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-adm-text">{value}</span>
       </div>
       <span aria-hidden="true" className="block h-1.5 overflow-hidden rounded-full bg-adm-surface-muted">

@@ -224,7 +224,8 @@
   /* Top bar: 60 px, translucent page colour with a blur. Grid areas so the page tabs sit beside the title from md
      up and drop to a strip under the bar on phones (44 px, or as tall as a switcher in it), from one slot element.
      On phones the lead (drawer button, back arrow, title) keeps at least 40 % of the bar: the page's buttons beside
-     it show their icon only (.adm-bar-label, below). */
+     it show their icon only (.adm-bar-label, below), and a title that still does not fit on one line wraps onto a
+     second at a smaller size, the bar's first row growing with it (.adm-topbar-title[data-long], below). */
   .adm-topbar {
     position: relative;
     z-index: 30;
@@ -331,6 +332,27 @@
     }
     .adm-topbar-tabs > .adm-scroll-fade {
       flex: 1 1 auto;
+    }
+    /* A title is never cut with an ellipsis (docs/plans/admin-ux-pass.md, A3). shell/TopBar.tsx marks a title that
+       does not fit on one line at the bar's size (data-long): it then wraps, two steps smaller, and the bar's first
+       row is as tall as it needs (60 px at least), the buttons beside it staying centred on the row. */
+    .adm-topbar {
+      grid-template-rows: minmax(60px, auto);
+    }
+    .adm-topbar[data-tabs] {
+      grid-template-rows: minmax(60px, auto) minmax(44px, auto);
+    }
+    .adm-topbar-title[data-long] {
+      padding-block: 8px;
+      font-size: 16px;
+      line-height: 1.2;
+    }
+    .adm-topbar-title[data-long] .adm-truncate {
+      overflow: visible;
+      overflow-wrap: anywhere;
+      text-overflow: clip;
+      text-wrap: balance;
+      white-space: normal;
     }
   }
 
@@ -471,6 +493,13 @@
     padding: 16px 20px;
     border-bottom: 1px solid var(--adm-border);
   }
+  /* On phones the head starts where the panel's rows do (px-4) and where a padded panel's words do (16 px): it sat
+     4 px further in (docs/plans/admin-ux-pass.md, slice 5). */
+  @media (max-width: 40rem) {
+    .adm-panel-flush > .adm-panel-head {
+      padding-inline: 16px;
+    }
+  }
   /* A panel's title (kit/Panel.tsx): the design language's card title, bold and tight. */
   .adm-title {
     color: var(--adm-text);
@@ -541,6 +570,34 @@
       grid-template-columns: repeat(6, minmax(min-content, 1fr));
     }
   }
+  /* A tile's footer (kit/StatTile.tsx): a line of words, badges or buttons under the figure. A tile is a column, and a
+     footer that ends in buttons fills the rest of it: its words stay under the figure, on a row of their own, and its
+     buttons sit on the tile's bottom edge. The buttons of the tiles of one row are then level, however many lines
+     each tile's words take (the ingredients' "Show" buttons stood 13 px apart in Uzbek;
+     docs/plans/admin-ux-pass.md, slice 5). Screen only: a printed tile stays the block it was. */
+  .adm-stat-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .adm-stat-tile {
+    display: block;
+  }
+  @media screen {
+    .adm-stat-tile {
+      display: flex;
+      flex-direction: column;
+    }
+    .adm-stat-foot:has(> .adm-btn) {
+      flex: 1 1 auto;
+      align-content: space-between;
+    }
+    .adm-stat-foot:has(> .adm-btn) > span {
+      flex-basis: 100%;
+    }
+  }
   /* The icon chip of a tile (kit/StatTile.tsx). */
   .adm-stat-chip {
     display: grid;
@@ -557,8 +614,8 @@
   /* Phones (docs/plans/admin-ux-pass.md, P1): two tiles per row, so the first screen is not four tiles and nothing
      else. The row wraps: each tile starts at half a row and grows, so an odd last tile takes the whole row, and a
      tile whose figure or longest word needs more than half a row ("45 600 000 сум") takes a row of its own instead
-     of running out of its box. Tighter tiles: 12 px padding, a 28 px chip, the figure one step smaller, and a
-     footer's line of text held to two lines (its buttons and badges are never cut). Screen only: the printed
+     of running out of its box. Tighter tiles: 12 px padding, a 28 px chip, the figure one step smaller. A footer's
+     text is shown whole (A4): the tile grows with it, and so does the tile beside it. Screen only: the printed
      sheets keep their own three columns. */
   @media screen and (max-width: 40rem) {
     .adm-stat-grid {
@@ -582,13 +639,6 @@
     }
     .adm-stat-grid .adm-stat {
       font-size: 20px;
-    }
-    .adm-stat-grid .adm-stat-foot > span {
-      display: -webkit-box;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      line-clamp: 2;
-      overflow: hidden;
     }
   }
   /* A page's intro paragraph (kit/PageIntro.tsx; docs/plans/admin-ux-pass.md, P5). From md up it is the paragraph it
@@ -1168,6 +1218,12 @@
   .adm-btn-sm.adm-btn-icon {
     width: 34px;
   }
+  /* As tall as a field: a button that ends a row of labelled fields (the labels above, the row aligned to its
+     bottom), so its icon sits on the fields' centre line, and a choice card beside fields
+     (docs/plans/admin-ux-pass.md, A9). A field is 46 px under a pointer and 44 px under a finger (Touch, below). */
+  .adm-as-field {
+    min-height: 46px;
+  }
   .adm-btn-icon > svg {
     width: 18px;
     height: 18px;
@@ -1226,22 +1282,20 @@
      every label paints above a travelling marker whichever way it moves. For the same reason an option has no press
      scale (and never dims): a transform or an opacity would make it a stacking context of its own and put its marker
      over the labels before it. Its press is a tone step: the label turns ink under the finger and, for a link, stays
-     ink until the new view is on screen (data-nav-pending); the marker then slides to it as before. */
+     ink until the new view is on screen (data-nav-pending); the marker then slides to it as before.
+     A switch with more options than fit on one row (the audit log's nine kinds, a period's presets on a phone)
+     wraps onto more rows, the options of a row sharing its width: it never scrolls sideways, so every choice is on
+     the screen (docs/plans/admin-ux-pass.md, A8). */
   .adm-segmented {
     isolation: isolate;
     display: inline-flex;
+    flex-wrap: wrap;
     gap: 2px;
     max-width: 100%;
     padding: 3px;
     border: 1px solid var(--adm-border);
     border-radius: 12px;
     background: var(--adm-surface-muted);
-    overflow-x: auto;
-    overflow-y: hidden;
-    scrollbar-width: none;
-  }
-  .adm-segmented::-webkit-scrollbar {
-    display: none;
   }
   .adm-segmented > :is(a, button) {
     position: relative;
@@ -1291,11 +1345,18 @@
   .adm-segmented > :is(a, button):focus-visible {
     outline-offset: 1px;
   }
+  /* On phones a wrapped switch's options are 44 px tall, whatever the pointer. */
+  @media (max-width: 39.999rem) {
+    .adm-segmented > :is(a, button) {
+      min-height: 44px;
+    }
+  }
 
-  /* The fixed frame of a row that scrolls sideways (kit/ScrollFade.tsx): the page tabs in the top bar, a period
-     switch. On phones, while the row has more to show on a side, that edge fades out. The fade is a mask on the
-     frame, never on the scrolling row itself (in Safari a mask on the scroller blanks what scrolls in). From md up
-     the frame has no look of its own. */
+  /* The fixed frame of a row that scrolls sideways (kit/ScrollFade.tsx): the page tabs in the top bar. While the
+     row has more to show on a side, that edge fades out, at every width (the orders' nine tabs run past the bar on
+     a laptop too), so a row that is cut always reads as "there is more this way". The fade is a mask on the frame,
+     never on the scrolling row itself (in Safari a mask on the scroller blanks what scrolls in). A row that fits has
+     no fade, and the frame no look of its own. */
   .adm-scroll-fade {
     display: flex;
     flex: 0 1 auto;
@@ -1303,19 +1364,17 @@
     min-width: 0;
     max-width: 100%;
   }
-  @media (max-width: 47.999rem) {
-    .adm-scroll-fade[data-fade-end] {
-      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-      mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
-    }
-    .adm-scroll-fade[data-fade-start] {
-      -webkit-mask-image: linear-gradient(to right, transparent, #000 28px);
-      mask-image: linear-gradient(to right, transparent, #000 28px);
-    }
-    .adm-scroll-fade[data-fade-start][data-fade-end] {
-      -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-      mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
-    }
+  .adm-scroll-fade[data-fade-end] {
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+  .adm-scroll-fade[data-fade-start] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px);
+    mask-image: linear-gradient(to right, transparent, #000 28px);
+  }
+  .adm-scroll-fade[data-fade-start][data-fade-end] {
+    -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
   }
 
   /* A page's sections as underlined tabs (links with aria-current). The current tab's ink line is its ::after, which
@@ -1698,6 +1757,9 @@
     .adm-btn-sm.adm-btn-icon {
       width: 44px;
     }
+    .adm-as-field {
+      min-height: 44px;
+    }
     .adm-input {
       font-size: 16px;
     }
@@ -1759,6 +1821,184 @@ body.admin .nav-progress {
   html[data-theme="dark"] {
     color-scheme: dark;
     background-color: #0a0a0a;
+  }
+}
+
+/* ---------- Tables that stack (docs/plans/admin-ux-pass.md, slice 5: A5, A6) ----------
+   A table that does not fit its panel is never scrolled sideways: its rows become stacked blocks, from the same
+   markup (one set of form controls, so a tick posts once). The panel is the container (Tailwind's @container on
+   it), so the switch follows the room the table really has (a folded rail, a narrow tablet), not the window:
+   .adm-stack-sm stacks in a panel under 42 rem (phones), .adm-stack-lg in one under 66 rem (the tech cards' eight
+   columns need that much).
+   Stacked, the header row is not drawn and each cell says what it is: `data-label` on a <td> is printed before its
+   value (label at the left, value at the right; as many label–value pairs side by side as fit, one per row on a
+   phone). `data-cell="lead"` is the row's name and `data-cell="wide"` a line of badges: both take the whole row,
+   with no label. `data-cell="tick"` is the row's tick, at the row's top left; a header cell with it stays, as the
+   "select all" row (its words are a .adm-stack-only span, drawn only while stacked). A body cell may be a <th>
+   (a row header): it stacks the same way.
+   Outside the layers on purpose, like the print rules below: these must beat the cells' Tailwind utilities
+   (padding, text-right, whitespace-nowrap). Screen only: on paper a table is a table. */
+.adm-stack-only {
+  display: none;
+}
+/* A table that is a flush panel's body (the panel's child, or inside its sideways scroller) starts and ends where the
+   panel's head and its rows do: 20 px in from sm up (the cells are px-4, which left a column 4 px to the left of the
+   title above it). A tick cell keeps its own inset. :where keeps this weaker than the stacked rows below, whose cells
+   have no padding. */
+@media screen and (min-width: 40.001rem) {
+  :where(.adm-panel-flush > table, .adm-panel-flush > .overflow-x-auto > table) > :is(thead, tbody, tfoot) > tr > :where(:first-child:not([data-cell="tick"])) {
+    padding-left: 20px;
+  }
+  :where(.adm-panel-flush > table, .adm-panel-flush > .overflow-x-auto > table) > :is(thead, tbody, tfoot) > tr > :where(:last-child:not([data-cell="tick"])) {
+    padding-right: 20px;
+  }
+}
+@media screen {
+  @container (max-width: 41.999rem) {
+    table.adm-stack-sm,
+    .adm-stack-sm > tbody {
+      display: block;
+      min-width: 0;
+    }
+    .adm-stack-sm > thead {
+      display: none;
+    }
+    .adm-stack-sm > thead:has(> tr > [data-cell="tick"]) {
+      display: block;
+    }
+    .adm-stack-sm > thead > tr {
+      display: flex;
+      align-items: center;
+    }
+    .adm-stack-sm > thead > tr > th {
+      display: none;
+    }
+    .adm-stack-sm > thead > tr > th[data-cell="tick"] {
+      display: flex;
+      align-items: center;
+      width: auto;
+      /* Its words start where the rows' names do (56 px in: the tick's 44 px square from 3 px, then 9 px). */
+      gap: 9px;
+      padding-right: 16px;
+      color: var(--adm-text);
+    }
+    .adm-stack-sm > tbody > tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+      gap: 6px 28px;
+      padding: 12px 16px;
+    }
+    /* From sm up a panel's rows are 20 px in (px-5), like its head. */
+    @media (min-width: 40.001rem) {
+      .adm-stack-sm > tbody > tr {
+        padding-inline: 20px;
+      }
+    }
+    .adm-stack-sm > tbody > tr:has(> [data-cell="tick"]) {
+      padding-left: 56px;
+    }
+    .adm-stack-sm > tbody > tr > :is(td, th) {
+      display: flow-root;
+      padding: 0;
+      text-align: right;
+      white-space: normal;
+    }
+    .adm-stack-sm > tbody > tr > :is(td, th)[data-label]::before {
+      content: attr(data-label);
+      float: left;
+      margin-right: 12px;
+      color: var(--adm-text-muted);
+      font-size: 15px;
+      font-weight: 400;
+      line-height: inherit;
+      text-align: left;
+    }
+    .adm-stack-sm > tbody > tr > :is(td, th):is([data-cell="lead"], [data-cell="wide"]) {
+      grid-column: 1 / -1;
+      text-align: left;
+    }
+    .adm-stack-sm > tbody > tr > :is(td, th)[data-cell="tick"] {
+      position: absolute;
+      top: 2px;
+      left: 3px;
+    }
+    .adm-stack-sm .adm-stack-only {
+      display: inline;
+    }
+  }
+  @container (max-width: 65.999rem) {
+    table.adm-stack-lg,
+    .adm-stack-lg > tbody {
+      display: block;
+      min-width: 0;
+    }
+    .adm-stack-lg > thead {
+      display: none;
+    }
+    .adm-stack-lg > thead:has(> tr > [data-cell="tick"]) {
+      display: block;
+    }
+    .adm-stack-lg > thead > tr {
+      display: flex;
+      align-items: center;
+    }
+    .adm-stack-lg > thead > tr > th {
+      display: none;
+    }
+    .adm-stack-lg > thead > tr > th[data-cell="tick"] {
+      display: flex;
+      align-items: center;
+      width: auto;
+      /* Its words start where the rows' names do (56 px in: the tick's 44 px square from 3 px, then 9 px). */
+      gap: 9px;
+      padding-right: 16px;
+      color: var(--adm-text);
+    }
+    .adm-stack-lg > tbody > tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+      gap: 6px 28px;
+      padding: 12px 16px;
+    }
+    /* From sm up a panel's rows are 20 px in (px-5), like its head. */
+    @media (min-width: 40.001rem) {
+      .adm-stack-lg > tbody > tr {
+        padding-inline: 20px;
+      }
+    }
+    .adm-stack-lg > tbody > tr:has(> [data-cell="tick"]) {
+      padding-left: 56px;
+    }
+    .adm-stack-lg > tbody > tr > :is(td, th) {
+      display: flow-root;
+      padding: 0;
+      text-align: right;
+      white-space: normal;
+    }
+    .adm-stack-lg > tbody > tr > :is(td, th)[data-label]::before {
+      content: attr(data-label);
+      float: left;
+      margin-right: 12px;
+      color: var(--adm-text-muted);
+      font-size: 15px;
+      font-weight: 400;
+      line-height: inherit;
+      text-align: left;
+    }
+    .adm-stack-lg > tbody > tr > :is(td, th):is([data-cell="lead"], [data-cell="wide"]) {
+      grid-column: 1 / -1;
+      text-align: left;
+    }
+    .adm-stack-lg > tbody > tr > :is(td, th)[data-cell="tick"] {
+      position: absolute;
+      top: 2px;
+      left: 3px;
+    }
+    .adm-stack-lg .adm-stack-only {
+      display: inline;
+    }
   }
 }
 
