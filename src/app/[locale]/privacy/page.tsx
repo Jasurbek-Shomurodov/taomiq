@@ -4,7 +4,7 @@ import { PageTransition } from "@/components/PageTransition";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
 import { pageMetadata } from "@/lib/seo";
-import { site } from "@/lib/site";
+import { contacts } from "@/lib/contacts";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/privacy">): Promise<Metadata> {
   const { locale } = await params;
@@ -44,7 +44,7 @@ export default async function PrivacyPage({ params }: PageProps<"/[locale]/priva
             </ul>
           </section>
         ))}
-        <a href={site.telegram} className="btn btn-primary mt-10" rel="noopener">
+        <a href={contacts.telegram.url} className="btn btn-primary mt-10" rel="noopener">
           {t.privacy.contact}
         </a>
       </article>

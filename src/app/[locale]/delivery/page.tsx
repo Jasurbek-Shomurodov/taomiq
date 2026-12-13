@@ -13,7 +13,7 @@ import { lowestPricePerDay, type Program } from "@/lib/data/types";
 import { directAnswer } from "@/lib/direct-answer";
 import { DEFAULT_CUTOFF_HOUR, DEFAULT_DELIVERY_WINDOWS } from "@/lib/order/rules";
 import { pageMetadata } from "@/lib/seo";
-import { site } from "@/lib/site";
+import { contacts } from "@/lib/contacts";
 import { breadcrumbList } from "@/lib/structured-data";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/delivery">): Promise<Metadata> {
@@ -123,7 +123,7 @@ export default async function DeliveryPage({ params }: PageProps<"/[locale]/deli
               {t.nav.cta}
               <ArrowRight aria-hidden className="cta-arrow" />
             </Link>
-            <a href={site.telegram} className="btn btn-secondary" rel="noopener">{t.cta.telegram}</a>
+            <a href={contacts.telegram.url} className="btn btn-secondary" rel="noopener">{t.cta.telegram}</a>
           </div>
         </div>
       </section>

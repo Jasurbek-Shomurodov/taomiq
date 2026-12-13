@@ -7,7 +7,7 @@ import { PageTransition } from "@/components/PageTransition";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
 import { pageMetadata } from "@/lib/seo";
-import { site } from "@/lib/site";
+import { contacts } from "@/lib/contacts";
 import { breadcrumbList, faqPage } from "@/lib/structured-data";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/faq">): Promise<Metadata> {
@@ -59,7 +59,7 @@ export default async function FaqPage({ params }: PageProps<"/[locale]/faq">) {
         <div className="container-page text-center">
           <h2 className="display-lg text-foreground">{t.faq.more}</h2>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <a href={site.telegram} className="btn btn-primary" rel="noopener">
+            <a href={contacts.telegram.url} className="btn btn-primary" rel="noopener">
               {t.cta.telegram}
             </a>
             <Link href={`/${locale}/prices`} className="btn btn-secondary">

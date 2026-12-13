@@ -7,6 +7,7 @@ import { localized } from "@/lib/data/localized";
 import { trialDealPct, type ActiveTrialDeal } from "@/lib/data/trial-deal";
 import { pricePerDay, type Duration, type Program } from "@/lib/data/types";
 import { site } from "@/lib/site";
+import { socialLinks } from "@/lib/contacts";
 
 const CONTEXT = "https://schema.org";
 const ORGANIZATION_ID = `${site.url}/#organization`;
@@ -21,7 +22,7 @@ export function organizationAndWebsite(locale: Locale, description: string) {
         name: site.name,
         url: site.url,
         logo: `${site.url}/brand/logo-512.png`,
-        sameAs: [site.telegram, site.instagram],
+        sameAs: socialLinks.map((s) => s.url),
       },
       {
         "@type": "WebSite",

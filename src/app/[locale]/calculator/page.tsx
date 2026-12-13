@@ -7,7 +7,7 @@ import { getPrograms } from "@/lib/data/catalog";
 import { lowestPricePerDay, type Program } from "@/lib/data/types";
 import { directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
-import { site } from "@/lib/site";
+import { contacts } from "@/lib/contacts";
 import { BodyGoalCalculator } from "./BodyGoalCalculator";
 import { CalculatorHero, CalculatorHow, getCalculatorPrograms } from "./suite";
 
@@ -51,7 +51,7 @@ export default async function CalculatorPage({ params }: PageProps<"/[locale]/ca
         locale={locale}
         t={{ calculator: t.calculator, tool: t.bodyGoal }}
         programs={programs}
-        telegramUrl={site.telegram}
+        telegramUrl={contacts.telegram.url}
       />
       <CalculatorHow t={t} steps={t.bodyGoal.how} />
     </PageTransition>

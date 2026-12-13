@@ -5,7 +5,7 @@ import { PageTransition } from "@/components/PageTransition";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
 import { pageMetadata } from "@/lib/seo";
-import { site } from "@/lib/site";
+import { contacts } from "@/lib/contacts";
 import { breadcrumbList } from "@/lib/structured-data";
 import { CalculatorHow, getCalculatorPrograms } from "../calculator/suite";
 import { Quiz } from "./Quiz";
@@ -46,7 +46,7 @@ export default async function QuizPage({ params }: PageProps<"/[locale]/quiz">) 
         c={t.calculator}
         aboveLargest={t.bodyGoal.aboveLargest}
         programs={programs}
-        telegramUrl={site.telegram}
+        telegramUrl={contacts.telegram.url}
       />
 
       <CalculatorHow t={t} steps={t.calculator.how} />

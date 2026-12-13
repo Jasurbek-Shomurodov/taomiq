@@ -4,6 +4,7 @@ import { localized } from "@/lib/data/localized";
 import { trialDealPct } from "@/lib/data/trial-deal";
 import { pricePerDay } from "@/lib/data/types";
 import { site } from "@/lib/site";
+import { socialLinks } from "@/lib/contacts";
 
 /**
  * /llms.txt: a plain-text summary of the site for AI search and assistants (llmstxt.org format). Programs,
@@ -86,8 +87,7 @@ export async function GET() {
     "",
     "## Contact",
     "",
-    `- Telegram: ${site.telegram}`,
-    `- Instagram: ${site.instagram}`,
+    ...socialLinks.map((s) => `- ${s.label}: ${s.url}`),
     "",
   ].join("\n");
 

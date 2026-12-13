@@ -14,7 +14,7 @@ import { localized } from "@/lib/data/localized";
 import { lowestPricePerDay, type Program } from "@/lib/data/types";
 import { brandWith, directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
-import { site } from "@/lib/site";
+import { contacts } from "@/lib/contacts";
 import { programList } from "@/lib/structured-data";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/programs">): Promise<Metadata> {
@@ -90,7 +90,7 @@ export default async function ProgramsPage({ params }: PageProps<"/[locale]/prog
       ) : (
         <section className="container-page py-14 text-center md:py-20">
           <p className="mx-auto max-w-xl text-lg text-muted-foreground">{t.order.empty}</p>
-          <a href={site.telegram} className="btn btn-primary mt-6" rel="noopener">
+          <a href={contacts.telegram.url} className="btn btn-primary mt-6" rel="noopener">
             {t.order.telegram}
           </a>
         </section>

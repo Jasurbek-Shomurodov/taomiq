@@ -17,7 +17,7 @@ import { isAccountEnabled } from "@/lib/account/methods";
 import { pickRepeatVariant, repeatNumberOf } from "@/lib/order/repeat";
 import { SOURCE_KEYS, SOURCE_VALUE_MAX, phoneDigits, startDateRange } from "@/lib/order/rules";
 import { pageMetadata } from "@/lib/seo";
-import { site } from "@/lib/site";
+import { contacts } from "@/lib/contacts";
 import { turnstileWidgetKey } from "@/lib/turnstile/config";
 import { OrderForm, type OrderPrefill, type OrderProgram } from "./OrderForm";
 
@@ -192,7 +192,7 @@ async function OrderLoader({
       initialProgram={program.slug}
       initialVariant={variant.id}
       source={source}
-      telegramUrl={site.telegram}
+      telegramUrl={contacts.telegram.url}
       initialName={profile?.name ?? ""}
       initialPhone={profile?.phone ? phoneDigits(profile.phone) : ""}
       turnstileKey={turnstileWidgetKey}
@@ -247,7 +247,7 @@ function Unavailable({ t, message }: { t: Dictionary; message: string }) {
   return (
     <section className="container-page py-14 text-center md:py-20">
       <p className="mx-auto max-w-xl text-lg text-muted-foreground">{message}</p>
-      <a href={site.telegram} className="btn btn-primary mt-6" rel="noopener">
+      <a href={contacts.telegram.url} className="btn btn-primary mt-6" rel="noopener">
         {t.order.telegram}
       </a>
     </section>

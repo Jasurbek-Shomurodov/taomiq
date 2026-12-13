@@ -9,7 +9,7 @@ import { getDictionary, type Dictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
 import { getPrograms, hasAnyMenu } from "@/lib/data/catalog";
 import { pageMetadata } from "@/lib/seo";
-import { site } from "@/lib/site";
+import { contacts } from "@/lib/contacts";
 import { ClearOrderDraft } from "./ClearOrderDraft";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/order/success">): Promise<Metadata> {
@@ -84,7 +84,7 @@ export default async function OrderSuccessPage({ params, searchParams }: PagePro
             <li className="flex items-center gap-4 py-2">
               <StepNumber n={menuPublished ? 3 : 2} />
               <a
-                href={site.telegram}
+                href={contacts.telegram.url}
                 rel="noopener"
                 className="inline-flex min-h-11 items-center font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
               >

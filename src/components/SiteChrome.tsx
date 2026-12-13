@@ -5,7 +5,7 @@ import type { Dictionary } from "@/i18n";
 import type { Program } from "@/lib/data/types";
 import { GOAL_PAGES } from "@/lib/goal-pages";
 import { isAccountEnabled } from "@/lib/account/methods";
-import { site } from "@/lib/site";
+import { contacts, socialLinks } from "@/lib/contacts";
 import { AccountLink } from "./AccountLink";
 import { Lockup } from "./Logo";
 import { LocaleSwitch } from "./LocaleSwitch";
@@ -69,7 +69,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
           <MobileNav
             locale={locale}
             links={sheetLinks}
-            telegramUrl={site.telegram}
+            telegramUrl={contacts.telegram.url}
             labels={{ sections: t.nav.sections, close: t.nav.close }}
             themeLabels={themeLabels}
             account={
@@ -146,8 +146,9 @@ export function Footer({
           <Link href={`/${locale}/faq`} className={FOOTER_LINK}>{t.nav.faq}</Link>
         </nav>
         <div className={`col-span-2 ${FOOTER_LIST} text-sm md:col-span-1`}>
-          <a href={site.telegram} className={FOOTER_LINK} rel="noopener">Telegram</a>
-          <a href={site.instagram} className={FOOTER_LINK} rel="noopener">Instagram · @taom_iq</a>
+          {socialLinks.map((s) => (
+            <a key={s.key} href={s.url} className={FOOTER_LINK} rel="noopener">{s.label} · @{s.handle}</a>
+          ))}
           <Link href={`/${locale}/privacy`} className={FOOTER_LINK}>{t.footer.privacy}</Link>
           <p className="mt-2 text-xs">{t.footer.legal}</p>
         </div>
