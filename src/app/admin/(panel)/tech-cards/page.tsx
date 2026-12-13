@@ -118,7 +118,7 @@ export default async function TechCardsPage() {
         </Notice>
       )}
 
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid">
         <StatTile label={tc.tiles.dishes} value={total} icon={ClipboardList} />
         <StatTile
           label={stock ? tc.tiles.complete : tc.tiles.withRecipe}

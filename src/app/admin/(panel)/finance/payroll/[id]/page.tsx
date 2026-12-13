@@ -77,7 +77,7 @@ export default async function EmployeePage({ params }: PageProps<"/admin/finance
 
   if (!rows) {
     return (
-      <div className="adm-page">
+      <div className="adm-page adm-page-form">
         <TopBarBack href="/finance/payroll" label={p.back} />
         <BeforeHydration>
           <FinanceTabs locale={locale} />
@@ -98,7 +98,7 @@ export default async function EmployeePage({ params }: PageProps<"/admin/finance
   const canResume = !row.ended_at || row.ended_at >= addDays(today, -PAYROLL_LIMITS.resumeDays);
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <TopBarBack href="/finance/payroll" label={p.back} />
       <TopBarTitle>
         <span className="adm-truncate" data-ph-mask>

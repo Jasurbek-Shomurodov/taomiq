@@ -45,8 +45,9 @@ export async function DaysAheadOverview({ locale }: { locale: Locale }) {
           {t.home.endingFailed}
         </Notice>
       )}
-      {/* auto-fill, not auto-fit: one or two tiles stay as wide as the tiles of the full rows around them. */}
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))]">
+      {/* auto-fill, not auto-fit: one or two tiles stay as wide as the tiles of the full rows around them. Those rows
+          hold four tiles, so from a 100 rem window (where auto-fill would cut more, narrower tracks) it is four. */}
+      <div className="grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))] min-[100rem]:[grid-template-columns:repeat(4,minmax(0,1fr))]">
         <StatTile
           label={t.home.tomorrowRations}
           value={rations ? rations.firm : DASH}

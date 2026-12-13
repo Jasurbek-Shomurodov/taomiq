@@ -51,7 +51,7 @@ export default async function PurchasePage({ params, searchParams }: PageProps<"
   const back = <TopBarBack href="/purchases?tab=history" label={tp.back} />;
   if (failed || !purchase || !data) {
     return (
-      <div className="adm-page">
+      <div className="adm-page adm-page-form">
         {back}
         <Notice tone="negative" retry={{ href: `/purchases/${id}`, label: t.common.retry }}>
           {tp.errors.loadFailed}
@@ -69,7 +69,7 @@ export default async function PurchasePage({ params, searchParams }: PageProps<"
   const summary = `${day} · ${formatSum(purchase.total)} ${t.common.currency} · ${tp.linesCount(purchase.lines.length)}`;
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       {back}
       <TopBarTitle>
         <span className="adm-truncate">{tp.receiptTitle(day)}</span>

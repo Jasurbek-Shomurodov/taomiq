@@ -206,82 +206,86 @@ function OrderBreakdowns({
     <>
       {chartPanel}
 
-      <Panel title={t.home.byStatus} description={t.home.byStatusLead}>
-        <div aria-hidden="true" className="adm-fill flex h-3 gap-[2px] overflow-hidden rounded-full bg-adm-surface-muted">
-          {statuses
-            .filter(({ count }) => count > 0)
-            .map(({ status, count }) => (
-              <span
-                key={status}
-                className={TONE_FILL[ORDER_STATUS_TONES[status]]}
-                style={{ width: `${(count / total) * 100}%` }}
-              />
+      {/* From a 100 rem window the three breakdowns share one row (docs/plans/admin-ux-pass.md, W1); under it this
+          wrapper is not a box at all, so the status panel and the two-column grid sit on the page as before. */}
+      <div className="contents min-[100rem]:grid min-[100rem]:grid-cols-3 min-[100rem]:gap-5">
+        <Panel className="shrink-0" title={t.home.byStatus} description={t.home.byStatusLead}>
+          <div aria-hidden="true" className="adm-fill flex h-3 gap-[2px] overflow-hidden rounded-full bg-adm-surface-muted">
+            {statuses
+              .filter(({ count }) => count > 0)
+              .map(({ status, count }) => (
+                <span
+                  key={status}
+                  className={TONE_FILL[ORDER_STATUS_TONES[status]]}
+                  style={{ width: `${(count / total) * 100}%` }}
+                />
+              ))}
+          </div>
+          <ul className="mt-4 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr))]">
+            {statuses.map(({ status, count }) => (
+              <li key={status} className="grid content-start justify-items-start gap-1">
+                <Badge status tone={ORDER_STATUS_TONES[status]}>
+                  {t.orders.tabs[status]}
+                </Badge>
+                <span className="text-xl font-bold leading-tight tracking-display tabular-nums text-adm-text">{count}</span>
+                <span className="adm-caption tabular-nums">{formatPercent(count / total, locale)}</span>
+              </li>
             ))}
+          </ul>
+        </Panel>
+
+        <div className="grid shrink-0 gap-5 lg:grid-cols-2 min-[100rem]:contents">
+          <Panel title={t.home.byProgram} description={t.home.byProgramLead}>
+            <div className="grid gap-4">
+              {summary.byProgram.map((row) => (
+                <ProgressRow
+                  key={row.key}
+                  label={
+                    <>
+                      {row.name}
+                      {row.kcal !== null && (
+                        <span className="text-adm-muted">
+                          {" "}
+                          / {row.kcal} {t.common.kcal}
+                        </span>
+                      )}
+                    </>
+                  }
+                  value={t.home.ordersCount(row.orders)}
+                  share={row.share}
+                  detail={
+                    <>
+                      <span>{t.home.share(formatPercent(row.share, locale))}</span>
+                      <span className="whitespace-nowrap">{sum(row.value)}</span>
+                    </>
+                  }
+                />
+              ))}
+            </div>
+          </Panel>
+
+          <Panel title={t.home.sources} description={t.home.sourcesLead}>
+            <div className="grid gap-4">
+              {summary.bySource.map((row) => (
+                <ProgressRow
+                  key={row.key}
+                  tone={row.kind === "source" ? "info" : "neutral"}
+                  label={
+                    row.kind === "source" ? row.label : row.kind === "direct" ? t.home.direct : t.home.otherSources
+                  }
+                  value={t.home.ordersCount(row.orders)}
+                  share={row.share}
+                  detail={
+                    <>
+                      <span>{t.home.share(formatPercent(row.share, locale))}</span>
+                      <span className="whitespace-nowrap">{sum(row.value)}</span>
+                    </>
+                  }
+                />
+              ))}
+            </div>
+          </Panel>
         </div>
-        <ul className="mt-4 grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(8.5rem,1fr))]">
-          {statuses.map(({ status, count }) => (
-            <li key={status} className="grid content-start justify-items-start gap-1">
-              <Badge status tone={ORDER_STATUS_TONES[status]}>
-                {t.orders.tabs[status]}
-              </Badge>
-              <span className="text-xl font-bold leading-tight tracking-display tabular-nums text-adm-text">{count}</span>
-              <span className="adm-caption tabular-nums">{formatPercent(count / total, locale)}</span>
-            </li>
-          ))}
-        </ul>
-      </Panel>
-
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Panel title={t.home.byProgram} description={t.home.byProgramLead}>
-          <div className="grid gap-4">
-            {summary.byProgram.map((row) => (
-              <ProgressRow
-                key={row.key}
-                label={
-                  <>
-                    {row.name}
-                    {row.kcal !== null && (
-                      <span className="text-adm-muted">
-                        {" "}
-                        / {row.kcal} {t.common.kcal}
-                      </span>
-                    )}
-                  </>
-                }
-                value={t.home.ordersCount(row.orders)}
-                share={row.share}
-                detail={
-                  <>
-                    <span>{t.home.share(formatPercent(row.share, locale))}</span>
-                    <span className="whitespace-nowrap">{sum(row.value)}</span>
-                  </>
-                }
-              />
-            ))}
-          </div>
-        </Panel>
-
-        <Panel title={t.home.sources} description={t.home.sourcesLead}>
-          <div className="grid gap-4">
-            {summary.bySource.map((row) => (
-              <ProgressRow
-                key={row.key}
-                tone={row.kind === "source" ? "info" : "neutral"}
-                label={
-                  row.kind === "source" ? row.label : row.kind === "direct" ? t.home.direct : t.home.otherSources
-                }
-                value={t.home.ordersCount(row.orders)}
-                share={row.share}
-                detail={
-                  <>
-                    <span>{t.home.share(formatPercent(row.share, locale))}</span>
-                    <span className="whitespace-nowrap">{sum(row.value)}</span>
-                  </>
-                }
-              />
-            ))}
-          </div>
-        </Panel>
       </div>
 
       <p className="adm-caption">{t.home.valueNote}</p>

@@ -143,7 +143,7 @@ export default async function FinanceRecordsPage({ searchParams }: PageProps<"/a
   };
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <BeforeHydration>
         <FinanceTabs locale={locale} />
       </BeforeHydration>

@@ -68,7 +68,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
 
   if (failed) {
     return (
-      <div className="adm-page">
+      <div className="adm-page adm-page-detail">
         <TopBarBack href="/orders" label={t.order.back} />
         <Notice tone="negative" retry={{ href: `/orders/${id}`, label: t.common.retry }}>
           {t.order.loadFailed}
@@ -100,7 +100,7 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
   ) : null;
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-detail">
       <TopBarBack href="/orders" label={t.order.back} />
       {edit && (
         <>

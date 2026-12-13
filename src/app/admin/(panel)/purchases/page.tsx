@@ -79,7 +79,7 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
   );
 
   return (
-    <div className="adm-page">
+    <div className={tab === "new" ? "adm-page adm-page-form" : "adm-page"}>
       <TopBarTabs>{tabs}</TopBarTabs>
       <BeforeHydration>{tabs}</BeforeHydration>
 

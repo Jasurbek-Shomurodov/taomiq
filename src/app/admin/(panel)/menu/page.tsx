@@ -51,7 +51,7 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
 
   if (!variant) {
     return (
-      <div className="adm-page">
+      <div className="adm-page adm-page-form">
         <Panel>
           <EmptyState icon={CalendarDays}>{t.menu.noVariant}</EmptyState>
         </Panel>
@@ -99,7 +99,7 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
   };
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <p className="adm-muted">{t.menu.lead(CYCLE_DAYS)}</p>
 
       {/* The picker lives in the workspace, outside the keyed editor, so a day switch keeps it (and focus). */}
@@ -149,7 +149,7 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
 
 function LoadFailed({ message, retry, href }: { message: string; retry: string; href: string }) {
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <Notice tone="negative" retry={{ href, label: retry }}>
         {message}
       </Notice>

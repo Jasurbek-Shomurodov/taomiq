@@ -52,7 +52,7 @@ export default async function DishPage({ params }: PageProps<"/admin/dishes/[id]
   }
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <TopBarBack href="/dishes" label={t.dish.back} />
       <TopBarTitle>
         <span className="adm-truncate">{dish ? localized(dish, "name", staff.locale) : t.dish.newTitle}</span>

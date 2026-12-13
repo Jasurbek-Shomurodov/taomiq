@@ -52,7 +52,7 @@ export default async function PricesPage({ searchParams }: PageProps<"/admin/ing
 
   if (!ingredients || !categories) {
     return (
-      <div className="adm-page">
+      <div className="adm-page adm-page-form">
         {chrome}
         <Notice tone="negative" retry={{ href: "/ingredients/prices", label: t.common.retry }}>
           {ti.loadFailed}
@@ -88,7 +88,7 @@ export default async function PricesPage({ searchParams }: PageProps<"/admin/ing
   }));
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       {chrome}
       <p className="adm-muted">{ti.prices.lead}</p>
       <PriceSheet rows={rows} groups={groups} initialMissing={priceParam === "missing"} locale={locale} />

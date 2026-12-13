@@ -94,7 +94,7 @@ export default async function SettingsPage() {
   );
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <div className="grid w-full max-w-4xl gap-5">
         <p className="adm-muted">{s.lead}</p>
 

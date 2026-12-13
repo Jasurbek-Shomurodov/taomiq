@@ -57,8 +57,15 @@ export async function TimeTab({ period, locale }: TabProps) {
   }));
 
   return (
-    <>
-      <Panel title={<ReportLabeled topic="time" locale={locale}>{tm.title}</ReportLabeled>} description={tm.lead}>
+    // From a 100 rem window the heat map takes two thirds of the row with the weekday chart beside it, and the hours
+    // run under both (docs/plans/admin-ux-pass.md, W1): the map's cells are square, so at the full width it would be
+    // over 500 px tall. Under 100 rem the wrapper is not a box and the page is as before.
+    <div className="contents min-[100rem]:grid min-[100rem]:grid-cols-3 min-[100rem]:gap-5">
+      <Panel
+        className="shrink-0 min-[100rem]:col-span-2"
+        title={<ReportLabeled topic="time" locale={locale}>{tm.title}</ReportLabeled>}
+        description={tm.lead}
+      >
         <Heatmap
           rows={tm.weekdays.map((short, i) => ({ short, long: tm.weekdaysLong[i] }))}
           columns={columns}
@@ -71,7 +78,7 @@ export async function TimeTab({ period, locale }: TabProps) {
         <p className="adm-caption mt-3">{tm.busiest(tm.weekdaysLong[busiest.row], tm.hourRange(busiest.column))}</p>
       </Panel>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid shrink-0 gap-5 lg:grid-cols-2 min-[100rem]:contents">
         <Panel title={tm.byWeekday}>
           <BarChart
             bars={weekdayBars}
@@ -80,7 +87,7 @@ export async function TimeTab({ period, locale }: TabProps) {
             maxLabel={tm.max(String(Math.max(...byWeekday)))}
           />
         </Panel>
-        <Panel title={tm.byHour}>
+        <Panel className="min-[100rem]:col-span-3" title={tm.byHour}>
           <BarChart
             bars={hourBars}
             caption={tm.byHour}
@@ -89,6 +96,6 @@ export async function TimeTab({ period, locale }: TabProps) {
           />
         </Panel>
       </div>
-    </>
+    </div>
   );
 }

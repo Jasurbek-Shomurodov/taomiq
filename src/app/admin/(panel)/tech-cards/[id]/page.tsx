@@ -125,7 +125,7 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
       }
     }
     return (
-      <div className="adm-page">
+      <div className="adm-page adm-page-form">
         {head}
         {dish.verified && !recipe?.lines.length && <Notice tone="caution">{tc.verifiedHint}</Notice>}
         <RecipeView
@@ -193,7 +193,7 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
       : null;
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       {head}
       {one(query.saved) === "1" && <Notice tone="positive">{tc.saved}</Notice>}
       {dish.archived_at && <Notice tone="info">{tc.dishArchived}</Notice>}
@@ -222,7 +222,7 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
 
 function Failed({ href, message, retry, back }: { href: string; message: string; retry: string; back: string }) {
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <TopBarBack href="/tech-cards" label={back} />
       <Notice tone="negative" retry={{ href, label: retry }}>
         {message}

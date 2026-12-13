@@ -42,7 +42,7 @@ export default async function EditOrderPage({ params }: PageProps<"/admin/orders
   const back = <TopBarBack href={`/orders/${id}`} label={t.orderForm.backToOrder} />;
   if (!loaded) {
     return (
-      <div className="adm-page">
+      <div className="adm-page adm-page-form">
         {back}
         <Notice tone="negative" retry={{ href: `/orders/${id}/edit`, label: t.common.retry }}>
           {t.order.loadFailed}
@@ -54,7 +54,7 @@ export default async function EditOrderPage({ params }: PageProps<"/admin/orders
   if (!order) notFound();
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       {back}
       <TopBarTitle>
         <span className="adm-truncate">{t.orderForm.editTitle(order.number)}</span>

@@ -39,8 +39,10 @@ export async function ProgramsTab({ period, locale }: TabProps) {
   };
 
   return (
-    <>
-      <Panel title={p.title} description={p.lead}>
+    // From a 100 rem window the three panels share one row (docs/plans/admin-ux-pass.md, W1); under it the wrapper
+    // is not a box, so the programs panel and the two-column grid sit on the page as before.
+    <div className="contents min-[100rem]:grid min-[100rem]:grid-cols-3 min-[100rem]:gap-5">
+      <Panel className="shrink-0" title={p.title} description={p.lead}>
         <div className="grid gap-4">
           {programs.rows.map((row) => (
             <ProgressRow
@@ -64,7 +66,7 @@ export async function ProgramsTab({ period, locale }: TabProps) {
         </div>
       </Panel>
 
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid shrink-0 gap-5 lg:grid-cols-2 min-[100rem]:contents">
         <Panel title={p.durationsTitle} description={p.durationsLead}>
           {durations.by_days.length === 0 ? (
             <EmptyState icon={CalendarRange}>{t.reports.emptyPeriod}</EmptyState>
@@ -102,6 +104,6 @@ export async function ProgramsTab({ period, locale }: TabProps) {
           )}
         </Panel>
       </div>
-    </>
+    </div>
   );
 }

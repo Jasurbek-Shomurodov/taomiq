@@ -396,6 +396,24 @@
       padding: 20px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left));
     }
   }
+  /* Wide windows (docs/plans/admin-ux-pass.md, W1): from 100 rem (1600 px) the column widens by the kind of page.
+     Lists, tables, dashboards and reports take the room, up to 120 rem. A form or an editor (.adm-page-form) keeps
+     the 72 rem column, so fields and lines of text stay readable; a record with a side column (.adm-page-detail:
+     an order, a customer) takes 88 rem. Under 100 rem the modifiers do nothing. Screen only: printed sheets keep
+     their own page. */
+  @media screen and (min-width: 100rem) {
+    .adm-page {
+      max-width: min(100%, 120rem);
+      padding-inline: 40px;
+    }
+    .adm-page.adm-page-form {
+      max-width: 72rem;
+      padding-inline: 32px;
+    }
+    .adm-page.adm-page-detail {
+      max-width: 88rem;
+    }
+  }
 
   .adm-panel {
     min-width: 0;
@@ -460,6 +478,28 @@
     line-height: 1.15;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+  }
+  /* A row of stat tiles: as many 13 rem columns as fit. Five or six tiles never leave an orphan under a row of four
+     (docs/plans/admin-ux-pass.md, W3): from 80 rem five share one row, and six sit three over three until the window
+     is 100 rem wide, then share one row too. In a shared row a column is never narrower than its figure, which does
+     not wrap: it takes the room from its neighbours instead of running out of its tile. */
+  .adm-stat-grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  }
+  @media (min-width: 80rem) {
+    .adm-stat-grid:has(> :nth-child(5):last-child) {
+      grid-template-columns: repeat(5, minmax(min-content, 1fr));
+    }
+    .adm-stat-grid:has(> :nth-child(6):last-child) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @media (min-width: 100rem) {
+    .adm-stat-grid:has(> :nth-child(6):last-child) {
+      grid-template-columns: repeat(6, minmax(min-content, 1fr));
+    }
   }
   .adm-caption {
     color: var(--adm-text-muted);
@@ -936,6 +976,13 @@
     flex-shrink: 0;
     width: 12px;
     height: 12px;
+  }
+  /* The role beside the sidebar's lockup (shell/Sidebar.tsx; docs/plans/admin-ux-pass.md, W2): the micro size, and
+     always the whole word. It never shrinks; its row wraps instead. */
+  .adm-role {
+    flex-shrink: 0;
+    font-size: var(--type-label);
+    line-height: 1.4;
   }
   .adm-status {
     display: inline-flex;

@@ -47,7 +47,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/admin/team"
 
   if (!data) {
     return (
-      <div className="adm-page">
+      <div className="adm-page adm-page-form">
         <Notice tone="negative" retry={{ href: "/team", label: t.common.retry }}>
           {t.team.loadFailed}
         </Notice>
@@ -61,7 +61,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/admin/team"
     : null;
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <p className="adm-muted">{t.team.lead}</p>
       {roleNotSet && (
         <Notice tone="negative">

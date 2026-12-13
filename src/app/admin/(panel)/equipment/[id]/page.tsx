@@ -50,7 +50,7 @@ export default async function EquipmentItemPage({ params }: PageProps<"/admin/eq
   }
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <TopBarBack href="/equipment" label={te.back} />
       <TopBarTitle>
         <span className="adm-truncate">{item ? item.name : te.newTitle}</span>

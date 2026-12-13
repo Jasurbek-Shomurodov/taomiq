@@ -1,0 +1,133 @@
+# Plan · Back-office UX pass (wide screens, phones, form controls)
+
+Requested 13 December 2026 (owner): "upgrade the UI/UX of the admin panel too", after the customer-site redesign
+([landing-conversion.md](landing-conversion.md)). The frame, kit and dark theme already exist
+([admin-portal-upgrade.md](admin-portal-upgrade.md), [admin-compact-sidebar.md](admin-compact-sidebar.md)); text was
+made two steps larger on 10 December. This pass fixes what a review of the built panel found. It adds no page, no
+route, no permission and no data.
+
+## How it was reviewed
+
+- `scripts/qa-sweep.mjs --staff` over 24 panel pages on the account build (made-up owner on `admin.localhost`),
+  phone 390 × 844 and desktop 1440 × 900, light and dark, with screenshots: 96 page loads, no errors, 46 warnings
+  (small tap targets, controls with no pressed look).
+- The live panel in the owner's own browser: the window is **2494 × 1289 CSS px at 1× density**.
+
+## Findings
+
+| # | Where | What is wrong |
+|---|---|---|
+| W1 | Every page, wide screens | `.adm-page` stops at 72 rem (1152 px). On the owner's 2494 px window the content is a strip in the middle and more than half of the screen is empty; tables with seven columns sit in 660 px-looking strips while there is room for everything on one line |
+| W2 | Sidebar header | The role pill is cut: "Владел" instead of "Владелец" (since the text got larger) |
+| W3 | Tech cards, reports | Five or six stat tiles wrap 4 + 1 / 4 + 2 and leave an orphan row |
+| W4 | Tech cards table | The dish name column is so narrow that names wrap to three and four lines while other columns have spare room |
+| P1 | Phone, every page with tiles | Stat tiles stack one per row: the overview's first screen is four tiles and nothing else, tech cards five |
+| P2 | Phone, top bar | The page title loses to the buttons: "М.." (Меню), "Но…" (Новый заказ), "Новое…", "пн, 14.12.202…", "Доставки · п…" |
+| P3 | Phone, reports | The period switch, the from/to dates and the explanation line run off the right edge and are cut |
+| P4 | Phone, ingredients | The category select collapses to a 30 px box with no visible label |
+| P5 | Phone, every page | The intro paragraph takes three to five lines above the content on each visit |
+| P6 | Phone | Date inputs and month selects in the bar are 34 px tall, the "Год" tab is 31 px wide, the menu's level chip 40 px: under the 44 px the kit promises under a finger |
+| F1 | Dish form, programs, settings, tech cards, new order | Raw browser checkboxes, 13–16 px, some alone on a line under their label; a yes/no setting should read as a switch and the whole row should take the tap |
+| F2 | Dish form | A raw file input ("Choose File No file chosen", in English) instead of the kit's `PhotoField` button; programs' photo field shows the same raw control |
+| C1 | Finance month note | "…2026 г.. Дни" and "…ноября 2026 г.." — a doubled full stop after the year |
+
+Not problems: speed (known to be the routing, [admin-speed] memory), colour and type (set by the redesign and the
+owner's size request), the sidebar (compact pass).
+
+## Design rules for the pass
+
+- Kit classes and `--adm-*` tokens only; both themes; uz / uzc / ru (every new string in `src/i18n/admin/ru.ts`,
+  `uz.ts`, `uzc.ts`).
+- Nothing changes at 1024–1440 px wide unless a finding above names it. Printed sheets do not change.
+- No behaviour change: same server actions, same form field names and values, same roles.
+- Motion: existing tokens only.
+
+## Slices
+
+### 1. Wide screens
+
+- **Page width by kind** (`admin.css`). `.adm-page` keeps 72 rem up to a 100 rem (1600 px) wide viewport. Above it:
+  - default (lists, tables, dashboards, reports, finance, kitchen, deliveries): `max-width: min(100%, 120rem)`, with
+    side padding 40 px;
+  - forms and editors (settings, dish / ingredient / equipment / purchase / order editors, programs, team): a new
+    modifier `.adm-page-form` that stays at 72 rem. Add it on those pages. An editor that already has a side column
+    (order detail) may take 88 rem.
+- **Use the width.** Where a page lays panels out with fixed column counts (`lg:grid-cols-2` and the like: overview,
+  reports tabs, finance panels, year), let them take a third column from 100 rem (`min-[100rem]:grid-cols-3`, or
+  auto-fit with a sensible minimum) so charts do not become 1900 px wide bars. A lone full-width chart caps at a
+  readable height, not width. Tables simply get the room; text columns stop wrapping.
+- **W2**: the role pill shows the whole word in all three languages (no `truncate`; if the lockup and the pill do not
+  fit in the 16 rem rail, the pill drops to the micro size before anything is cut).
+- **W3**: stat tile rows with five or six tiles fit one row from 80 rem (auto-fit minimum sized so 5 and 6 fit; no
+  orphan row at 1440).
+- **W4**: the dish name column in the tech cards table gets a minimum width (about 16 rem) from `lg` up.
+- Test: `e2e/admin-layout.spec.ts` (account projects; add it to `ACCOUNT_SPEC` in `playwright.config.ts`): at
+  2494 × 1289 the orders, ingredients and tech-cards pages' content is wider than 1500 px and has no sideways scroll;
+  the settings page stays at most 1152 px; the role pill's `scrollWidth` is not larger than its `clientWidth`.
+
+### 2. Phones
+
+- **P1** `StatTile` on phones (`max-width: 40rem`): tile grids are two per row (a single odd last tile spans both),
+  tile padding 12 px, the icon chip 28 px, the stat figure one step smaller, the footer line clamps to two lines.
+  Do it in the kit (a `.adm-stat-grid` class the tile rows use, replacing the per-page arbitrary grid classes) so
+  every page gets it.
+- **P2** Top bar on phones (under 48 rem): the title keeps at least 40 % of the bar. Buttons in `TopBarActions`
+  that have an icon show the icon only (label visually hidden, `aria-label`/`title` kept); a primary button without
+  an icon gets one (Save → `Check`, Create → `Plus`). The kitchen/deliveries date switcher moves from the bar's
+  first row to the tab strip row under it, full width. No title is cut to fewer than 12 characters on a 390 px
+  screen on any of the 24 pages.
+- **P3** Reports filter: the period switch scrolls sideways inside its own strip (edge fade, like the tab strip),
+  the from/to row wraps (two fields per row, 44 px), and nothing in `.adm-page` is wider than the screen. Find why
+  the paragraph was cut (a min-content child widening the column) and fix the cause, not with `overflow: hidden`.
+- **P4** Ingredients toolbar: on phones the category select takes the full row width under the search field.
+- **P5** Page intros: one kit component `PageIntro` (client) used by every page's intro paragraph. From `md` up it
+  renders as today. On phones it is clamped to two lines with a "Ещё" / "Yana" / "Яна" toggle when it overflows
+  (`aria-expanded`, the same pattern as the public site's folded intros).
+- **P6** Under `pointer: coarse`, `.adm-input` (date, month select included, whatever arbitrary `min-h` the page
+  sets) is 44 px tall, tabs are at least 44 px wide, the menu's level chips 44 px tall.
+- **C1** Fix the doubled full stop (the date formatter already ends with "г."; the sentence must not add another).
+  Check uz and uzc for the same join.
+- Tests: an `account-iphone` project in `playwright.config.ts` (WebKit, the `iphone` project's device and
+  393 × 660 viewport, `baseURL` the account build) running a new `e2e/admin-iphone.spec.ts` only. Reuse the helpers
+  of `e2e/iphone.spec.ts` (move the shared ones to `e2e/iphone-checks.ts`; `iphone.spec.ts` must keep passing
+  unchanged in behaviour). Signed in as the made-up owner, for `/`, `/orders`, `/orders/new`, `/deliveries`,
+  `/kitchen`, `/menu`, `/dishes`, `/dishes/new`, `/tech-cards`, `/ingredients`, `/programs`, `/finance`, `/reports`,
+  `/settings`: no sideways scroll of the page or of `<main>`, no element inside `.adm-page` whose right edge is past
+  the screen (except inside a declared horizontal scroller), the top-bar title shows at least 12 characters or its
+  whole text, and buttons, links, selects and inputs are at least 44 px tall (checkboxes are covered in slice 3).
+  Prove each check by planting the bug once, as the public iPhone suite did.
+
+### 3. Form controls
+
+- **F1** Kit: `.adm-switch` (a checkbox drawn as a switch with `appearance: none`: 44 × 26 track, accent when on,
+  visible focus ring, works without JavaScript, both themes, reduced motion) and `.adm-check` (an 18 px drawn
+  checkbox). A kit component `SwitchRow` (label, optional hint, the switch at the end; the whole row is the
+  `<label>`, at least 44 px) and `CheckRow`. Replace the 14 raw checkboxes: on/off settings ("Показывать на
+  сайте", "Показывать 1800 ккал", dish active / verified / nutrition from card, Telegram enabled, …) become
+  `SwitchRow`; multi-choice ticks (allergens, table row selection, "print with cost") become `.adm-check` with a
+  44 px hit area. `name`, `value`, `defaultChecked` and form behaviour stay exactly as they are (the e2e suites that
+  tick them by role and name must pass untouched).
+- **F2** The dish form's photo uses `kit/PhotoField` like the other screens (same upload action and field); programs
+  likewise if it still shows a raw input. No raw `type="file"` control is visible anywhere in the panel.
+- Extend `e2e/admin-iphone.spec.ts`: every checkbox's tappable area (its label row) is at least 44 px tall, and no
+  visible `input[type=file]`.
+
+### 4. Phone bottom bar (needs the owner's yes: it changes navigation)
+
+On phones the only way between sections is the drawer (two taps, top-left corner, far from the thumb). Proposal: a
+bottom bar on phones with four role-based destinations and "Ещё" that opens the drawer: owner and manager —
+Обзор · Заказы · Доставки · Производство · Ещё; cook — Обзор · Производство · Меню · Техкарты · Ещё. The new-orders
+count sits on Заказы. Pages with their own bottom bar (price sheet) keep theirs above it. Not built until agreed.
+
+## Data model
+
+No migration, no new reads.
+
+## Risks
+
+- A wider page changes every list screen at once on large monitors; the 1024–1440 range is protected by the
+  breakpoint and by the existing account suites, which run at Desktop Chrome size.
+- Icon-only buttons on phones lean on the icon being clear; each keeps its accessible name, and Save / Create are
+  the only primary ones.
+- The switch is a restyled checkbox, so forms post the same values; the risk is a selector in an e2e spec that relies
+  on a checkbox's size or position, which the suites will show.

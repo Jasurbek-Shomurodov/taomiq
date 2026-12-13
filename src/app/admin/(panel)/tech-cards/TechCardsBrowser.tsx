@@ -64,6 +64,16 @@ const STATE_TONE: Record<CostState | RecipeState, Tone> = {
   ready: "positive",
 };
 
+/*
+ * Room for the dish name (docs/plans/admin-ux-pass.md, W4). At 1024–1599 px the table is exactly as wide as its
+ * columns' unbreakable content, so a hard minimum on the name would make the table scroll sideways. Instead the name
+ * column asks for 16 rem (a preferred width: it takes any slack first and never forces a scroll) and the number
+ * columns sit closer together from lg up; the last one keeps its 16 px to the panel's edge. From 100 rem the table
+ * has room to spare and lays itself out.
+ */
+const NUMBER_CELL = "lg:px-2.5";
+const LAST_NUMBER_CELL = "lg:pl-2.5";
+
 function writeAddress({ q, status }: { q: string; status: TechCardFilter | null }) {
   const url = new URL(window.location.href);
   if (q) url.searchParams.set("q", q);
@@ -246,13 +256,13 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
                     onChange={(event) => toggleAll(event.target.checked)}
                   />
                 </th>
-                <th className="px-4 py-2.5 font-medium">{tc.columns.dish}</th>
+                <th className="px-4 py-2.5 font-medium lg:max-[100rem]:w-64">{tc.columns.dish}</th>
                 <th className="px-4 py-2.5 font-medium">{tc.columns.state}</th>
                 <th className="px-4 py-2.5 font-medium">{tc.nutrition.column}</th>
-                <th className="whitespace-nowrap px-4 py-2.5 text-right font-medium">{tc.columns.lines}</th>
-                <th className="whitespace-nowrap px-4 py-2.5 text-right font-medium">{tc.columns.batch}</th>
-                {stock && <th className="whitespace-nowrap px-4 py-2.5 text-right font-medium">{tc.columns.cost100}</th>}
-                {stock && <th className="whitespace-nowrap px-4 py-2.5 text-right font-medium">{tc.columns.costPortion}</th>}
+                <th className={`whitespace-nowrap px-4 py-2.5 text-right font-medium ${NUMBER_CELL}`}>{tc.columns.lines}</th>
+                <th className={`whitespace-nowrap px-4 py-2.5 text-right font-medium ${stock ? NUMBER_CELL : LAST_NUMBER_CELL}`}>{tc.columns.batch}</th>
+                {stock && <th className={`whitespace-nowrap px-4 py-2.5 text-right font-medium ${NUMBER_CELL}`}>{tc.columns.cost100}</th>}
+                {stock && <th className={`whitespace-nowrap px-4 py-2.5 text-right font-medium ${LAST_NUMBER_CELL}`}>{tc.columns.costPortion}</th>}
               </tr>
             </thead>
             <tbody>
@@ -301,13 +311,13 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
                       </>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{item.lines || "—"}</td>
-                  <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                  <td className={`px-4 py-3 text-right tabular-nums ${NUMBER_CELL}`}>{item.lines || "—"}</td>
+                  <td className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${stock ? NUMBER_CELL : LAST_NUMBER_CELL}`}>
                     {item.batchOutputG === null ? "—" : `${formatSum(item.batchOutputG)} ${t.common.g}`}
                   </td>
-                  {stock && <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">{sum(item.cost100)}</td>}
+                  {stock && <td className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${NUMBER_CELL}`}>{sum(item.cost100)}</td>}
                   {stock && (
-                    <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+                    <td className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${LAST_NUMBER_CELL}`}>
                       {sum(item.costPortion)}
                       <span className="adm-caption block">{tc.portionOf(item.weight)}</span>
                     </td>

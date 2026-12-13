@@ -94,7 +94,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/admin/o
   const backLabel = customer ? t.customers.back : t.order.back;
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <TopBarBack href={backHref} label={backLabel} />
       <TopBarTitle>
         <span className="adm-truncate">{t.orderForm.newTitle}</span>

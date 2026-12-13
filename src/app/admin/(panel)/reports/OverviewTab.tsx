@@ -47,7 +47,7 @@ export async function OverviewTab({ period, locale }: TabProps) {
         </ReportLabeled>
       </p>
 
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid">
         <StatTile
           label={<ReportLabeled topic="revenue" locale={locale}>{o.revenue}</ReportLabeled>}
           value={<Money value={now.revenue} t={t} />}

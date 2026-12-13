@@ -54,7 +54,7 @@ export default async function IngredientPage({ params }: PageProps<"/admin/ingre
   const history = await historyLoad;
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <TopBarBack href="/ingredients" label={ti.back} />
       <TopBarTitle>
         <span className="adm-truncate">{ingredient ? localized(ingredient, "name", locale) : ti.newTitle}</span>

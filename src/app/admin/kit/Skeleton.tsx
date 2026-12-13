@@ -7,13 +7,17 @@ export function Skeleton({ className = "", style }: { className?: string; style?
 
 export type PageSkeletonLayout = "dashboard" | "table" | "cards" | "form" | "detail";
 
+/** The page's column on wide windows (admin.css): a form's 72 rem or a record's 88 rem; none for a list. */
+export type PageSkeletonWidth = "form" | "detail";
+
 /**
  * A content-shaped placeholder for a whole panel page (loading.tsx), built from the real boxes: .adm-page, panels
- * and rows, so the page lands where the skeleton was. Spinners belong only inside a pressed button.
+ * and rows, so the page lands where the skeleton was (`width` is the page's own column modifier, when it has one).
+ * Spinners belong only inside a pressed button.
  */
-export function PageSkeleton({ layout }: { layout: PageSkeletonLayout }) {
+export function PageSkeleton({ layout, width }: { layout: PageSkeletonLayout; width?: PageSkeletonWidth }) {
   return (
-    <div className="adm-page" aria-busy="true">
+    <div className={width ? `adm-page adm-page-${width}` : "adm-page"} aria-busy="true">
       <LoadingStatus />
       {layout === "dashboard" && <DashboardSkeleton />}
       {layout === "table" && <TableSkeleton />}
@@ -58,7 +62,7 @@ function Rows({ count }: { count: number }) {
 function TileRow({ count = 4, fill = false }: { count?: number; fill?: boolean }) {
   return (
     <div
-      className={`grid gap-4 ${fill ? "[grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))]" : "[grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]"}`}
+      className={`grid gap-4 ${fill ? "[grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))] min-[100rem]:[grid-template-columns:repeat(4,minmax(0,1fr))]" : "[grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]"}`}
     >
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="adm-panel grid gap-3">

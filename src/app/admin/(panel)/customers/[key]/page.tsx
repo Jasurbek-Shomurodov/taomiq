@@ -67,7 +67,7 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
 
   if (failed) {
     return (
-      <div className="adm-page">
+      <div className="adm-page adm-page-detail">
         {back}
         <Notice tone="negative" retry={{ href: customerHref(rawKey), label: t.common.retry }}>
           {c.detailFailed}
@@ -81,7 +81,7 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
   // the edit is refused on save (public.set_customer_note, customer_changed).
   if (!customer) {
     return (
-      <div className="adm-page">
+      <div className="adm-page adm-page-detail">
         {back}
         <Panel>
           <EmptyState
@@ -113,7 +113,7 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
     : null;
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-detail">
       {back}
       <TopBarActions>{newOrder}</TopBarActions>
       {/* The top bar fills only once the scripts run; until then the button sits on the page. */}

@@ -26,7 +26,7 @@ export default async function ProgramsAdminPage() {
   } catch (error) {
     console.error("programs failed", error instanceof Error ? error.message : error);
     return (
-      <div className="adm-page">
+      <div className="adm-page adm-page-form">
         <Notice tone="negative" retry={{ href: "/programs", label: t.common.retry }}>
           {t.programs.loadFailed}
         </Notice>
@@ -35,7 +35,7 @@ export default async function ProgramsAdminPage() {
   }
 
   return (
-    <div className="adm-page">
+    <div className="adm-page adm-page-form">
       <div className="grid w-full max-w-4xl gap-5">
         <p className="adm-muted">{t.programs.lead}</p>
 

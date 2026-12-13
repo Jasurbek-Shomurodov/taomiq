@@ -98,16 +98,17 @@ export function Sidebar({
 
   return (
     <aside className="adm-sidebar">
-      {/* Lockup and role on one side, the sidebar's own fold/close button on the other. */}
+      {/* Lockup and role on one side, the sidebar's own fold/close button on the other. The role is never cut: a word
+          that does not fit beside the lockup (most do not in the 16 rem rail) sits on its own line under it. */}
       <div className="flex shrink-0 items-center justify-between gap-2 pb-1.5 pl-4 pr-2.5 pt-2">
         <Link
           href="/"
           onNavigate={onNavigate}
           aria-label={`${labels.home} (${account.role})`}
-          className="flex min-h-11 min-w-0 items-center gap-2.5 rounded-adm-control"
+          className="flex min-h-11 min-w-0 flex-wrap content-center items-center gap-x-2.5 gap-y-0.5 rounded-adm-control"
         >
           <Lockup layout="inline" onDark={false} markSize={28} className="adm-logo text-[17px]" />
-          <span className="adm-badge adm-tone-accent truncate">{account.role}</span>
+          <span className="adm-badge adm-role adm-tone-accent">{account.role}</span>
         </Link>
         <button ref={hideButtonRef} type="button" onClick={onHide} aria-label={hideLabel} title={hideLabel} className="adm-btn adm-btn-ghost adm-btn-sm adm-btn-icon">
           <PanelLeft aria-hidden="true" />
