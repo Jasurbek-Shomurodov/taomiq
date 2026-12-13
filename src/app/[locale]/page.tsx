@@ -7,7 +7,7 @@ import { FaqList } from "@/components/FaqList";
 import { MenuDay } from "@/components/MenuDay";
 import { PageTransition } from "@/components/PageTransition";
 import { ProgramCards } from "@/components/ProgramCards";
-import { AnatomyScrollCue, RationAnatomy } from "@/components/RationAnatomy";
+import { RationAnatomy } from "@/components/RationAnatomy";
 import { RationLabel } from "@/components/RationLabel";
 import { HowItWorks, Included } from "@/components/ServiceSections";
 import { WeekCarousel, type WeekCard } from "@/components/WeekCarousel";
@@ -128,7 +128,9 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
 
   return (
     <PageTransition>
-      {/* Hero. .hero-ground: the anatomy's ground (dots, a low glow, deep forest at the foot), so the two read as one. */}
+      {/* Hero. .hero-ground: the editorial ground it shares with the ration anatomy further down (globals.css). Then the
+          product first (docs/plans/landing-conversion.md, slice 2): programs, today's menu and the week, then how it
+          works, the ration story, what is included, the FAQ and the final call to action. */}
       <section className="hero-ground bg-forest text-ivory">
         <div
           className={`container-page grid gap-10 py-16 md:items-center md:py-24 ${featuredVariant ? "md:grid-cols-[1.3fr_1fr]" : ""}`}
@@ -207,8 +209,9 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           </div>
 
           {/* The product instead of a logo: the BALANCE ration's packaging label at its first calorie level, the
-              same level as "Today's menu" below, so the day's totals on it are that menu's. Phones: under the
-              buttons, never above them. */}
+              same level as "Today's menu" below, so the day's totals on it are that menu's. Phones: the cover photo
+              under the buttons, never above them; without a photo nothing, since the program cards right below say
+              the same (docs/plans/landing-conversion.md, slice 2). */}
           {featured && featuredVariant &&
             (featured.photo_url ? (
               // With the program's cover photo: a tall frame with the label overlapping its lower left corner (from
@@ -236,19 +239,19 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
                 />
               </div>
             ) : (
-              // No photo yet: the label stands alone. The h1 stays the largest element.
+              // No photo yet: the label stands alone, from md only. The h1 stays the largest element.
               <RationLabel
                 program={featured}
                 variant={featuredVariant}
                 totals={previewTotals}
                 locale={locale}
-                className="hero-visual w-full max-w-sm md:max-w-[22rem] md:justify-self-center"
+                className="hero-visual w-full max-w-sm max-md:hidden md:max-w-[22rem] md:justify-self-center"
               />
             ))}
         </div>
 
         {/* Phones: a 2 × 2 grid of short blocks instead of four stacked ones; from sm as before. */}
-        <ul className="container-page grid grid-cols-2 gap-px border-t border-ivory/10 lg:grid-cols-4">
+        <ul className="container-page grid grid-cols-2 gap-px border-t border-ivory/10 pb-4 md:pb-6 lg:grid-cols-4">
           {t.pillars.map((pillar) => (
             <li key={pillar.title} className="py-4 pr-4 sm:py-6 sm:pr-6">
               <p className="label text-ivory">{pillar.title}</p>
@@ -256,24 +259,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             </li>
           ))}
         </ul>
-
-        {/* A small cue down to the ration anatomy, the next section. */}
-        <div className="container-page flex justify-center pb-6 md:pb-8">
-          <AnatomyScrollCue locale={locale} />
-        </div>
       </section>
-
-      {/* The ration assembling layer by layer (docs/plans/ration-anatomy.md). Chapter 4 prints the same complete-day
-          totals as the hero label, or words only without them. */}
-      <RationAnatomy
-        locale={locale}
-        totals={previewTotals}
-        level={featured && featuredVariant ? { name: featured.name, kcal: featuredVariant.kcal } : undefined}
-      />
-
-      {/* The direct answer (what, where, the "from" price and how to order; src/lib/direct-answer.ts) leads "How it
-          works": in the server HTML, out of the hero. */}
-      <HowItWorks t={t} id="how" lead={directAnswer(t.answer, t.answer.home, { brand: "TAOMIQ" }, minPrice)} />
 
       {/* Programs */}
       <section id="programs" className="scroll-mt-20 lg:scroll-mt-28 bg-secondary py-16 md:py-20">
@@ -305,9 +291,10 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         </section>
       )}
 
-      {/* The week on a curve: the row runs edge to edge, so the arch has the whole width. */}
+      {/* The week on a curve: the row runs edge to edge, so the arch has the whole width. Phones: no padding below;
+          the row's own foot (the arch's room and the pause button) is the gap to "How it works". */}
       {featured && featuredVariant && weekCards.length > 0 && (
-        <section className="overflow-hidden pb-16 md:pb-20" data-week-section>
+        <section className="overflow-hidden md:pb-20" data-week-section>
           <div className="container-page">
             <p className="label label-wide tabular">
               TAOMIQ {featured.name} / {featuredVariant.kcal}
@@ -320,6 +307,25 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           </div>
         </section>
       )}
+
+      {/* The direct answer (what, where, the "from" price and how to order; src/lib/direct-answer.ts) leads "How it
+          works": in the server HTML, out of the hero. */}
+      {/* Phones: the week's row already ends in room for its arch and the pause button, so no band padding below it
+          and a shorter top here: the two read as one flow instead of 130 px of empty page. */}
+      <HowItWorks
+        t={t}
+        id="how"
+        lead={directAnswer(t.answer, t.answer.home, { brand: "TAOMIQ" }, minPrice)}
+        className="max-md:pt-10"
+      />
+
+      {/* The ration assembling layer by layer (docs/plans/ration-anatomy.md). Chapter 4 prints the same complete-day
+          totals as the hero label, or words only without them. */}
+      <RationAnatomy
+        locale={locale}
+        totals={previewTotals}
+        level={featured && featuredVariant ? { name: featured.name, kcal: featuredVariant.kcal } : undefined}
+      />
 
       <Included t={t} />
 

@@ -2,8 +2,8 @@ import type { SVGProps } from "react";
 
 /**
  * The public site's few line icons, drawn here (lucide-react is for the admin only, eslint.config.mjs): the
- * call-to-action arrow (with class "cta-arrow", globals.css), the back arrow, a check and the theme toggle's moon and
- * sun. 24-unit grid, 2 px round strokes in currentColor, 1em square unless a class sizes them. Decorative: callers pass
+ * call-to-action arrow (with class "cta-arrow", globals.css), the back arrow, a check, a chevron for disclosures and the
+ * theme toggle's moon and sun. 24-unit grid, 2 px round strokes in currentColor, 1em square unless a class sizes them. Decorative: callers pass
  * aria-hidden.
  */
 function Icon({ children, ...props }: SVGProps<SVGSVGElement>) {
@@ -48,6 +48,15 @@ export function Check(props: SVGProps<SVGSVGElement>) {
   return (
     <Icon {...props}>
       <path d="M20 6 9 17l-5-5" />
+    </Icon>
+  );
+}
+
+/** A disclosure's chevron, pointing down while closed (components/IntroAnswer.tsx, the menu's allergen row). */
+export function ChevronDown(props: SVGProps<SVGSVGElement>) {
+  return (
+    <Icon {...props}>
+      <path d="m6 9 6 6 6-6" />
     </Icon>
   );
 }

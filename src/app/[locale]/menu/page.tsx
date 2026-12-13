@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
-import { ArrowLeft, ArrowRight } from "@/components/icons";
+import { ArrowLeft, ArrowRight, ChevronDown } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, ViewTransition } from "react";
 import { DayPicker } from "@/components/DayPicker";
 import { IngredientStrip } from "@/components/IngredientStrip";
+import { IntroAnswer } from "@/components/IntroAnswer";
 import { JsonLd } from "@/components/JsonLd";
 import { MenuDay } from "@/components/MenuDay";
 import { MenuSkeleton } from "@/components/MenuSkeleton";
 import { PageTransition } from "@/components/PageTransition";
 import { ProgramLinks } from "@/components/ProgramLinks";
-import { CHIP } from "@/components/menu-styles";
+import { ALLERGEN_SUMMARY, CHIP } from "@/components/menu-styles";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { isLocale, plural, type Locale } from "@/i18n/config";
 import { ALLERGEN_KEYS, allergenName, allergenWords, allergensIn, normalizeTags, parseAllergenParam, type AllergenKey } from "@/lib/allergens";
@@ -61,14 +62,17 @@ export default async function MenuPage({ params, searchParams }: PageProps<"/[lo
         <div className="container-page py-12 md:py-16">
           <p className="label">TAOMIQ</p>
           <h1 className="mt-3 display-xl">{t.menu.title}</h1>
-          <p className="mt-3 max-w-2xl text-muted-foreground">
-            {directAnswer(
+          <IntroAnswer
+            text={directAnswer(
               t.answer,
               published ? t.answer.menu : t.answer.menuSoon,
               { brand: brandWith(t.answer, programs.filter((p) => p.variants.length > 0).map((p) => p.name)) },
               lowestPricePerDay(programs),
             )}
-          </p>
+            more={t.answer.more}
+            less={t.answer.less}
+            className="mt-3 max-w-2xl text-muted-foreground"
+          />
         </div>
       </section>
 
@@ -232,48 +236,63 @@ async function MenuBrowser({
 
       {levelHasMenu ? (
         <>
-          <div className="mt-6">
-            <p id="menu-allergens-label" className="label text-muted-foreground">
-              {t.allergens.filter}
-            </p>
-            <div
-              role="group"
-              aria-labelledby="menu-allergens-label"
-              aria-describedby="menu-allergens-hint"
-              className="mt-2 flex flex-wrap gap-2"
-              data-chip-group="multi"
-            >
-              {ALLERGEN_KEYS.map((key) => {
-                const on = flagged.includes(key);
-                const next = on ? flagged.filter((k) => k !== key) : normalizeTags([...flagged, key]);
-                return (
-                  <Link
-                    key={key}
-                    href={href({ allergens: next })}
-                    scroll={false}
-                    aria-current={on || undefined}
-                    data-selected={on || undefined}
-                    className={chip}
-                  >
-                    {on && <span aria-hidden>✓ </span>}
-                    {allergenName(key, locale)}
-                  </Link>
-                );
-              })}
+          {/* The allergen filter. Phones: a closed row ("Есть аллергия?") that says how many are chosen, so the first
+              dish is on the first screens (docs/plans/landing-conversion.md, slice 3); it opens to the chips. From md
+              the row is not shown and the chips always are (globals.css, details.allergen-filter). The chips' links
+              and the ?allergens= list are the same either way. */}
+          <details className="allergen-filter mt-6" data-allergen-filter>
+            <summary className={ALLERGEN_SUMMARY}>
+              <span className="min-w-0 flex-1">{t.allergens.toggle}</span>
               {flagged.length > 0 && (
-                <Link
-                  href={href({ allergens: [] })}
-                  scroll={false}
-                  className="press inline-flex min-h-11 items-center px-2 text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
-                >
-                  {t.allergens.clear}
-                </Link>
+                <span className="shrink-0 rounded-full bg-selected px-2.5 py-1 text-xs text-on-selected tabular-nums" data-allergen-count>
+                  {t.allergens.chosen.replace("{n}", String(flagged.length))}
+                </span>
               )}
+              <ChevronDown aria-hidden className="allergen-filter-chevron size-4 shrink-0 text-muted-foreground" />
+            </summary>
+            <div className="max-md:mt-3">
+              <p id="menu-allergens-label" className="label text-muted-foreground max-md:sr-only">
+                {t.allergens.filter}
+              </p>
+              <div
+                role="group"
+                aria-labelledby="menu-allergens-label"
+                aria-describedby="menu-allergens-hint"
+                className="mt-2 flex flex-wrap gap-2 max-md:mt-0"
+                data-chip-group="multi"
+              >
+                {ALLERGEN_KEYS.map((key) => {
+                  const on = flagged.includes(key);
+                  const next = on ? flagged.filter((k) => k !== key) : normalizeTags([...flagged, key]);
+                  return (
+                    <Link
+                      key={key}
+                      href={href({ allergens: next })}
+                      scroll={false}
+                      aria-current={on || undefined}
+                      data-selected={on || undefined}
+                      className={chip}
+                    >
+                      {on && <span aria-hidden>✓ </span>}
+                      {allergenName(key, locale)}
+                    </Link>
+                  );
+                })}
+                {flagged.length > 0 && (
+                  <Link
+                    href={href({ allergens: [] })}
+                    scroll={false}
+                    className="press inline-flex min-h-11 items-center px-2 text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
+                  >
+                    {t.allergens.clear}
+                  </Link>
+                )}
+              </div>
+              <p id="menu-allergens-hint" className="mt-2 text-sm text-muted-foreground">
+                {t.allergens.filterHint}
+              </p>
             </div>
-            <p id="menu-allergens-hint" className="mt-2 text-sm text-muted-foreground">
-              {t.allergens.filterHint}
-            </p>
-          </div>
+          </details>
 
           {/* Anchor for the previous / next buttons: they bring the reader back to the top of the day. */}
           <div id="menu-day" className="scroll-mt-20 lg:scroll-mt-24">

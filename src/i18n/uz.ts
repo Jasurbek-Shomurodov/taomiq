@@ -158,6 +158,8 @@ const uz: Dictionary = {
     traces: "Oshxonamizda bu mahsulotlarning barchasi ishlatiladi, shuning uchun ularning izi umuman yoʻqligiga kafolat bera olmaymiz.",
     filter: "Allergenlar",
     filterHint: "Sizga mumkin boʻlmaganini belgilang: shu mahsulotlar bor taomlarni ajratib koʻrsatamiz.",
+    toggle: "Allergiya bormi?",
+    chosen: "Tanlangan: {n}",
     clear: "Tozalash",
     dayCount: "{names} bu kundagi {n} ta {dishes}da bor.",
     dishForms: ["taom", "taom", "taom"],
@@ -707,6 +709,8 @@ const uz: Dictionary = {
   answer: {
     and: "va",
     or: "yoki",
+    more: "Toʻliq oʻqish",
+    less: "Yigʻish",
     orderWithPrice:
       "Narxi yetkazib berish bilan kuniga {price} soʻmdan: buyurtma saytda onlayn rasmiylashtiriladi, menejer esa uni telefon yoki Telegram orqali tasdiqlaydi.",
     orderNoPrice: "Buyurtma saytda onlayn rasmiylashtiriladi, menejer esa uni telefon yoki Telegram orqali tasdiqlaydi.",

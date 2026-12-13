@@ -4,9 +4,6 @@ import type { Locale } from "@/i18n/config";
 import type { Nutrition } from "@/lib/data/types";
 import { RationDrawing } from "./RationDrawing";
 
-/** The section's id: the hero's scroll cue (AnatomyScrollCue) links to it. */
-const ANATOMY_ID = "anatomy";
-
 /**
  * The home page's ration anatomy (docs/plans/ration-anatomy.md): a TAOMIQ ration assembles layer by layer while four
  * numbered chapters scroll past it. The container comes first, then the grain base (01), the protein (02), the
@@ -34,9 +31,9 @@ export function RationAnatomy({
   const t = getDictionary(locale);
 
   return (
-    // scroll-mt: the cue's jump lands the section just under the sticky header (56 px, 64 px from lg).
+    // scroll-mt: a jump to #anatomy lands the section just under the sticky header (56 px, 64 px from lg).
     <section
-      id={ANATOMY_ID}
+      id="anatomy"
       aria-labelledby="anatomy-title"
       className="anatomy scroll-mt-14 bg-forest-deep text-ivory lg:scroll-mt-16"
     >
@@ -98,23 +95,6 @@ export function RationAnatomy({
         </ol>
       </div>
     </section>
-  );
-}
-
-/**
- * The hero's scroll cue (docs/plans/ration-anatomy.md, slice 2): a small tracked word over a hairline with a gold dot,
- * under the hero's pillars, linking down to the anatomy. The dot glides down the line twice and rests at its foot;
- * with reduced motion it simply rests there (globals.css, "Editorial ground").
- */
-export function AnatomyScrollCue({ locale }: { locale: Locale }) {
-  const { cue } = getAnatomyCopy(locale);
-  return (
-    <a href={`#${ANATOMY_ID}`} aria-label={cue.name} className="scroll-cue">
-      <span className="label">{cue.label}</span>
-      <span aria-hidden className="scroll-cue-line">
-        <span />
-      </span>
-    </a>
   );
 }
 

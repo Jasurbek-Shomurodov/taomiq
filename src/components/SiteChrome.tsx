@@ -109,8 +109,11 @@ export function Footer({
     <footer className="border-t border-border bg-background text-muted-foreground">
       <div className="container-page grid grid-cols-2 gap-8 py-12 md:grid-cols-4">
         <div className="col-span-2 md:col-span-1">
+          {/* 144 px on phones, where 208 px with its tagline took most of the screen (docs/plans/landing-conversion.md,
+              slice 3); two sizes rather than a CSS scale, so the ring keeps its drawn stroke. One is display: none. */}
           <Link href={`/${locale}`} className="inline-block">
-            <Lockup tagline width={208} onDark={false} />
+            <Lockup tagline width={144} onDark={false} className="md:hidden" />
+            <Lockup tagline width={208} onDark={false} className="max-md:hidden" />
           </Link>
           <p className="mt-5 text-sm">{t.footer.tagline}</p>
         </div>

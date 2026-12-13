@@ -8,6 +8,13 @@
 export const CHIP = "inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-semibold";
 
 /**
+ * The allergen row's title bar on phones (the menu's closed <details>, and its skeleton): a 48 px row the width of the
+ * page, the title left and the chosen count and chevron right.
+ */
+export const ALLERGEN_SUMMARY =
+  "flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-(--radius-control) border border-border bg-card px-4 text-sm font-semibold text-foreground";
+
+/**
  * Day row. Phones: one snapping row that bleeds to the screen edges, with edge fades (.day-scroller
  * in globals.css). From md: two rows of fifteen, nothing to scroll.
  */

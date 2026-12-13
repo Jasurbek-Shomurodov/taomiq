@@ -619,7 +619,7 @@ h2[tabindex="-1"]:focus-visible {
     text-transform: uppercase;
     color: var(--muted-foreground);
   }
-  :is(.hero-ground, .anatomy, .bg-forest, .bg-forest-deep, .bg-forest-soft, .scroll-cue) .label {
+  :is(.hero-ground, .anatomy, .bg-forest, .bg-forest-deep, .bg-forest-soft) .label {
     color: inherit;
   }
   /* The brand's wide-tracked data line: "BALANCE / 1800" on the ration label and the anatomy's spec lines. */
@@ -1205,6 +1205,70 @@ a.btn[data-nav-pending] {
   }
 }
 
+/* Page intros (components/IntroAnswer.tsx, docs/plans/landing-conversion.md slice 3): on phones the direct answer
+   shows its first three lines and a 44 px button opens the rest; from md the whole paragraph, no button. The clamp
+   only hides text visually: it stays in the HTML and is read whole by screen readers. */
+.intro-answer-toggle {
+  display: none;
+}
+@media (max-width: 47.999rem) {
+  .intro-answer:not([data-open]) {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
+  .intro-answer-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    margin-top: 0.125rem;
+    font-size: var(--type-small);
+    font-weight: 600;
+    color: var(--foreground);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, var(--foreground) 30%, transparent);
+    text-underline-offset: 4px;
+    cursor: pointer;
+  }
+  .intro-answer-toggle > svg {
+    transition: rotate var(--duration-base) var(--ease-out-calm);
+  }
+  .intro-answer-toggle[aria-expanded="true"] > svg {
+    rotate: 180deg;
+  }
+}
+
+/* The menu's allergen filter (menu/page.tsx): a <details>. Phones: its summary is a closed row that opens to the
+   chips. From md the summary is not shown and the chips always are, open or not: the closed content is made visible
+   through ::details-content. A browser without ::details-content keeps the row from md too, so the chips are never out
+   of reach. */
+details.allergen-filter > summary {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+details.allergen-filter > summary::-webkit-details-marker {
+  display: none;
+}
+.allergen-filter-chevron {
+  transition: rotate var(--duration-base) var(--ease-out-calm);
+}
+details.allergen-filter[open] .allergen-filter-chevron {
+  rotate: 180deg;
+}
+@supports selector(::details-content) {
+  @media (min-width: 48rem) {
+    details.allergen-filter > summary {
+      display: none;
+    }
+    details.allergen-filter::details-content {
+      content-visibility: visible;
+    }
+  }
+}
+
 /* FAQ: the answer opens and closes in 240 ms. Without ::details-content this rule is dropped
    and the answer snaps open as before; without interpolate-size it snaps too. */
 details.faq::details-content {
@@ -1741,11 +1805,12 @@ body {
 }
 
 /* Body goal calculator: below lg, on screens at least 40rem tall, the figure panel stays pinned under the header;
-   focus and scrolled-to controls land below it, not under it (header 4.5rem + the panel). Shorter screens (a
+   focus and scrolled-to controls land below it, not under it (header 4.5rem + the panel: about 7.75rem on phones,
+   where it is compact, and 20rem from sm). Shorter screens (a
    landscape phone) scroll the panel away, so no padding. */
 @media (max-width: 63.999rem) and (min-height: 40rem) {
   html:has(.body-figures[data-pinned]) {
-    scroll-padding-top: 19rem;
+    scroll-padding-top: 13rem;
   }
 }
 @media (min-width: 40rem) and (max-width: 63.999rem) and (min-height: 40rem) {
@@ -1756,81 +1821,27 @@ body {
 
 /* ---------------------------------------------------------------------------------------
    Editorial ground (docs/plans/ration-anatomy.md, slice 2): the home hero (.hero-ground) and the ration anatomy
-   below it (.anatomy) share one ground, so the two read as one dark page. The same sparse field of tiny gold dots
-   (static; two tiles of different sizes, so no grid shows), and one low glow that straddles the seam: the hero draws
-   its upper half at its foot, the anatomy its lower half at its top, both the same absolute size around the same
-   centre. The hero's forest deepens to forest-deep by its foot, so the colours meet without an edge.
+   (.anatomy) share one ground, the same sparse field of tiny gold dots (static; two tiles of different sizes, so no
+   grid shows).
 
-   At its brightest (the glow's centre) the ground is about plain forest, so gold labels and ivory text keep their
-   contrast on forest. Gradients only: nothing here is an image, so it never competes for LCP.
+   Since the product moved up the page (docs/plans/landing-conversion.md, slice 2) the two are no longer neighbours:
+   the programs, the menu and "How it works" sit between them. So neither draws a glow across its edge any more (the
+   half-glows were made to meet each other); each band starts and ends on a straight edge against the page, like the
+   site's other forest bands. The hero's forest still deepens towards its foot, so the pillars sit on the band's
+   darkest part and the light programs band below starts on a clear line.
+
+   Gold labels and ivory text keep their contrast on forest and on forest-deep. Gradients only: nothing here is an
+   image, so it never competes for LCP.
    --------------------------------------------------------------------------------------- */
 :root {
   --ground-dots:
     radial-gradient(circle, rgb(199 168 107 / 0.32) 0 1px, transparent 1.6px) 13px 41px / 173px 191px,
     radial-gradient(circle, rgb(199 168 107 / 0.16) 0 0.8px, transparent 1.3px) 61px 7px / 97px 131px;
-  /* forest-soft at 60 %: over forest-deep it comes to about forest. */
-  --ground-glow: rgb(35 73 63 / 0.6);
-  --ground-seam: min(44rem, 80vw) 12rem;
 }
 .hero-ground {
   background:
     var(--ground-dots),
-    radial-gradient(var(--ground-seam) at 50% 100%, var(--ground-glow), transparent),
     linear-gradient(to bottom, var(--color-forest) 40%, var(--color-forest-deep));
-}
-
-/* The hero's scroll cue (AnatomyScrollCue in RationAnatomy.tsx): a tracked word over a 40 px hairline with a gold
-   dot at its foot, in a box of at least 44 by 44 px. */
-.scroll-cue {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 2.75rem;
-  min-height: 2.75rem;
-  padding: 0.5rem 1rem;
-  color: rgb(246 241 232 / 0.7);
-  transition: color var(--duration-fast) var(--ease-out-calm);
-}
-.scroll-cue:hover,
-.scroll-cue:focus-visible {
-  color: var(--color-ivory);
-}
-.scroll-cue-line {
-  position: relative;
-  width: 5px;
-  height: 2.5rem;
-}
-.scroll-cue-line::before {
-  content: "";
-  position: absolute;
-  inset: 0 2px;
-  background: rgb(246 241 232 / 0.25);
-}
-.scroll-cue-line > span {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--color-gold);
-}
-/* The dot fades in at the top and glides down the line, twice (under five seconds of movement), then rests at the
-   foot, where it sits from the start under reduced motion. It waits for the hero's entrance to finish. */
-@keyframes scroll-cue-dot {
-  from {
-    opacity: 0;
-    translate: 0 calc(-2.5rem + 5px);
-  }
-  25% {
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .scroll-cue-line > span {
-    animation: scroll-cue-dot 2.2s var(--ease-in-out-calm) 900ms 2 backwards;
-  }
 }
 
 /* ---------------------------------------------------------------------------------------
@@ -1844,14 +1855,13 @@ body {
    state lives in a keyframe there. Only translate, rotate, scale and opacity animate.
    --------------------------------------------------------------------------------------- */
 
-/* Deep forest with a sparse, static field of tiny gold dots (the editorial ground above), the seam glow's lower half
-   at the top and a soft forest glow from below. */
+/* Deep forest with a sparse, static field of tiny gold dots (the editorial ground above) and a soft forest glow from
+   below. The top edge is straight: the light "How it works" ends there. */
 .anatomy {
   /* The glow and the arriving layers may reach past the edge; clip, not hidden, so the sticky stage still sticks. */
   overflow-x: clip;
   background:
     var(--ground-dots),
-    radial-gradient(var(--ground-seam) at 50% 0%, var(--ground-glow), transparent),
     radial-gradient(ellipse 80% 40% at 50% 100%, rgb(35 73 63 / 0.9), transparent 75%),
     var(--color-forest-deep);
 }

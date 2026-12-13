@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { IntroAnswer } from "@/components/IntroAnswer";
 import { JsonLd } from "@/components/JsonLd";
 import { PageTransition } from "@/components/PageTransition";
 import { ProgramPrices } from "@/components/ProgramPrices";
@@ -66,9 +67,12 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
         <div className="container-page py-12 md:py-16">
           <p className="label">TAOMIQ</p>
           <h1 className="mt-3 display-xl">{t.prices.title}</h1>
-          <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
-            {directAnswer(t.answer, t.answer.prices, { brand: "TAOMIQ" }, lowestPricePerDay(listed))}
-          </p>
+          <IntroAnswer
+            text={directAnswer(t.answer, t.answer.prices, { brand: "TAOMIQ" }, lowestPricePerDay(listed))}
+            more={t.answer.more}
+            less={t.answer.less}
+            className="mt-3 max-w-2xl text-lg text-muted-foreground"
+          />
           <ul className="mt-6 grid max-w-2xl gap-2 text-muted-foreground">
             {rules.map((rule) => (
               <li key={rule} className="flex gap-3">

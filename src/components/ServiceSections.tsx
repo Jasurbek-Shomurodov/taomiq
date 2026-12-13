@@ -9,15 +9,18 @@ export function HowItWorks({
   t,
   id,
   lead,
+  className = "",
 }: {
   t: Dictionary;
   /** Anchor for in-page links (home: "how"). */
   id?: string;
   /** A paragraph under the heading (home: the direct answer, src/lib/direct-answer.ts). */
   lead?: string;
+  /** Extra classes on the section (home: a shorter top on phones, under the week's row). */
+  className?: string;
 }) {
   return (
-    <section id={id} className="container-page scroll-mt-20 lg:scroll-mt-28 py-16 md:py-20">
+    <section id={id} className={`container-page scroll-mt-20 lg:scroll-mt-28 py-16 md:py-20 ${className}`}>
       <h2 className="reveal display-lg text-foreground">{t.how.title}</h2>
       {lead && <p className="mt-4 max-w-2xl leading-relaxed text-muted-foreground sm:text-lg">{lead}</p>}
       <ol className="mt-10 grid gap-8 md:grid-cols-3">

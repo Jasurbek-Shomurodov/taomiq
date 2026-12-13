@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ViewTransition } from "react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { IntroAnswer } from "@/components/IntroAnswer";
 import { JsonLd } from "@/components/JsonLd";
 import { MenuDay } from "@/components/MenuDay";
 import { PageTransition } from "@/components/PageTransition";
@@ -89,8 +90,8 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
       </h1>
       <p className="mt-2 text-xl font-medium text-foreground">{tagline}</p>
       {/* The direct answer: what, where, levels, the "from" price and how to order (src/lib/direct-answer.ts). */}
-      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-foreground">
-        {directAnswer(
+      <IntroAnswer
+        text={directAnswer(
           t.answer,
           t.answer.program,
           {
@@ -104,7 +105,10 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
           },
           lowestPricePerDay([program]),
         )}
-      </p>
+        more={t.answer.more}
+        less={t.answer.less}
+        className="mt-4 max-w-2xl text-lg leading-relaxed text-foreground"
+      />
       <p className="mt-3 max-w-2xl text-lg leading-relaxed text-muted-foreground">
         {localized(program, "description", locale)}
       </p>
@@ -180,11 +184,10 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
         </div>
       </section>
 
-      {/* What each calorie level is cooked from: absent until a level's dishes have tech cards. */}
-      <ProgramIngredients program={program} ingredients={ingredients} locale={locale} t={t} demo={isDemoCatalog} />
-
-      {/* Prices by calorie level and duration */}
-      <section className="container-page py-14 md:py-16">
+      {/* Product first (docs/plans/landing-conversion.md, slice 2): the prices right under the hero (on a phone the
+          sample day is about 1 000 px, so it comes after them), then the sample day, then what the dishes are cooked
+          from. Prices by calorie level and duration. */}
+      <section className="container-page pb-14 md:pb-16">
         <h2 className="display-lg text-foreground">{t.durations.title}</h2>
 
         <div className="mt-6">
@@ -212,7 +215,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
       {/* Sample day: left out while day 1 has no dishes (no empty box where the proof should be); the link to the
           full menu stays, and the menu page explains itself. */}
       {firstVariant && sample.length > 0 ? (
-        <section className="container-page pb-16">
+        <section className="container-page pb-14 md:pb-16">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="label label-wide tabular">
@@ -231,12 +234,15 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
           {isDemoCatalog && <p className="mt-4 rounded-(--radius-card) bg-info-tint px-4 py-3 text-sm text-foreground">{t.menu.demoNote}</p>}
         </section>
       ) : (
-        <div className="container-page pb-16">
+        <div className="container-page pb-14 md:pb-16">
           <Link href={`/${locale}/menu?program=${program.slug}`} className="btn btn-secondary">
             {t.menu.full}
           </Link>
         </div>
       )}
+
+      {/* What each calorie level is cooked from: absent until a level's dishes have tech cards. */}
+      <ProgramIngredients program={program} ingredients={ingredients} locale={locale} t={t} demo={isDemoCatalog} />
 
       {/* Wayfinding: the sibling programs, then the next steps for a visitor still choosing */}
       <div className="bg-secondary">

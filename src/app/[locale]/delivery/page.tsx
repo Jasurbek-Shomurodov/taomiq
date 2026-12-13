@@ -4,6 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
+import { IntroAnswer } from "@/components/IntroAnswer";
 import { JsonLd } from "@/components/JsonLd";
 import { PageTransition } from "@/components/PageTransition";
 import { ProgramLinks } from "@/components/ProgramLinks";
@@ -62,9 +63,12 @@ export default async function DeliveryPage({ params }: PageProps<"/[locale]/deli
         <div className="container-page py-12 md:py-16">
           <p className="label">TAOMIQ</p>
           <h1 className="mt-3 display-xl">{t.delivery.title}</h1>
-          <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
-            {directAnswer(t.answer, t.answer.delivery, { brand: "TAOMIQ" }, lowestPricePerDay(programs))}
-          </p>
+          <IntroAnswer
+            text={directAnswer(t.answer, t.answer.delivery, { brand: "TAOMIQ" }, lowestPricePerDay(programs))}
+            more={t.answer.more}
+            less={t.answer.less}
+            className="mt-3 max-w-2xl text-lg text-muted-foreground"
+          />
         </div>
       </section>
 

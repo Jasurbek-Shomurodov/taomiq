@@ -108,9 +108,16 @@ Reviewer: yes (it touches the order page's query handling).
 2. The hero's scroll cue to the anatomy (`AnatomyScrollCue`) is removed from the hero, since the anatomy is no longer
    next. The anatomy keeps its own ground; check its top edge in both themes now that a light section sits above it.
 3. Section backgrounds still alternate (no two `bg-secondary` bands in a row); adjust the bands, not the tokens.
-4. **Program page**: after the hero, show the menu preview, then the price table, then "Из чего готовим", then the other
-   programs. Content and components unchanged, only their order. Keep in-page anchors and the JSON-LD as they are.
+4. **Program page**: after the hero, show the price table (with the goal links), then the menu preview, then "Из чего
+   готовим", then the other programs, on every width. Content and components unchanged, only their order. Keep
+   in-page anchors and the JSON-LD as they are.
 5. Update e2e tests that depend on the order of sections (the week carousel and layout suites).
+
+Decisions while building (13 Dec):
+- The home hero's standalone ration label card is hidden under md: on a phone it repeated what the program cards right
+  below say and pushed them to 2.5 screens. A program cover photo, once there, still shows on phones; from md unchanged.
+- On the program page the prices come before the sample day on every width: on a phone the sample day is about
+  1 000 px, which put the price at 2.6–3.3 screens.
 
 Done when a phone visitor reaches the program cards within about one and a half screens of the home page, the program
 page shows the price within about two screens, and the gate passes.
@@ -160,5 +167,5 @@ Reviewer: optional (layout only).
 | Slice | State |
 |---|---|
 | 1 Hero and trial link | Shipped |
-| 2 Section order | Planned |
-| 3 Phone pass | Item 1 shipped; the rest planned |
+| 2 Section order | Shipped |
+| 3 Phone pass | Shipped |

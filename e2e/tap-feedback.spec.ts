@@ -116,6 +116,9 @@ test("menu: a tapped program chip is selected at once, the old one lets go, and 
 test("menu: an allergen chip flips at once and the others stay; the day circles keep their own ring", async ({ page }) => {
   await page.goto("/ru/menu?allergens=milk&day=1");
   await page.waitForLoadState("networkidle");
+  // Phones: the allergen chips are in a closed row first.
+  const row = page.locator("[data-allergen-filter] > summary");
+  if (await row.isVisible()) await row.click();
   const group = page.locator('[data-chip-group="multi"]');
   const on = group.locator("a.chip[data-selected]").first();
   const off = group.locator("a.chip:not([data-selected])").first();

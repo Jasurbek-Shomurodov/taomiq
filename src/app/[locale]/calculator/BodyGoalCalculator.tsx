@@ -290,8 +290,9 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
           >
             <div className="grid grid-cols-2 gap-2">
               {(["now", "goal"] as const).map((side) => (
-                // Phones: the caption beside the figure, so the figure can be taller in the same height.
-                <div key={side} className="flex min-w-0 items-center gap-2 sm:block">
+                // Phones: a compact panel (about 120 px, docs/plans/landing-conversion.md slice 3), so with the result
+                // bar at the foot the sliders keep more than half of the screen: a small figure with its caption beside it.
+                <div key={side} className="flex min-w-0 items-center gap-2.5 sm:block">
                   <BodyFigure
                     sex={sex}
                     bodyFat={figures[side]}
@@ -299,7 +300,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
                     height={height}
                     accent={side === "goal" ? "gold" : "sage"}
                     rulerLabels={side === "now"}
-                    className="block h-52 w-[4.2rem] shrink-0 sm:mx-auto sm:h-56 sm:w-full lg:h-[19rem]"
+                    className="block h-28 w-[2.3rem] shrink-0 sm:mx-auto sm:h-56 sm:w-full lg:h-[19rem]"
                   />
                   {figureCaption(side)}
                 </div>

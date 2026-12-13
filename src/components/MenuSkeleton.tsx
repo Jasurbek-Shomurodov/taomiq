@@ -1,6 +1,6 @@
 import type { Dictionary } from "@/i18n";
 import { CYCLE_DAYS } from "@/lib/data/types";
-import { CHIP, DAY_CIRCLE, DAY_ROW, DISH_BODY, DISH_CARD, DISH_IMAGE, DISH_LIST } from "./menu-styles";
+import { ALLERGEN_SUMMARY, CHIP, DAY_CIRCLE, DAY_ROW, DISH_BODY, DISH_CARD, DISH_IMAGE, DISH_LIST } from "./menu-styles";
 
 /**
  * Loading state of the menu browser: chips row, day row and three dish cards, built from the same
@@ -35,12 +35,17 @@ export function MenuSkeleton({ t }: { t: Dictionary }) {
         </div>
       </div>
 
-      {/* The allergen filter row (one chip per allergen of src/lib/allergens.ts). */}
-      <p className="label mt-6 text-muted-foreground">{t.allergens.filter}</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {["w-20", "w-20", "w-16", "w-20", "w-20", "w-16", "w-32", "w-20", "w-16", "w-24"].map(chip)}
+      {/* The allergen filter: on phones its closed row, from md one chip per allergen of src/lib/allergens.ts. */}
+      <div className={`${ALLERGEN_SUMMARY} mt-6 md:hidden`} aria-hidden>
+        {t.allergens.toggle}
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">{t.allergens.filterHint}</p>
+      <div className="max-md:hidden">
+        <p className="label mt-6 text-muted-foreground">{t.allergens.filter}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {["w-20", "w-20", "w-16", "w-20", "w-20", "w-16", "w-32", "w-20", "w-16", "w-24"].map(chip)}
+        </div>
+        <p className="mt-2 text-sm text-muted-foreground">{t.allergens.filterHint}</p>
+      </div>
 
       <p className="label mt-8 text-muted-foreground">{t.menu.cycleDay}</p>
       <div className="mt-2">

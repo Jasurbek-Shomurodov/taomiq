@@ -165,6 +165,13 @@ test("menu: ?allergens= outlines the dishes holding them, on the server, with th
   await page.goto(`/ru/menu?program=${program.slug}&kcal=${variant.kcal}&allergens=nuts,milk&day=1`);
   await expect(page.locator("[data-allergen-summary]")).toHaveText(line);
   await expect(page.locator("[data-allergen-match]")).toHaveCount(holding);
+  // Phones: the chips sit in a closed row that says the filter is on (docs/plans/landing-conversion.md, slice 3).
+  const row = page.locator("[data-allergen-filter] > summary");
+  if (await row.isVisible()) {
+    await expect(row).toContainText(a.toggle);
+    await expect(row.locator("[data-allergen-count]")).toHaveText(a.chosen.replace("{n}", "2"));
+    await row.click();
+  }
   const filter = page.getByRole("group", { name: a.filter });
   await expect(filter.getByRole("link", { name: allergenName("milk", "ru") })).toHaveAttribute("aria-current", "true");
   await expect(filter.getByRole("link", { name: allergenName("fish", "ru") })).not.toHaveAttribute("aria-current", "true");

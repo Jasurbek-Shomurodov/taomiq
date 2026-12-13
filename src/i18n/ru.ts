@@ -184,6 +184,9 @@ const ru = {
     /** The menu's chip row. */
     filter: "Аллергены",
     filterHint: "Отметьте, что вам нельзя: блюда с этими продуктами выделим.",
+    /** Phones: the menu's allergen chips sit in a closed row with this title; {n}: how many are chosen. */
+    toggle: "Есть аллергия?",
+    chosen: "Выбрано: {n}",
     clear: "Сбросить",
     /** Under a filtered day. {names}: "молоко, орехи"; {n} {dishes}: "2 блюдах". */
     dayCount: "{names} — в {n} {dishes} этого дня.",
@@ -783,6 +786,9 @@ const ru = {
   answer: {
     and: "и",
     or: "или",
+    /** Phones (components/IntroAnswer.tsx): the page intro shows three lines and this control opens the rest. */
+    more: "Читать полностью",
+    less: "Свернуть",
     orderWithPrice:
       "Цена — от {price} сум в день с доставкой: заказ оформляется онлайн на сайте, а менеджер подтверждает его по телефону или в Telegram.",
     orderNoPrice: "Заказ оформляется онлайн на сайте, а менеджер подтверждает его по телефону или в Telegram.",

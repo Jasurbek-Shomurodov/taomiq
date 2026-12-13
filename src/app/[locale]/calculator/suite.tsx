@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { IntroAnswer } from "@/components/IntroAnswer";
 import type { Dictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 import type { CalculatorProgram } from "@/lib/calculator";
@@ -36,14 +37,15 @@ export async function getCalculatorPrograms(): Promise<CalculatorProgram[]> {
   }
 }
 
-/** The page head: Home › Calculator, the h1 and the lead. Also states the BreadcrumbList structured data. */
+/** The page head: Home › Calculator, the h1 and the lead (the direct answer). Also states the BreadcrumbList structured data. */
 export function CalculatorHero({ locale, t, title, lead }: { locale: Locale; t: Dictionary; title: string; lead: string }) {
   return (
     <section>
       <div className="container-page py-10 md:py-14">
         <Breadcrumbs locale={locale} t={t} trail={[{ name: t.nav.calculator, path: "/calculator" }]} />
         <h1 className="hero-enter mt-5 display-xl">{title}</h1>
-        <p className="mt-3 max-w-2xl text-lg text-muted-foreground">{lead}</p>
+        {/* The direct answer: three lines and "read on" on phones (components/IntroAnswer.tsx). */}
+        <IntroAnswer text={lead} more={t.answer.more} less={t.answer.less} className="mt-3 max-w-2xl text-lg text-muted-foreground" />
       </div>
     </section>
   );

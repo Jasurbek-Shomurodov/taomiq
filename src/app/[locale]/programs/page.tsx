@@ -3,6 +3,7 @@ import { ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { IntroAnswer } from "@/components/IntroAnswer";
 import { JsonLd } from "@/components/JsonLd";
 import { PageTransition } from "@/components/PageTransition";
 import { ProgramCards } from "@/components/ProgramCards";
@@ -53,14 +54,17 @@ export default async function ProgramsPage({ params }: PageProps<"/[locale]/prog
         <div className="container-page py-10 md:py-14">
           <Breadcrumbs locale={locale} t={t} trail={[{ name: t.nav.programs, path: "/programs" }]} />
           <h1 className="hero-enter mt-5 display-xl">{t.programs.title}</h1>
-          <p className="mt-3 max-w-2xl text-lg text-muted-foreground">
-            {directAnswer(
+          <IntroAnswer
+            text={directAnswer(
               t.answer,
               t.answer.programs,
               { brand: brandWith(t.answer, programs.map((p) => p.name)) },
               lowestPricePerDay(programs),
             )}
-          </p>
+            more={t.answer.more}
+            less={t.answer.less}
+            className="mt-3 max-w-2xl text-lg text-muted-foreground"
+          />
         </div>
       </section>
 
