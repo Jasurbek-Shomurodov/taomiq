@@ -28,7 +28,7 @@ import { stripIngredients, type ProgramIngredients } from "@/lib/data/program-in
 import { CYCLE_DAYS, lowestPricePerDay, type MenuEntry, type Program } from "@/lib/data/types";
 import { brandWith, directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
-import { site } from "@/lib/site";
+import { contacts } from "@/lib/contacts";
 import { breadcrumbList } from "@/lib/structured-data";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/menu">): Promise<Metadata> {
@@ -374,7 +374,7 @@ async function MenuBrowser({
               {t.nav.cta}
               <ArrowRight aria-hidden className="cta-arrow" />
             </Link>
-            <a href={site.telegram} className="btn btn-secondary" rel="noopener">
+            <a href={contacts.telegram.url} className="btn btn-secondary" rel="noopener">
               {t.cta.telegram}
             </a>
           </div>

@@ -27,7 +27,7 @@ import { getMenuWeek } from "@/lib/data/menu-week";
 import { lowestPricePerDay, pricePerDay, sumNutrition, trialAtWeekPrice } from "@/lib/data/types";
 import { directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
-import { site } from "@/lib/site";
+import { contacts } from "@/lib/contacts";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]">): Promise<Metadata> {
   const { locale } = await params;
@@ -356,7 +356,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
               {trial ? t.hero.trialCta.replace("{days}", trial.label) : t.cta.button}
               <ArrowRight aria-hidden className="cta-arrow" />
             </Link>
-            <a href={site.telegram} className="btn btn-secondary" rel="noopener">{t.cta.telegram}</a>
+            <a href={contacts.telegram.url} className="btn btn-secondary" rel="noopener">{t.cta.telegram}</a>
           </div>
         </div>
       </section>
