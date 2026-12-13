@@ -74,6 +74,11 @@ export function WeekCarousel({
     const paint = (at: number) => {
       for (let i = 0; i < items.length; i++) {
         const d = Math.max(-1.6, Math.min(1.6, (centers[i] - at - half) / reach));
+        // At the clamp the card is well outside the screen on either side (reach is at least half the row): mark it,
+        // so it is drawn flat and costs no layer (globals.css, [data-week-far]); its --d and --a need no update.
+        const far = Math.abs(d) >= 1.6;
+        if (far !== items[i].hasAttribute("data-week-far")) items[i].toggleAttribute("data-week-far", far);
+        if (far) continue;
         items[i].style.setProperty("--d", d.toFixed(4));
         items[i].style.setProperty("--a", Math.abs(d).toFixed(4));
       }
@@ -116,7 +121,9 @@ export function WeekCarousel({
 
     const onScroll = () => {
       if (Math.abs(el.scrollLeft - written) <= 1.5) return; // our own step: already painted
-      const at = wrap(el.scrollLeft);
+      // No loop jump under a finger or during its glide: iOS Safari can leave the row unpainted when the position is
+      // set in the middle of a touch scroll. The drift's own step wraps once the hold is over.
+      const at = performance.now() < touchUntil ? el.scrollLeft : wrap(el.scrollLeft);
       if (at !== el.scrollLeft) el.scrollLeft = at;
       pos = written = el.scrollLeft;
       paint(written);

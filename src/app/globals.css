@@ -2266,11 +2266,17 @@ body {
   --week-arc: 2.5rem;
   --week-tilt: 5deg;
   position: relative;
+  /* The fade at both ends sits on this box, which does not scroll, never on the scroller: iOS Safari moves a scroll
+     container's mask with its content once the row is composited, so a mask there blanked the whole row at times. */
+  --week-fade: 6%;
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--week-fade), #000 calc(100% - var(--week-fade)), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 var(--week-fade), #000 calc(100% - var(--week-fade)), transparent);
 }
 @media (min-width: 768px) {
   .week {
     --week-arc: 4.5rem;
     --week-tilt: 7deg;
+    --week-fade: 14%;
   }
 }
 .week-scroller {
@@ -2282,14 +2288,6 @@ body {
   scrollbar-width: none;
   /* Room for the lowest card of the arch and its shadow. */
   padding-block: 1.5rem calc(var(--week-arc) * 1.6 + 3rem);
-  --week-fade: 6%;
-  -webkit-mask-image: linear-gradient(to right, transparent, #000 var(--week-fade), #000 calc(100% - var(--week-fade)), transparent);
-  mask-image: linear-gradient(to right, transparent, #000 var(--week-fade), #000 calc(100% - var(--week-fade)), transparent);
-}
-@media (min-width: 768px) {
-  .week-scroller {
-    --week-fade: 14%;
-  }
 }
 .week-scroller::-webkit-scrollbar {
   display: none;
@@ -2317,6 +2315,16 @@ body {
   scale: calc(1 - var(--a) * 0.05);
   opacity: clamp(0.2, calc(1.8 - var(--a) * 1.15), 1);
   transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-base) var(--ease-out);
+}
+/* A card far outside the screen (the component marks it) is drawn flat: no transform and no opacity, so the browser
+   keeps no layer for it. Two dozen tilted, half-transparent cards were two dozen layers, and a phone under memory
+   pressure drops layers, which also blanked the row. */
+.week-card[data-week-far] {
+  translate: none;
+  rotate: none;
+  scale: none;
+  opacity: 1;
+  box-shadow: none;
 }
 @media (min-width: 768px) {
   .week-card {
