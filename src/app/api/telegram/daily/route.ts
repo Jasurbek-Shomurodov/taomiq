@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { connection } from "next/server";
-import { tashkentDay } from "@/lib/admin/stats";
+import { addDays, tashkentDay } from "@/lib/admin/stats";
 import { createSecretClient, isOrderingConfigured } from "@/lib/supabase/secret";
 import { cronSecret, isOwnerTelegramConfigured } from "@/lib/telegram/config";
 import { drainTelegramOutbox } from "@/lib/telegram/drain";
@@ -12,6 +12,8 @@ import { drainTelegramOutbox } from "@/lib/telegram/drain";
  *      it with old news;
  *   2. queues the morning digest for the Tashkent day, once per day however often it is called (dedupe_key
  *      digest:<day>; nothing when the owner switched the digest off or no chat is configured);
+ *   2b. queues tomorrow's menu card (docs/plans/telegram-menu-and-changes.md, migration 0042: the kitchen cooks for
+ *      tomorrow), once per day (dedupe_key menu:<day>; nothing when the day has no menu or no chat is configured);
  *   3. delivers what is due (at most 20 messages, one every 3 seconds), or, without a chat configured, marks it skipped.
  *
  * Served as taomiq.uz/api/telegram/daily: src/proxy.ts never sees /api/* (its matcher skips it), so the path is not
@@ -28,10 +30,15 @@ import { drainTelegramOutbox } from "@/lib/telegram/drain";
  * the last deployment, or different from what is sent); a 503 means CRON_SECRET is not set at all.
  */
 
-/** The whole run, from the request's start, stays inside this. */
-export const maxDuration = 60;
-/** All the work of one call, counted from the request's start: expire, digest and the drain. */
-const RUN_BUDGET_MS = 50_000;
+/** The whole run, from the request's start, stays inside this (Vercel allows up to 300 s with Fluid compute). */
+export const maxDuration = 120;
+/**
+ * All the work of one call, counted from the request's start: expire, digest, menu and the drain. Room for the menu
+ * card's worst case (about 50 s: menu read, drawing, photo upload and a text fallback, each with its own deadline, in
+ * src/lib/telegram/drain.ts) after the digest and a few other messages, with 15 s to spare before maxDuration. A menu row
+ * there is no room for waits for the next drain.
+ */
+const RUN_BUDGET_MS = 105_000;
 
 const HEADERS = { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "X-Robots-Tag": "noindex" } as const;
 
@@ -72,10 +79,23 @@ async function run(request: Request): Promise<Response> {
     }
   }
 
-  // What is left of the run's time after the expire and digest calls, so the function never outlives maxDuration.
+  let menu: string = "not_configured";
+  if (isOwnerTelegramConfigured) {
+    const queued = await supabase
+      .rpc("telegram_queue_menu", { p_day: addDays(day, 1) })
+      .abortSignal(AbortSignal.timeout(10_000));
+    if (queued.error) {
+      console.error("telegram daily: menu failed", queued.error.code);
+      menu = "failed";
+    } else {
+      menu = typeof queued.data === "string" ? queued.data : "unknown";
+    }
+  }
+
+  // What is left of the run's time after the expire, digest and menu calls, so the function never outlives maxDuration.
   const drained = await drainTelegramOutbox({ budgetMs: RUN_BUDGET_MS - (Date.now() - started), client: supabase });
-  const failed = expire.error !== null || digest === "failed" || drained.error;
-  return json({ day, expired, digest, drained }, failed ? 500 : 200);
+  const failed = expire.error !== null || digest === "failed" || menu === "failed" || drained.error;
+  return json({ day, expired, digest, menu, drained }, failed ? 500 : 200);
 }
 
 export async function GET(request: Request): Promise<Response> {

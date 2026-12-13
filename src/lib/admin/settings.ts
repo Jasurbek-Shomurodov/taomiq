@@ -5,6 +5,7 @@ import { getAdminDictionary } from "@/i18n/admin";
 import { CATALOG_TAG } from "@/lib/data/catalog";
 import { tashkentToday, trialDealValue } from "@/lib/data/trial-deal";
 import { notifySiteChange } from "@/lib/indexnow/ping";
+import { scheduleTelegramDrain } from "@/lib/telegram/drain";
 import type { PublicSetting } from "@/lib/indexnow/shared";
 import type { FormState } from "./actions";
 import { requireOwner } from "./auth";
@@ -59,6 +60,8 @@ async function write(
     if (name === "trialDeal") notifySiteChange({ kind: "durations" });
   }
   refresh();
+  // The change notice of the save (migration 0042), after the response.
+  scheduleTelegramDrain();
   return { ok: t.saved };
 }
 

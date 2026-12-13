@@ -6,6 +6,7 @@ import { getAdminDictionary } from "@/i18n/admin";
 import { CATALOG_TAG } from "@/lib/data/catalog";
 import { notifySiteChange } from "@/lib/indexnow/ping";
 import { DEFAULT_CATEGORY_ICON, isIngredientIconKey } from "@/lib/ingredient-icons";
+import { scheduleTelegramDrain } from "@/lib/telegram/drain";
 import type { FormState } from "./actions";
 import { requireOwner, requireStockAccess } from "./auth";
 import {
@@ -140,6 +141,8 @@ export async function saveIngredient(_prev: IngredientFormState, form: FormData)
     updateTag(CATALOG_TAG);
     notifySiteChange({ kind: "dish" });
   }
+  // The owner group's change notice (migration 0042), after the response.
+  scheduleTelegramDrain();
   redirect("/ingredients");
 }
 
@@ -190,6 +193,7 @@ export async function setIngredientArchived(_prev: FormState, form: FormData): P
   updateTag(CATALOG_TAG);
   notifySiteChange({ kind: "dish" });
   refresh();
+  scheduleTelegramDrain();
   return { ok: archive ? t.archived : t.restored };
 }
 
@@ -235,6 +239,7 @@ export async function quickAddIngredient(
     return { error: t.errors.failed };
   }
   const raw = data as Record<string, unknown>;
+  scheduleTelegramDrain();
   return {
     ingredient: {
       id: String(raw.id),
@@ -289,6 +294,7 @@ export async function saveCategory(_prev: FormState, form: FormData): Promise<Fo
   if (!data?.length) return { error: t.failed };
   updateTag(CATALOG_TAG);
   refresh();
+  scheduleTelegramDrain();
   return { ok: t.saved };
 }
 
@@ -334,5 +340,6 @@ export async function savePrices(changes: PriceChange[]): Promise<PriceSheetResu
     return { error: t.failed };
   }
   refresh();
+  scheduleTelegramDrain();
   return { changed: typeof data === "number" ? data : clean.length };
 }

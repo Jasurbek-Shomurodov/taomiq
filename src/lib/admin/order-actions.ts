@@ -108,6 +108,8 @@ export async function createOrder(_prev: StaffOrderState, form: FormData): Promi
     return { error: t.errors.failed };
   }
 
+  // The owner group's notice of the new order (migration 0042: number only, no customer data), after the response.
+  scheduleTelegramDrain();
   const id = (data as { id?: unknown } | null)?.id;
   if (typeof id !== "string" || !UUID_RE.test(id)) {
     // Saved, but the answer is not readable: the list shows it.

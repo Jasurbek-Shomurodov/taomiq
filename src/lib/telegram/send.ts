@@ -1,8 +1,9 @@
 import "server-only";
 
 /*
- * One plain-text Telegram message, with the timeout of the staff order alert (src/lib/order/telegram.ts, 5 s for text)
- * and its rule for what a failure means. The order alert keeps its own code; this is the outbox's sender.
+ * One plain-text Telegram message, or (since migration 0042) one photo, the menu card, with the timeouts of the staff
+ * order alert (src/lib/order/telegram.ts: 5 s for text, 20 s for a photo) and its rule for what a failure means. The
+ * order alert keeps its own code; this is the outbox's sender.
  *
  *   sent       Telegram answered 2xx.
  *   retry      surely not delivered, worth trying again: 429 (rate limit), or the connection was refused before the
@@ -99,6 +100,44 @@ export async function sendTelegramText(
       return retryAfter === null ? outcome : { ...outcome, retryAfter };
     }
     // Any other body is not read: it echoes the message. Release the connection.
+    await response.body?.cancel().catch(() => {});
+    return outcome;
+  } catch (error) {
+    return classifyError(error);
+  }
+}
+
+/** A photo upload takes longer than a text: the order alert's photo timeout (src/lib/order/telegram.ts) is the model. */
+export const PHOTO_SEND_TIMEOUT_MS = 20_000;
+
+/**
+ * Sends `png` as a photo to `chatId` with a plain-text `caption` (cut to Telegram's 1024 characters), by multipart
+ * upload. The same outcomes as sendTelegramText. Never throws.
+ */
+export async function sendTelegramPhoto(
+  botToken: string,
+  chatId: string,
+  png: Uint8Array,
+  caption: string,
+  fileName: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SendOutcome> {
+  try {
+    const form = new FormData();
+    form.set("chat_id", chatId);
+    form.set("photo", new Blob([new Uint8Array(png)], { type: "image/png" }), fileName);
+    form.set("caption", caption.slice(0, 1024));
+    const response = await fetchImpl(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
+      method: "POST",
+      body: form,
+      cache: "no-store",
+      signal: AbortSignal.timeout(PHOTO_SEND_TIMEOUT_MS),
+    });
+    const outcome = classifyStatus(response.status);
+    if (response.status === 429) {
+      const retryAfter = await readRetryAfter(response);
+      return retryAfter === null ? outcome : { ...outcome, retryAfter };
+    }
     await response.body?.cancel().catch(() => {});
     return outcome;
   } catch (error) {

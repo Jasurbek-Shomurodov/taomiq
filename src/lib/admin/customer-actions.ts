@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { getAdminDictionary } from "@/i18n/admin";
+import { scheduleTelegramDrain } from "@/lib/telegram/drain";
 import type { FormState } from "./actions";
 import { requireOrdersAccess } from "./auth";
 import { CUSTOMER_CHANGED, CUSTOMER_NOTE_MAX, parseCustomerKey } from "./customers";
@@ -37,5 +38,7 @@ export async function saveCustomerNote(_prev: FormState, form: FormData): Promis
   }
 
   refresh();
+  // The change notice (migration 0042: that a note changed, never its text or the customer).
+  scheduleTelegramDrain();
   return { ok: c.noteSaved };
 }

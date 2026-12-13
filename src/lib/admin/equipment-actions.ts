@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
+import { scheduleTelegramDrain } from "@/lib/telegram/drain";
 import type { FormState } from "./actions";
 import { requireStockAccess } from "./auth";
 import {
@@ -68,6 +69,8 @@ export async function saveEquipment(_prev: EquipmentFormState, form: FormData): 
       console.error("equipment: add failed", error.code);
       return { error: t.errors.failed };
     }
+    // The owner group's change notice (migration 0042), after the response.
+    scheduleTelegramDrain();
     redirect("/equipment");
   }
 
@@ -97,6 +100,7 @@ export async function saveEquipment(_prev: EquipmentFormState, form: FormData): 
     if (removeError) console.error("equipment: removing the replaced photo failed", removeError.message);
   }
 
+  scheduleTelegramDrain();
   redirect("/equipment");
 }
 
@@ -133,6 +137,7 @@ export async function saveEquipmentCount(_prev: FormState, form: FormData): Prom
     return { error: t.errors.countChanged(Number(current.count)) };
   }
   refresh();
+  scheduleTelegramDrain();
   return { ok: t.countSaved };
 }
 
@@ -164,6 +169,7 @@ export async function confirmEquipmentCount(_prev: FormState, form: FormData): P
     return { error: t.errors.failed };
   }
   refresh();
+  scheduleTelegramDrain();
   return { ok: t.countConfirmed };
 }
 
@@ -188,5 +194,6 @@ export async function setEquipmentArchived(_prev: FormState, form: FormData): Pr
   }
   if (!data?.length) return { error: t.errors.notFound };
   refresh();
+  scheduleTelegramDrain();
   return { ok: archive ? t.archived : t.restored };
 }

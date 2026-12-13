@@ -183,6 +183,8 @@ export async function saveDish(_prev: FormState, form: FormData): Promise<FormSt
 
   updateTag(CATALOG_TAG);
   notifySiteChange({ kind: "dish" });
+  // The owner group's change notice (migration 0042), after the response.
+  scheduleTelegramDrain();
   redirect("/dishes");
 }
 
@@ -217,6 +219,7 @@ export async function setDishArchived(_prev: FormState, form: FormData): Promise
   updateTag(CATALOG_TAG);
   notifySiteChange({ kind: "dish" });
   refresh();
+  scheduleTelegramDrain();
   return { ok: archive ? t.dishArchive.archived : t.dishArchive.restored };
 }
 
@@ -262,6 +265,7 @@ export async function saveMenuDay(variantId: string, cycleDay: number, rows: Men
 
   updateTag(CATALOG_TAG);
   notifySiteChange({ kind: "menu", variantId });
+  scheduleTelegramDrain();
   return { ok: t.menu.daySaved(cycleDay) };
 }
 
@@ -310,6 +314,7 @@ export async function copyMenuFromVariant(
 
   updateTag(CATALOG_TAG);
   notifySiteChange({ kind: "menu", variantId: targetVariantId });
+  scheduleTelegramDrain();
   return { ok: t.menu.copied(items.length) };
 }
 
@@ -389,6 +394,7 @@ export async function saveProgram(_prev: FormState, form: FormData): Promise<For
 
   updateTag(CATALOG_TAG);
   notifySiteChange({ kind: "program", slug: updated?.[0]?.slug ?? null });
+  scheduleTelegramDrain();
 
   // The row now points at the new photo (or none) and the site's catalogue cache is refreshed: remove the file
   // it replaced. Only when the row update went through, and only a file of this bucket. Skipped when a price
@@ -414,6 +420,7 @@ export async function saveDurations(_prev: FormState, form: FormData): Promise<F
   }
   updateTag(CATALOG_TAG);
   notifySiteChange({ kind: "durations" });
+  scheduleTelegramDrain();
   return { ok: t.common.saved };
 }
 

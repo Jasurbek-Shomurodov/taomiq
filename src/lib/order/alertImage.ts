@@ -45,7 +45,8 @@ const HEADER = 196;
 const MARK = 116; // monogram size in the header
 const COLUMN_2 = 616;
 
-function escapeXml(value: string): string {
+/** XML-escapes text for an SVG text node or attribute (also used by the menu card, src/lib/telegram/menuImage.ts). */
+export function escapeXml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" })[c] ?? c);
 }
 
@@ -147,13 +148,13 @@ export function orderAlertCaption(order: OrderAlert): string {
 }
 
 /** Throws when the bundled fonts are missing, so the caller sends the text alert instead of boxes. */
-function assertFontsAvailable(): void {
+export function assertFontsAvailable(): void {
   const missing = ALERT_FONT_FILES.filter((file) => !existsSync(join(ALERT_FONT_DIRECTORY, file)));
   if (missing.length > 0) throw new Error(`Order alert fonts are missing: ${missing.join(", ")}`);
 }
 
 /** The header monogram as a data URI, or null if the file is missing (the card is still complete without it). */
-function monogramDataUri(): string | null {
+export function monogramDataUri(): string | null {
   if (!existsSync(MONOGRAM_PATH)) return null;
   return `data:image/png;base64,${readFileSync(MONOGRAM_PATH).toString("base64")}`;
 }

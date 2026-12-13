@@ -5,6 +5,7 @@ import { RedirectType, redirect } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
 import { CATALOG_TAG } from "@/lib/data/catalog";
 import { notifySiteChange } from "@/lib/indexnow/ping";
+import { scheduleTelegramDrain } from "@/lib/telegram/drain";
 import { requireStockAccess } from "./auth";
 import type { IngredientUnit } from "./ingredients";
 import { listIngredients } from "./stock-queries";
@@ -124,6 +125,8 @@ export async function saveTechCard(_prev: TechCardFormState, form: FormData): Pr
   // the public site caches those numbers: refresh it, and tell the search engines the dish pages changed (as saveDish).
   updateTag(CATALOG_TAG);
   notifySiteChange({ kind: "dish" });
+  // The owner group's change notice (migration 0042), after the response.
+  scheduleTelegramDrain();
   // A fresh page with the saved card (and its new updated_at), saying so.
   redirect(`/tech-cards/${dishId}?saved=1`, RedirectType.replace);
 }

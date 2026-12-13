@@ -229,7 +229,7 @@ const ru: Texts = {
     newOrders: (n) => `Ждут звонка (новые): ${n}`,
     problems: (n) => `Сообщений с ошибкой за неделю: ${n}. Повторить можно в Настройках.`,
   },
-  test: "Проверка связи: сюда будут приходить сообщения Taomiq. Язык и какие сообщения присылать — в админке, «Настройки» → «Telegram».",
+  test: "Проверка связи: сюда будут приходить сообщения Taomiq. Какие сообщения присылать — в админке, «Настройки» → «Telegram».",
 };
 
 const uz: Texts = {
@@ -713,6 +713,245 @@ function renderDigest(p: Payload, locale: Locale): string {
   );
 }
 
+// ---------- change (migration 0042, docs/plans/telegram-menu-and-changes.md) ----------
+// Russian only: since 0042 every owner-group message is sent in Russian (the drain renders with "ru"). The other
+// languages reuse these texts (the Settings list shows a row's first line in the staff member's language).
+
+type ChangeAction = "added" | "changed" | "deleted" | "archived" | "restored" | "counted";
+
+/** What the change is about, and the heading per action ("Блюдо изменено"). */
+type ChangeSubject = { headings: Partial<Record<ChangeAction, string>> & { changed: string }; item?: (item: string) => string };
+
+const neuter = (noun: string) => ({
+  added: `${noun} добавлено`,
+  changed: `${noun} изменено`,
+  deleted: `${noun} удалено`,
+  archived: `${noun} убрано в архив`,
+  restored: `${noun} возвращено из архива`,
+});
+const feminine = (noun: string) => ({
+  added: `${noun} добавлена`,
+  changed: `${noun} изменена`,
+  deleted: `${noun} удалена`,
+  archived: `${noun} убрана в архив`,
+  restored: `${noun} возвращена из архива`,
+});
+const masculine = (noun: string) => ({
+  added: `${noun} добавлен`,
+  changed: `${noun} изменён`,
+  deleted: `${noun} удалён`,
+  archived: `${noun} убран в архив`,
+  restored: `${noun} возвращён из архива`,
+});
+
+/** The Settings keys by their names on the Settings screen. */
+const SETTING_NAMES: Record<string, string> = {
+  order_cutoff_hour: "час, до которого принимаются заказы на завтра",
+  delivery_windows: "окна доставки",
+  cycle_anchor: "начало 30-дневного цикла меню",
+  contact_phone: "телефон для связи",
+  contact_telegram: "Telegram для связи",
+  trial_deal: "скидка на пробные дни",
+  pause_max_days: "сколько дней можно поставить на паузу",
+  finance_monthly_rent: "аренда в месяц",
+  finance_break_even_daily: "точка безубыточности в день",
+  finance_tax_rate_pct: "налог, %",
+  finance_backdate_days: "сколько дней назад можно записывать",
+  telegram_owner_kinds: "Telegram: какие сообщения присылать",
+  telegram_owner_locale: "Telegram: язык сообщений",
+};
+
+const CHANGE_SUBJECTS: Record<string, ChangeSubject> = {
+  dishes: { headings: neuter("Блюдо") },
+  menu_items: { headings: { changed: "Меню изменено" } },
+  tech_cards: { headings: feminine("Техкарта") },
+  ingredients: { headings: masculine("Продукт") },
+  ingredient_categories: { headings: feminine("Категория продуктов") },
+  equipment: { headings: { ...masculine("Инвентарь"), counted: "Инвентарь пересчитан, количество подтверждено" } },
+  customer_notes: { headings: feminine("Заметка о клиенте") },
+  settings: { headings: { ...feminine("Настройка"), added: "Настройка задана" }, item: (key) => SETTING_NAMES[key] ?? key },
+  finance_fee_rates: { headings: feminine("Ставка комиссии") },
+  programs: { headings: feminine("Программа") },
+  program_variants: { headings: masculine("Уровень калорий"), item: (item) => `${item} ккал` },
+  durations: { headings: masculine("Срок"), item: (days) => {
+    const n = Number(days);
+    return Number.isSafeInteger(n) ? `${n} ${plural(n, ["день", "дня", "дней"])}` : days;
+  } },
+};
+
+/** Column names of the tables above, as the back office calls them. */
+const CHANGE_FIELDS: Record<string, string> = {
+  name: "название",
+  name_ru: "название",
+  name_uz: "название на узбекском",
+  name_uzc: "название на узбекском (кириллица)",
+  photo_url: "фото",
+  default_weight_g: "вес порции",
+  kcal_100: "ккал на 100 г",
+  protein_100: "белки на 100 г",
+  fat_100: "жиры на 100 г",
+  carbs_100: "углеводы на 100 г",
+  ingredients_ru: "состав",
+  ingredients_uz: "состав на узбекском",
+  ingredients_uzc: "состав на узбекском (кириллица)",
+  allergens: "аллергены",
+  verified: "техкарта проверена",
+  active: "показывать на сайте",
+  nutrition_from_card: "КБЖУ по техкарте",
+  batch_output_g: "выход партии",
+  method: "технология",
+  notes: "примечания",
+  usual_price: "обычная цена",
+  unit: "единица",
+  pieces_per_unit: "штук в единице",
+  piece_weight_g: "вес штуки",
+  show_on_site: "показывать на сайте",
+  category_id: "категория",
+  icon: "значок",
+  sort: "порядок",
+  is_food: "это еда",
+  count: "количество",
+  note: "примечание",
+  price_per_day: "цена в день",
+  meals_per_day: "приёмов пищи",
+  markup_pct: "наценка",
+  is_trial: "пробный срок",
+  days: "дней",
+  status: "статус",
+  value: "значение",
+};
+
+const MONEY_FIELDS = new Set(["usual_price", "price_per_day"]);
+const GRAM_FIELDS = new Set(["default_weight_g", "batch_output_g", "piece_weight_g"]);
+const UNIT_NAMES: Record<string, string> = { kg: "кг", l: "л", pcs: "шт.", pack: "упаковка" };
+
+const decimal = (n: number) => String(n).replace(".", ",");
+
+/** One quoted value, as the back office shows it; "—" for none. */
+function changeValue(field: string, value: unknown): string {
+  if (value === null || value === undefined || value === "") return "—";
+  if (typeof value === "boolean") return value ? "да" : "нет";
+  if (field === "status") return label(getAdminDictionary("ru").orders.statuses, value) ?? String(value);
+  if (field === "unit") return label(UNIT_NAMES, value) ?? String(value);
+  if (Array.isArray(value)) return value.map((v) => String(v)).join(", ") || "—";
+  const n = num(value);
+  if (n !== null && typeof value !== "string") {
+    if (MONEY_FIELDS.has(field)) return `${formatSum(n)} сум`;
+    if (GRAM_FIELDS.has(field)) return `${formatSum(n)} г`;
+    if (field === "markup_pct") return `${decimal(n)} %`;
+    return decimal(n);
+  }
+  if (typeof value === "string" && field === "cycle_anchor") return formatMessageDay(value);
+  return typeof value === "string" ? value : JSON.stringify(value);
+}
+
+/** The action a notice is headed by: the one action of the row, else "changed". */
+function changeAction(actions: string[]): ChangeAction {
+  const kept = [...new Set(actions.filter((a) => a !== "lines"))];
+  if (kept.length === 1 && ["added", "changed", "deleted", "archived", "restored", "counted"].includes(kept[0])) {
+    return kept[0] as ChangeAction;
+  }
+  return "changed";
+}
+
+function changeHeading(table: string, actions: string[]): string {
+  if (table === "orders") {
+    if (actions.includes("added")) return "Заказ создан в админке";
+    if (actions.includes("status")) return "Статус заказа изменён";
+    return "Заметка к заказу изменена";
+  }
+  const subject = CHANGE_SUBJECTS[table];
+  if (!subject) return "Изменение в админке";
+  const action = changeAction(actions);
+  return subject.headings[action] ?? subject.headings.changed;
+}
+
+function changeEmoji(table: string, actions: string[]): string {
+  const action = table === "orders" ? (actions.includes("added") ? "added" : "changed") : changeAction(actions);
+  if (action === "added") return "➕";
+  if (action === "deleted") return "🗑";
+  if (action === "archived") return "📦";
+  return "✏️";
+}
+
+/** "день 14 · BALANCE 1800, день 15 · BALANCE 1800 и ещё 2": at most three items. */
+function changeItems(table: string, items: string[], more: number): string | null {
+  if (items.length === 0) return null;
+  const show = CHANGE_SUBJECTS[table]?.item ?? ((item: string) => item);
+  const shown = items.slice(0, 3).map(show);
+  const rest = items.length - shown.length + more;
+  return rest > 0 ? `${shown.join(", ")} и ещё ${rest}` : shown.join(", ");
+}
+
+function renderChange(p: Payload): string {
+  const table = str(p.table) ?? "";
+  const actions = list(p.actions);
+  const items = list(p.items);
+  const more = Math.max(num(p.items_more) ?? 0, 0);
+  const actor = str(p.actor);
+  const detail = (p.detail && typeof p.detail === "object" && !Array.isArray(p.detail) ? p.detail : {}) as Payload;
+  const changes = (detail.changes && typeof detail.changes === "object" && !Array.isArray(detail.changes)
+    ? detail.changes
+    : {}) as Record<string, unknown>;
+
+  // Old → new of the quoted fields (a setting's value is named by the setting itself), then the other changed fields.
+  const quoted = Object.entries(changes)
+    .slice(0, 4)
+    .map(([field, value]) => {
+      const change = (value && typeof value === "object" ? value : {}) as Payload;
+      const from = changeValue(table === "settings" ? items[0] ?? field : field, change.from);
+      const to = changeValue(table === "settings" ? items[0] ?? field : field, change.to);
+      const name = table === "settings" ? null : CHANGE_FIELDS[field] ?? null;
+      return name ? `${name[0].toLocaleUpperCase("ru")}${name.slice(1)}: ${from} → ${to}` : `${from} → ${to}`;
+    });
+  const others = [...new Set(list(detail.fields).filter((field) => !(field in changes)).map((field) => CHANGE_FIELDS[field] ?? null))]
+    .filter((name): name is string => name !== null);
+
+  const fee =
+    table === "finance_fee_rates"
+      ? dot(
+          num(detail.rate_bp) !== null ? `${decimal((num(detail.rate_bp) ?? 0) / 100)} %` : null,
+          str(detail.since) && `с ${formatMessageDay(detail.since)}`,
+        )
+      : null;
+  const shownItems =
+    table === "finance_fee_rates"
+      ? items.map((method) => label(getAdminDictionary("ru").finance.methods, method) ?? method)
+      : items;
+
+  return lines(
+    `${changeEmoji(table, actions)} ${dot(changeHeading(table, actions), changeItems(table, shownItems, more), actor) ?? ""}`,
+    table === "orders" && actions.includes("note") && !actions.every((a) => a === "note") && "Заметка к заказу изменена",
+    ...quoted,
+    others.length > 0 && `Изменено: ${others.join(", ")}`,
+    fee,
+    table === "orders" && "Клиент и контакты — в админке, раздел «Заказы».",
+    table === "customer_notes" && "Текст заметки — в админке, раздел «Клиенты».",
+  );
+}
+
+/** "пн, 14 декабря" for a Tashkent calendar day "YYYY-MM-DD"; the day as given when it is not one. */
+export function menuDayLabel(day: unknown): string {
+  if (typeof day !== "string" || !DAY_RE.test(day)) return "—";
+  const date = new Date(`${day.slice(0, 10)}T12:00:00+05:00`);
+  if (Number.isNaN(date.getTime())) return day;
+  return date.toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent", weekday: "short", day: "numeric", month: "long" });
+}
+
+/**
+ * The menu row's text when the day's menu cannot be read (the drain sends the picture, or the menu as text, otherwise),
+ * or, with `empty`, when no level has a dish that day any more.
+ */
+function renderMenu(p: Payload): string {
+  const cycle = num(p.cycle_day);
+  return lines(
+    dot(`Меню на ${menuDayLabel(p.day)}`, cycle !== null && `день цикла ${cycle}`) ?? "Меню",
+    p.empty === true
+      ? "На этот день в меню нет блюд. Заполнить — в админке, раздел «Меню»."
+      : "Картинку меню собрать не удалось. Блюда и граммы дня — в админке, раздел «Меню».",
+  );
+}
+
 /**
  * The message for one outbox row. Never throws: an unexpected payload gives a shorter text with "—" for what is
  * missing.
@@ -744,6 +983,12 @@ export function renderTelegramMessage(kind: OutboxKind | string, payload: unknow
       break;
     case "digest":
       text = renderDigest(p, locale);
+      break;
+    case "change":
+      text = renderChange(p);
+      break;
+    case "menu":
+      text = renderMenu(p);
       break;
     default:
       text = TEXTS[locale].test;

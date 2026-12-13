@@ -632,6 +632,8 @@ export async function saveFinanceSetting(_prev: FormState, form: FormData): Prom
   }
 
   refresh();
+  // The change notice of the save (migration 0042: settings go to the owner group).
+  scheduleTelegramDrain();
   return { ok: s.saved };
 }
 
@@ -659,6 +661,7 @@ export async function saveBackdateDays(_prev: FormState, form: FormData): Promis
   }
 
   refresh();
+  scheduleTelegramDrain();
   return { ok: t.finance.settings.saved };
 }
 
@@ -692,6 +695,7 @@ export async function addFeeRate(_prev: FormState, form: FormData): Promise<Form
   }
 
   refresh();
+  scheduleTelegramDrain();
   return { ok: t.finance.fees.added };
 }
 
@@ -711,6 +715,7 @@ export async function deleteFeeRate(_prev: FormState, form: FormData): Promise<F
 
   refresh();
   if (!data?.length) return { error: e.gone };
+  scheduleTelegramDrain();
   return { ok: t.finance.fees.deleted };
 }
 

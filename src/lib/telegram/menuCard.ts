@@ -1,0 +1,248 @@
+/**
+ * The owner group's daily menu card, as data and text (docs/plans/telegram-menu-and-changes.md, slice 2): the day's
+ * dishes with their grams per calorie level, each level's nutrition totals and its money (cost price, selling price,
+ * margin), the photo's caption and the same card as plain text. Pure and light (no fonts, no sharp), so the drain imports it directly; the picture is ./menuImage.ts. Imports
+ * stay relative so scripts/preview-menu-image.mjs can run it under plain Node.
+ */
+import { portionNutrition, SLOTS, type Dish, type Nutrition, type Slot } from "../data/types";
+import { formatSum } from "../../i18n/config";
+
+// ---------- the day, as read (./menuDay.ts) ----------
+
+/**
+ * A level's cost for the day, by the rule of ration_costs (0023; public.telegram_menu_costs, 0042): cost (whole UZS)
+ * only when the day is full and every dish has a known cost; missing counts the menu items whose dish has none.
+ */
+export type MenuLevelCost = {
+  cost: number | null;
+  margin: number | null;
+  marginPct: number | null;
+  missing: number;
+  /** The day has at least meals_per_day dishes (the menu editor's "complete"). */
+  full: boolean;
+};
+
+export type MenuDayLevel = {
+  program: string;
+  /** The program's tag colour from the catalogue, e.g. "#C7A86B"; drawn as a thin bar over its columns. */
+  tagColor?: string | null;
+  kcal: number;
+  /** The level's selling price per day (UZS, the longest plan's), or null when not known. */
+  price?: number | null;
+  /** The day's cost, or null when it could not be read (the card shows "—"). */
+  cost?: MenuLevelCost | null;
+  items: { slot: Slot; dishId: string; weightG: number }[];
+};
+
+export type MenuDayDish = Pick<Dish, "id" | "kcal_100" | "protein_100" | "fat_100" | "carbs_100"> & { name: string };
+
+/** Tomorrow's menu: the day, its cycle day, the active levels of the active programs in catalogue order, the dishes. */
+export type MenuDayInput = { day: string; cycleDay: number; levels: MenuDayLevel[]; dishes: MenuDayDish[] };
+
+// ---------- the card ----------
+
+export type MenuCardRow = {
+  name: string;
+  /** The slots the dish is served in, in the day's order (a salad can be one level's snack and another's snack 2). */
+  slots: Slot[];
+  /** Grams per level, in the order of MenuCard.levels; null when that level does not take the dish. */
+  grams: (number | null)[];
+};
+
+/** Whose menu it is, seen from the day it is sent: the usual tomorrow, today (a late send), or a plain date. */
+export type MenuCardWhen = "tomorrow" | "today" | "date";
+
+export type MenuCard = {
+  day: string;
+  cycleDay: number;
+  when: MenuCardWhen;
+  levels: {
+    program: string;
+    tagColor: string | null;
+    kcal: number;
+    total: Nutrition | null;
+    price: number | null;
+    cost: MenuLevelCost | null;
+  }[];
+  rows: MenuCardRow[];
+};
+
+export const SLOT_LABELS: Record<Slot, string> = {
+  breakfast: "Завтрак",
+  snack1: "Перекус",
+  lunch: "Обед",
+  snack2: "Перекус 2",
+  dinner: "Ужин",
+};
+
+/** A dish with no numbers yet (every per-100 g value 0 or missing): its level's day total is unknown. */
+function hasNumbers(dish: MenuDayDish | undefined): dish is MenuDayDish {
+  if (!dish) return false;
+  return [dish.kcal_100, dish.protein_100, dish.fat_100, dish.carbs_100].some((value) => Number(value) > 0);
+}
+
+/**
+ * The card's rows and totals. Rows: the day's distinct dishes in the order of the first slot they are served in (ties:
+ * the first level that serves them, in catalogue order). Totals: the site's rounding (portionNutrition per portion,
+ * summed); a level with a dish without numbers gets no total.
+ */
+export function buildMenuCard(input: MenuDayInput, today: string | null = null): MenuCard {
+  const dishes = new Map(input.dishes.map((dish) => [dish.id, dish]));
+  const levels = input.levels.filter((level) => level.items.length > 0);
+
+  type Acc = { id: string; firstSlot: number; firstLevel: number; slots: Set<Slot>; grams: (number | null)[] };
+  const rows = new Map<string, Acc>();
+  levels.forEach((level, levelIndex) => {
+    for (const item of level.items) {
+      const slotIndex = SLOTS.indexOf(item.slot);
+      let row = rows.get(item.dishId);
+      if (!row) {
+        row = { id: item.dishId, firstSlot: slotIndex, firstLevel: levelIndex, slots: new Set(), grams: levels.map(() => null) };
+        rows.set(item.dishId, row);
+      }
+      if (slotIndex < row.firstSlot || (slotIndex === row.firstSlot && levelIndex < row.firstLevel)) {
+        row.firstSlot = slotIndex;
+        row.firstLevel = levelIndex;
+      }
+      row.slots.add(item.slot);
+      // The same dish twice in one level's day (two slots): its grams together.
+      row.grams[levelIndex] = (row.grams[levelIndex] ?? 0) + Math.round(item.weightG);
+    }
+  });
+
+  const ordered = [...rows.values()].sort((a, b) => a.firstSlot - b.firstSlot || a.firstLevel - b.firstLevel);
+
+  return {
+    day: input.day,
+    cycleDay: input.cycleDay,
+    when: menuWhen(input.day, today),
+    levels: levels.map((level) => {
+      let total: Nutrition | null = { kcal: 0, protein: 0, fat: 0, carbs: 0 };
+      for (const item of level.items) {
+        const dish = dishes.get(item.dishId);
+        if (!hasNumbers(dish) || total === null) {
+          total = null;
+          continue;
+        }
+        const n = portionNutrition(dish, item.weightG);
+        total = { kcal: total.kcal + n.kcal, protein: total.protein + n.protein, fat: total.fat + n.fat, carbs: total.carbs + n.carbs };
+      }
+      return {
+        program: level.program,
+        tagColor: level.tagColor ?? null,
+        kcal: level.kcal,
+        total,
+        price: level.price ?? null,
+        cost: level.cost ?? null,
+      };
+    }),
+    rows: ordered.map((row) => ({
+      name: dishes.get(row.id)?.name ?? "—",
+      slots: SLOTS.filter((slot) => row.slots.has(slot)),
+      grams: row.grams,
+    })),
+  };
+}
+
+// ---------- dates ----------
+
+function tashkentDate(day: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
+  const date = new Date(`${day}T12:00:00+05:00`);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** "пн, 14 декабря". */
+export function menuWeekday(day: string): string {
+  const date = tashkentDate(day);
+  return date
+    ? date.toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent", weekday: "short", day: "numeric", month: "long" })
+    : day;
+}
+
+/** "14 декабря". */
+export function menuDate(day: string): string {
+  const date = tashkentDate(day);
+  return date ? date.toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent", day: "numeric", month: "long" }) : day;
+}
+
+/** The day after `day` (both "YYYY-MM-DD"). */
+function nextDay(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+}
+
+/** Tomorrow when `day` is the day after `today` (Tashkent), today when it is today, else a plain date. */
+export function menuWhen(day: string, today: string | null): MenuCardWhen {
+  if (!today || !tashkentDate(today) || !tashkentDate(day)) return "tomorrow";
+  if (day === today) return "today";
+  return day === nextDay(today) ? "tomorrow" : "date";
+}
+
+// ---------- texts ----------
+
+/** "Меню на завтра", "Меню на сегодня", or "Меню на 16 декабря". */
+export function menuCardTitle(card: Pick<MenuCard, "day" | "when">): string {
+  if (card.when === "today") return "Меню на сегодня";
+  if (card.when === "date") return `Меню на ${menuDate(card.day)}`;
+  return "Меню на завтра";
+}
+
+/** The photo's caption: "Меню на завтра · 14 декабря · день 14" (the plain date once: "Меню на 16 декабря · день 16"). */
+export function menuCardCaption(card: Pick<MenuCard, "day" | "cycleDay" | "when">): string {
+  const title = menuCardTitle(card);
+  return card.when === "date"
+    ? `${title} · день ${card.cycleDay}`
+    : `${title} · ${menuDate(card.day)} · день ${card.cycleDay}`;
+}
+
+const grams = (value: number | null) => (value === null ? "—" : String(value));
+export const bju = (n: Nutrition) => `${n.protein}/${n.fat}/${n.carbs}`;
+
+/** The same card as plain text, for when the picture cannot be drawn or is refused. */
+/** "48 200" or "—". */
+export const sumOrDash = (value: number | null | undefined) =>
+  value === null || value === undefined || !Number.isFinite(value) ? "—" : formatSum(value);
+
+/** "81,3 %" or null. */
+export const percentText = (value: number | null | undefined) =>
+  value === null || value === undefined || !Number.isFinite(value) ? null : `${String(value).replace(".", ",")} %`;
+
+/**
+ * Why a cost price is "—", for the line under it: "нет цены: 3" while dishes lack a known cost, "день не полный" when
+ * the day has fewer dishes than meals; null when the cost is known (or could not be read at all).
+ */
+export const missingText = (cost: MenuLevelCost | null) => {
+  if (!cost || cost.cost !== null) return null;
+  if (cost.missing > 0) return `нет цены: ${cost.missing}`;
+  return cost.full ? null : "день не полный";
+};
+
+export function menuCardText(card: MenuCard): string {
+  const header = card.levels.map((level) => `${level.program} ${level.kcal}`).join(" / ");
+  const rows = card.rows.map(
+    (row) => `${row.slots.map((slot) => SLOT_LABELS[slot]).join(", ")} · ${row.name}: ${row.grams.map(grams).join(" / ")} г`,
+  );
+  return [
+    `${menuCardTitle(card)} · ${menuWeekday(card.day)} · день цикла ${card.cycleDay}`,
+    `Граммы по уровням: ${header}`,
+    "",
+    ...rows,
+    "",
+    `ккал: ${card.levels.map((level) => (level.total ? String(level.total.kcal) : "—")).join(" / ")}`,
+    `Б/Ж/У, г: ${card.levels.map((level) => (level.total ? bju(level.total) : "—")).join(" · ")}`,
+    `Себестоимость, сум: ${card.levels
+      .map((level) => {
+        const missing = missingText(level.cost);
+        return missing ? `${sumOrDash(level.cost?.cost)} (${missing})` : sumOrDash(level.cost?.cost);
+      })
+      .join(" / ")}`,
+    `Цена продажи, сум: ${card.levels.map((level) => sumOrDash(level.price)).join(" / ")}`,
+    `Маржа, сум: ${card.levels
+      .map((level) => {
+        const pct = percentText(level.cost?.marginPct);
+        return pct ? `${sumOrDash(level.cost?.margin)} (${pct})` : sumOrDash(level.cost?.margin);
+      })
+      .join(" / ")}`,
+  ].join("\n");
+}

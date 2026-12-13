@@ -79,7 +79,10 @@ export type MenuEntry = MenuItem & { dish: Dish };
 export type Nutrition = { kcal: number; protein: number; fat: number; carbs: number };
 
 /** Nutrition of one portion, from per-100 g values and the portion weight. */
-export function portionNutrition(dish: Dish, weightG: number): Nutrition {
+export function portionNutrition(
+  dish: Pick<Dish, "kcal_100" | "protein_100" | "fat_100" | "carbs_100">,
+  weightG: number,
+): Nutrition {
   const k = weightG / 100;
   return {
     kcal: Math.round(Number(dish.kcal_100) * k),

@@ -1,12 +1,13 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
-import type { Locale } from "@/i18n/config";
 import { createSecretClient } from "@/lib/supabase/secret";
 import { isOwnerTelegramConfigured, telegramBotToken, telegramOwnerChatId } from "./config";
+import { buildMenuCard, menuCardCaption, menuCardText, type MenuCard } from "./menuCard";
+import { loadMenuDay } from "./menuDay";
 import { renderTelegramMessage } from "./render";
-import { readTelegramLocale, TELEGRAM_SETTING_KEYS } from "./rules";
-import { SEND_TIMEOUT_MS, sendTelegramText } from "./send";
+import { DEFAULT_TELEGRAM_LOCALE } from "./rules";
+import { PHOTO_SEND_TIMEOUT_MS, SEND_TIMEOUT_MS, sendTelegramPhoto, sendTelegramText, type SendOutcome } from "./send";
 
 /*
  * Delivery of the owner group's outbox (docs/plans/zarkebab-feature-port.md, slice 9a; migration 0026). Runs after the
@@ -32,6 +33,20 @@ import { SEND_TIMEOUT_MS, sendTelegramText } from "./send";
  *
  * Without the owner's chat configured nothing is sent: the daily endpoint marks what is pending as skipped
  * (not_configured).
+ *
+ * Language: every message is rendered in Russian (docs/plans/telegram-menu-and-changes.md: the owner asked for Russian
+ * always), whatever the stored telegram_owner_locale says.
+ *
+ * The menu row (kind 'menu', migration 0042) is a picture: tomorrow's menu is read when the row is sent (menuDay.ts,
+ * one deadline for the whole read), drawn (menuImage.ts, a dynamic import, so its font configuration is set before sharp
+ * loads; not waited for past its own deadline) and sent as a photo.
+ *   - The read fails: the row is tried again later (retry, menu_read); on its last attempt a short text says so.
+ *   - The day has no dishes: a short text says so.
+ *   - The drawing fails or Telegram refuses the photo: the same menu as text.
+ *   - The row is sent late, on its own day: "Меню на сегодня"; after its day it is skipped (menu_past), as the kitchen
+ *     has cooked it.
+ * A run starts a menu row only with room for its worst case (MENU_ROW_RESERVE_MS); otherwise it leaves the row pending
+ * and takes no more menu rows in that run.
  */
 
 const MAX_MESSAGES = 20;
@@ -42,6 +57,17 @@ const SKIP_BATCH = 20;
 /** At most one message every 3 seconds to the group. */
 export const PACE_MS = 3000;
 const RPC_TIMEOUT_MS = 5000;
+/** The whole read of the day's menu (two round trips under one AbortSignal). */
+const MENU_READ_TIMEOUT_MS = 8000;
+/** Drawing the card (loading sharp and the fonts the first time included); not waited for longer. */
+const MENU_RENDER_TIMEOUT_MS = 8000;
+/** A row's attempts before telegram_finish (0026) ends a retry as failed. */
+const MAX_ATTEMPTS = 5;
+/**
+ * The longest a menu row takes after its pause: the read, the drawing, the photo, the text after a refused photo and the
+ * report (8 + 8 + 20 + 5 + 5 = 46 s). Every step has its own deadline, so this is a bound, not a guess.
+ */
+const MENU_ROW_RESERVE_MS = MENU_READ_TIMEOUT_MS + MENU_RENDER_TIMEOUT_MS + PHOTO_SEND_TIMEOUT_MS + SEND_TIMEOUT_MS + RPC_TIMEOUT_MS;
 /** The longest a run waits for a retry before its one follow-up run. */
 const FOLLOW_UP_WAIT_MAX_MS = 30_000;
 /**
@@ -67,7 +93,7 @@ export type DrainSummary = {
   error: boolean;
 };
 
-type ClaimedRow = { id: number; kind: string; payload: unknown; lease: string };
+type ClaimedRow = { id: number; kind: string; payload: unknown; lease: string; attempts: number };
 
 type DrainOptions = {
   /** Milliseconds this drain may take from its start, the follow-up included. */
@@ -103,25 +129,79 @@ const emptySummary = (): DrainSummary => ({
 function claimedRows(data: unknown): ClaimedRow[] {
   if (!Array.isArray(data)) return [];
   return data.flatMap((row) => {
-    const r = row as { id?: unknown; kind?: unknown; payload?: unknown; lease_until?: unknown };
+    const r = row as { id?: unknown; kind?: unknown; payload?: unknown; lease_until?: unknown; attempts?: unknown };
     const id = Number(r.id);
     // The lease is passed back exactly as it came (a string with microseconds): it is the claim token.
     return Number.isSafeInteger(id) && typeof r.kind === "string" && typeof r.lease_until === "string"
-      ? [{ id, kind: r.kind, payload: r.payload, lease: r.lease_until }]
+      ? [{ id, kind: r.kind, payload: r.payload, lease: r.lease_until, attempts: Number(r.attempts) || 1 }]
       : [];
   });
 }
 
-/** The owner's chosen language for the messages; the default when it cannot be read. */
-async function readLocale(supabase: SupabaseClient): Promise<Locale> {
-  const { data, error } = await supabase
-    .from("settings")
-    .select("value")
-    .eq("key", TELEGRAM_SETTING_KEYS.locale)
-    .abortSignal(AbortSignal.timeout(RPC_TIMEOUT_MS))
-    .maybeSingle();
-  if (error) console.error("telegram drain: locale read failed", error.code);
-  return readTelegramLocale(data?.value);
+/** Every owner-group message is in Russian (the plan's rule), whatever the stored language setting says. */
+const MESSAGE_LOCALE = DEFAULT_TELEGRAM_LOCALE;
+
+type RowOutcome = { result: SendOutcome["result"] | "skipped"; code: string | null; retryAfter?: number };
+
+/** Today in Tashkent (UTC+5 all year), "YYYY-MM-DD". */
+const tashkentToday = () => new Date(Date.now() + 5 * 3600_000).toISOString().slice(0, 10);
+
+/** `promise`, or a rejection after `ms` (the work itself is not stopped, only no longer waited for). */
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timeout")), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/** Sends a menu row (see the top of this file for every case). Never throws. */
+async function sendMenu(supabase: SupabaseClient, row: ClaimedRow, fetchImpl?: typeof fetch): Promise<RowOutcome> {
+  const sendText = (text: string) => sendTelegramText(telegramBotToken, telegramOwnerChatId, text, fetchImpl);
+  const payload = row.payload;
+  const day = (payload as { day?: unknown } | null)?.day;
+  if (typeof day !== "string") return sendText(renderTelegramMessage("menu", payload, MESSAGE_LOCALE));
+  const today = tashkentToday();
+  if (day < today) return { result: "skipped", code: "menu_past" };
+
+  let card: MenuCard;
+  try {
+    const input = await loadMenuDay(supabase, day, AbortSignal.timeout(MENU_READ_TIMEOUT_MS));
+    if (!input) {
+      return sendText(renderTelegramMessage("menu", { ...(payload as object), empty: true }, MESSAGE_LOCALE));
+    }
+    card = buildMenuCard(input, today);
+  } catch (error) {
+    console.error("telegram drain: menu read failed", errorName(error));
+    // Later, while attempts remain; on the last one, the short text rather than nothing.
+    if (row.attempts < MAX_ATTEMPTS) return { result: "retry", code: "menu_read" };
+    return sendText(renderTelegramMessage("menu", payload, MESSAGE_LOCALE));
+  }
+
+  let png: Buffer;
+  try {
+    png = await withTimeout(
+      import("./menuImage").then((image) => image.renderMenuPng(card)),
+      MENU_RENDER_TIMEOUT_MS,
+    );
+  } catch (error) {
+    console.error("telegram drain: menu image failed", errorName(error));
+    return sendText(menuCardText(card));
+  }
+  const outcome = await sendTelegramPhoto(
+    telegramBotToken,
+    telegramOwnerChatId,
+    png,
+    menuCardCaption(card),
+    `menu-${day}.png`,
+    fetchImpl,
+  );
+  // Surely not delivered and a retry would not help (Telegram refused the picture): the same menu as text.
+  if (outcome.result === "failed") {
+    console.error("telegram drain: menu photo refused", outcome.code);
+    return sendText(menuCardText(card));
+  }
+  return outcome;
 }
 
 async function rpc(supabase: SupabaseClient, fn: string, args: Record<string, unknown>) {
@@ -161,13 +241,17 @@ type RunResult = { summary: DrainSummary; nextRetryInMs: number | null };
 /** One run (steps 1–3 above) within `budgetMs` from `started`. */
 async function runOnce(
   supabase: SupabaseClient,
-  options: { deliver: boolean; locale: Locale; budgetMs: number; paceMs: number; fetchImpl?: typeof fetch },
+  options: { deliver: boolean; budgetMs: number; paceMs: number; fetchImpl?: typeof fetch },
 ): Promise<RunResult> {
   const started = Date.now();
   const summary = emptySummary();
-  const { deliver, locale, budgetMs, paceMs } = options;
-  // Room for one more pause, send and report before the time is up.
+  const { deliver, budgetMs, paceMs } = options;
+  // Room for one more pause, send and report before the time is up; a menu row needs room for its worst case.
   const hasTime = () => Date.now() - started < budgetMs - paceMs - SEND_TIMEOUT_MS - RPC_TIMEOUT_MS;
+  const hasTimeForMenu = () => Date.now() - started < budgetMs - paceMs - MENU_ROW_RESERVE_MS;
+  // Menu rows this run had no room for: released once, then left alone (a claim would hand them back every time).
+  const deferred = new Set<number>();
+  let onlyDeferredLeft = false;
   const limit = deliver ? MAX_MESSAGES : MAX_SKIPPED;
   let handled = 0;
   let lastSendAt: number | null = null;
@@ -186,6 +270,7 @@ async function runOnce(
       break;
     }
 
+    const handledBefore = handled;
     while (handled < limit && hasTime() && !summary.rateLimited) {
       const claimed = await rpc(supabase, "telegram_claim", {
         p_limit: Math.min(deliver ? BATCH : SKIP_BATCH, limit - handled),
@@ -196,14 +281,26 @@ async function runOnce(
       }
       const rows = claimedRows(claimed.data);
       if (rows.length === 0) break;
-      handled += rows.length;
+      const fresh = rows.filter((row) => !deferred.has(row.id));
+      if (fresh.length === 0) {
+        // Nothing but menu rows already put off: hand them back and stop, rather than claim them again and again.
+        for (const row of rows) await finish(supabase, row, "release", null);
+        onlyDeferredLeft = true;
+        break;
+      }
+      handled += fresh.length;
 
       for (const row of rows) {
         if (!deliver) {
           if (await finish(supabase, row, "skipped", "not_configured")) summary.skipped++;
           continue;
         }
-        if (summary.rateLimited || !hasTime()) {
+        if (deferred.has(row.id)) {
+          await finish(supabase, row, "release", null);
+          continue;
+        }
+        if (summary.rateLimited || !hasTime() || (row.kind === "menu" && !hasTimeForMenu())) {
+          if (row.kind === "menu") deferred.add(row.id);
           if (await finish(supabase, row, "release", null)) summary.released++;
           continue;
         }
@@ -212,8 +309,15 @@ async function runOnce(
           if (wait > 0) await sleep(wait);
         }
         lastSendAt = Date.now();
-        const text = renderTelegramMessage(row.kind, row.payload, locale);
-        const outcome = await sendTelegramText(telegramBotToken, telegramOwnerChatId, text, options.fetchImpl);
+        const outcome: RowOutcome =
+          row.kind === "menu"
+            ? await sendMenu(supabase, row, options.fetchImpl)
+            : await sendTelegramText(
+                telegramBotToken,
+                telegramOwnerChatId,
+                renderTelegramMessage(row.kind, row.payload, MESSAGE_LOCALE),
+                options.fetchImpl,
+              );
         if (outcome.result !== "sent") console.error("telegram drain: not sent", row.kind, outcome.result, outcome.code);
         if (outcome.code === "http_429") summary.rateLimited = true;
         if (await finish(supabase, row, outcome.result, outcome.code, outcome.retryAfter)) summary[outcome.result]++;
@@ -226,7 +330,20 @@ async function runOnce(
     nextRetryInMs = info.next_retry_in != null && Number.isFinite(nextIn) ? Math.max(nextIn, 0) * 1000 : null;
     // Rows queued while the mark was held (their own drain found it taken): take them now, if there is room.
     const due = Number(info.due) || 0;
-    if (!ended.ok || summary.error || summary.rateLimited || due === 0 || handled >= limit || !hasTime()) break;
+    // A pass that claimed nothing (the due rows are locked by a save still open) stops here instead of spinning.
+    const progressed = handled > handledBefore;
+    if (
+      !ended.ok ||
+      summary.error ||
+      summary.rateLimited ||
+      onlyDeferredLeft ||
+      !progressed ||
+      due === 0 ||
+      handled >= limit ||
+      !hasTime()
+    ) {
+      break;
+    }
   }
 
   return { summary, nextRetryInMs };
@@ -257,8 +374,7 @@ export async function drainTelegramOutbox(options: DrainOptions = {}): Promise<D
 
   try {
     const supabase = options.client ?? createSecretClient();
-    const locale = deliver ? await readLocale(supabase) : "ru";
-    const run = { deliver, locale, paceMs, fetchImpl: options.fetchImpl };
+    const run = { deliver, paceMs, fetchImpl: options.fetchImpl };
     const first = await runOnce(supabase, { ...run, budgetMs: remaining() });
 
     // One follow-up for a retry due within 30 seconds (a 429's retry_after, or the first 30-second backoff), when the

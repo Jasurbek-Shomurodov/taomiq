@@ -35,8 +35,14 @@ const nextConfig: NextConfig = {
   // read through Fontconfig and the file system, not imported, so file tracing cannot see them; the order
   // action runs in this route.
   // sharp itself is on Next's built-in serverExternalPackages list and is traced as a dependency.
+  // The owner group's menu card (src/lib/telegram/menuImage.ts) draws with the same files. It is sent by the outbox's
+  // drain: the daily run, and any back-office action that drains after its response (a menu row the morning run
+  // could not send waits for the next drain), so those routes get them too. Keys are route globs (picomatch).
   outputFileTracingIncludes: {
     "/\\[locale\\]/order": ["./src/assets/fonts/*.ttf", "./src/assets/brand/monogram-alert.png"],
+    "/api/telegram/daily": ["./src/assets/fonts/*.ttf", "./src/assets/brand/monogram-alert.png"],
+    "/admin/**": ["./src/assets/fonts/*.ttf", "./src/assets/brand/monogram-alert.png"],
+    "/\\[locale\\]/account/**": ["./src/assets/fonts/*.ttf", "./src/assets/brand/monogram-alert.png"],
   },
   // Analytics (src/lib/analytics, docs/plans/analytics.md): the browser sends to our own /k7r2 path and this
   // forwards it to PostHog EU, so the SDK is first-party. Only with the key set, and only on the public host (PostHog

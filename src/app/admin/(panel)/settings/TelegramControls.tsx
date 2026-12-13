@@ -3,11 +3,10 @@
 import { LoaderCircle, RotateCw, Send, SkipForward } from "lucide-react";
 import { useActionState, useId, useState } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
-import { locales, localeName, type Locale } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
 import type { FormState } from "@/lib/admin/actions";
 import {
   resendTelegram,
-  saveTelegramLocale,
   saveTelegramSwitches,
   sendTelegramTest,
   skipTelegramBacklog,
@@ -20,8 +19,8 @@ import { FormMessage } from "../finance/payroll/FormMessage";
 import { SaveLine, SettingRow, useSave } from "./Controls";
 
 /*
- * The Telegram section's controls (docs/plans/zarkebab-feature-port.md, slice 9a): the switches per kind of message
- * and the language, each saved on its own like every other setting; the test message; and the "Send again" button of
+ * The Telegram section's controls (docs/plans/zarkebab-feature-port.md, slice 9a): the switches per kind of message,
+ * saved like every other setting (the language picker is hidden: messages are always Russian); the test message; and the "Send again" button of
  * a failed or uncertain delivery. The list itself is drawn by the page (server), which renders each row's text.
  */
 
@@ -65,38 +64,14 @@ export function TelegramSwitchesField({ initial, locale }: { initial: TelegramSw
   );
 }
 
-/** The messages' language, for the whole group. */
-export function TelegramLocaleField({ initial, locale }: { initial: Locale; locale: Locale }) {
-  const tg = getAdminDictionary(locale).settings.tg;
-  const id = useId();
-  const [value, setValue] = useState<Locale>(initial);
-  const [saved, setSaved] = useState<Locale>(initial);
-  const { formAction, pending, message, clear } = useSave(saveTelegramLocale, () => setSaved(value));
-
-  return (
-    <SettingRow label={tg.language} hint={tg.languageHint} htmlFor={id}>
-      <form action={formAction} className="grid gap-3">
-        <select
-          id={id}
-          name="value"
-          value={value}
-          disabled={pending}
-          onChange={(event) => {
-            setValue(event.currentTarget.value as Locale);
-            if (message.ok || message.error) clear();
-          }}
-          className="adm-input w-56"
-        >
-          {locales.map((option) => (
-            <option key={option} value={option}>
-              {localeName[option]}
-            </option>
-          ))}
-        </select>
-        <SaveLine pending={pending} disabled={value === saved} message={message} problem={null} locale={locale} />
-      </form>
-    </SettingRow>
-  );
+/**
+ * The messages' language: hidden since docs/plans/telegram-menu-and-changes.md (every owner-group message is sent in
+ * Russian, whatever is stored). Kept as a component that draws nothing, so the Settings page keeps its call; the
+ * stored value is read but no longer used for sending.
+ */
+export function TelegramLocaleField(props: { initial: Locale; locale: Locale }): null {
+  void props;
+  return null;
 }
 
 /** "Send a test message": off until the group is configured. */

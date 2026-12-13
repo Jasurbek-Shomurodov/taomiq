@@ -29,6 +29,8 @@ async function writeSetting({ supabase, staff }: Session, key: string, value: un
     return { error: t.errors.saveFailed };
   }
   refresh();
+  // The change notice of the save (migration 0042).
+  scheduleTelegramDrain();
   return { ok: t.saved };
 }
 
@@ -40,7 +42,7 @@ export async function saveTelegramSwitches(_prev: FormState, form: FormData): Pr
   return writeSetting(session, TELEGRAM_SETTING_KEYS.kinds, switches);
 }
 
-/** The language of the group's messages. */
+/** The language of the group's messages. Not offered since 0042 (messages are always Russian); kept for old forms. */
 export async function saveTelegramLocale(_prev: FormState, form: FormData): Promise<FormState> {
   const session = await requireOwner();
   const value = text(form, "value");

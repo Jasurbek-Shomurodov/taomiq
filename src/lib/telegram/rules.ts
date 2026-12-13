@@ -10,12 +10,19 @@ import { isLocale, type Locale } from "@/i18n/config";
 export const TELEGRAM_KINDS = ["order", "finance", "investor", "purchase", "close", "digest", "payroll", "team"] as const;
 export type TelegramKind = (typeof TELEGRAM_KINDS)[number];
 
-/** Every kind an outbox row can have: the switchable ones and the test message. */
-export type OutboxKind = TelegramKind | "test";
+/**
+ * Every kind an outbox row can have: the switchable ones, the test message, and the two that are always on (migration
+ * 0042, docs/plans/telegram-menu-and-changes.md): tomorrow's menu card (menu) and the back office's change notices
+ * (change). Settings shows no switch for those two.
+ */
+export type OutboxKind = TelegramKind | "test" | "menu" | "change";
 
 export type TelegramSwitches = Record<TelegramKind, boolean>;
 
-/** On unless the owner switched it off; payroll and team are off until switched on (the same rule as the database). */
+/**
+ * On unless the owner switched it off (the same rule as the database, private.telegram_kind_on). Payroll and team are
+ * on by default since migration 0042: the owner asked for every change in the group.
+ */
 export const DEFAULT_TELEGRAM_SWITCHES: TelegramSwitches = {
   order: true,
   finance: true,
@@ -23,8 +30,8 @@ export const DEFAULT_TELEGRAM_SWITCHES: TelegramSwitches = {
   purchase: true,
   close: true,
   digest: true,
-  payroll: false,
-  team: false,
+  payroll: true,
+  team: true,
 };
 
 export const TELEGRAM_SETTING_KEYS = {
@@ -32,7 +39,10 @@ export const TELEGRAM_SETTING_KEYS = {
   locale: "telegram_owner_locale",
 } as const;
 
-/** The messages' language when the owner has not chosen one. */
+/**
+ * The messages' language when the owner has not chosen one. Since 0042 every owner-group message is sent in this
+ * language whatever is stored (the owner asked for Russian always); the stored choice is still read for Settings.
+ */
 export const DEFAULT_TELEGRAM_LOCALE: Locale = "ru";
 
 export const OUTBOX_STATUSES = ["pending", "sending", "sent", "failed", "uncertain", "skipped"] as const;
