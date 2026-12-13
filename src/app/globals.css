@@ -2148,6 +2148,104 @@ body {
   }
 }
 
+/* Phones (docs/plans/landing-conversion.md, slice 3): nothing is pinned. A stage pinned over 55 % of a phone screen,
+   with the order bar at the foot, left about a quarter of the screen to read in, and every chapter was cut off under
+   the drawing. Here the drawing sits in the flow at its own size and the four chapters are one swipe row under it (the
+   next card peeks in, like the program cards), so the whole story fits on about one screen. After the blocks above on
+   purpose: same specificity, later in the file. */
+@media (max-width: 47.999rem) {
+  .anatomy-track {
+    max-width: 100%;
+    padding: 2rem 0 3.5rem;
+  }
+  .anatomy-stage {
+    position: static;
+    display: block;
+    height: auto;
+    padding: 0 max(1.25rem, env(safe-area-inset-right)) 0 max(1.25rem, env(safe-area-inset-left));
+    background: none;
+  }
+  .anatomy-figure {
+    width: 100%;
+    max-width: 22rem;
+  }
+  .anatomy-progress {
+    display: none;
+  }
+  /* relative: the cards' screen-reader-only spans (absolutely placed) scroll with the row instead of widening the page. */
+  .anatomy-chapters {
+    position: relative;
+    display: flex;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+    padding: 0 max(1.25rem, env(safe-area-inset-right)) 0.5rem max(1.25rem, env(safe-area-inset-left));
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: max(1.25rem, env(safe-area-inset-left)) max(1.25rem, env(safe-area-inset-right));
+    scrollbar-width: none;
+  }
+  .anatomy-chapter {
+    flex: 0 0 85%;
+    scroll-snap-align: start;
+  }
+  /* The card titles a step smaller than a section heading, so a card is about half a phone screen. */
+  .anatomy-card :is(h3, .display-lg) {
+    font-size: 1.5rem;
+    line-height: 1.15;
+  }
+
+  /* The ration still assembles, once, as the drawing scrolls up into view: every layer has landed by the time the
+     drawing reaches the middle of the screen. Its own view timeline, so it needs no pinning and no timeline-scope. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .anatomy-figure {
+        view-timeline: --ra-fig block;
+      }
+      .anatomy-stage :is(.ra-base, .ra-grain, .ra-protein, .ra-veg, .ra-sauce, .ra-lid, .ra-label) {
+        transform-box: fill-box;
+        transform-origin: 50% 50%;
+        animation: anatomy-arrive var(--ease-out-calm) both;
+        animation-timeline: --ra-fig;
+      }
+      .anatomy-stage .ra-base {
+        --ra-y: 48px;
+        animation-range: cover 2% cover 16%;
+      }
+      .anatomy-stage .ra-grain {
+        --ra-y: -40px;
+        animation-range: cover 10% cover 24%;
+      }
+      .anatomy-stage .ra-protein {
+        --ra-x: -48px;
+        --ra-y: -20px;
+        --ra-r: -6deg;
+        animation-range: cover 17% cover 31%;
+      }
+      .anatomy-stage .ra-veg {
+        --ra-x: 48px;
+        --ra-y: -20px;
+        animation-range: cover 24% cover 37%;
+      }
+      .anatomy-stage .ra-sauce {
+        --ra-y: -24px;
+        animation-range: cover 30% cover 41%;
+      }
+      .anatomy-stage .ra-lid {
+        --ra-y: -48px;
+        --ra-r: -3deg;
+        animation-range: cover 35% cover 45%;
+      }
+      .anatomy-stage .ra-label {
+        --ra-y: -32px;
+        --ra-s: 1.08;
+        animation-range: cover 41% cover 50%;
+      }
+    }
+  }
+}
+
 /* ---------------------------------------------------------------------------------------
    The week on a curve (components/WeekCarousel.tsx, docs/plans/menu-week-carousel.md): the home page's day cards on
    an arch. The component writes each card's distance from the middle of the row to --d (signed, about -1.6…1.6) and

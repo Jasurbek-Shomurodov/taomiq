@@ -149,6 +149,10 @@ async function OrderLoader({
   if (delivery) {
     prefill = { address: delivery.address, window: validWindow(delivery.window), comment: delivery.note };
   }
+  // ?days=2 (the home page's trial link): that length is chosen, when it is one of the catalogue's. Anything else is
+  // ignored. A repeated order's days (below) win over it.
+  const linkDays = durations.find((d) => String(d.days) === pick("days"))?.days;
+  if (linkDays) prefill = { ...prefill, days: linkDays };
   if (repeatNumber) {
     if (repeat && repeat !== "failed") {
       ({ program, variant, notice } = repeatChoice(programs, repeat, program, variant, o));
@@ -160,7 +164,8 @@ async function OrderLoader({
       // "Без: молоко, орехи. лук" back into the chips and the free text (an older order is all free text).
       const exclusions = parseExclusions(repeat.exclusions);
       prefill = {
-        days: durations.some((d) => d.days === repeat.days) ? repeat.days : undefined,
+        // The order's length while the catalogue still has it, else the link's valid ?days=, else the default.
+        days: durations.some((d) => d.days === repeat.days) ? repeat.days : linkDays,
         weekdaysOnly: repeat.weekdaysOnly,
         address: own ? own.address : repeat.address,
         window: validWindow(repeat.window) ?? prefill?.window,
@@ -207,7 +212,9 @@ async function OrderLoader({
       canSaveDelivery={Boolean(customer)}
       pauseInAccount={isAccountEnabled}
       notice={notice}
-      resumable={!pick("program") && !pick("repeat")}
+      // A link that picks part of the plan (a program, a length, a repeat) is what the visitor asked for: no "continue
+      // your order?" offer over it. The saved draft stays for the next plain visit.
+      resumable={!pick("program") && !pick("repeat") && !linkDays}
       ingredientStrips={ingredientStrips}
       ti={{ title: t.ingredients.title, stripAll: t.ingredients.stripAll, stripRegion: t.ingredients.stripRegion }}
     />

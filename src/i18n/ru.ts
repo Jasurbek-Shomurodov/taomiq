@@ -26,10 +26,19 @@ const ru = {
     toLight: "Включить светлую тему",
   },
   hero: {
-    eyebrow: "Правильное питание каждый день · Ташкент",
-    title: "Умное питание.",
-    titleAccent: "Каждый день.",
-    subtitle: "Доставка правильного питания по Ташкенту — рационы на день с подсчитанными калориями",
+    /** The brand tagline sits above the h1; the h1 says what the visitor gets (docs/plans/landing-conversion.md). */
+    eyebrow: "TAOMIQ · Умное питание. Каждый день.",
+    title: "Готовая еда на весь день.",
+    titleAccent: "Каждое утро у вашей двери.",
+    subtitle: "Доставка правильного питания по Ташкенту: калории и БЖУ посчитаны, готовим ночью, привозим к утру.",
+    /** Only facts the site states elsewhere: halal (FAQ), delivery in the price (Included, prices), the open menu. */
+    chips: ["Халяль", "Доставка включена", "Меню на 30 дней открыто"],
+    /** {days}: the trial length with its word ("2 дня"); {price}: the lowest trial price per day. */
+    trialOffer: "Попробуйте {days} — от {price} сум в день",
+    /** After trialOffer while the trial deal applies; {pct}: the percent off. */
+    trialDeal: "Пробные дни сейчас на {pct}% дешевле",
+    /** The final call to action's button when a trial exists; opens the order form on the trial. */
+    trialCta: "Попробовать {days}",
     cta: "Выбрать рацион",
     secondary: "Посмотреть меню",
     from: "от",

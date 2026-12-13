@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowRight } from "@/components/icons";
+import { ArrowRight, Check } from "@/components/icons";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,7 +12,7 @@ import { RationLabel } from "@/components/RationLabel";
 import { HowItWorks, Included } from "@/components/ServiceSections";
 import { WeekCarousel, type WeekCard } from "@/components/WeekCarousel";
 import { getDictionary } from "@/i18n";
-import { formatSum, isLocale } from "@/i18n/config";
+import { formatSum, isLocale, plural } from "@/i18n/config";
 import {
   getActiveTrialDeal,
   getDurations,
@@ -21,10 +21,10 @@ import {
   getTodayCycleDay,
   isDemoCatalog,
 } from "@/lib/data/catalog";
-import { trialDealRule } from "@/lib/data/trial-deal";
+import { trialDealPct, trialDealRule } from "@/lib/data/trial-deal";
 import { localized } from "@/lib/data/localized";
 import { getMenuWeek } from "@/lib/data/menu-week";
-import { lowestPricePerDay, sumNutrition, trialAtWeekPrice } from "@/lib/data/types";
+import { lowestPricePerDay, pricePerDay, sumNutrition, trialAtWeekPrice } from "@/lib/data/types";
 import { directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
 import { site } from "@/lib/site";
@@ -82,13 +82,49 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   // trial never reads like a discount; while the trial deal applies, it states the deal instead. Left out if the
   // durations cannot be read.
   let trialNote = "";
+  // The hero's offer line and the final button invite the trial: its length, and the lowest price per day a visitor
+  // really pays for it (the cheapest level at the trial's markup, with the deal while it applies), by the same rule the
+  // order form and the database price it with. Without a trial (or without the durations) the plain "from" line.
+  let trial: {
+    days: number;
+    label: string;
+    href: string;
+    offerHref: string;
+    price: number | null;
+    dealPct: number;
+  } | null = null;
+  // The level with the lowest base price (ties: the first in catalogue order): the trial line's price is its price.
+  let cheapest: { program: string; kcal: number; price: number } | null = null;
+  for (const p of programs) {
+    for (const v of p.variants) {
+      if (!cheapest || v.price_per_day < cheapest.price) cheapest = { program: p.slug, kcal: v.kcal, price: v.price_per_day };
+    }
+  }
   try {
     const [durations, deal] = await Promise.all([getDurations(), getActiveTrialDeal()]);
-    if (deal && durations.some((d) => d.is_trial)) trialNote = trialDealRule(deal, t.durations, t.order.monthNames);
+    const trialDuration = durations.find((d) => d.is_trial);
+    if (deal && trialDuration) trialNote = trialDealRule(deal, t.durations, t.order.monthNames);
     else if (trialAtWeekPrice(durations)) trialNote = t.durations.trialSamePrice;
+    if (trialDuration) {
+      const dealPct = trialDealPct(deal, trialDuration);
+      trial = {
+        days: trialDuration.days,
+        label: `${trialDuration.days} ${plural(trialDuration.days, t.durations.dayForms)}`,
+        href: `/${locale}/order?days=${trialDuration.days}`,
+        // The offer line names the cheapest level's price, so it opens the form on that level: the bar then shows
+        // exactly the number the line promised.
+        offerHref: cheapest
+          ? `/${locale}/order?program=${cheapest.program}&kcal=${cheapest.kcal}&days=${trialDuration.days}`
+          : `/${locale}/order?days=${trialDuration.days}`,
+        // pricePerDay only rounds, so the cheapest level stays the cheapest at any markup and deal.
+        price: minPrice === null ? null : pricePerDay(minPrice, trialDuration.markup_pct, dealPct),
+        dealPct,
+      };
+    }
   } catch (error) {
     console.error("home: durations unavailable", error);
   }
+  const [offerBefore, offerAfter] = t.hero.trialOffer.replace("{days}", trial?.label ?? "").split("{price}");
 
   return (
     <PageTransition>
@@ -100,18 +136,27 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           <div className="hero-enter">
             <p className="label text-ivory/70">{t.hero.eyebrow}</p>
             {/* Two-tone headline: the accent line a step quieter than the first (gold stays for the ground's dots). */}
-            <h1 className="mt-5 display-xl">
+            <h1 className="mt-5 display-xl text-balance">
               {t.hero.title}
               <br />
               <span className="text-ivory/60">{t.hero.titleAccent}</span>
             </h1>
-            <p className="mt-5 max-w-xl text-lg font-semibold leading-snug text-ivory sm:text-xl">{t.hero.subtitle}</p>
-            {/* The direct answer: what, where, the "from" price and how to order (src/lib/direct-answer.ts). */}
-            <p className="mt-4 max-w-xl text-lg leading-relaxed text-ivory/80">
-              {directAnswer(t.answer, t.answer.home, { brand: "TAOMIQ" }, minPrice)}
-            </p>
+            <p className="mt-4 max-w-xl text-base leading-relaxed text-ivory/80 sm:text-lg">{t.hero.subtitle}</p>
+            {/* Proof next to the ask: only facts the site already states (halal in the FAQ, delivery in the price,
+                the open 30-day menu). */}
+            <ul className="mt-5 flex flex-wrap gap-2" data-hero-chips>
+              {t.hero.chips.map((chip) => (
+                <li
+                  key={chip}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-ivory/20 px-3 py-1.5 text-sm text-ivory/90"
+                >
+                  <Check aria-hidden className="size-4 shrink-0 text-ivory/70" strokeWidth={2} />
+                  {chip}
+                </li>
+              ))}
+            </ul>
             {/* .hero-cta: the phone call-to-action bar waits until these buttons scroll away. */}
-            <div className="hero-cta mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="hero-cta mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
               <Link href={`/${locale}/order`} className="btn btn-accent w-full sm:w-auto">
                 {t.hero.cta}
                 <ArrowRight aria-hidden className="cta-arrow" />
@@ -120,7 +165,36 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
                 {t.hero.secondary}
               </Link>
             </div>
-            <p className="mt-4 text-sm text-ivory/70">
+            {/* The offer, one quiet line: the trial and the lowest price a visitor really pays for it. Never a
+                struck-through price here. Without a trial, the plain "from" price. */}
+            {trial && trial.price !== null ? (
+              <p className="mt-4 text-sm text-ivory/70" data-hero-offer>
+                <Link
+                  href={trial.offerHref}
+                  className="link inline-flex min-h-11 items-center gap-1 font-semibold text-ivory sm:min-h-0"
+                >
+                  <span>
+                    {offerBefore}
+                    <span className="tabular-nums">{formatSum(trial.price)}</span>
+                    {offerAfter}
+                  </span>
+                  <ArrowRight aria-hidden className="cta-arrow size-4 shrink-0" />
+                </Link>
+                {trial.dealPct > 0 && (
+                  <span className="block" data-hero-offer-deal>
+                    {t.hero.trialDeal.replace("{pct}", String(trial.dealPct))}
+                  </span>
+                )}
+              </p>
+            ) : (
+              minPrice !== null && (
+                <p className="mt-4 text-sm text-ivory/70">
+                  {t.hero.from} <span className="font-semibold text-ivory tabular-nums">{formatSum(minPrice)}</span>{" "}
+                  {t.hero.perDay}
+                </p>
+              )
+            )}
+            <p className="mt-3 text-sm text-ivory/70">
               {t.quiz.teaser}{" "}
               <Link
                 href={`/${locale}/quiz`}
@@ -130,11 +204,6 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
                 <ArrowRight aria-hidden className="cta-arrow size-4" />
               </Link>
             </p>
-            {minPrice !== null && (
-              <p className="mt-6 text-sm text-ivory/70">
-                {t.hero.from} <span className="font-semibold text-ivory tabular-nums">{formatSum(minPrice)}</span> {t.hero.perDay}
-              </p>
-            )}
           </div>
 
           {/* The product instead of a logo: the BALANCE ration's packaging label at its first calorie level, the
@@ -178,11 +247,12 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             ))}
         </div>
 
-        <ul className="container-page grid gap-px border-t border-ivory/10 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Phones: a 2 × 2 grid of short blocks instead of four stacked ones; from sm as before. */}
+        <ul className="container-page grid grid-cols-2 gap-px border-t border-ivory/10 lg:grid-cols-4">
           {t.pillars.map((pillar) => (
-            <li key={pillar.title} className="py-6 pr-6">
+            <li key={pillar.title} className="py-4 pr-4 sm:py-6 sm:pr-6">
               <p className="label text-ivory">{pillar.title}</p>
-              <p className="mt-2 text-sm leading-relaxed text-ivory/75">{pillar.text}</p>
+              <p className="mt-1.5 text-sm leading-snug text-ivory/75 sm:mt-2 sm:leading-relaxed">{pillar.text}</p>
             </li>
           ))}
         </ul>
@@ -201,7 +271,9 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         level={featured && featuredVariant ? { name: featured.name, kcal: featuredVariant.kcal } : undefined}
       />
 
-      <HowItWorks t={t} id="how" />
+      {/* The direct answer (what, where, the "from" price and how to order; src/lib/direct-answer.ts) leads "How it
+          works": in the server HTML, out of the hero. */}
+      <HowItWorks t={t} id="how" lead={directAnswer(t.answer, t.answer.home, { brand: "TAOMIQ" }, minPrice)} />
 
       {/* Programs */}
       <section id="programs" className="scroll-mt-20 lg:scroll-mt-28 bg-secondary py-16 md:py-20">
@@ -273,8 +345,9 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             {trialNote && ` ${trialNote}`}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <Link href={`/${locale}/order`} className="btn btn-accent">
-              {t.cta.button}
+            {/* The sentence invites the trial, so the button opens the order form on it. */}
+            <Link href={trial ? trial.href : `/${locale}/order`} className="btn btn-accent">
+              {trial ? t.hero.trialCta.replace("{days}", trial.label) : t.cta.button}
               <ArrowRight aria-hidden className="cta-arrow" />
             </Link>
             <a href={site.telegram} className="btn btn-secondary" rel="noopener">{t.cta.telegram}</a>

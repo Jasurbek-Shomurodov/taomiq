@@ -145,11 +145,15 @@ test("order form: a link that picks the plan wins over a saved draft; a draft ov
   await choosePlan(page);
   await expect.poll(() => readDraft(page)).not.toBeNull();
 
-  for (const query of ["?program=protein", "?program=balance&kcal=2200"]) {
+  // ?days=2 is the home page's trial link: it picks the length, so it wins too (landing-conversion.md, slice 1).
+  for (const query of ["?program=protein", "?program=balance&kcal=2200", "?days=2"]) {
     await page.goto(`/ru/order${query}`);
     await expect(page.getByRole("heading", { level: 2, name: new RegExp(t.sections.plan) })).toBeVisible();
     await expect(bar(page), query).toHaveCount(0);
   }
+  // A length the catalogue does not have is ignored: the saved plan is still there and offered.
+  await page.goto("/ru/order?days=999");
+  await expect(bar(page)).toBeVisible();
 
   // Eight days old: not offered, and removed.
   const old = JSON.parse((await readDraft(page))!);

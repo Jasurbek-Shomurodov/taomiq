@@ -5,10 +5,21 @@ import { getOrderSettings } from "@/lib/data/catalog";
 import { DEFAULT_CUTOFF_HOUR } from "@/lib/order/rules";
 
 /** "How it works": the three steps from choosing a program to the morning delivery. Home and goal pages. */
-export function HowItWorks({ t, id }: { t: Dictionary; /** Anchor for in-page links (home: "how"). */ id?: string }) {
+export function HowItWorks({
+  t,
+  id,
+  lead,
+}: {
+  t: Dictionary;
+  /** Anchor for in-page links (home: "how"). */
+  id?: string;
+  /** A paragraph under the heading (home: the direct answer, src/lib/direct-answer.ts). */
+  lead?: string;
+}) {
   return (
     <section id={id} className="container-page scroll-mt-20 lg:scroll-mt-28 py-16 md:py-20">
       <h2 className="reveal display-lg text-foreground">{t.how.title}</h2>
+      {lead && <p className="mt-4 max-w-2xl leading-relaxed text-muted-foreground sm:text-lg">{lead}</p>}
       <ol className="mt-10 grid gap-8 md:grid-cols-3">
         {t.how.steps.map((step, index) => (
           <li key={step.title} className="reveal border-t-2 border-foreground pt-5">

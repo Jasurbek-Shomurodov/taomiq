@@ -130,8 +130,9 @@ type Props = {
   /** One line above the form: where a repeated order's fields came from, or why one could not be used. */
   notice?: string;
   /**
-   * The page was opened without ?program= or ?repeat=: the plan choices saved on this device (src/lib/order/draft.ts)
-   * may be offered back ("Continue your order?"). A link that picks the plan always wins over a saved draft.
+   * The page was opened without ?program=, ?repeat= or a valid ?days=: the plan choices saved on this device
+   * (src/lib/order/draft.ts) may be offered back ("Continue your order?"). A link that picks the plan always wins over
+   * a saved draft.
    */
   resumable?: boolean;
   /**

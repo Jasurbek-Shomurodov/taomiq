@@ -82,3 +82,23 @@ for (const path of ["/ru/prices", "/ru/programs/balance"]) {
     }
   });
 }
+
+test("home: the hero's trial line has the price with the deal and says so; ?days=2 opens on it", async ({ page }) => {
+  await page.goto("/ru");
+  const offer = page.locator("[data-hero-offer]");
+  const link = offer.getByRole("link");
+  // The mock's one level is the cheapest: the link opens the form on it.
+  await expect(link).toHaveAttribute("href", "/ru/order?program=balance&kcal=1800&days=2");
+  await expect(link).toContainText(formatSum(withDeal));
+  await expect(offer.locator("[data-hero-offer-deal]")).toHaveText(ru.hero.trialDeal.replace("{pct}", String(PCT)));
+  // One quiet line: never the regular price struck through.
+  await expect(offer.locator("s, del, [data-regular-price]")).toHaveCount(0);
+
+  await link.click();
+  await expect(page).toHaveURL(/\/ru\/order\?program=balance&kcal=1800&days=2$/);
+  await expect(page.getByRole("radio", { name: new RegExp(`^${t.trial}`) })).toBeChecked();
+  // Exactly the price the line promised.
+  await expect(page.locator("[data-order-per-day]").filter({ visible: true })).toContainText(
+    `${formatSum(withDeal)} ${t.currency}`,
+  );
+});

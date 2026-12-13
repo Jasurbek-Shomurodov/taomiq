@@ -190,7 +190,7 @@ test("sitemap: no lastModified without a recorded change time (the demo catalogu
   expect(xml).not.toContain("<lastmod>");
 });
 
-test("direct answers: each key page's hero lead says what, where, the 'from' price and how to order", async ({ page }) => {
+test("direct answers: each key page's lead says what, where, the 'from' price and how to order", async ({ page }) => {
   const locale = "ru";
   const t = getDictionary(locale);
   const a = t.answer;
@@ -232,8 +232,9 @@ test("direct answers: each key page's hero lead says what, where, the 'from' pri
 
   for (const [path, answer] of cases) {
     await page.goto(`/${locale}${path}`);
-    const hero = page.getByRole("main").locator("section").first();
-    await expect(hero.getByText(answer, { exact: true }), path).toBeVisible();
+    // The home page's hero states the offer instead; its direct answer leads "How it works" (landing-conversion.md).
+    const lead = path === "" ? page.locator("#how") : page.getByRole("main").locator("section").first();
+    await expect(lead.getByText(answer, { exact: true }), path).toBeVisible();
     // Two sentences, Tashkent named, the price as the site writes it, and how to order.
     expect(answer.split(/[.!?](?:\s|$)/).filter(Boolean), path).toHaveLength(2);
     expect(answer, path).toContain("Ташкент");
