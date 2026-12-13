@@ -47,9 +47,9 @@ export function RecipeView({
   return (
     <>
       <TopBarActions>
-        <Link href={`/tech-cards/print?id=${recipe.dishId}`} className="adm-btn adm-btn-outline">
+        <Link href={`/tech-cards/print?id=${recipe.dishId}`} title={tc.print} className="adm-btn adm-btn-outline">
           <Printer aria-hidden="true" />
-          {tc.print}
+          <span className="adm-bar-label">{tc.print}</span>
         </Link>
       </TopBarActions>
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">

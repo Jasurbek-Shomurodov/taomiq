@@ -147,7 +147,8 @@ function PeriodBar({
     }
   }
   return (
-    <div className="grid gap-2">
+    // One column that never grows past the page (see the reports page): the period switch does not wrap.
+    <div className="grid grid-cols-1 gap-2">
       <PeriodPicker
         action="/purchases"
         presets={REPORT_PRESETS.map((key) => ({

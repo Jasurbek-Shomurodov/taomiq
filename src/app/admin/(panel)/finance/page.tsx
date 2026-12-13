@@ -50,6 +50,7 @@ import { BeforeHydration } from "../../kit/BeforeHydration";
 import { ChangeBadge } from "../../kit/ChangeBadge";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { ProgressRow } from "../../kit/ProgressRow";
 import { StatTile } from "../../kit/StatTile";
@@ -147,14 +148,14 @@ export default async function FinanceMonthPage({ searchParams }: PageProps<"/adm
 
       <div className="grid gap-2">
         <FinanceMonthSwitcher month={month} today={today} locale={locale} hrefFor={monthHref} />
-        <p className="adm-caption">
+        <PageIntro className="adm-caption">
           {f.month.lead(formatDayRange(month.from, to, locale))}{" "}
           {!compare
             ? f.month.noCompare
             : previous
               ? f.month.compare(formatDayRange(compare.from, compare.to, locale))
               : f.month.compareFailed}
-        </p>
+        </PageIntro>
       </div>
 
       {!current ? (
@@ -269,7 +270,7 @@ function MonthBody({
 
   return (
     <>
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid">
         <StatTile
           label={<Labeled topic="revenue" locale={locale}>{f.revenue}</Labeled>}
           value={<Money value={now.revenue} t={t} />}

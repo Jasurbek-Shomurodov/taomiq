@@ -13,6 +13,7 @@ import type { DishCost, RecipeOverview } from "@/lib/admin/tech-cards";
 import { localized } from "@/lib/data/localized";
 import type { Dish } from "@/lib/data/types";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { PageSkeleton } from "../../kit/Skeleton";
 import { StatTile } from "../../kit/StatTile";
 import { TechCardsBrowser, type TechCardItem } from "./TechCardsBrowser";
@@ -106,7 +107,7 @@ export default async function TechCardsPage() {
 
   return (
     <div className="adm-page">
-      <p className="adm-muted">{stock ? tc.lead : tc.leadKitchen}</p>
+      <PageIntro>{stock ? tc.lead : tc.leadKitchen}</PageIntro>
       {stock && costs === null && (
         <Notice tone="caution" retry={{ href: "/tech-cards", label: t.common.retry }}>
           {tc.costsFailed}

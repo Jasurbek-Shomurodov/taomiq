@@ -9,6 +9,7 @@ import { formatDate, listAccessRequests, listTeam, type AccessRequest, type Team
 import { Badge, type Tone } from "../../kit/Badge";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { MemberActions, RequestActions } from "./TeamControls";
 
@@ -62,7 +63,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/admin/team"
 
   return (
     <div className="adm-page adm-page-form">
-      <p className="adm-muted">{t.team.lead}</p>
+      <PageIntro>{t.team.lead}</PageIntro>
       {roleNotSet && (
         <Notice tone="negative">
           <span data-ph-mask>{t.team.roleNotSet(roleNotSetEmail)}</span>

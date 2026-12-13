@@ -6,6 +6,7 @@ import { listDurations, listPrograms } from "@/lib/admin/queries";
 import type { Duration, Program } from "@/lib/data/types";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { DurationsForm, ProgramForm } from "./Forms";
 
@@ -37,7 +38,7 @@ export default async function ProgramsAdminPage() {
   return (
     <div className="adm-page adm-page-form">
       <div className="grid w-full max-w-4xl gap-5">
-        <p className="adm-muted">{t.programs.lead}</p>
+        <PageIntro>{t.programs.lead}</PageIntro>
 
         {programs.length === 0 ? (
           <Panel>

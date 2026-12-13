@@ -143,7 +143,7 @@ export default async function KitchenPage({ searchParams }: PageProps<"/admin/ki
         </Notice>
       )}
 
-      <div className="adm-sheet-tiles grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-sheet-tiles adm-stat-grid">
         <StatTile
           label={t.kitchen.toCook}
           value={ordersOk ? sheet.firm : DASH}

@@ -48,7 +48,7 @@ export function MonthSwitcher({
         key={value}
         defaultValue={value}
         aria-label={labels.select}
-        className="adm-input min-h-[34px] w-auto min-w-[11rem] py-1 tabular-nums"
+        className="adm-input adm-input-compact w-auto min-w-[11rem]"
         onChange={(event) => {
           const target = months.find((month) => month.key === event.currentTarget.value);
           if (target && target.key !== value) startTransition(() => router.push(target.href, { scroll: false }));

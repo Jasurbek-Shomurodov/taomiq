@@ -102,10 +102,9 @@ export default async function CustomerPage({ params }: PageProps<"/admin/custome
 
   const isOwner = staff.role === "owner";
   const newOrder = (
-    <Link href={`/orders/new?customer=${customer.customer_key}`} className="adm-btn adm-btn-primary">
+    <Link href={`/orders/new?customer=${customer.customer_key}`} title={c.newOrder} className="adm-btn adm-btn-primary">
       <Plus aria-hidden="true" />
-      <span className="hidden sm:inline">{c.newOrder}</span>
-      <span className="sm:hidden">{c.newOrderShort}</span>
+      <span className="adm-bar-label">{c.newOrder}</span>
     </Link>
   );
   const updatedLine = customer.note_updated_at
@@ -197,7 +196,7 @@ function Figures({
       : { label: f.planEnds, value: f.noPlan };
 
   return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+    <div className="adm-stat-grid">
       <StatTile
         label={f.orders}
         value={customer.orders_count}

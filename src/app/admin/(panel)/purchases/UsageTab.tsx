@@ -55,7 +55,7 @@ export async function UsageTab({ period, locale }: { period: ReportPeriod; local
         {data.usedTo && <RecordMark usage={data} locale={locale} />}
       </Notice>
 
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid">
         <StatTile label={tu.rations} value={formatSum(data.rations)} icon={ChefHat} footer={tu.rationsHint} />
         <StatTile
           label={tu.dishesCounted}

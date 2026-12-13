@@ -6,15 +6,15 @@ export default function Loading() {
   return (
     <div className="adm-page" aria-busy="true">
       <LoadingStatus />
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid">
         {Array.from({ length: 3 }, (_, i) => (
-          <div key={i} className="adm-panel grid gap-3">
+          <div key={i} className="adm-panel adm-stat-tile grid gap-3">
             <div className="flex items-start justify-between gap-3">
-              <Skeleton className="h-3.5 w-28" />
-              <Skeleton className="size-8 rounded-adm-control" />
+              <Skeleton className="h-3.5 w-28 max-sm:w-16" />
+              <Skeleton className="size-8 rounded-adm-control max-sm:size-7" />
             </div>
-            <Skeleton className="h-8 w-16" />
-            <Skeleton className="h-3.5 w-40" />
+            <Skeleton className="h-8 w-16 max-sm:h-6" />
+            <Skeleton className="h-3.5 w-40 max-sm:w-24" />
           </div>
         ))}
       </div>

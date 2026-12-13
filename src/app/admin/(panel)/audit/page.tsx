@@ -37,6 +37,7 @@ import { formatDay } from "@/lib/admin/orders";
 import { addDays, tashkentDay } from "@/lib/admin/stats";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { SearchField } from "../../kit/SearchField";
 import { Segmented } from "../../kit/Segmented";
@@ -135,7 +136,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
   return (
     <div className="adm-page">
       <div className="grid gap-1">
-        <p className="adm-muted">{a.lead}</p>
+        <PageIntro>{a.lead}</PageIntro>
         <p className="adm-caption">{a.since}</p>
       </div>
 

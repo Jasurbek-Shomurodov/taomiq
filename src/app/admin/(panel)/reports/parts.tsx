@@ -63,7 +63,7 @@ export function ExcelLink({
       className={`adm-btn adm-btn-outline adm-no-print ${small ? "adm-btn-sm" : ""}`}
     >
       <FileSpreadsheet aria-hidden="true" />
-      {r.excel}
+      <span className="adm-bar-label">{r.excel}</span>
     </a>
   );
 }

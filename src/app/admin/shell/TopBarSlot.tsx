@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { ScrollFade } from "../kit/ScrollFade";
 
 /**
  * Page content for the top bar. The panel layout cannot know the page, so a page renders <TopBarTitle>,
@@ -89,12 +90,25 @@ export function TopBarBack({ href, label }: { href: string; label: string }) {
   );
 }
 
-/** A page's sections, beside the title from md up and in a strip under the bar on phones. Use .adm-tabs inside. */
+/**
+ * A page's sections, beside the title from md up and in a strip under the bar on phones. Use .adm-tabs inside (or a
+ * day switcher, which takes the whole strip on phones). On phones a row of tabs that runs past the screen fades out
+ * at that edge (kit/ScrollFade.tsx).
+ */
 export function TopBarTabs({ children }: { children: ReactNode }) {
-  return <Slot name="tabs">{children}</Slot>;
+  return (
+    <Slot name="tabs">
+      <ScrollFade>{children}</ScrollFade>
+    </Slot>
+  );
 }
 
-/** The page's buttons on the right of the bar (one primary at most). */
+/**
+ * The page's buttons on the right of the bar (one primary at most). On phones the title needs the room: a button
+ * with an icon shows the icon only when its label is a <span className="adm-bar-label"> (admin.css), which stays the
+ * button's accessible name. Give every bar button an icon and that span; an icon added only for phones carries
+ * `md:hidden` (kit/BarLabel.tsx does both for a Save or Create button).
+ */
 export function TopBarActions({ children }: { children: ReactNode }) {
   return <Slot name="actions">{children}</Slot>;
 }

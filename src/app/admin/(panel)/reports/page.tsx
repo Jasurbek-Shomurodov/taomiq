@@ -16,6 +16,7 @@ import {
 import { tashkentDay } from "@/lib/admin/stats";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { PeriodPicker } from "../../kit/PeriodPicker";
 import { DashboardOrdersSkeleton } from "../../kit/Skeleton";
 import { TopBarActions, TopBarTabs } from "../../shell/TopBarSlot";
@@ -100,7 +101,9 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
         </div>
       </BeforeHydration>
 
-      <div className="grid gap-2">
+      {/* One column that never grows past the page (minmax(0, 1fr)): a plain grid column takes its widest child's
+          smallest width, and the period switch does not wrap, which pushed the note under it off the screen on phones. */}
+      <div className="grid grid-cols-1 gap-2">
         <PeriodPicker
           action="/reports"
           presets={REPORT_PRESETS.map((key) => ({
@@ -123,12 +126,12 @@ export default async function ReportsPage({ searchParams }: PageProps<"/admin/re
             show: r.period.show,
           }}
         />
-        <p className="adm-caption">
+        <PageIntro className="adm-caption">
           {r.period.range(
             `${formatDayRange(period.from, period.to, locale)} (${r.period.days(daysBetween(period.from, period.to))})`,
           )}{" "}
           {r.lead}
-        </p>
+        </PageIntro>
       </div>
 
       {period.fellBack && <Notice tone="caution">{r.period.fellBack(REPORT_MAX_DAYS)}</Notice>}

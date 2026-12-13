@@ -34,8 +34,10 @@ import {
 } from "@/lib/admin/purchases";
 import { formatEntryDay } from "@/lib/admin/finance/month";
 import { addDays } from "@/lib/order/rules";
+import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { TopBarActions } from "../../shell/TopBarSlot";
 import { ingredientProblem } from "../ingredients/IngredientForm";
@@ -232,9 +234,10 @@ export function PurchaseForm({
       form={FORM_ID}
       disabled={!canSave}
       aria-busy={pending || undefined}
+      title={purchase ? tp.saveChanges : tp.save}
       className="adm-btn adm-btn-primary"
     >
-      {pending ? tp.saving : purchase ? tp.saveChanges : tp.save}
+      <BarLabel label={purchase ? tp.saveChanges : tp.save} pending={pending} pendingLabel={tp.saving} />
     </button>
   );
 
@@ -287,7 +290,7 @@ export function PurchaseForm({
           )}
         </div>
 
-        {!purchase && <p className="adm-muted">{tp.lead}</p>}
+        {!purchase && <PageIntro>{tp.lead}</PageIntro>}
         <fieldset disabled={readOnly || pending} className="min-w-0">
           <Panel>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

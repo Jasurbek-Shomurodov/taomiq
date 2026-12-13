@@ -25,6 +25,7 @@ import type { Tone } from "../../../../kit/Badge";
 import { BeforeHydration } from "../../../../kit/BeforeHydration";
 import { EmptyState } from "../../../../kit/EmptyState";
 import { Notice } from "../../../../kit/Notice";
+import { PageIntro } from "../../../../kit/PageIntro";
 import { Panel } from "../../../../kit/Panel";
 import { SearchField } from "../../../../kit/SearchField";
 import { Segmented } from "../../../../kit/Segmented";
@@ -143,7 +144,7 @@ export default async function FinanceHistoryPage({ searchParams }: PageProps<"/a
       </BeforeHydration>
 
       <RecordsViews current="all" locale={locale} />
-      <p className="adm-caption">{h.lead}</p>
+      <PageIntro className="adm-caption">{h.lead}</PageIntro>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
         <Suspense fallback={<Skeleton className="h-11 w-full rounded-adm-control sm:max-w-sm" />}>

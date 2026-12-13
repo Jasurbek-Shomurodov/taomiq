@@ -12,6 +12,7 @@ import type { ShoppingList } from "@/lib/admin/tech-cards";
 import { DaySwitcher } from "../../../kit/DaySwitcher";
 import { EmptyState } from "../../../kit/EmptyState";
 import { Notice } from "../../../kit/Notice";
+import { PageIntro } from "../../../kit/PageIntro";
 import { Panel } from "../../../kit/Panel";
 import { PrintButton, PrintTime } from "../../../kit/PrintButton";
 import { Segmented } from "../../../kit/Segmented";
@@ -116,7 +117,7 @@ export default async function ShoppingPage({ searchParams }: PageProps<"/admin/k
           />
         )}
       </div>
-      <p className="adm-caption adm-no-print">{ts.lead}</p>
+      <PageIntro className="adm-caption adm-no-print">{ts.lead}</PageIntro>
 
       {!list ? (
         <Notice tone="negative" retry={{ href: selfHref, label: t.common.retry }}>
@@ -124,7 +125,7 @@ export default async function ShoppingPage({ searchParams }: PageProps<"/admin/k
         </Notice>
       ) : (
         <>
-          <div className="adm-sheet-tiles grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+          <div className="adm-sheet-tiles adm-stat-grid">
             <StatTile label={ts.rations} value={list.rations} icon={ChefHat} />
             <StatTile label={ts.ingredients} value={list.lines.length} icon={ShoppingBasket} />
             <StatTile

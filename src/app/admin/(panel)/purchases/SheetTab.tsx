@@ -11,6 +11,7 @@ import { loadPurchaseGrid } from "@/lib/admin/stock-queries";
 import { localized } from "@/lib/data/localized";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { PurchaseSheet, type SheetCell, type SheetRow } from "./PurchaseSheet";
 
@@ -95,7 +96,7 @@ export async function SheetTab({ period, today, locale }: { period: ReportPeriod
 
   return (
     <>
-      <p className="adm-caption">{ts.lead}</p>
+      <PageIntro className="adm-caption">{ts.lead}</PageIntro>
       <PurchaseSheet
         rows={rows}
         days={days.map((day) => ({

@@ -37,6 +37,7 @@ import { BeforeHydration } from "../../../kit/BeforeHydration";
 import { ChangeBadge } from "../../../kit/ChangeBadge";
 import { EmptyState } from "../../../kit/EmptyState";
 import { Notice } from "../../../kit/Notice";
+import { PageIntro } from "../../../kit/PageIntro";
 import { Panel } from "../../../kit/Panel";
 import { ProgressRow } from "../../../kit/ProgressRow";
 import { SignedBarChart } from "../../../kit/SignedBarChart";
@@ -115,7 +116,9 @@ export default async function FinanceYearPage() {
         <FinanceTabs locale={locale} />
       </BeforeHydration>
 
-      <p className="adm-caption">{f.year.lead(`${formatMonth(firstKey, locale)} — ${formatMonth(lastKey, locale)}`)}</p>
+      <PageIntro className="adm-caption">
+        {f.year.lead(`${formatMonth(firstKey, locale)} — ${formatMonth(lastKey, locale)}`)}
+      </PageIntro>
 
       {!rows || !totals ? (
         <Notice tone="negative" retry={{ href: "/finance/year", label: t.common.retry }}>
@@ -392,7 +395,7 @@ function YearTiles({ year, locale, t }: { year: YearSummary; locale: Locale; t: 
   const monthName = (month: YearMonth) => formatMonth(month.month_start.slice(0, 7), locale);
 
   return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+    <div className="adm-stat-grid">
       <StatTile
         label={<Labeled topic="revenue" locale={locale}>{y.revenue}</Labeled>}
         value={<Money value={totals.revenue} t={t} />}

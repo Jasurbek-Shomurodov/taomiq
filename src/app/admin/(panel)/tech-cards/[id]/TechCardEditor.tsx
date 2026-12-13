@@ -29,8 +29,10 @@ import {
   type TechLineProblem,
   type TechUnit,
 } from "@/lib/admin/tech-cards";
+import { BarLabel } from "../../../kit/BarLabel";
 import { BeforeHydration } from "../../../kit/BeforeHydration";
 import { Notice } from "../../../kit/Notice";
+import { PageIntro } from "../../../kit/PageIntro";
 import { Panel } from "../../../kit/Panel";
 import { TopBarActions } from "../../../shell/TopBarSlot";
 import type { FormIngredient } from "../../purchases/form-ingredient";
@@ -257,8 +259,15 @@ export function TechCardEditor({
   })();
 
   const button = (
-    <button type="submit" form={FORM_ID} disabled={!canSave} aria-busy={pending || undefined} className="adm-btn adm-btn-primary">
-      {pending ? t.common.saving : t.common.save}
+    <button
+      type="submit"
+      form={FORM_ID}
+      disabled={!canSave}
+      aria-busy={pending || undefined}
+      title={t.common.save}
+      className="adm-btn adm-btn-primary"
+    >
+      <BarLabel label={t.common.save} pending={pending} pendingLabel={t.common.saving} />
     </button>
   );
 
@@ -268,7 +277,7 @@ export function TechCardEditor({
         {recipe && (
           <Link href={`/tech-cards/print?id=${dish.id}`} className="adm-btn adm-btn-outline" title={tc.print}>
             <Printer aria-hidden="true" />
-            <span className="max-sm:sr-only">{tc.print}</span>
+            <span className="adm-bar-label">{tc.print}</span>
           </Link>
         )}
         {button}
@@ -298,7 +307,7 @@ export function TechCardEditor({
           {(state.error || (server && hasTechCardErrors(server))) && (
             <Notice tone="negative">{state.error ?? tc.problems}</Notice>
           )}
-          {!recipe && <p className="adm-muted">{tc.newLead}</p>}
+          {!recipe && <PageIntro>{tc.newLead}</PageIntro>}
         </div>
 
         <fieldset disabled={pending} className="grid min-w-0 content-start gap-5">

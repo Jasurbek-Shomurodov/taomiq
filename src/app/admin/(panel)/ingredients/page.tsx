@@ -17,6 +17,7 @@ import { listCategories, listIngredients } from "@/lib/admin/stock-queries";
 import { localized } from "@/lib/data/localized";
 import { ingredientIconKey, ingredientIconTone } from "@/lib/ingredient-icons";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { TopBarActions } from "../../shell/TopBarSlot";
 import { CategoriesPanel, type CategoryRow } from "./CategoriesPanel";
 import { IngredientsBrowser, type IngredientGroup, type IngredientListItem, type MissingFilter } from "./IngredientsBrowser";
@@ -59,13 +60,13 @@ export default async function IngredientsPage({ searchParams }: PageProps<"/admi
 
   const addLink = (
     <>
-      <Link href="/ingredients/prices" className="adm-btn adm-btn-outline">
+      <Link href="/ingredients/prices" title={ti.enterPrices} className="adm-btn adm-btn-outline">
         <Banknote aria-hidden="true" />
-        <span className="max-sm:sr-only">{ti.enterPrices}</span>
+        <span className="adm-bar-label">{ti.enterPrices}</span>
       </Link>
-      <Link href="/ingredients/new" className="adm-btn adm-btn-primary">
+      <Link href="/ingredients/new" title={ti.add} className="adm-btn adm-btn-primary">
         <Plus aria-hidden="true" />
-        <span className="max-[400px]:sr-only">{ti.add}</span>
+        <span className="adm-bar-label">{ti.add}</span>
       </Link>
     </>
   );
@@ -142,7 +143,7 @@ export default async function IngredientsPage({ searchParams }: PageProps<"/admi
   return (
     <div className="adm-page">
       <TopBarActions>{addLink}</TopBarActions>
-      <p className="adm-muted">{ti.lead}</p>
+      <PageIntro>{ti.lead}</PageIntro>
       <IngredientsBrowser
         items={items}
         groups={groups}

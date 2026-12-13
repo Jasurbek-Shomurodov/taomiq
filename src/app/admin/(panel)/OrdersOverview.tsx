@@ -66,7 +66,7 @@ export function OrdersOverviewView({ stats, locale, chart }: { stats: OrderStats
       )}
       {stats.partial && <Notice tone="caution">{t.home.partial(formatSum(STATS_ROW_CAP))}</Notice>}
 
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid">
         <StatTile
           label={t.home.newOrders}
           value={stats.waiting ?? DASH}

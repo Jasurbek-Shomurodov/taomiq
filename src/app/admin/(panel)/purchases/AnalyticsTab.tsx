@@ -70,7 +70,7 @@ export async function AnalyticsTab({ period, locale }: { period: ReportPeriod; l
 
   return (
     <>
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid adm-stat-grid-wrap">
         <StatTile label={ta.total} value={sum(data.total)} icon={Wallet} />
         <StatTile
           label={ta.perDay}

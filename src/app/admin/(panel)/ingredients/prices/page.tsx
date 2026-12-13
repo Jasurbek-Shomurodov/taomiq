@@ -7,6 +7,7 @@ import { listCategories, listIngredients, loadPriceLastChanged } from "@/lib/adm
 import { localized } from "@/lib/data/localized";
 import { ingredientIconKey, ingredientIconTone } from "@/lib/ingredient-icons";
 import { Notice } from "../../../kit/Notice";
+import { PageIntro } from "../../../kit/PageIntro";
 import { TopBarBack, TopBarTitle } from "../../../shell/TopBarSlot";
 import { PriceSheet, type PriceGroup, type PriceRow } from "./PriceSheet";
 
@@ -90,7 +91,7 @@ export default async function PricesPage({ searchParams }: PageProps<"/admin/ing
   return (
     <div className="adm-page adm-page-form">
       {chrome}
-      <p className="adm-muted">{ti.prices.lead}</p>
+      <PageIntro>{ti.prices.lead}</PageIntro>
       <PriceSheet rows={rows} groups={groups} initialMissing={priceParam === "missing"} locale={locale} />
     </div>
   );

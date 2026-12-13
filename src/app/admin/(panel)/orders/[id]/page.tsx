@@ -93,9 +93,9 @@ export default async function OrderPage({ params }: PageProps<"/admin/orders/[id
     : null;
 
   const edit = canEdit(order.status) ? (
-    <Link href={`/orders/${order.id}/edit`} className="adm-btn adm-btn-outline">
+    <Link href={`/orders/${order.id}/edit`} title={t.order.edit} className="adm-btn adm-btn-outline">
       <Pencil aria-hidden="true" />
-      <span className="max-[400px]:sr-only">{t.order.edit}</span>
+      <span className="adm-bar-label">{t.order.edit}</span>
     </Link>
   ) : null;
 

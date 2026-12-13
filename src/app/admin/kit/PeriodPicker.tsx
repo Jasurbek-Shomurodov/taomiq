@@ -1,3 +1,4 @@
+import { ScrollFade } from "./ScrollFade";
 import { Segmented } from "./Segmented";
 
 /**
@@ -5,6 +6,11 @@ import { Segmented } from "./Segmented";
  * works before the scripts load and the period lives in the address (bookmarkable, shareable). The page validates the
  * period again and falls back to its default; `min` / `max` only help the browser's own date picker. `hidden` carries
  * the page's other parameters (the open tab) through the form. A custom period has no preset highlighted.
+ *
+ * On phones (docs/plans/admin-ux-pass.md, P3) the presets scroll sideways inside their own strip, with the edge that
+ * has more fading out; From and To share a row, each field 44 px tall, and Show takes the row under them. The picker
+ * never grows wider than its column (min-w-0): the presets' full width is what the strip scrolls, not what the page
+ * is laid out to.
  */
 export function PeriodPicker({
   action,
@@ -30,13 +36,20 @@ export function PeriodPicker({
   labels: { group: string; presets: string; custom: string; from: string; to: string; show: string };
 }) {
   return (
-    <div role="group" aria-label={labels.group} className="adm-no-print flex flex-wrap items-center gap-x-4 gap-y-3">
-      <Segmented label={labels.presets} items={presets} value={value ?? ""} className="max-w-full" />
-      <form method="get" action={action} aria-label={labels.custom} className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label={labels.group} className="adm-no-print flex min-w-0 flex-wrap items-center gap-x-4 gap-y-3">
+      <ScrollFade>
+        <Segmented label={labels.presets} items={presets} value={value ?? ""} className="max-w-full" />
+      </ScrollFade>
+      <form
+        method="get"
+        action={action}
+        aria-label={labels.custom}
+        className="flex flex-wrap items-center gap-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2"
+      >
         {Object.entries(hidden).map(([name, val]) => (
           <input key={name} type="hidden" name={name} value={val} />
         ))}
-        <label className="flex items-center gap-1.5">
+        <label className="flex min-w-0 items-center gap-1.5">
           <span className="adm-caption font-medium">{labels.from}</span>
           <input
             // Remount on a new period, so the field shows it after a preset or Back in the browser.
@@ -47,10 +60,10 @@ export function PeriodPicker({
             defaultValue={from}
             min={min}
             max={max}
-            className="adm-input min-h-[34px] w-[10.5rem] py-1 tabular-nums"
+            className="adm-input adm-input-compact max-sm:min-w-0 max-sm:flex-1 sm:w-[10.5rem]"
           />
         </label>
-        <label className="flex items-center gap-1.5">
+        <label className="flex min-w-0 items-center gap-1.5">
           <span className="adm-caption font-medium">{labels.to}</span>
           <input
             key={`to-${to}`}
@@ -60,10 +73,10 @@ export function PeriodPicker({
             defaultValue={to}
             min={min}
             max={max}
-            className="adm-input min-h-[34px] w-[10.5rem] py-1 tabular-nums"
+            className="adm-input adm-input-compact max-sm:min-w-0 max-sm:flex-1 sm:w-[10.5rem]"
           />
         </label>
-        <button type="submit" className="adm-btn adm-btn-outline adm-btn-sm">
+        <button type="submit" className="adm-btn adm-btn-outline adm-btn-sm max-sm:col-span-2">
           {labels.show}
         </button>
       </form>

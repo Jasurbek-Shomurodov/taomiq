@@ -1,5 +1,6 @@
 "use client";
 
+import { Plus, type LucideIcon } from "lucide-react";
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
 import { formatSum, locales, type Locale } from "@/i18n/config";
@@ -19,8 +20,10 @@ import {
 import { STAFF_NOTE_MAX, formatDay, formatPhone } from "@/lib/admin/orders";
 import { pricePerDay } from "@/lib/data/types";
 import { LIMITS, addDays } from "@/lib/order/rules";
+import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { TopBarActions } from "../../shell/TopBarSlot";
 
@@ -373,12 +376,15 @@ function SubmitButton({
   disabled,
   label,
   pendingLabel,
+  icon,
 }: {
   formId: string;
   pending: boolean;
   disabled: boolean;
   label: string;
   pendingLabel: string;
+  /** The icon the button shows alone in the top bar on a phone: a check for Save, a plus for Create. */
+  icon?: LucideIcon;
 }) {
   return (
     <button
@@ -386,9 +392,10 @@ function SubmitButton({
       form={formId}
       disabled={pending || disabled}
       aria-busy={pending || undefined}
+      title={label}
       className="adm-btn adm-btn-primary"
     >
-      {pending ? pendingLabel : label}
+      <BarLabel label={label} pending={pending} pendingLabel={pendingLabel} icon={icon} />
     </button>
   );
 }
@@ -464,7 +471,7 @@ export function NewOrderForm({
   const noteProblem = problem("note");
 
   const button = (
-    <SubmitButton formId={NEW_FORM_ID} pending={pending} disabled={false} label={f.create} pendingLabel={f.creating} />
+    <SubmitButton formId={NEW_FORM_ID} pending={pending} disabled={false} label={f.create} pendingLabel={f.creating} icon={Plus} />
   );
 
   return (
@@ -486,7 +493,7 @@ export function NewOrderForm({
         <FormNotice innerRef={noticeRef} error={state.error} problems={any ? f.problems : null} />
 
         <div className="grid min-w-0 content-start gap-5">
-          <p className="adm-muted">{f.lead}</p>
+          <PageIntro>{f.lead}</PageIntro>
 
           <Panel title={f.sections.plan}>
             <div className="grid gap-4 sm:grid-cols-3">
@@ -769,9 +776,9 @@ export function EditOrderForm({
         <input type="hidden" name="loaded_schedule" value={initialSchedule} />
 
         <FormNotice innerRef={noticeRef} error={state.error} problems={any ? f.problems : null} />
-        <p className="adm-muted">
+        <PageIntro>
           {f.editLead} {f.fixed}
-        </p>
+        </PageIntro>
 
         <Panel title={f.sections.schedule}>
           {scheduleEditable ? (

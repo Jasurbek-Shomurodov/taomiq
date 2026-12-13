@@ -89,7 +89,7 @@ export default async function DeliveriesPage({ searchParams }: PageProps<"/admin
       )}
       {data.windows === null && <Notice tone="caution">{t.deliveries.windowsFailed}</Notice>}
 
-      <div className="adm-sheet-tiles grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-sheet-tiles adm-stat-grid">
         <StatTile
           label={t.deliveries.toDeliver}
           value={ordersOk ? sheet.firm : DASH}

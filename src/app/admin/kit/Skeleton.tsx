@@ -58,20 +58,21 @@ function Rows({ count }: { count: number }) {
   );
 }
 
-/** `fill` keeps empty tracks, so a short row (the days-ahead tiles) has tiles as wide as a full row's. */
+/**
+ * `fill` keeps empty tracks, so a short row (the days-ahead tiles) has tiles as wide as a full row's. On phones the
+ * blocks are narrower, so two tiles share a row as the loaded tiles do (.adm-stat-grid).
+ */
 function TileRow({ count = 4, fill = false }: { count?: number; fill?: boolean }) {
   return (
-    <div
-      className={`grid gap-4 ${fill ? "[grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))] min-[100rem]:[grid-template-columns:repeat(4,minmax(0,1fr))]" : "[grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]"}`}
-    >
+    <div className={`adm-stat-grid ${fill ? "adm-stat-grid-fill" : ""}`}>
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="adm-panel grid gap-3">
+        <div key={i} className="adm-panel adm-stat-tile grid gap-3">
           <div className="flex items-start justify-between gap-3">
-            <Skeleton className="h-3.5 w-28" />
-            <Skeleton className="size-8 rounded-adm-control" />
+            <Skeleton className="h-3.5 w-28 max-sm:w-16" />
+            <Skeleton className="size-8 rounded-adm-control max-sm:size-7" />
           </div>
-          <Skeleton className="h-8 w-20" />
-          <Skeleton className="h-3.5 w-32" />
+          <Skeleton className="h-8 w-20 max-sm:h-6" />
+          <Skeleton className="h-3.5 w-32 max-sm:w-24" />
         </div>
       ))}
     </div>

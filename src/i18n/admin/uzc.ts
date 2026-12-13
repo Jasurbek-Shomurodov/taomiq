@@ -81,6 +81,7 @@ const uzc: AdminDictionary = {
     groups: { sales: "Савдо", kitchen: "Ошхона", business: "Бизнес" },
     newOrders: (count) => `Янги буюртмалар: ${count}`,
     loading: "Юкланмоқда…",
+    intro: { more: "Яна", less: "Йиғиш" },
     theme: { dark: "Тунги режим", toDark: "Тунги режимни ёқиш", toLight: "Кундузги режимни ёқиш" },
     live: {
       newOrders: (count) => (count === 1 ? "Янги буюртма" : `Янги буюртмалар: ${count}`),
@@ -2019,7 +2020,6 @@ const uzc: AdminDictionary = {
     back: "Мижозлар",
     heading: "Мижоз",
     newOrder: "Мижоз учун янги буюртма",
-    newOrderShort: "Янги буюртма",
     since: (day) => `${day} дан бери мижоз`,
     lastOrderAt: (when) => `Охирги буюртма: ${when}`,
     figures: {

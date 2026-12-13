@@ -92,9 +92,9 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
 
   // The primary button of the list: an order taken by phone or Telegram (/orders/new).
   const addOrder = (
-    <Link href="/orders/new" className="adm-btn adm-btn-primary">
+    <Link href="/orders/new" title={t.orders.add} className="adm-btn adm-btn-primary">
       <Plus aria-hidden="true" />
-      <span className="max-[400px]:sr-only">{t.orders.add}</span>
+      <span className="adm-bar-label">{t.orders.add}</span>
     </Link>
   );
 

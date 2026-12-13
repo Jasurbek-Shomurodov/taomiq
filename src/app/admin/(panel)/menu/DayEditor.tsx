@@ -10,6 +10,7 @@ import { copyMenuFromVariant, saveMenuDay, type FormState, type MenuRow } from "
 import { CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { Badge } from "../../kit/Badge";
+import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { MacroLine } from "../../kit/MacroLine";
 import { Notice } from "../../kit/Notice";
@@ -182,9 +183,10 @@ export function DayEditor({
       form={FORM_ID}
       disabled={pending}
       aria-busy={pending || undefined}
+      title={m.saveDay}
       className="adm-btn adm-btn-primary"
     >
-      {pending ? t.common.saving : m.saveDay}
+      <BarLabel label={m.saveDay} pending={pending} pendingLabel={t.common.saving} />
     </button>
   );
 
@@ -199,7 +201,7 @@ export function DayEditor({
           className="adm-btn adm-btn-outline"
         >
           <Printer aria-hidden="true" />
-          <span className="max-sm:sr-only">{m.print}</span>
+          <span className="adm-bar-label">{m.print}</span>
         </Link>
         {saveButton}
       </TopBarActions>

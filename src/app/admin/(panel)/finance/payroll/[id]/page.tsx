@@ -207,7 +207,7 @@ function Figures({ row, today, locale, t }: { row: PayrollRow; today: string; lo
 
   return (
     <>
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid">
         <StatTile
           label={
             <Labeled topic={state.kind === "advance" ? "advance" : "due"} locale={locale}>

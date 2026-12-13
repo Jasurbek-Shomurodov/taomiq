@@ -41,7 +41,7 @@ export async function RenewalsTab({ period, locale }: TabProps) {
 
   return (
     <>
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid">
         <StatTile label={r.ended} value={report.ended} icon={CalendarX2} footer={<span>{r.endedHint}</span>} />
         <StatTile
           label={<ReportLabeled topic="renewalRate" locale={locale}>{r.rate}</ReportLabeled>}

@@ -38,9 +38,9 @@ export default async function DishesPage() {
   }
 
   const addDish = (
-    <Link href="/dishes/new" className="adm-btn adm-btn-primary">
+    <Link href="/dishes/new" title={t.dishes.add} className="adm-btn adm-btn-primary">
       <Plus aria-hidden="true" />
-      <span className="max-[400px]:sr-only">{t.dishes.add}</span>
+      <span className="adm-bar-label">{t.dishes.add}</span>
     </Link>
   );
 

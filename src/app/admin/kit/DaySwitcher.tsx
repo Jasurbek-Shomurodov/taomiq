@@ -10,7 +10,8 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /**
  * Moves a day sheet between dates: previous day, a date field, next day. The day lives in the address
  * (`<basePath>?date=YYYY-MM-DD`), so a sheet can be bookmarked, shared and reloaded; the page validates it again and
- * falls back to its default day. An arrow at the edge of the allowed range is drawn disabled.
+ * falls back to its default day. An arrow at the edge of the allowed range is drawn disabled. Under a finger the
+ * field is 44 px tall like the arrows (admin.css, Touch).
  */
 export function DaySwitcher({
   basePath,
@@ -52,7 +53,13 @@ export function DaySwitcher({
   };
 
   return (
-    <div role="group" aria-label={labels.group} aria-busy={pending || undefined} className="adm-no-print flex items-center gap-1.5">
+    <div
+      role="group"
+      aria-label={labels.group}
+      aria-busy={pending || undefined}
+      // In the strip under the bar on a phone it takes the whole row, the date field between the arrows.
+      className="adm-no-print flex items-center gap-1.5 max-md:flex-1 max-md:pb-2"
+    >
       <Arrow href={prev ? href(prev) : null} label={labels.prev}>
         <ChevronLeft aria-hidden="true" />
       </Arrow>
@@ -64,7 +71,7 @@ export function DaySwitcher({
         min={min}
         max={max}
         aria-label={labels.date}
-        className="adm-input min-h-[34px] w-[10.5rem] py-1 tabular-nums"
+        className="adm-input adm-input-compact max-md:min-w-0 max-md:flex-1 md:w-[10.5rem]"
         onChange={(event) => go(event.currentTarget.value, 900)}
         onBlur={(event) => go(event.currentTarget.value, 0)}
         onKeyDown={(event) => {

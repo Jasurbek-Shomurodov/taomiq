@@ -222,13 +222,15 @@
   }
 
   /* Top bar: 60 px, translucent page colour with a blur. Grid areas so the page tabs sit beside the title from md
-     up and drop to a 44 px strip under the bar on phones, from one slot element. */
+     up and drop to a strip under the bar on phones (44 px, or as tall as a switcher in it), from one slot element.
+     On phones the lead (drawer button, back arrow, title) keeps at least 40 % of the bar: the page's buttons beside
+     it show their icon only (.adm-bar-label, below). */
   .adm-topbar {
     position: relative;
     z-index: 30;
     display: grid;
     flex-shrink: 0;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(40%, 1fr) auto;
     grid-template-rows: 60px;
     column-gap: 12px;
     padding-inline: 16px;
@@ -238,7 +240,7 @@
     -webkit-backdrop-filter: blur(14px) saturate(1.4);
   }
   .adm-topbar[data-tabs] {
-    grid-template-rows: 60px 44px;
+    grid-template-rows: 60px minmax(44px, auto);
   }
   .adm-topbar-lead {
     display: flex;
@@ -298,6 +300,38 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* Phones (docs/plans/admin-ux-pass.md, P2): the title needs the bar's room, so a page button with an icon shows the
+     icon only. Its label is the button's .adm-bar-label span: hidden from sight, still the button's accessible name
+     (the one mechanism for every page; a button without an icon keeps its label, so each bar button has one). The
+     connection notice keeps its icon alone too (its text is in its tooltip and in the live region). A day or month
+     switcher in the strip under the bar takes the whole row. */
+  @media (max-width: 47.999rem) {
+    .adm-topbar-trail .adm-btn:has(> svg):has(> .adm-bar-label) {
+      min-width: 40px;
+      padding-inline: 10px;
+    }
+    .adm-topbar-trail .adm-btn:has(> .adm-bar-label) > svg {
+      width: 18px;
+      height: 18px;
+    }
+    .adm-topbar-trail .adm-btn:has(> svg) > .adm-bar-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .adm-topbar-trail > .adm-badge > span {
+      display: none;
+    }
+    .adm-topbar-tabs > .adm-scroll-fade {
+      flex: 1 1 auto;
+    }
   }
 
   /* The theme toggle (shell/ThemeToggle.tsx) shows the icon for the theme on <html>: a moon on light, a sun on dark,
@@ -382,7 +416,8 @@
     margin-inline: auto;
     padding: 28px 32px 56px;
   }
-  .adm-page > * {
+  .adm-page > *,
+  .adm-page > .adm-intro > * {
     flex-shrink: 0;
   }
   @media (max-width: 75rem) {
@@ -488,17 +523,144 @@
     gap: 16px;
     grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
   }
+  /* auto-fill, not auto-fit: one or two tiles stay as wide as the tiles of the full rows around them (the overview's
+     days-ahead row). Those rows hold four tiles, so from a 100 rem window (where auto-fill would cut more, narrower
+     tracks) it is four. */
+  .adm-stat-grid-fill {
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  }
+  @media (min-width: 100rem) {
+    .adm-stat-grid-fill {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+  /* .adm-stat-grid-wrap opts a row of long money figures out of the shared row: it keeps wrapping (purchases). */
   @media (min-width: 80rem) {
-    .adm-stat-grid:has(> :nth-child(5):last-child) {
+    .adm-stat-grid:not(.adm-stat-grid-wrap):has(> :nth-child(5):last-child) {
       grid-template-columns: repeat(5, minmax(min-content, 1fr));
     }
-    .adm-stat-grid:has(> :nth-child(6):last-child) {
+    .adm-stat-grid:not(.adm-stat-grid-wrap):has(> :nth-child(6):last-child) {
       grid-template-columns: repeat(3, minmax(0, 1fr));
     }
   }
   @media (min-width: 100rem) {
-    .adm-stat-grid:has(> :nth-child(6):last-child) {
+    .adm-stat-grid:not(.adm-stat-grid-wrap):has(> :nth-child(6):last-child) {
       grid-template-columns: repeat(6, minmax(min-content, 1fr));
+    }
+  }
+  /* The icon chip of a tile (kit/StatTile.tsx). */
+  .adm-stat-chip {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: var(--adm-radius-control);
+  }
+  .adm-stat-chip > svg {
+    width: 16px;
+    height: 16px;
+  }
+  /* Phones (docs/plans/admin-ux-pass.md, P1): two tiles per row, so the first screen is not four tiles and nothing
+     else. The row wraps: each tile starts at half a row and grows, so an odd last tile takes the whole row, and a
+     tile whose figure or longest word needs more than half a row ("45 600 000 сум") takes a row of its own instead
+     of running out of its box. Tighter tiles: 12 px padding, a 28 px chip, the figure one step smaller, and a
+     footer's line of text held to two lines (its buttons and badges are never cut). Screen only: the printed
+     sheets keep their own three columns. */
+  @media screen and (max-width: 40rem) {
+    .adm-stat-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+    .adm-stat-grid > * {
+      flex: 1 1 calc(50% - 6px);
+      min-width: min-content;
+    }
+    .adm-stat-grid .adm-stat-tile {
+      padding: 12px;
+    }
+    .adm-stat-grid .adm-stat-head {
+      gap: 8px;
+    }
+    .adm-stat-grid .adm-stat-chip {
+      width: 28px;
+      height: 28px;
+    }
+    .adm-stat-grid .adm-stat {
+      font-size: 20px;
+    }
+    .adm-stat-grid .adm-stat-foot > span {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+    }
+  }
+  /* A page's intro paragraph (kit/PageIntro.tsx; docs/plans/admin-ux-pass.md, P5). From md up it is the paragraph it
+     always was: the wrapper has no box and the toggle is not shown. On phones it shows two lines and a toggle at the
+     end of the second ("Ещё"), which opens the rest; the clamp only hides the text from sight, so a screen reader
+     still reads all of it. While the text is cut, the end of the last line fades out under the toggle (a mask, so it
+     works on any surface). The toggle is 44 px tall under a finger, drawn at the text's size. Screen only: on paper
+     the whole paragraph prints. */
+  .adm-intro {
+    display: contents;
+  }
+  .adm-intro-toggle {
+    display: none;
+  }
+  @media screen and (max-width: 47.999rem) {
+    .adm-intro {
+      position: relative;
+      display: block;
+      min-width: 0;
+    }
+    .adm-intro-text:not([data-open]) {
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      overflow: hidden;
+    }
+    .adm-intro[data-cut] > .adm-intro-text:not([data-open]) {
+      -webkit-mask-image: linear-gradient(#000, #000), linear-gradient(to right, #000 calc(100% - 6.5rem), transparent calc(100% - 4.5rem));
+      mask-image: linear-gradient(#000, #000), linear-gradient(to right, #000 calc(100% - 6.5rem), transparent calc(100% - 4.5rem));
+      -webkit-mask-size: 100% calc(100% - 1lh), 100% 100%;
+      mask-size: 100% calc(100% - 1lh), 100% 100%;
+      -webkit-mask-repeat: no-repeat;
+      mask-repeat: no-repeat;
+    }
+    .adm-intro-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      min-height: 44px;
+      color: var(--adm-text);
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 24px;
+      cursor: pointer;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Closed: at the end of the text's last line, its 44 px centred on that line. */
+    .adm-intro-toggle[aria-expanded="false"] {
+      position: absolute;
+      right: 0;
+      bottom: -10px;
+    }
+    /* Open: on a line of its own under the text. */
+    .adm-intro-toggle[aria-expanded="true"] {
+      margin-bottom: -10px;
+    }
+    .adm-intro-toggle > svg {
+      width: 16px;
+      height: 16px;
+      transition: rotate var(--motion-fast) var(--ease-out);
+    }
+    .adm-intro-toggle[aria-expanded="true"] > svg {
+      rotate: 180deg;
     }
   }
   .adm-caption {
@@ -632,6 +794,13 @@
     min-height: 76px;
     line-height: 1.45;
     resize: vertical;
+  }
+  /* The field of a switcher (kit/DaySwitcher.tsx, MonthSwitcher.tsx, PeriodPicker.tsx): 34 px beside its 34 px
+     arrows under a pointer; under a finger it is 44 px like every field (Touch, below). */
+  .adm-input-compact {
+    min-height: 34px;
+    padding-block: 4px;
+    font-variant-numeric: tabular-nums;
   }
   .adm-input:disabled,
   .adm-input[readonly] {
@@ -857,6 +1026,32 @@
   }
   .adm-segmented > :is(a, button):focus-visible {
     outline-offset: 1px;
+  }
+
+  /* The fixed frame of a row that scrolls sideways (kit/ScrollFade.tsx): the page tabs in the top bar, a period
+     switch. On phones, while the row has more to show on a side, that edge fades out. The fade is a mask on the
+     frame, never on the scrolling row itself (in Safari a mask on the scroller blanks what scrolls in). From md up
+     the frame has no look of its own. */
+  .adm-scroll-fade {
+    display: flex;
+    flex: 0 1 auto;
+    align-items: stretch;
+    min-width: 0;
+    max-width: 100%;
+  }
+  @media (max-width: 47.999rem) {
+    .adm-scroll-fade[data-fade-end] {
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    }
+    .adm-scroll-fade[data-fade-start] {
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 28px);
+      mask-image: linear-gradient(to right, transparent, #000 28px);
+    }
+    .adm-scroll-fade[data-fade-start][data-fade-end] {
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+      mask-image: linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);
+    }
   }
 
   /* A page's sections as underlined tabs (links with aria-current). The current tab's ink line is its ::after, which
@@ -1226,7 +1421,10 @@
 
   /* ---------- Touch ---------- */
 
-  /* Under a finger every control is at least 44 px; fields are 16 px so iOS does not zoom. */
+  /* Under a finger every control is at least 44 px; fields are 16 px so iOS does not zoom. A field is 44 px tall
+     whatever height its page gave it (docs/plans/admin-ux-pass.md, P6): the declaration is important so that it
+     also outranks a min-h utility; a textarea keeps its own, taller minimum. A tab is at least 44 px wide too
+     ("Год"), and a top-bar button that shows its icon only is a 44 px square. */
   @media (pointer: coarse) {
     .adm-btn,
     .adm-btn-sm {
@@ -1239,11 +1437,27 @@
     .adm-input {
       font-size: 16px;
     }
+    .adm-input:not(textarea) {
+      min-height: 44px !important;
+    }
     .adm-nav-row,
     .adm-nav-row.adm-nav-child,
     .adm-segmented > :is(a, button),
     .adm-tabs > :is(a, button) {
       min-height: 44px;
+    }
+    .adm-tabs > :is(a, button) {
+      justify-content: center;
+      min-width: 44px;
+    }
+    .adm-intro-toggle {
+      min-width: 44px;
+      justify-content: flex-end;
+    }
+    @media (max-width: 47.999rem) {
+      .adm-topbar-trail .adm-btn:has(> svg):has(> .adm-bar-label) {
+        min-width: 44px;
+      }
     }
   }
 }

@@ -25,6 +25,12 @@ import type { Slot } from "@/lib/data/types";
 import type { OutboxStatus, TelegramKind } from "@/lib/telegram/rules";
 
 /**
+ * Ends a sentence after a date. A Russian date with its year already ends in a full stop ("1–13 декабря 2026 г."),
+ * and that stop also ends the sentence: adding another printed "2026 г..". Text without one gets it.
+ */
+const stop = (text: string) => (text.endsWith(".") ? text : `${text}.`);
+
+/**
  * Back-office texts in Russian: the reference dictionary. uz.ts and uzc.ts are typed as
  * AdminDictionary (the shape of this object), so a missing or extra key does not compile.
  * Server actions read their messages from here too, in the signed-in person's language.
@@ -114,6 +120,8 @@ const ru = {
     groups: { sales: "Продажи", kitchen: "Кухня", business: "Бизнес" },
     newOrders: (count: number) => `Новых заказов: ${count}`,
     loading: "Загружаем…",
+    // A page's intro paragraph on a phone (kit/PageIntro.tsx): two lines, and this toggle opens the rest.
+    intro: { more: "Ещё", less: "Свернуть" },
     // The top bar's light/dark switch: one name, its state in aria-pressed; the tooltip says what a press does.
     theme: { dark: "Тёмная тема", toDark: "Включить тёмную тему", toLight: "Включить светлую тему" },
     // Live updates (shell/live.tsx): the toast when new orders arrive and the top bar's connection notice.
@@ -1071,8 +1079,8 @@ const ru = {
     helpClose: "Понятно",
     /** Finance → Month. */
     month: {
-      lead: (range: string) => `${range}. Дни — по времени Ташкента.`,
-      compare: (range: string) => `Изменения — по сравнению с периодом ${range}.`,
+      lead: (range: string) => `${stop(range)} Дни — по времени Ташкента.`,
+      compare: (range: string) => `Изменения — по сравнению с периодом ${stop(range)}`,
       noCompare: "Сравнивать не с чем: это первый месяц учёта.",
       compareFailed: "Не удалось загрузить прошлый месяц, поэтому изменения не показаны.",
       margin: "Маржа",
@@ -1320,7 +1328,7 @@ const ru = {
       nothingReady: "Сейчас закрывать нечего: все прошедшие месяцы закрыты, а текущий ещё идёт.",
       reopenTitle: "Открыть месяц заново",
       reopenLead: (month: string) =>
-        `Открыть заново можно только последний закрытый месяц — ${month}. Официальный результат снимется, записи месяца снова можно будет менять. Причина сохранится в истории.`,
+        `Открыть заново можно только последний закрытый месяц — ${stop(month)} Официальный результат снимется, записи месяца снова можно будет менять. Причина сохранится в истории.`,
       reason: "Причина",
       reasonPlaceholder: "Например: нашёлся неучтённый счёт поставщика",
       reasonHint: (min: number) => `Не короче ${min} символов.`,
@@ -1338,7 +1346,7 @@ const ru = {
         badMonth: "Не удалось понять, какой месяц. Обновите страницу.",
         alreadyClosed: (month: string) => `${month} уже закрыт — страница обновлена.`,
         notFinished: (month: string) => `${month} ещё не закончился: закрыть можно только прошедший месяц.`,
-        outOfOrder: (month: string) => `Месяцы закрываются по порядку: сначала закройте ${month}.`,
+        outOfOrder: (month: string) => `Месяцы закрываются по порядку: сначала закройте ${stop(month)}`,
         outOfOrderPlain: "Месяцы закрываются по порядку: сначала закройте предыдущий.",
         nothingToClose: "Сейчас закрывать нечего — страница обновлена.",
         denied: "База отклонила действие: войдите снова как владелец.",
@@ -1383,7 +1391,7 @@ const ru = {
     },
     /** Finance → Year: the last 12 months and the investor view. */
     year: {
-      lead: (range: string) => `Последние 12 месяцев: ${range}. Текущий месяц — с 1-го числа по сегодня.`,
+      lead: (range: string) => `Последние 12 месяцев: ${stop(range)} Текущий месяц — с 1-го числа по сегодня.`,
       loadFailed: "Не удалось загрузить отчёт за год.",
       empty: "За последние 12 месяцев нет ни оплаченных заказов, ни записей.",
       investorTitle: "Вложения и окупаемость",
@@ -2186,7 +2194,6 @@ const ru = {
     back: "Клиенты",
     heading: "Клиент",
     newOrder: "Новый заказ для клиента",
-    newOrderShort: "Новый заказ",
     since: (day: string) => `Клиент с ${day}`,
     lastOrderAt: (when: string) => `Последний заказ: ${when}`,
     figures: {
@@ -2393,7 +2400,7 @@ const ru = {
       from: "С",
       to: "По",
       show: "Показать",
-      range: (range: string) => `${range}. Дни — по времени Ташкента.`,
+      range: (range: string) => `${stop(range)} Дни — по времени Ташкента.`,
       days: (n: number) => `${n} ${plural(n, ["день", "дня", "дней"])}`,
       fellBack: (max: number) =>
         `Такой период показать нельзя: даты не в будущем, не раньше 2024 года, начало не позже конца и не длиннее ${max} дней. Показаны последние 30 дней.`,
@@ -2479,7 +2486,7 @@ const ru = {
       cancelled: "Отмены",
       cancelledHint: (share: string, placed: number) => `${share} из ${placed} созданных`,
       was: (value: string) => `было ${value}`,
-      compareLead: (range: string) => `Сравнение с периодом ${range}.`,
+      compareLead: (range: string) => `Сравнение с периодом ${stop(range)}`,
       customersTitle: "Новые и вернувшиеся клиенты",
       customersLead: "Клиенты с оплаченными заказами в периоде, по номеру телефона.",
       newCustomers: "Новые",

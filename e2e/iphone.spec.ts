@@ -1,7 +1,8 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import ru from "../src/i18n/ru";
 import uz from "../src/i18n/uz";
 import { expect, test } from "./fixtures";
+import { SCREEN, clippedItems, settle } from "./iphone-checks";
 
 /**
  * The iPhone pass: Safari's engine (WebKit) on an iPhone's visible area with Safari's bars (393 × 660), motion on.
@@ -19,12 +20,14 @@ import { expect, test } from "./fixtures";
  *
  * Then the home week carousel, the order and menu chip rows, the quiz steps, and a first-screen screenshot of four
  * pages in uz (e2e/iphone.spec.ts-snapshots; update with `npx playwright test --project=iphone --update-snapshots`).
+ *
+ * The screen size, the wait for a settled page and the clipped-row check are shared with the back office's iPhone
+ * pass (e2e/admin-iphone.spec.ts) and live in e2e/iphone-checks.ts.
  */
 const LOCALES = { ru, uz } as const;
 type LocaleKey = keyof typeof LOCALES;
 const PAGES = ["", "/menu", "/programs", "/programs/balance", "/prices", "/order", "/calculator", "/quiz", "/delivery"];
 
-const SCREEN = { width: 393, height: 660 };
 /** A pinned element may cover at most this share of the screen. */
 const PINNED_MAX = 0.4;
 /** An empty band inside <main> may be at most this share of the screen. */
@@ -261,49 +264,6 @@ async function screenGap(page: Page, selector: string) {
   return { largest: Math.round(largest), at };
 }
 
-/**
- * Items of horizontal scrollers (or of `root`'s chips when given) that stick out of their clipping box at the top or
- * the bottom. An item is a link, button, label or list item that is not inside another item of the same row.
- */
-async function clippedItems(page: Page, root?: Locator) {
-  const check = (scope: Element | null) => {
-    const ITEM = "li, a, button, label";
-    const rows: Element[] = scope
-      ? [scope]
-      : Array.from(document.querySelectorAll("main *")).filter((el) => {
-          const cs = getComputedStyle(el);
-          return (cs.overflowX === "auto" || cs.overflowX === "scroll") && el.scrollWidth > el.clientWidth + 1;
-        });
-    const out: string[] = [];
-    for (const row of rows) {
-      const items = Array.from(row.querySelectorAll(ITEM)).filter(
-        (item) => !item.parentElement?.closest(ITEM) || !row.contains(item.parentElement.closest(ITEM)),
-      );
-      for (const item of items) {
-        if (!item.checkVisibility()) continue;
-        const box = item.getBoundingClientRect();
-        if (box.width === 0 || box.height === 0) continue;
-        // The nearest ancestor that clips vertically (a scroller or overflow hidden).
-        let clipper: Element | null = item.parentElement;
-        while (clipper && clipper !== document.body && getComputedStyle(clipper).overflowY === "visible") {
-          clipper = clipper.parentElement;
-        }
-        if (!clipper || clipper === document.body) continue;
-        const outer = clipper.getBoundingClientRect();
-        const top = outer.top + clipper.clientTop;
-        const bottom = top + clipper.clientHeight;
-        if (box.top < top - 0.5 || box.bottom > bottom + 0.5) {
-          out.push(
-            `${(item.textContent ?? "").trim().slice(0, 30)}: ${box.top.toFixed(1)}–${box.bottom.toFixed(1)} in ${top.toFixed(1)}–${bottom.toFixed(1)} (${String(clipper.getAttribute("class") ?? clipper.tagName).slice(0, 50)})`,
-          );
-        }
-      }
-    }
-    return out;
-  };
-  return root ? root.evaluate(check) : page.evaluate(check, null);
-}
-
 /** Primary buttons in <main> and every button in a bottom bar that are visible and under 44 px tall. */
 async function smallTapTargets(page: Page) {
   return page.evaluate(() => {
@@ -321,11 +281,6 @@ async function smallTapTargets(page: Page) {
       .filter(({ box }) => box.width > 1 && box.height > 1 && box.height < 44)
       .map(({ el, box }) => `${(el.textContent ?? "").trim().slice(0, 30) || el.outerHTML.slice(0, 60)}: ${box.height.toFixed(1)} px`);
   });
-}
-
-async function settle(page: Page) {
-  await page.waitForLoadState("networkidle");
-  await page.evaluate(() => document.fonts.ready);
 }
 
 test.beforeEach(async ({ page }) => {

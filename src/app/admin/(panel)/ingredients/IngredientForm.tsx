@@ -21,6 +21,7 @@ import {
 } from "@/lib/admin/ingredients";
 import { localized } from "@/lib/data/localized";
 import { DEFAULT_CATEGORY_ICON, isIngredientIconKey, type IngredientIconKey } from "@/lib/ingredient-icons";
+import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { IconPicker } from "../../kit/IconPicker";
 import { Notice } from "../../kit/Notice";
@@ -180,9 +181,10 @@ export function IngredientForm({
       form={FORM_ID}
       disabled={pending || !dirty}
       aria-busy={pending || undefined}
+      title={t.common.save}
       className="adm-btn adm-btn-primary"
     >
-      {pending ? t.common.saving : t.common.save}
+      <BarLabel label={t.common.save} pending={pending} pendingLabel={t.common.saving} />
     </button>
   );
   const problem = (field: IngredientField) => ingredientProblem(field, errors[field], t);

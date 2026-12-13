@@ -16,6 +16,7 @@ import {
   type EquipmentInput,
 } from "@/lib/admin/equipment";
 import { saveEquipment, setEquipmentArchived, type EquipmentFormState } from "@/lib/admin/equipment-actions";
+import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
@@ -131,9 +132,10 @@ export function EquipmentForm({
       form={FORM_ID}
       disabled={pending || uploading || !dirty}
       aria-busy={pending || undefined}
+      title={t.common.save}
       className="adm-btn adm-btn-primary"
     >
-      {pending ? t.common.saving : t.common.save}
+      <BarLabel label={t.common.save} pending={pending} pendingLabel={t.common.saving} />
     </button>
   );
   const problem = (field: EquipmentField) => equipmentProblem(field, errors[field], t);

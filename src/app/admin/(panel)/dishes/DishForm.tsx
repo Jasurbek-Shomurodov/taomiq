@@ -13,6 +13,7 @@ import { localized } from "@/lib/data/localized";
 import type { Dish } from "@/lib/data/types";
 import { createBrowserSupabase } from "@/lib/supabase/browser";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
+import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { MacroLine } from "../../kit/MacroLine";
 import { Notice } from "../../kit/Notice";
@@ -163,9 +164,10 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
       form={FORM_ID}
       disabled={pending || uploading}
       aria-busy={pending || undefined}
+      title={t.common.save}
       className="adm-btn adm-btn-primary"
     >
-      {pending ? t.common.saving : t.common.save}
+      <BarLabel label={t.common.save} pending={pending} pendingLabel={t.common.saving} />
     </button>
   );
 

@@ -9,6 +9,7 @@ import { localized } from "@/lib/data/localized";
 import { CYCLE_DAYS, type Dish, type MenuItem, type Program } from "@/lib/data/types";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { DayEditor } from "./DayEditor";
 import { MenuWorkspace, type PickerProps } from "./MenuWorkspace";
@@ -100,7 +101,7 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
 
   return (
     <div className="adm-page adm-page-form">
-      <p className="adm-muted">{t.menu.lead(CYCLE_DAYS)}</p>
+      <PageIntro>{t.menu.lead(CYCLE_DAYS)}</PageIntro>
 
       {/* The picker lives in the workspace, outside the keyed editor, so a day switch keeps it (and focus). */}
       <MenuWorkspace picker={picker}>

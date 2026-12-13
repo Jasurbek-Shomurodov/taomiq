@@ -190,7 +190,8 @@ function MenuPicker({ variants, variantId, day, filledByDay, mealsPerDay, locale
               ref={current ? currentRef : undefined}
               href={menuHref(v.id, day)}
               aria-current={current ? "true" : undefined}
-              className={`flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors ${
+              // 44 px under a finger, like every control of the kit.
+              className={`flex min-h-10 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold transition-colors pointer-coarse:min-h-11 ${
                 current
                   ? "border-adm-accent bg-adm-accent text-adm-on-accent"
                   : "border-adm-border bg-adm-surface text-adm-text hover:border-adm-accent"

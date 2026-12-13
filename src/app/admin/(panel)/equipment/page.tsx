@@ -8,6 +8,7 @@ import { foldSearchText } from "@/lib/admin/dish-status";
 import { countedLine, equipmentPhotoToShow, isEquipmentStatus, type Equipment } from "@/lib/admin/equipment";
 import { listEquipment } from "@/lib/admin/equipment-queries";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { TopBarActions } from "../../shell/TopBarSlot";
 import { EquipmentBrowser, type EquipmentListItem } from "./EquipmentBrowser";
 
@@ -41,9 +42,9 @@ export default async function EquipmentPage({ searchParams }: PageProps<"/admin/
   }
 
   const addLink = (
-    <Link href="/equipment/new" className="adm-btn adm-btn-primary">
+    <Link href="/equipment/new" title={te.add} className="adm-btn adm-btn-primary">
       <Plus aria-hidden="true" />
-      <span className="max-[400px]:sr-only">{te.add}</span>
+      <span className="adm-bar-label">{te.add}</span>
     </Link>
   );
 
@@ -76,7 +77,7 @@ export default async function EquipmentPage({ searchParams }: PageProps<"/admin/
   return (
     <div className="adm-page">
       <TopBarActions>{addLink}</TopBarActions>
-      <p className="adm-muted">{te.lead}</p>
+      <PageIntro>{te.lead}</PageIntro>
       <EquipmentBrowser
         items={items}
         initial={{

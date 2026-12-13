@@ -34,6 +34,7 @@ import type { ChartBar } from "../../../kit/BarChart";
 import { BeforeHydration } from "../../../kit/BeforeHydration";
 import { EmptyState } from "../../../kit/EmptyState";
 import { Notice } from "../../../kit/Notice";
+import { PageIntro } from "../../../kit/PageIntro";
 import { Panel } from "../../../kit/Panel";
 import { SignedBarChart } from "../../../kit/SignedBarChart";
 import { StatTile } from "../../../kit/StatTile";
@@ -108,7 +109,7 @@ export default async function FinanceClosePage() {
         <FinanceTabs locale={locale} />
       </BeforeHydration>
 
-      <p className="adm-caption">{c.lead}</p>
+      <PageIntro className="adm-caption">{c.lead}</PageIntro>
 
       {!overview ? (
         <Notice tone="negative" retry={{ href: SELF, label: t.common.retry }}>
@@ -146,7 +147,7 @@ function CloseBody({ overview, locale, t }: { overview: CloseOverview; locale: L
 
   return (
     <>
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid">
         <StatTile
           label={<Labeled topic="closedResult" locale={locale}>{c.total}</Labeled>}
           value={summary.count > 0 ? <Money value={summary.total} t={t} className={resultClass(summary.total)} /> : DASH}

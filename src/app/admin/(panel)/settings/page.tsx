@@ -24,6 +24,7 @@ import { outboxReason } from "@/lib/telegram/rules";
 import type { Locale } from "@/i18n/config";
 import { Badge } from "../../kit/Badge";
 import { Notice } from "../../kit/Notice";
+import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { LanguageSegmented } from "../../LanguageSwitch";
 import {
@@ -96,7 +97,7 @@ export default async function SettingsPage() {
   return (
     <div className="adm-page adm-page-form">
       <div className="grid w-full max-w-4xl gap-5">
-        <p className="adm-muted">{s.lead}</p>
+        <PageIntro>{s.lead}</PageIntro>
 
         <Section id="delivery" title={s.sections.delivery.title} lead={s.sections.delivery.lead}>
           {business ? (

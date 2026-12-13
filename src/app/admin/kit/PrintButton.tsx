@@ -5,12 +5,15 @@ import { useEffect, useRef } from "react";
 import type { Locale } from "@/i18n/config";
 import { formatDateTime } from "@/lib/admin/orders";
 
-/** Opens the browser's print dialog. The page's print styles (admin.css, "Print") make the sheet. */
+/**
+ * Opens the browser's print dialog. The page's print styles (admin.css, "Print") make the sheet. In the top bar on a
+ * phone it is the printer icon alone (.adm-bar-label), with the label as its name and tooltip.
+ */
 export function PrintButton({ label }: { label: string }) {
   return (
-    <button type="button" onClick={() => window.print()} className="adm-btn adm-btn-outline adm-no-print">
+    <button type="button" onClick={() => window.print()} title={label} className="adm-btn adm-btn-outline adm-no-print">
       <Printer aria-hidden="true" />
-      {label}
+      <span className="adm-bar-label">{label}</span>
     </button>
   );
 }

@@ -54,7 +54,7 @@ export async function CatalogueOverview({ locale }: { locale: Locale }) {
           {t.home.dishesFailed}
         </Notice>
       )}
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid">
         <StatTile label={t.home.dishes} value={all ?? DASH} icon={UtensilsCrossed} href={dishesHref()} />
         <StatTile
           label={t.home.visible}

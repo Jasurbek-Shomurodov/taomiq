@@ -113,7 +113,11 @@ function MoveRow({ move, locale }: { move: PriceMove; locale: Locale }) {
     <li className="adm-row flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 sm:px-5" data-testid="price-move">
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2">
-          <Link href={`/ingredients/${move.ingredientId}`} className="font-semibold text-adm-text underline-offset-2 hover:underline">
+          {/* Under a finger the name is a 44 px target; the negative margin keeps the row's height. */}
+          <Link
+            href={`/ingredients/${move.ingredientId}`}
+            className="font-semibold text-adm-text underline-offset-2 hover:underline pointer-coarse:-my-[9px] pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center"
+          >
             {localized(move, "name", locale)}
           </Link>
           {move.archived && <Badge tone="neutral">{p.archived}</Badge>}

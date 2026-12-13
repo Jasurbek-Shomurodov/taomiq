@@ -81,6 +81,7 @@ const uz: AdminDictionary = {
     groups: { sales: "Savdo", kitchen: "Oshxona", business: "Biznes" },
     newOrders: (count) => `Yangi buyurtmalar: ${count}`,
     loading: "Yuklanmoqda…",
+    intro: { more: "Yana", less: "Yigʻish" },
     theme: { dark: "Tungi rejim", toDark: "Tungi rejimni yoqish", toLight: "Kunduzgi rejimni yoqish" },
     live: {
       newOrders: (count) => (count === 1 ? "Yangi buyurtma" : `Yangi buyurtmalar: ${count}`),
@@ -2019,7 +2020,6 @@ const uz: AdminDictionary = {
     back: "Mijozlar",
     heading: "Mijoz",
     newOrder: "Mijoz uchun yangi buyurtma",
-    newOrderShort: "Yangi buyurtma",
     since: (day) => `${day} dan beri mijoz`,
     lastOrderAt: (when) => `Oxirgi buyurtma: ${when}`,
     figures: {

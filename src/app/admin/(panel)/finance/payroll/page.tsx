@@ -12,6 +12,7 @@ import { tashkentDay } from "@/lib/admin/stats";
 import { BeforeHydration } from "../../../kit/BeforeHydration";
 import { EmptyState } from "../../../kit/EmptyState";
 import { Notice } from "../../../kit/Notice";
+import { PageIntro } from "../../../kit/PageIntro";
 import { Panel } from "../../../kit/Panel";
 import { StatTile } from "../../../kit/StatTile";
 import { FinanceTabs } from "../FinanceTabs";
@@ -54,7 +55,7 @@ export default async function FinancePayrollPage() {
       </BeforeHydration>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="adm-caption">{p.lead}</p>
+        <PageIntro className="adm-caption">{p.lead}</PageIntro>
         {/* This month so far: everyone with their balance today, every rate, this month's payments and events. */}
         <ExcelLink
           kind="payroll"
@@ -99,7 +100,7 @@ function PayrollBody({
 
   return (
     <>
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(13rem,1fr))]">
+      <div className="adm-stat-grid">
         <StatTile
           label={<Labeled topic="due" locale={locale}>{p.due}</Labeled>}
           value={<Money value={summary.due} t={t} />}

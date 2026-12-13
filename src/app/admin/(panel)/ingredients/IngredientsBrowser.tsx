@@ -169,7 +169,8 @@ export function IngredientsBrowser({
   return (
     <>
       {counts.active > 0 && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+        // On phones the kit's tile row (two per row, the odd third across); from sm the columns this page always had.
+        <div className="adm-stat-grid sm:grid-cols-2 lg:grid-cols-3">
           <StatTile
             label={ti.nutrition.tiles.ready}
             value={counts.active - activeMissing}
@@ -195,7 +196,7 @@ export function IngredientsBrowser({
               )
             }
           />
-          <div className="col-span-2 lg:col-span-1">
+          <div className="sm:col-span-2 lg:col-span-1">
             <StatTile
               label={ti.priceTiles.missing}
               value={activeNoPrice}
@@ -234,7 +235,9 @@ export function IngredientsBrowser({
           enterKeyHint="search"
           className="w-full sm:w-auto sm:min-w-56 sm:flex-1"
         />
-        <label className="flex min-w-0 items-center gap-2 max-sm:flex-1">
+        {/* On phones the category takes the whole row under the search (it used to share one with the status switch
+            and collapse to a 30 px box). */}
+        <label className="flex min-w-0 items-center gap-2 max-sm:w-full">
           <span className="sr-only">{ti.categoryLabel}</span>
           <Filter aria-hidden="true" className="size-4 shrink-0 text-adm-muted" />
           <select
