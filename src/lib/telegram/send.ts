@@ -1,7 +1,8 @@
 import "server-only";
 
 /*
- * One plain-text Telegram message, or (since migration 0042) one photo, the menu card, with the timeouts of the staff
+ * One plain-text Telegram message, or (since migration 0042) one photo, the menu card, or one album, the ingredient
+ * price card when it takes several pictures, with the timeouts of the staff
  * order alert (src/lib/order/telegram.ts: 5 s for text, 20 s for a photo) and its rule for what a failure means. The
  * order alert keeps its own code; this is the outbox's sender.
  *
@@ -128,6 +129,49 @@ export async function sendTelegramPhoto(
     form.set("photo", new Blob([new Uint8Array(png)], { type: "image/png" }), fileName);
     form.set("caption", caption.slice(0, 1024));
     const response = await fetchImpl(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
+      method: "POST",
+      body: form,
+      cache: "no-store",
+      signal: AbortSignal.timeout(PHOTO_SEND_TIMEOUT_MS),
+    });
+    const outcome = classifyStatus(response.status);
+    if (response.status === 429) {
+      const retryAfter = await readRetryAfter(response);
+      return retryAfter === null ? outcome : { ...outcome, retryAfter };
+    }
+    await response.body?.cancel().catch(() => {});
+    return outcome;
+  } catch (error) {
+    return classifyError(error);
+  }
+}
+
+/**
+ * Sends `pngs` (2 to 10) as one album to `chatId`, the plain-text `caption` (cut to 1024 characters) under the first, by
+ * one multipart upload (sendMediaGroup): one request, so one outcome for the whole album, never half of it twice. The
+ * same outcomes and timeout as sendTelegramPhoto. Never throws.
+ */
+export async function sendTelegramMediaGroup(
+  botToken: string,
+  chatId: string,
+  pngs: readonly Uint8Array[],
+  caption: string,
+  fileName: (index: number) => string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SendOutcome> {
+  try {
+    const form = new FormData();
+    form.set("chat_id", chatId);
+    const media = pngs.map((_, i) => ({
+      type: "photo",
+      media: `attach://photo${i}`,
+      ...(i === 0 ? { caption: caption.slice(0, 1024) } : {}),
+    }));
+    form.set("media", JSON.stringify(media));
+    pngs.forEach((png, i) => {
+      form.set(`photo${i}`, new Blob([new Uint8Array(png)], { type: "image/png" }), fileName(i));
+    });
+    const response = await fetchImpl(`https://api.telegram.org/bot${botToken}/sendMediaGroup`, {
       method: "POST",
       body: form,
       cache: "no-store",

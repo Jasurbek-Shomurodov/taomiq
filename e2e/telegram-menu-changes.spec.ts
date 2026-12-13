@@ -1,6 +1,24 @@
 import { renderTelegramMessage } from "../src/lib/telegram/render";
-import { buildMenuCard, menuCardCaption, menuCardText, menuWhen, type MenuDayInput } from "../src/lib/telegram/menuCard";
+import {
+  buildMenuCard,
+  menuCardCaption,
+  menuCardText,
+  menuWhen,
+  portionCost,
+  techCardBatchCost,
+  toPurchaseQty,
+  type MenuDayInput,
+} from "../src/lib/telegram/menuCard";
 import { menuCardSvg, renderMenuPng, wrapText } from "../src/lib/telegram/menuImage";
+import {
+  buildPricesCard,
+  priceText,
+  pricesCaption,
+  pricesCardTexts,
+  productsText,
+  type PricesItem,
+} from "../src/lib/telegram/pricesCard";
+import { PRICES_MAX_HEIGHT, PRICES_WIDTH, pricesCardSvgs, renderPricesPngs } from "../src/lib/telegram/pricesImage";
 import { expect, test } from "./fixtures";
 
 /** Money is grouped with a no-break space (formatSum); the checks below read it as a plain one. */
@@ -246,4 +264,204 @@ test("menu card: renders to a PNG with the bundled fonts", async () => {
   expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
   // Width from the IHDR chunk.
   expect(png.readUInt32BE(16)).toBe(1400);
+});
+
+// ---------- the cost of each portion (the menu card's cells) ----------
+
+test("portion cost: the tech card rule of migration 0023, mirrored", () => {
+  // private.to_purchase_qty: g → kg, ml → l, pieces as they are, pieces of a pack by its count; anything else unknown.
+  expect(toPurchaseQty(250, "g", "kg", null)).toBe(0.25);
+  expect(toPurchaseQty(500, "ml", "l", null)).toBe(0.5);
+  expect(toPurchaseQty(3, "pcs", "pcs", null)).toBe(3);
+  expect(toPurchaseQty(3, "pcs", "pack", 30)).toBe(0.1);
+  expect(toPurchaseQty(3, "pcs", "pack", null)).toBeNull();
+  expect(toPurchaseQty(100, "g", "l", null)).toBeNull();
+
+  const ing = (unit: string, usualPrice: number | null, piecesPerUnit: number | null = null) => ({ unit, usualPrice, piecesPerUnit });
+  // State 'ok': 1.2 kg × 48 000 + 6 eggs × 1 500 + 0.05 l × 140 000 = 57 600 + 9 000 + 7 000.
+  const batch = techCardBatchCost([
+    { quantity: 1200, unit: "g", ingredient: ing("kg", 48000) },
+    { quantity: 6, unit: "pcs", ingredient: ing("pcs", 1500) },
+    { quantity: 50, unit: "ml", ingredient: ing("l", 140000) },
+  ]);
+  expect(batch).toBeCloseTo(73600, 6);
+  // Any other state has no cost: no lines, a line that cannot be converted, an ingredient without a price.
+  expect(techCardBatchCost([])).toBeNull();
+  expect(techCardBatchCost([{ quantity: 10, unit: "g", ingredient: ing("l", 1000) }])).toBeNull();
+  expect(techCardBatchCost([{ quantity: 10, unit: "g", ingredient: ing("kg", null) }])).toBeNull();
+
+  // private.uzs(private.cost_of_grams(batch, batch grams, grams)).
+  expect(portionCost(73600, 2000, 320)).toBe(11776);
+  expect(portionCost(null, 2000, 320)).toBeNull();
+  expect(portionCost(73600, 0, 320)).toBeNull();
+});
+
+const COSTED: MenuDayInput = {
+  ...SAMPLE,
+  levels: SAMPLE.levels.slice(0, 2),
+  dishes: SAMPLE.dishes.map((dish) =>
+    dish.id === "chickpea" ? dish : { ...dish, batchCost: 300000, batchOutputG: 5000 },
+  ),
+};
+
+test("menu card: each cell shows the portion's cost under its grams, «—» while the dish has none", () => {
+  const card = buildMenuCard(COSTED);
+  // 60 сум a gram: the roll at 180 g and 245 g.
+  expect(card.rows[0].costs).toEqual([10800, 14700]);
+  // The chickpea salad has no known cost; LIGHT does not take it at all.
+  expect(card.rows[2].costs).toEqual([null, null]);
+  // The cells of a level add up to its day cost, as telegram_menu_costs sums the same portions.
+  const lightCells = card.rows.reduce((sum, row) => sum + (row.costs[0] ?? 0), 0);
+  expect(lightCells).toBe(Math.round((180 + 160 + 260 + 245) * 60));
+
+  const svg = plain(menuCardSvg(card));
+  expect(svg).toContain(">10 800 сум<");
+  expect(svg).toContain(">14 700 сум<");
+  const text = plain(menuCardText(card));
+  expect(text).toContain("Завтрак · Ролл с творогом и зеленью: 180 / 245 г · 10 800 / 14 700 сум");
+  expect(text).toContain("Перекус · Салат с нутом, огурцом и фетой: — / 140 г · — / — сум");
+});
+
+// ---------- the ingredient price card ----------
+
+const CATEGORIES: [string, number][] = [
+  ["Мясо и птица", 10],
+  ["Рыба и морепродукты", 20],
+  ["Молочные продукты и яйца", 30],
+  ["Овощи и зелень", 40],
+  ["Фрукты и ягоды", 50],
+  ["Крупы, мука и бобовые", 60],
+  ["Хлеб и выпечка", 63],
+  ["Орехи, семена и сухофрукты", 66],
+  ["Масла и соусы", 70],
+  ["Специи и приправы", 80],
+];
+
+/** `n` made-up ingredients spread over the ten categories, a few without a price, a few priced per piece. */
+function priceItems(n: number): PricesItem[] {
+  return Array.from({ length: n }, (_, i) => {
+    const [category, categorySort] = CATEGORIES[i % CATEGORIES.length];
+    return {
+      category,
+      categorySort,
+      name: i % 24 === 0 ? `Продукт с довольно длинным названием номер ${i}` : `Продукт ${i}`,
+      unit: i % 7 === 0 ? "pcs" : i % 11 === 0 ? "l" : "kg",
+      price: i % 13 === 0 ? null : 1000 + i * 1500,
+      pieceWeightG: i % 7 === 0 ? 400 : null,
+    };
+  });
+}
+
+test("prices card: grouped by category sort, then by name; prices with their unit", () => {
+  const card = buildPricesCard({
+    day: "2026-12-13",
+    items: [
+      { category: "Овощи и зелень", categorySort: 40, name: "Огурцы", unit: "kg", price: 12000, pieceWeightG: null },
+      { category: "Мясо и птица", categorySort: 10, name: "Говядина лопатка", unit: "kg", price: 103000, pieceWeightG: null },
+      { category: "Овощи и зелень", categorySort: 40, name: "Брокколи", unit: "kg", price: null, pieceWeightG: null },
+      { category: "Мясо и птица", categorySort: 10, name: "Баранина", unit: "kg", price: 118000, pieceWeightG: null },
+    ],
+  });
+  expect(card.count).toBe(4);
+  expect(card.groups.map((group) => group.category)).toEqual(["Мясо и птица", "Овощи и зелень"]);
+  expect(card.groups[0].items.map((item) => item.name)).toEqual(["Баранина", "Говядина лопатка"]);
+  expect(card.groups[1].items.map((item) => item.name)).toEqual(["Брокколи", "Огурцы"]);
+
+  const price = (unit: string, value: number | null, piece: number | null = null) =>
+    plain(priceText({ unit, price: value, pieceWeightG: piece }));
+  expect(price("kg", 103000)).toBe("103 000 сум/кг");
+  expect(price("pcs", 12000, 400)).toBe("12 000 сум/шт (400 г)");
+  expect(price("pcs", 1500)).toBe("1 500 сум/шт");
+  expect(price("l", 140000)).toBe("140 000 сум/л");
+  expect(price("pack", 9000)).toBe("9 000 сум/уп");
+  expect(price("kg", null)).toBe("нет цены");
+  // The weight of a piece only for what is priced per piece.
+  expect(price("kg", 5000, 400)).toBe("5 000 сум/кг");
+
+  expect(productsText(1)).toBe("1 продукт");
+  expect(productsText(72)).toBe("72 продукта");
+  expect(productsText(11)).toBe("11 продуктов");
+  expect(productsText(112)).toBe("112 продуктов");
+  expect(productsText(25)).toBe("25 продуктов");
+  expect(pricesCaption({ day: "2026-12-13", count: 72 })).toBe("Цены продуктов · 13 декабря · 72 продукта");
+});
+
+test("prices card: about 72 products are one picture 1400 px wide, within Telegram's limits", () => {
+  const card = buildPricesCard({ day: "2026-12-13", items: priceItems(72) });
+  const svgs = pricesCardSvgs(card);
+  expect(svgs).toHaveLength(1);
+  const svg = plain(svgs[0]);
+  expect(svg).toContain(`width="${PRICES_WIDTH}"`);
+  const height = Number(/height="(\d+)"/.exec(svg)?.[1]);
+  expect(height).toBeLessThanOrEqual(PRICES_MAX_HEIGHT);
+  expect(svg).toContain("ЦЕНЫ ПРОДУКТОВ<");
+  expect(svg).toContain("для меню · 72 продукта");
+  expect(svg).toContain("13 декабря");
+  expect(svg).toContain(">нет цены<");
+  expect(svg).toContain("МЯСО И ПТИЦА");
+  expect(svg).toContain("Обычная цена закупки, из админки: Ингредиенты → Цены");
+  expect(svg).toContain("(400 г)");
+  // Every product with a short name is on the picture as it is (long ones wrap).
+  for (const item of priceItems(72).filter((item) => !item.name.includes("длинным"))) {
+    expect(svg).toContain(`>${item.name}<`);
+  }
+});
+
+test("prices card: a long list is split into pictures marked 1/2, 2/2, each within the limits", () => {
+  const card = buildPricesCard({ day: "2026-12-13", items: priceItems(160) });
+  const svgs = pricesCardSvgs(card);
+  expect(svgs.length).toBeGreaterThan(1);
+  svgs.forEach((svg, i) => {
+    expect(svg).toContain(`ЦЕНЫ ПРОДУКТОВ · ${i + 1}/${svgs.length}`);
+    const height = Number(/height="(\d+)"/.exec(svg)?.[1]);
+    expect(height).toBeLessThanOrEqual(PRICES_MAX_HEIGHT);
+    expect(PRICES_WIDTH + height).toBeLessThanOrEqual(10000);
+    expect(height / PRICES_WIDTH).toBeLessThanOrEqual(20);
+  });
+  // Each product once across the pictures, no category heading left alone at a column's foot.
+  const all = svgs.join("");
+  expect(all.match(/>Продукт 1</g)).toHaveLength(1);
+  expect(pricesCaption(card, 2, svgs.length)).toBe(`Цены продуктов · 13 декабря · 160 продуктов · 2/${svgs.length}`);
+});
+
+test("prices card: the picture escapes what it draws and holds no customer data", () => {
+  const card = buildPricesCard({
+    day: "2026-12-13",
+    items: [{ category: "A<b>&", categorySort: 1, name: "Соус <\"остр.\">", unit: "l", price: 38000, pieceWeightG: null }],
+  });
+  const svg = pricesCardSvgs(card)[0];
+  expect(svg).toContain("A&lt;B&gt;&amp;");
+  expect(svg).toContain("Соус &lt;&quot;остр.&quot;&gt;");
+  expect(svg).not.toMatch(/\+998/);
+});
+
+test("prices card: the text fallback lists everything, in messages under Telegram's 4096 characters", () => {
+  const short = pricesCardTexts(buildPricesCard({ day: "2026-12-13", items: priceItems(72) }));
+  expect(short).toHaveLength(1);
+  const text = plain(short[0]);
+  expect(text.startsWith("Цены продуктов · 13 декабря · 72 продукта")).toBe(true);
+  expect(text).toContain("Обычная цена закупки, из админки: Ингредиенты → Цены");
+  expect(text).toContain("Мясо и птица");
+  expect(text).toContain("· Продукт 1 — 2 500 сум/кг");
+  expect(text).toContain("сум/шт (400 г)");
+  expect(text).toContain("нет цены");
+
+  const long = pricesCardTexts(buildPricesCard({ day: "2026-12-13", items: priceItems(400) }));
+  expect(long.length).toBeGreaterThan(1);
+  for (const message of long) expect(message.length).toBeLessThan(4096);
+  expect(long[1].startsWith("Цены продуктов · продолжение")).toBe(true);
+  const joined = long.join("\n");
+  for (const item of priceItems(400)) expect(joined).toContain(`· ${item.name} — `);
+
+  const empty = pricesCardTexts(buildPricesCard({ day: "2026-12-13", items: [] }));
+  expect(empty).toHaveLength(1);
+  expect(empty[0]).toContain("0 продуктов");
+});
+
+test("prices card: renders to PNGs with the bundled fonts", async () => {
+  const pngs = await renderPricesPngs(buildPricesCard({ day: "2026-12-13", items: priceItems(72) }));
+  expect(pngs).toHaveLength(1);
+  expect(pngs[0].subarray(1, 4).toString("latin1")).toBe("PNG");
+  expect(pngs[0].readUInt32BE(16)).toBe(1400);
+  expect(pngs[0].readUInt32BE(20)).toBeLessThanOrEqual(PRICES_MAX_HEIGHT);
 });

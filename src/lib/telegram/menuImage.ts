@@ -1,6 +1,7 @@
 /**
  * Tomorrow's menu for the owner group, drawn as a PNG card (docs/plans/telegram-menu-and-changes.md, slice 2): every
- * dish of the day with its grams for each calorie level, and each level's kcal and protein / fat / carbs for the day.
+ * dish of the day with its grams for each calorie level and that portion's cost price under them, and each level's kcal
+ * and protein / fat / carbs for the day.
  * An SVG string rasterised by sharp with the fonts bundled in src/assets/fonts, as the order alert
  * (src/lib/order/alertImage.ts), whose font setup, monogram and text helpers it reuses. The card's data and texts are
  * ./menuCard.ts. It shows each level's cost price, selling price and margin; no customer data.
@@ -42,6 +43,8 @@ const LEVEL_MIN = 132;
 const LEVEL_MAX = 190;
 const NAME_SIZE = 27;
 const NAME_LINE = 35;
+/** A dish row's least height: the grams and the portion's cost under them. */
+const ROW_MIN = 112;
 /** Manrope's average advance for Russian text, as a share of the font size (measured on the bundled font). */
 const CHAR_EM = 0.56;
 
@@ -108,7 +111,7 @@ export function menuCardSvg(card: MenuCard, monogram: string | null = null): str
     );
   });
   parts.push(
-    `<text x="${PAD}" y="${headTop + 76}" font-size="18" font-weight="700" letter-spacing="2.5" fill="${MUTED}">БЛЮДО · ГРАММЫ НА ПОРЦИЮ</text>`,
+    `<text x="${PAD}" y="${headTop + 76}" font-size="18" font-weight="700" letter-spacing="2.5" fill="${MUTED}">БЛЮДО · ПОРЦИЯ, Г И СУМ</text>`,
   );
   y = headTop + headH;
   parts.push(`<rect x="${PAD}" y="${y}" width="${width - PAD * 2}" height="2" fill="${GRAPHITE}" fill-opacity="0.55"/>`);
@@ -116,7 +119,8 @@ export function menuCardSvg(card: MenuCard, monogram: string | null = null): str
   // Dish rows.
   card.rows.forEach((row, r) => {
     const name = wrapText(drawableText(row.name) || "—", dishW - 24, NAME_SIZE, 2);
-    const rowH = 30 + 26 + name.length * NAME_LINE;
+    // Room for the grams and the portion's cost under them, even beside a one-line name.
+    const rowH = Math.max(30 + 26 + name.length * NAME_LINE, ROW_MIN);
     const top = y;
     if (r % 2 === 1) parts.push(`<rect x="${PAD}" y="${top}" width="${width - PAD * 2}" height="${rowH}" fill="${LINE}" fill-opacity="0.28"/>`);
     const label = row.slots.map((slot) => SLOT_LABELS[slot].toLocaleUpperCase("ru")).join(" · ");
@@ -130,10 +134,21 @@ export function menuCardSvg(card: MenuCard, monogram: string | null = null): str
     });
     const mid = top + rowH / 2 + 10;
     row.grams.forEach((value, i) => {
+      if (value === null) {
+        parts.push(
+          `<text x="${levelMid(i)}" y="${mid}" text-anchor="middle" font-size="28" fill="${MUTED}" fill-opacity="0.5">—</text>`,
+        );
+        return;
+      }
+      // The grams, and under them the portion's cost (or a muted "—" while the dish's cost is unknown).
+      const cost = row.costs[i] ?? null;
       parts.push(
-        value === null
-          ? `<text x="${levelMid(i)}" y="${mid}" text-anchor="middle" font-size="28" fill="${MUTED}" fill-opacity="0.5">—</text>`
-          : `<text x="${levelMid(i)}" y="${mid}" text-anchor="middle" font-size="29" font-weight="700" fill="${GRAPHITE}">${value}<tspan font-size="21" font-weight="400" fill="${MUTED}" dx="5">г</tspan></text>`,
+        `<text x="${levelMid(i)}" y="${mid - 8}" text-anchor="middle" font-size="29" font-weight="700" fill="${GRAPHITE}">${value}<tspan font-size="21" font-weight="400" fill="${MUTED}" dx="5">г</tspan></text>`,
+      );
+      parts.push(
+        cost === null
+          ? `<text x="${levelMid(i)}" y="${mid + 24}" text-anchor="middle" font-size="19" fill="${MUTED}" fill-opacity="0.6">—</text>`
+          : `<text x="${levelMid(i)}" y="${mid + 24}" text-anchor="middle" font-size="20" fill="${MUTED}">${escapeXml(`${sumOrDash(cost)} сум`)}</text>`,
       );
     });
     y = top + rowH;
@@ -210,7 +225,7 @@ export function menuCardSvg(card: MenuCard, monogram: string | null = null): str
   const height = bandY + 104;
   parts.push(`<rect y="${bandY}" width="${width}" height="${height - bandY}" fill="${LINE}" fill-opacity="0.45"/>`);
   parts.push(
-    `<text x="${PAD}" y="${bandY + 42}" font-size="21" fill="${MUTED}">Вес готовых блюд. Меню и граммы — в админке, раздел «Меню».</text>`,
+    `<text x="${PAD}" y="${bandY + 42}" font-size="21" fill="${MUTED}">Вес готовых блюд и под ним себестоимость порции, сум. Меню и граммы — в админке, раздел «Меню».</text>`,
   );
   parts.push(
     `<text x="${PAD}" y="${bandY + 76}" font-size="19" fill="${MUTED}">Себестоимость — по техкартам и обычным ценам продуктов; «—», пока у блюд дня нет цены. Цена — за день, на самый длинный срок.</text>`,

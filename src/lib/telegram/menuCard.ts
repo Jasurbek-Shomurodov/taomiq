@@ -34,10 +34,66 @@ export type MenuDayLevel = {
   items: { slot: Slot; dishId: string; weightG: number }[];
 };
 
-export type MenuDayDish = Pick<Dish, "id" | "kcal_100" | "protein_100" | "fat_100" | "carbs_100"> & { name: string };
+export type MenuDayDish = Pick<Dish, "id" | "kcal_100" | "protein_100" | "fat_100" | "carbs_100"> & {
+  name: string;
+  /**
+   * The cost of one batch of the dish's tech card (UZS, unrounded) and the batch's cooked weight, when the card's cost is
+   * known (state 'ok' of private.tech_card_rows: see techCardBatchCost); null or missing when it is not.
+   */
+  batchCost?: number | null;
+  batchOutputG?: number | null;
+};
 
 /** Tomorrow's menu: the day, its cycle day, the active levels of the active programs in catalogue order, the dishes. */
 export type MenuDayInput = { day: string; cycleDay: number; levels: MenuDayLevel[]; dishes: MenuDayDish[] };
+
+// ---------- the cost rule (migration 0023, mirrored) ----------
+
+/** One tech card line as read: its quantity and unit, and its ingredient's purchase unit, pieces per pack and price. */
+export type CostLine = {
+  quantity: number;
+  unit: string;
+  ingredient: { unit: string; piecesPerUnit: number | null; usualPrice: number | null } | null;
+};
+
+/** private.to_purchase_qty (0023): a recipe quantity in the ingredient's purchase unit, or null when it cannot be. */
+export function toPurchaseQty(quantity: number, lineUnit: string, ingredientUnit: string, pieces: number | null): number | null {
+  if (!Number.isFinite(quantity)) return null;
+  if (ingredientUnit === "kg" && lineUnit === "g") return quantity / 1000;
+  if (ingredientUnit === "l" && lineUnit === "ml") return quantity / 1000;
+  if (ingredientUnit === "pcs" && lineUnit === "pcs") return quantity;
+  if (ingredientUnit === "pack" && lineUnit === "pcs" && pieces !== null && pieces > 0) return quantity / pieces;
+  return null;
+}
+
+/**
+ * A batch's cost by private.tech_card_rows (0023): the sum of the lines' private.line_cost, known only in the card's
+ * state 'ok' (at least one line, every line converted, every ingredient with a usual price); null otherwise. Unrounded,
+ * as the database keeps it until private.uzs. The admin's tech card page shows the same number (it reads that function).
+ */
+export function techCardBatchCost(lines: readonly CostLine[]): number | null {
+  if (lines.length === 0) return null;
+  let sum = 0;
+  for (const line of lines) {
+    const ingredient = line.ingredient;
+    if (!ingredient) return null;
+    const qty = toPurchaseQty(line.quantity, line.unit, ingredient.unit, ingredient.piecesPerUnit);
+    if (qty === null || ingredient.usualPrice === null || !Number.isFinite(ingredient.usualPrice)) return null;
+    sum += qty * ingredient.usualPrice;
+  }
+  return sum;
+}
+
+/**
+ * The cost of `grams` of a dish, in whole UZS: private.uzs(private.cost_of_grams(batch cost, batch grams, grams)), the
+ * rule public.telegram_menu_costs sums per level (0042). Null when the batch cost or its weight is unknown.
+ */
+export function portionCost(batchCost: number | null | undefined, batchG: number | null | undefined, grams: number): number | null {
+  if (batchCost === null || batchCost === undefined || !Number.isFinite(batchCost)) return null;
+  if (batchG === null || batchG === undefined || !(batchG > 0) || !Number.isFinite(grams)) return null;
+  const value = (batchCost * grams) / batchG;
+  return Math.abs(value) < 1e15 ? Math.round(value) : null;
+}
 
 // ---------- the card ----------
 
@@ -47,6 +103,11 @@ export type MenuCardRow = {
   slots: Slot[];
   /** Grams per level, in the order of MenuCard.levels; null when that level does not take the dish. */
   grams: (number | null)[];
+  /**
+   * The cost of that portion per level (whole UZS, portionCost), in the same order; null when the level does not take
+   * the dish or the dish's cost is unknown.
+   */
+  costs: (number | null)[];
 };
 
 /** Whose menu it is, seen from the day it is sent: the usual tomorrow, today (a late send), or a plain date. */
@@ -136,11 +197,15 @@ export function buildMenuCard(input: MenuDayInput, today: string | null = null):
         cost: level.cost ?? null,
       };
     }),
-    rows: ordered.map((row) => ({
-      name: dishes.get(row.id)?.name ?? "—",
-      slots: SLOTS.filter((slot) => row.slots.has(slot)),
-      grams: row.grams,
-    })),
+    rows: ordered.map((row) => {
+      const dish = dishes.get(row.id);
+      return {
+        name: dish?.name ?? "—",
+        slots: SLOTS.filter((slot) => row.slots.has(slot)),
+        grams: row.grams,
+        costs: row.grams.map((value) => (value === null ? null : portionCost(dish?.batchCost, dish?.batchOutputG, value))),
+      };
+    }),
   };
 }
 
@@ -199,7 +264,6 @@ export function menuCardCaption(card: Pick<MenuCard, "day" | "cycleDay" | "when"
 const grams = (value: number | null) => (value === null ? "—" : String(value));
 export const bju = (n: Nutrition) => `${n.protein}/${n.fat}/${n.carbs}`;
 
-/** The same card as plain text, for when the picture cannot be drawn or is refused. */
 /** "48 200" or "—". */
 export const sumOrDash = (value: number | null | undefined) =>
   value === null || value === undefined || !Number.isFinite(value) ? "—" : formatSum(value);
@@ -218,10 +282,13 @@ export const missingText = (cost: MenuLevelCost | null) => {
   return cost.full ? null : "день не полный";
 };
 
+/** The same card as plain text, for when the picture cannot be drawn or is refused. */
 export function menuCardText(card: MenuCard): string {
   const header = card.levels.map((level) => `${level.program} ${level.kcal}`).join(" / ");
   const rows = card.rows.map(
-    (row) => `${row.slots.map((slot) => SLOT_LABELS[slot]).join(", ")} · ${row.name}: ${row.grams.map(grams).join(" / ")} г`,
+    (row) =>
+      `${row.slots.map((slot) => SLOT_LABELS[slot]).join(", ")} · ${row.name}: ${row.grams.map(grams).join(" / ")} г · ` +
+      `${row.grams.map((value, i) => (value === null ? "—" : sumOrDash(row.costs[i]))).join(" / ")} сум`,
   );
   return [
     `${menuCardTitle(card)} · ${menuWeekday(card.day)} · день цикла ${card.cycleDay}`,

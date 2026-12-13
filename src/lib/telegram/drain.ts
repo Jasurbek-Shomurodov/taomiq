@@ -5,9 +5,18 @@ import { createSecretClient } from "@/lib/supabase/secret";
 import { isOwnerTelegramConfigured, telegramBotToken, telegramOwnerChatId } from "./config";
 import { buildMenuCard, menuCardCaption, menuCardText, type MenuCard } from "./menuCard";
 import { loadMenuDay } from "./menuDay";
+import { buildPricesCard, pricesCaption, pricesCardTexts, pricesUnavailableText, type PricesCard } from "./pricesCard";
+import { loadPricesDay } from "./pricesDay";
 import { renderTelegramMessage } from "./render";
 import { DEFAULT_TELEGRAM_LOCALE } from "./rules";
-import { PHOTO_SEND_TIMEOUT_MS, SEND_TIMEOUT_MS, sendTelegramPhoto, sendTelegramText, type SendOutcome } from "./send";
+import {
+  PHOTO_SEND_TIMEOUT_MS,
+  SEND_TIMEOUT_MS,
+  sendTelegramMediaGroup,
+  sendTelegramPhoto,
+  sendTelegramText,
+  type SendOutcome,
+} from "./send";
 
 /*
  * Delivery of the owner group's outbox (docs/plans/zarkebab-feature-port.md, slice 9a; migration 0026). Runs after the
@@ -47,6 +56,13 @@ import { PHOTO_SEND_TIMEOUT_MS, SEND_TIMEOUT_MS, sendTelegramPhoto, sendTelegram
  *     has cooked it.
  * A run starts a menu row only with room for its worst case (MENU_ROW_RESERVE_MS); otherwise it leaves the row pending
  * and takes no more menu rows in that run.
+ *
+ * A menu row with payload { view: "prices", day } is the ingredient price card instead (pricesDay.ts, pricesCard.ts,
+ * pricesImage.ts): every ingredient the menu uses with its usual price, one picture, or an album of several when the
+ * list is long (one request, so one outcome). For now such rows are queued by hand, on request (kind 'menu', dedupe_key
+ * 'prices:<day>'; no migration or schedule queues them). The same deadlines, reserve, deferral, retry of a failed read
+ * and text fallback as the menu (the text in as many messages as it needs, while the row's time lasts); the day is only
+ * the "as of" date the card shows, so it is never skipped as past.
  */
 
 const MAX_MESSAGES = 20;
@@ -155,8 +171,83 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** The gap between the messages of one text fallback that takes several. */
+const TEXT_PART_GAP_MS = 1000;
+
+/**
+ * Sends `texts` in order, the first always, each further one only while it fits before `deadline` (the row's reserve).
+ * The row's outcome is the first message's: once it is delivered, a later part that fails or has no time is only logged
+ * (sending the row again would repeat the first). Never throws.
+ */
+async function sendTexts(texts: string[], deadline: number, fetchImpl?: typeof fetch): Promise<RowOutcome> {
+  const first = await sendTelegramText(telegramBotToken, telegramOwnerChatId, texts[0] ?? "", fetchImpl);
+  if (first.result !== "sent") return first;
+  for (let i = 1; i < texts.length; i++) {
+    if (Date.now() + TEXT_PART_GAP_MS + SEND_TIMEOUT_MS > deadline) {
+      console.error("telegram drain: text parts left unsent", texts.length - i);
+      break;
+    }
+    await sleep(TEXT_PART_GAP_MS);
+    const next = await sendTelegramText(telegramBotToken, telegramOwnerChatId, texts[i], fetchImpl);
+    if (next.result !== "sent") {
+      console.error("telegram drain: text part not sent", next.result, next.code);
+      break;
+    }
+  }
+  return first;
+}
+
+/** Sends a prices row (see the top of this file). Never throws. */
+async function sendPrices(supabase: SupabaseClient, row: ClaimedRow, fetchImpl?: typeof fetch): Promise<RowOutcome> {
+  // The row's own time: what MENU_ROW_RESERVE_MS reserved for it, less its report.
+  const deadline = Date.now() + MENU_ROW_RESERVE_MS - RPC_TIMEOUT_MS;
+  const day = (row.payload as { day?: unknown } | null)?.day;
+  const asOf = typeof day === "string" && ISO_DAY.test(day) ? day : tashkentToday();
+
+  let card: PricesCard;
+  try {
+    card = buildPricesCard(await loadPricesDay(supabase, asOf, AbortSignal.timeout(MENU_READ_TIMEOUT_MS)));
+  } catch (error) {
+    console.error("telegram drain: prices read failed", errorName(error));
+    if (row.attempts < MAX_ATTEMPTS) return { result: "retry", code: "prices_read" };
+    return sendTexts([pricesUnavailableText(asOf)], deadline, fetchImpl);
+  }
+  const texts = pricesCardTexts(card);
+  if (card.count === 0) return sendTexts(texts, deadline, fetchImpl);
+
+  let pngs: Buffer[];
+  try {
+    pngs = await withTimeout(
+      import("./pricesImage").then((image) => image.renderPricesPngs(card)),
+      MENU_RENDER_TIMEOUT_MS,
+    );
+  } catch (error) {
+    console.error("telegram drain: prices image failed", errorName(error));
+    return sendTexts(texts, deadline, fetchImpl);
+  }
+  const outcome =
+    pngs.length === 1
+      ? await sendTelegramPhoto(telegramBotToken, telegramOwnerChatId, pngs[0], pricesCaption(card), `prices-${asOf}.png`, fetchImpl)
+      : await sendTelegramMediaGroup(
+          telegramBotToken,
+          telegramOwnerChatId,
+          pngs,
+          pricesCaption(card),
+          (i) => `prices-${asOf}-${i + 1}.png`,
+          fetchImpl,
+        );
+  // Surely not delivered and a retry would not help (Telegram refused the pictures): the same list as text.
+  if (outcome.result === "failed") {
+    console.error("telegram drain: prices photo refused", outcome.code);
+    return sendTexts(texts, deadline, fetchImpl);
+  }
+  return outcome;
+}
+
 /** Sends a menu row (see the top of this file for every case). Never throws. */
 async function sendMenu(supabase: SupabaseClient, row: ClaimedRow, fetchImpl?: typeof fetch): Promise<RowOutcome> {
+  if ((row.payload as { view?: unknown } | null)?.view === "prices") return sendPrices(supabase, row, fetchImpl);
   const sendText = (text: string) => sendTelegramText(telegramBotToken, telegramOwnerChatId, text, fetchImpl);
   const payload = row.payload;
   const day = (payload as { day?: unknown } | null)?.day;

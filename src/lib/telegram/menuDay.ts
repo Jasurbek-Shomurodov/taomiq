@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO_ANCHOR } from "@/lib/data/demo";
 import { SLOTS, cycleDayFor, type Slot } from "@/lib/data/types";
-import type { MenuDayInput, MenuLevelCost } from "./menuCard";
+import { techCardBatchCost, type CostLine, type MenuDayInput, type MenuLevelCost } from "./menuCard";
 
 /*
  * The menu card's data (docs/plans/telegram-menu-and-changes.md, slice 2): one Tashkent day's menu at every active
@@ -11,7 +11,9 @@ import type { MenuDayInput, MenuLevelCost } from "./menuCard";
  * row (kind 'menu', migration 0042), so the card shows the menu as it is at that moment. No personal data.
  *
  * Each level also gets its selling price (price_per_day) and the day's cost price and margin (public.telegram_menu_costs,
- * migration 0042, the rule of ration_costs). Two round trips (the anchor and the catalogue together, then the day's menu
+ * migration 0042, the rule of ration_costs). Each dish also gets its tech card's batch cost and batch weight, worked out
+ * here by the same rule (techCardBatchCost in ./menuCard.ts mirrors private.tech_card_rows), so the card can show each
+ * portion's cost; the per-level totals stay those of telegram_menu_costs. Two round trips (the anchor and the catalogue together, then the day's menu
  * with its dishes embedded and the costs together), all under the one AbortSignal the caller passes: the drain gives the
  * whole read one deadline. The cost read alone failing does not stop the card: its levels then show "—".
  */
@@ -55,6 +57,17 @@ function levelCost(row: CostRow | undefined): MenuLevelCost {
   };
 }
 
+type CardLineRow = {
+  quantity: number | string;
+  unit: string;
+  ingredient:
+    | { unit: string; pieces_per_unit: number | string | null; usual_price: number | string | null }
+    | { unit: string; pieces_per_unit: number | string | null; usual_price: number | string | null }[]
+    | null;
+};
+
+type CardRow = { batch_output_g: number | string; lines: CardLineRow[] | null };
+
 type DishRow = {
   id: string;
   name_ru: string;
@@ -62,7 +75,34 @@ type DishRow = {
   protein_100: number | string;
   fat_100: number | string;
   carbs_100: number | string;
+  card: CardRow | CardRow[] | null;
 };
+
+function one<T>(value: T | T[] | null | undefined): T | null {
+  return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
+}
+
+/** The dish's batch cost and weight, or nulls when it has no card or the card's cost is not known. */
+function dishCost(dish: DishRow): { batchCost: number | null; batchOutputG: number | null } {
+  const card = one(dish.card);
+  const batchOutputG = card ? numberOrNull(card.batch_output_g) : null;
+  if (!card || batchOutputG === null) return { batchCost: null, batchOutputG: null };
+  const lines: CostLine[] = (card.lines ?? []).map((line) => {
+    const ingredient = one(line.ingredient);
+    return {
+      quantity: Number(line.quantity),
+      unit: line.unit,
+      ingredient: ingredient
+        ? {
+            unit: ingredient.unit,
+            piecesPerUnit: numberOrNull(ingredient.pieces_per_unit),
+            usualPrice: numberOrNull(ingredient.usual_price),
+          }
+        : null,
+    };
+  });
+  return { batchCost: techCardBatchCost(lines), batchOutputG };
+}
 
 type ItemRow = { variant_id: string; slot: string; weight_g: number; dish: DishRow | DishRow[] | null };
 
@@ -124,7 +164,11 @@ export async function loadMenuDay(supabase: SupabaseClient, day: string, signal:
   const [itemsRead, costs] = await Promise.all([
     supabase
       .from("menu_items")
-      .select("variant_id, slot, weight_g, dish:dishes(id, name_ru, kcal_100, protein_100, fat_100, carbs_100)")
+      .select(
+        "variant_id, slot, weight_g, dish:dishes(id, name_ru, kcal_100, protein_100, fat_100, carbs_100, " +
+          "card:tech_cards(batch_output_g, lines:tech_card_lines(quantity, unit, " +
+          "ingredient:ingredients(unit, pieces_per_unit, usual_price))))",
+      )
       .eq("cycle_day", cycleDay)
       .in(
         "variant_id",
@@ -170,6 +214,7 @@ export async function loadMenuDay(supabase: SupabaseClient, day: string, signal:
       protein_100: Number(dish.protein_100),
       fat_100: Number(dish.fat_100),
       carbs_100: Number(dish.carbs_100),
+      ...dishCost(dish),
     })),
   };
 }
