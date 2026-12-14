@@ -17,11 +17,16 @@ export type WeekCard = {
   meals: { slot: string; name: string }[];
 };
 
-/** Drift speed, px per second, and how long a touch holds the drift after the finger lifts. */
+/** Drift speed, px per second, and how long the drift waits after the person's own scroll (finger, trackpad, wheel). */
 const SPEED = 28;
 const TOUCH_HOLD_MS = 2500;
+/** After the person's scroll has been still this long, the view is put back into the middle copies. */
+const SETTLE_MS = 180;
 /** The cards are repeated until there are at least this many, so the loop never shows its end on a wide screen. */
 const MIN_CARDS = 24;
+/** At least this many copies of the week, and the one the view starts on: room to scroll far both ways by hand. */
+const MIN_COPIES = 6;
+const HOME_COPY = 2;
 
 /**
  * The home page's week on a curve (docs/plans/menu-week-carousel.md): day cards drifting slowly along an arch, each
@@ -50,7 +55,7 @@ export function WeekCarousel({
     if (!el || !box) return;
     const items = Array.from(el.querySelectorAll<HTMLElement>("[data-week-card]"));
     const copies = Array.from(el.querySelectorAll<HTMLElement>("[data-week-copy]"));
-    if (items.length === 0 || copies.length < 3) return;
+    if (items.length === 0 || copies.length <= HOME_COPY + 1) return;
 
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     // Phones and other touch screens get a straight row: no arch, tilt or fade. Writing two properties on every card
@@ -70,6 +75,8 @@ export function WeekCarousel({
     let visible = false;
     let hover = false;
     let touchUntil = 0;
+    let touching = false;
+    let settle = 0;
 
     const measure = () => {
       loop = copies[1].offsetLeft - copies[0].offsetLeft;
@@ -100,8 +107,8 @@ export function WeekCarousel({
     };
     const wrap = (at: number) => {
       if (loop <= 0 || keyboardFocus()) return at;
-      if (at >= loop * 2) return at - loop;
-      if (at < loop * 0.5) return at + loop;
+      if (at >= loop * (HOME_COPY + 1)) return at - loop;
+      if (at < loop * (HOME_COPY - 0.5)) return at + loop;
       return at;
     };
     // Is the mouse really still over the row? A leave event can be missed (the page scrolled the row away from a
@@ -122,8 +129,9 @@ export function WeekCarousel({
       const run = moving(now);
       box.dataset.state = run ? "running" : "paused";
       if (!run) return;
-      // A scroll that was not ours (a finger, a trackpad) moves the starting point.
-      if (Math.abs(el.scrollLeft - written) > 1.5) pos = el.scrollLeft;
+      // The row is somewhere we did not put it: the person is scrolling it (a trackpad, a wheel, the keyboard). Step
+      // aside at once; the scroll handler holds the drift until they are done.
+      if (Math.abs(el.scrollLeft - written) > 1.5) return;
       pos = wrap(pos + SPEED * dt);
       el.scrollLeft = pos;
       written = el.scrollLeft;
@@ -139,14 +147,34 @@ export function WeekCarousel({
       frame = 0;
     };
 
-    const onScroll = () => {
-      if (Math.abs(el.scrollLeft - written) <= 1.5) return; // our own step: already painted
-      // No loop jump under a finger or during its glide: iOS Safari can leave the row unpainted when the position is
-      // set in the middle of a touch scroll. The drift's own step wraps once the hold is over.
-      const at = performance.now() < touchUntil ? el.scrollLeft : wrap(el.scrollLeft);
+    // The person's own scroll (finger, trackpad, wheel, keyboard, scrollbar) always wins. While it runs the row is
+    // never written to: setting the position in the middle of a scroll stops a trackpad's or a wheel's glide in
+    // Chrome and Safari, and on iPhone can leave the row unpainted. The drift waits TOUCH_HOLD_MS after the last
+    // movement, and the jump back into the middle copies is made only once the scroll has come to rest.
+    const settleNow = () => {
+      settle = 0;
+      if (touching || drag) {
+        settle = window.setTimeout(settleNow, SETTLE_MS);
+        return;
+      }
+      const at = wrap(el.scrollLeft);
       if (at !== el.scrollLeft) el.scrollLeft = at;
       pos = written = el.scrollLeft;
       paint(written);
+    };
+    const onScroll = () => {
+      if (Math.abs(el.scrollLeft - written) <= 1.5) return; // our own step: already painted
+      pos = written = el.scrollLeft;
+      paint(written);
+      if (drag) return; // a mouse pull wraps in its own handler
+      touchUntil = Math.max(touchUntil, performance.now() + TOUCH_HOLD_MS);
+      window.clearTimeout(settle);
+      settle = window.setTimeout(settleNow, SETTLE_MS);
+    };
+    // A wheel or trackpad gesture over the row holds the drift from its first event, before the row has moved.
+    const onWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.shiftKey)
+        touchUntil = Math.max(touchUntil, performance.now() + TOUCH_HOLD_MS);
     };
     const onEnter = (event: PointerEvent) => {
       if (event.pointerType === "mouse") hover = true;
@@ -174,12 +202,11 @@ export function WeekCarousel({
         el.setPointerCapture(drag.id);
       }
       event.preventDefault();
-      el.scrollLeft = drag.from - dx; // the scroll handler paints the arch and wraps the loop
-      // After a wrap the row has jumped by one loop: take the new position as the drag's start.
-      if (Math.abs(el.scrollLeft - (drag.from - dx)) > 1.5) {
-        drag.from = el.scrollLeft;
-        drag.x = event.clientX;
-      }
+      // The pull wraps the loop itself: past the middle copies the row jumps by one loop and the pull goes on from there.
+      const to = drag.from - dx;
+      const at = wrap(to);
+      drag.from += at - to;
+      el.scrollLeft = at; // the scroll handler paints the arch
     };
     const onUp = (event: PointerEvent) => {
       if (!drag || event.pointerId !== drag.id) return;
@@ -196,7 +223,8 @@ export function WeekCarousel({
     };
     // The browser's own drag of a link (its ghost image) would take the gesture away.
     const onDragStart = (event: DragEvent) => event.preventDefault();
-    const onTouch = () => {
+    const onTouch = (event: TouchEvent) => {
+      touching = event.touches.length > 0;
       touchUntil = performance.now() + TOUCH_HOLD_MS;
     };
     const applyFlat = () => {
@@ -207,7 +235,8 @@ export function WeekCarousel({
     const onResize = () => {
       applyFlat();
       measure();
-      paint(el.scrollLeft);
+      pos = written = el.scrollLeft;
+      paint(written);
     };
     // The row holds still while the page itself scrolls, and for a moment after: nothing in it changes then, so the
     // browser has nothing to redraw in the middle of the scroll.
@@ -217,7 +246,7 @@ export function WeekCarousel({
 
     applyFlat();
     measure();
-    pos = loop;
+    pos = loop * HOME_COPY;
     el.scrollLeft = pos;
     pos = written = el.scrollLeft;
     paint(written);
@@ -235,6 +264,8 @@ export function WeekCarousel({
     el.addEventListener("touchstart", onTouch, { passive: true });
     el.addEventListener("touchmove", onTouch, { passive: true });
     el.addEventListener("touchend", onTouch, { passive: true });
+    el.addEventListener("touchcancel", onTouch, { passive: true });
+    el.addEventListener("wheel", onWheel, { passive: true });
     window.addEventListener("resize", onResize);
     window.addEventListener("scroll", onPageScroll, { passive: true });
     const observer =
@@ -267,6 +298,9 @@ export function WeekCarousel({
       el.removeEventListener("touchstart", onTouch);
       el.removeEventListener("touchmove", onTouch);
       el.removeEventListener("touchend", onTouch);
+      el.removeEventListener("touchcancel", onTouch);
+      el.removeEventListener("wheel", onWheel);
+      window.clearTimeout(settle);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("scroll", onPageScroll);
       box.removeAttribute("data-week-flat");
@@ -276,14 +310,14 @@ export function WeekCarousel({
   }, [cards.length]);
 
   if (cards.length === 0) return null;
-  const copies = Math.max(3, Math.ceil(MIN_CARDS / cards.length));
+  const copies = Math.max(MIN_COPIES, Math.ceil(MIN_CARDS / cards.length));
 
   return (
     <div ref={root} className="week" data-week-carousel>
       <div ref={scroller} className="week-scroller" role="region" aria-label={labels.region} tabIndex={0}>
         {Array.from({ length: copies }, (_, copy) => {
-          // The second copy is the real one (the view starts on it); the others only fill the loop.
-          const real = copy === 1;
+          // One copy is the real one (the view starts on it); the others only fill the loop.
+          const real = copy === HOME_COPY;
           return (
             <ul key={copy} className="week-track" data-week-copy={copy} aria-hidden={real ? undefined : true} inert={!real}>
               {cards.map((card) => (

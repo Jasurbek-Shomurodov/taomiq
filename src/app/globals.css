@@ -1340,13 +1340,14 @@ details.faq > summary::-webkit-details-marker {
   }
 }
 
-/* Scroll reveal: fade + 24 px rise while the element enters the viewport. Browsers without
+/* Scroll reveal: a 24 px rise while the element enters the viewport. It only moves and never fades: the browser
+   decides how far a scroll-driven animation has run, and a fade it left part-way showed a whole section (the home
+   page's program cards) washed out on a still page. Left part-way, a rise is a few pixels of offset. Browsers without
    scroll-driven animations, and anyone asking for reduced motion, see it static. */
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) {
     @keyframes reveal {
       from {
-        opacity: 0;
         translate: 0 var(--distance-md);
       }
     }

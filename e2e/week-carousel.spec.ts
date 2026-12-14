@@ -120,3 +120,49 @@ test("week carousel: after a click or a pull on the row the drift starts again o
   await page.keyboard.press("Tab");
   await expect(page.locator("[data-week-carousel]")).toHaveAttribute("data-state", "paused");
 });
+
+test("week carousel: a person's scroll wins over the drift, is never written over, and the drift returns", async ({ page }) => {
+  await open(page);
+  const root = page.locator("[data-week-carousel]");
+  await expect(root).toHaveAttribute("data-state", "running");
+  const loop = await scroller(page).evaluate((el) => {
+    const copies = el.querySelectorAll<HTMLElement>("[data-week-copy]");
+    return copies[1].offsetLeft - copies[0].offsetLeft;
+  });
+  // A scroll that is not the drift's (a trackpad, a wheel, a finger's glide), in small steps while the row drifts:
+  // every step lands, the drift steps aside, and no jump is made while the scroll is going.
+  const start = await position(page);
+  for (let i = 0; i < 30; i++) {
+    await scroller(page).evaluate((el) => el.scrollBy(-40, 0));
+    await page.waitForTimeout(20);
+  }
+  const moved = start - (await position(page));
+  expect(moved).toBeGreaterThan(1150); // 30 x 40, and not pulled forward by the drift
+  expect(moved).toBeLessThan(1250);
+  await expect(root).toHaveAttribute("data-state", "paused");
+  // At rest it is back among the middle copies, a whole number of loops away, and the same cards are in view.
+  await page.waitForTimeout(400);
+  const rested = await position(page);
+  expect(Math.abs(Math.round((start - 1200 - rested) / loop) * loop - (start - 1200 - rested))).toBeLessThan(3);
+  // Then the drift picks up again by itself.
+  await expect(root).toHaveAttribute("data-state", "running", { timeout: 6000 });
+  await expect.poll(() => position(page), { timeout: 3000 }).toBeGreaterThan(rested + 5);
+});
+
+test("week carousel: a sideways wheel over the row scrolls it one to one", async ({ page, isMobile }) => {
+  test.skip(Boolean(isMobile), "a wheel belongs to a mouse or a trackpad");
+  await open(page);
+  const box = (await scroller(page).boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3);
+  await page.waitForTimeout(300);
+  const start = await position(page);
+  for (let i = 0; i < 20; i++) {
+    await page.mouse.wheel(50, 0);
+    await page.waitForTimeout(20);
+  }
+  expect(Math.abs((await position(page)) - start - 1000)).toBeLessThan(3);
+  // A vertical wheel belongs to the page: the row stays.
+  const pageAt = await page.evaluate(() => window.scrollY);
+  await page.mouse.wheel(0, 120);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(pageAt);
+});
