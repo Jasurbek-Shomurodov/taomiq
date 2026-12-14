@@ -2060,6 +2060,8 @@ const ru = {
       namePlaceholder: "Имя и фамилия",
       jobTitle: "Должность",
       jobTitlePlaceholder: "Повар, курьер, упаковщик",
+      /** Suggestions under the job title field; any other title can still be typed. */
+      jobTitles: ["Менеджер", "Директор", "Шеф-повар", "Повар", "SMM-менеджер", "Колл-центр", "Курьер", "Упаковщик"] as string[],
       joinedAt: "Первый рабочий день",
       rateAmount: "Ставка, сум",
       ratePlaceholder: "Например, 4 000 000",

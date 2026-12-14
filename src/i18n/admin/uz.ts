@@ -1854,6 +1854,7 @@ const uz: AdminDictionary = {
       namePlaceholder: "Ism va familiya",
       jobTitle: "Lavozim",
       jobTitlePlaceholder: "Oshpaz, yetkazuvchi, qadoqlovchi",
+      jobTitles: ["Menejer", "Direktor", "Bosh oshpaz", "Oshpaz", "SMM menejer", "Call-markaz", "Kuryer", "Qadoqlovchi"],
       joinedAt: "Birinchi ish kuni",
       rateAmount: "Stavka, soʻm",
       ratePlaceholder: "Masalan, 4 000 000",

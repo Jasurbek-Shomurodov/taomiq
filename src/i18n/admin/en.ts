@@ -1865,6 +1865,7 @@ const en: AdminDictionary = {
       namePlaceholder: "First and last name",
       jobTitle: "Job title",
       jobTitlePlaceholder: "Cook, courier, packer",
+      jobTitles: ["Manager", "Director", "Chef", "Cook", "SMM manager", "Call center", "Courier", "Packer"],
       joinedAt: "First working day",
       rateAmount: "Rate, sum",
       ratePlaceholder: "For example, 4 000 000",

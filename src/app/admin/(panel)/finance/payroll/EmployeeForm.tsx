@@ -91,11 +91,17 @@ export function EmployeeForm({ locale, today }: { locale: Locale; today: string 
             autoComplete="off"
             maxLength={PAYROLL_LIMITS.jobTitleMax}
             placeholder={p.jobTitlePlaceholder}
+            list={`${id}-job-titles`}
             value={jobTitle}
             onChange={(event) => edit(setJobTitle)(event.currentTarget.value)}
             disabled={pending}
             className="adm-input"
           />
+          <datalist id={`${id}-job-titles`}>
+            {p.jobTitles.map((title) => (
+              <option key={title} value={title} />
+            ))}
+          </datalist>
         </label>
 
         <label className="adm-label" htmlFor={`${id}-joined`}>
