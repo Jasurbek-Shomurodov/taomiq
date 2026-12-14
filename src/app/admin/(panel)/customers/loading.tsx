@@ -1,6 +1,6 @@
-import { PageSkeleton } from "../../kit/Skeleton";
+import { ListSkeleton } from "../../kit/Skeleton";
 
-/** Customers: the search box and the filter chips over the table. */
+/** Customers: the four counts, the search box, then the table; the filter tabs are the bar's. */
 export default function Loading() {
-  return <PageSkeleton layout="table" />;
+  return <ListSkeleton tiles={4} />;
 }

@@ -95,23 +95,24 @@ export default async function DeliveriesPage({ searchParams }: PageProps<"/admin
       )}
       {data.windows === null && <Notice tone="caution">{t.deliveries.windowsFailed}</Notice>}
 
+      {/* The day's figures roll into place (docs/plans/warm-wide-motion.md, slice 6); "—" when the read failed. */}
       <div className="adm-sheet-tiles adm-stat-grid">
         <StatTile
           label={t.deliveries.toDeliver}
-          value={ordersOk ? sheet.firm : DASH}
+          numeric={{ value: ordersOk ? sheet.firm : null }}
           icon={Truck}
           footer={<span>{t.deliveries.toDeliverHint}</span>}
         />
         <StatTile
           label={t.deliveries.awaiting}
-          value={ordersOk ? sheet.awaiting : DASH}
+          numeric={{ value: ordersOk ? sheet.awaiting : null }}
           icon={Hourglass}
           tone={sheet.awaiting > 0 ? "caution" : "accent"}
           footer={<span>{t.deliveries.awaitingHint}</span>}
         />
         <StatTile
           label={t.deliveries.lastDays}
-          value={ordersOk ? sheet.lastDays : DASH}
+          numeric={{ value: ordersOk ? sheet.lastDays : null }}
           icon={CalendarCheck}
           tone={sheet.lastDays > 0 ? "caution" : "accent"}
           footer={<span>{ordersOk ? t.deliveries.firstDaysHint(sheet.firstDays) : DASH}</span>}
@@ -159,7 +160,8 @@ export default async function DeliveriesPage({ searchParams }: PageProps<"/admin
 
 /**
  * The rows of one window: a table from the tablet width up and on paper, stacked cards on a phone. `tick` adds the
- * printed tick-box column; `showWindow` prints each row's window (for the list that is not grouped by window).
+ * printed tick-box column; `showWindow` prints each row's window (for the list that is not grouped by window). On
+ * screen the rows rise in one after another on first paint (.motion-stagger, never on paper).
  */
 function DeliveryList({
   rows,
@@ -186,7 +188,7 @@ function DeliveryList({
             <th className="px-3 py-2.5 font-medium sm:px-4">{t.deliveries.program}</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody className="motion-stagger">
           {rows.map((row) => (
             <tr key={row.id} className="adm-row align-top">
               {tick && (
@@ -214,7 +216,7 @@ function DeliveryList({
         </tbody>
       </table>
 
-      <ul className="adm-delivery-cards md:hidden">
+      <ul className="adm-delivery-cards motion-stagger md:hidden">
         {rows.map((row) => (
           <li key={row.id} className="adm-row grid gap-1.5 px-4 py-3">
             <div className="flex items-baseline justify-between gap-3">

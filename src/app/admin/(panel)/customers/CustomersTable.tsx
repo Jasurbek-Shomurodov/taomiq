@@ -29,8 +29,10 @@ function NewMark({ t }: { t: AdminDictionary }) {
 /**
  * One page of customers: stacked blocks while the panel is narrow (phones, tablets; no sideways scroll), the table
  * once the panel itself is wide enough (a container query, so a folded sidebar counts). The name opens the customer
- * page; the phone calls. `showTotal` is the owner's money column (the database returns null to managers anyway).
- * Personal data: rendered only by the customers page (owners and managers).
+ * page; the phone calls: the name's second line, and from a 90 rem panel (the owner's 2494 window) a column of its
+ * own. `showTotal` is the owner's money column (the database returns null to managers anyway).
+ * Personal data: rendered only by the customers page (owners and managers). The rows rise in one after another on
+ * first paint (.motion-stagger; docs/plans/warm-wide-motion.md, slice 6).
  */
 export function CustomersTable({ rows, showTotal, locale }: { rows: CustomerRow[]; showTotal: boolean; locale: Locale }) {
   const t = getAdminDictionary(locale);
@@ -40,7 +42,7 @@ export function CustomersTable({ rows, showTotal, locale }: { rows: CustomerRow[
   return (
     <Panel flush className="@container">
       {/* Narrow: one stacked block per customer, the call button beside the link (never inside it). */}
-      <ul className="@3xl:hidden">
+      <ul className="motion-stagger @3xl:hidden">
         {rows.map((row) => (
           <li key={row.customer_key} className="adm-row flex items-start gap-2 pr-3">
             <Link href={customerHref(row.customer_key)} className="grid min-w-0 flex-1 gap-1 py-3 pl-4">
@@ -85,7 +87,7 @@ export function CustomersTable({ rows, showTotal, locale }: { rows: CustomerRow[
           <thead className="adm-table-head">
             <tr>
               <th className="px-4 py-2.5 font-medium">{c.customer}</th>
-              <th className="px-4 py-2.5 font-medium">{c.phone}</th>
+              <th className="hidden px-4 py-2.5 font-medium @[90rem]:table-cell">{c.phone}</th>
               <th className="px-4 py-2.5 text-right font-medium">{c.orders}</th>
               {showTotal && <th className="px-4 py-2.5 text-right font-medium">{c.totalPaid}</th>}
               <th className="px-4 py-2.5 font-medium">{c.lastOrder}</th>
@@ -93,7 +95,7 @@ export function CustomersTable({ rows, showTotal, locale }: { rows: CustomerRow[
               <th className="px-4 py-2.5 font-medium">{c.status}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="motion-stagger">
             {rows.map((row) => (
               <tr key={row.customer_key} className="adm-row">
                 <td className="px-4 py-3">
@@ -110,13 +112,22 @@ export function CustomersTable({ rows, showTotal, locale }: { rows: CustomerRow[
                       <NewMark t={t} />
                     </>
                   )}
+                  {/* Under a 90 rem panel the phone is the name's second line, so the table fits beside the rail. */}
+                  <a
+                    href={telHref(row.phone)}
+                    className="block whitespace-nowrap text-[16px] tabular-nums text-adm-muted underline-offset-4 hover:underline @[90rem]:hidden"
+                    aria-label={c.callAria(row.customer_name)}
+                    data-ph-mask
+                  >
+                    {formatPhone(row.phone)}
+                  </a>
                   {row.source && (
                     <span className="block text-[16px] text-adm-muted">
                       {c.source}: {row.source}
                     </span>
                   )}
                 </td>
-                <td className="whitespace-nowrap px-4 py-3">
+                <td className="hidden whitespace-nowrap px-4 py-3 @[90rem]:table-cell">
                   <a
                     href={telHref(row.phone)}
                     className="inline-flex items-center gap-1.5 tabular-nums text-adm-text underline-offset-4 hover:underline"

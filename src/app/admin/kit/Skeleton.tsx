@@ -63,7 +63,18 @@ function Rows({ count }: { count: number }) {
  * row on the overview's KPI tracks (two, four from an 80 rem window: admin.css, .adm-kpi-grid). On phones the blocks
  * are narrower, so two tiles share a row as the loaded tiles do (.adm-stat-grid).
  */
-function TileRow({ count = 4, fill = false, kpi = false }: { count?: number; fill?: boolean; kpi?: boolean }) {
+function TileRow({
+  count = 4,
+  fill = false,
+  kpi = false,
+  foot = true,
+}: {
+  count?: number;
+  fill?: boolean;
+  kpi?: boolean;
+  /** false for tiles with no line under the figure (the customers' counts). */
+  foot?: boolean;
+}) {
   return (
     <div className={`adm-stat-grid ${fill ? "adm-stat-grid-fill" : ""} ${kpi ? "adm-kpi-grid" : ""}`}>
       {Array.from({ length: count }, (_, i) => (
@@ -73,7 +84,7 @@ function TileRow({ count = 4, fill = false, kpi = false }: { count?: number; fil
             <Skeleton className="size-8 rounded-adm-control max-sm:size-7" />
           </div>
           <Skeleton className="h-8 w-20 max-sm:h-6" />
-          <Skeleton className="h-3.5 w-32 max-sm:w-24" />
+          {foot && <Skeleton className="h-3.5 w-32 max-sm:w-24" />}
         </div>
       ))}
     </div>
@@ -192,7 +203,7 @@ function DashboardSkeleton() {
   );
 }
 
-/** A list with a search box over it (orders). */
+/** A list with a search box over it (ingredients, the audit log). */
 function TableSkeleton() {
   return (
     <>
@@ -313,5 +324,27 @@ function DetailSkeleton() {
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * A list page of the sales section (docs/plans/warm-wide-motion.md, slice 6), as it lands: the row of headline figures
+ * when it has one (`tiles`: the customers' four counts), the toolbar (the search taking the row, `action` its button
+ * at the right end: "New order"), the caption under it, then the rows.
+ */
+export function ListSkeleton({ tiles = 0, action = false }: { tiles?: number; action?: boolean }) {
+  return (
+    <div className="adm-page" aria-busy="true">
+      <LoadingStatus />
+      {tiles > 0 && <TileRow count={tiles} kpi foot={false} />}
+      <div className="grid gap-2">
+        <div className="adm-list-toolbar max-sm:flex-nowrap">
+          <Skeleton className="h-11 min-w-0 flex-1 rounded-adm-control sm:min-w-[22rem]" />
+          {action && <Skeleton className="ml-auto h-11 w-36 shrink-0 rounded-adm-btn max-sm:w-11" />}
+        </div>
+        <Skeleton className="h-3.5 w-80 max-w-full" />
+      </div>
+      <Rows count={8} />
+    </div>
   );
 }

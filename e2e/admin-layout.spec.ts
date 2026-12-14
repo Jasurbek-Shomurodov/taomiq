@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { inspectFit } from "./admin-fit";
@@ -770,4 +770,84 @@ test("the status chips filter the dishes and the tech cards, with their counts f
   await cardChips.getByRole("button", { name: new RegExp(`^${tc.filters.ready}`) }).click();
   await expect(page).toHaveURL(/\?status=ready$/);
   await expect(page.locator('tbody input[type="checkbox"][name="id"]')).toHaveCount(ready);
+});
+
+// ---------- slice 6: orders, deliveries and customers ----------
+
+/** The middle of an element's box, rounded: two controls on one row share it. */
+async function middle(element: Locator) {
+  const box = (await element.boundingBox())!;
+  return Math.round(box.y + box.height / 2);
+}
+
+test("orders: the search takes the toolbar's row and New order sits at its right end, on a phone and on wide windows", async ({ page, adminURL, isMobile }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  const windows = isMobile ? [null] : [OWNER_WINDOW, LAPTOP_WINDOW];
+  for (const window of windows) {
+    if (window) await page.setViewportSize(window);
+    await page.goto(adminURL("/orders"));
+    const toolbar = page.locator("main .adm-list-toolbar");
+    const search = toolbar.getByRole("searchbox", { name: ru.orders.searchLabel });
+    const add = toolbar.getByRole("link", { name: ru.orders.add });
+    await expect(search).toBeVisible();
+    await expect(add).toHaveAttribute("href", "/orders/new");
+    // The button is the list's own now, not the bar's; the statuses are still the bar's tabs with their counts.
+    await expect(page.locator(".adm-topbar").getByRole("link", { name: ru.orders.add })).toHaveCount(0);
+    await expect(page.getByRole("navigation", { name: ru.orders.statusesAria }).locator(".adm-count").first()).toBeVisible();
+
+    await entranceSettled(page);
+    const bar = (await toolbar.boundingBox())!;
+    const field = (await search.boundingBox())!;
+    const button = (await add.boundingBox())!;
+    const label = `${window ? window.width : "phone"}`;
+    expect(await middle(search), `${label}: one row`).toBe(await middle(add));
+    expect(button.x + button.width, `${label}: the button at the right end`).toBeCloseTo(bar.x + bar.width, 0);
+    expect(field.width, `${label}: the search takes the rest of the row`).toBeGreaterThan(bar.width - button.width - 24);
+    // On a phone: a 44 px target, its words hidden (the link's name), so the icon alone shows.
+    if (isMobile) {
+      expect(button.height, "under a finger").toBeGreaterThanOrEqual(44);
+      expect(button.width, "the icon alone").toBeLessThan(64);
+    } else {
+      await expect(add).toContainText(ru.orders.add);
+    }
+  }
+});
+
+test("customers: four headline counts roll into place over the search, which takes the toolbar's row", async ({ page, adminURL, isMobile }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  if (!isMobile) await page.setViewportSize(OWNER_WINDOW);
+  await page.goto(adminURL("/customers"));
+  const tiles = page.locator("main .adm-stat-grid").first().locator("> *");
+  await expect(tiles).toHaveCount(4);
+  await entranceSettled(page);
+  await expect(tiles.first()).toContainText(ru.nav.customers);
+  for (const [i, words] of [ru.customers.filters.active, ru.customers.filters.ending, ru.customers.filters.new].entries()) {
+    await expect(tiles.nth(i + 1)).toContainText(words);
+  }
+  // Each figure is a rolling number whose real text is the count (the mock has no customers: 0), read once.
+  await expect(tiles.locator(".adm-stat [data-rolling-number]")).toHaveCount(4);
+  for (const text of await tiles.locator(".adm-stat").allInnerTexts()) expect(text.trim()).toBe("0");
+  // Plain figures, not a second filter: the bar's tabs are the filter.
+  await expect(tiles.locator("a")).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: ru.customers.filtersAria }).getByRole("link")).toHaveCount(5);
+
+  const toolbar = page.locator("main .adm-list-toolbar");
+  const search = toolbar.getByRole("searchbox", { name: ru.customers.searchLabel });
+  const bar = (await toolbar.boundingBox())!;
+  expect((await search.boundingBox())!.width, "the search is the whole row").toBeGreaterThan(bar.width - 1);
+  const grid = (await page.locator("main .adm-stat-grid").first().boundingBox())!;
+  expect(bar.y, "under the figures").toBeGreaterThan(grid.y + grid.height);
+  if (!isMobile) {
+    const tops = await tiles.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
+    expect(new Set(tops).size, "four across a wide window").toBe(1);
+  }
+});
+
+test("deliveries: the day's three figures are rolling numbers", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL("/deliveries"));
+  const figures = page.locator("main .adm-stat-grid").first().locator(".adm-stat");
+  await expect(figures).toHaveCount(3);
+  await expect(figures.locator("[data-rolling-number]")).toHaveCount(3);
+  for (const text of await figures.allInnerTexts()) expect(text.trim()).toBe("0");
 });

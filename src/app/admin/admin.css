@@ -769,6 +769,13 @@
       grid-template-columns: repeat(4, minmax(min-content, 1fr));
     }
   }
+  /* A row of plain counts over a list (the customers', docs/plans/warm-wide-motion.md, slice 6): on a phone the icon
+     chips step aside, so the four sit two by two and the longest label ("Заканчиваются") has the tile's width. */
+  @media screen and (max-width: 40rem) {
+    .adm-kpi-compact .adm-stat-chip {
+      display: none;
+    }
+  }
 
   /* The order chart and the side panel (payment methods): one over the other, side by side from an 80 rem window,
      the chart two thirds of the row. The side panel's own width never drops under 22 rem, so its ring and rows keep

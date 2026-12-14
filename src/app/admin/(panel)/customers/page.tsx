@@ -1,4 +1,4 @@
-import { Contact, SearchX } from "lucide-react";
+import { CalendarCheck, CalendarClock, Contact, SearchX, UserPlus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -21,6 +21,7 @@ import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { SearchField } from "../../kit/SearchField";
 import { Skeleton } from "../../kit/Skeleton";
+import { StatTile } from "../../kit/StatTile";
 import { TopBarTabs } from "../../shell/TopBarSlot";
 import { CustomersTable } from "./CustomersTable";
 
@@ -110,26 +111,46 @@ export default async function CustomersPage({ searchParams }: PageProps<"/admin/
     </nav>
   );
 
+  // The headline figures (docs/plans/warm-wide-motion.md, slice 6): the counts the same call already returned, as
+  // rolling figures; "—" when it failed. Plain figures, not links: the filter is the bar's tabs.
+  const count = (key: CustomerFilter) => ({ value: result ? result.counts[key] : null });
+  const ending = result ? result.counts.ending : 0;
+
   return (
     <div className="adm-page">
       <TopBarTabs>{tabs}</TopBarTabs>
       {/* The top bar fills only once the scripts run; until then the same chips sit on the page. */}
       <BeforeHydration>{tabs}</BeforeHydration>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Suspense fallback={<Skeleton className="h-11 w-full rounded-adm-control sm:max-w-sm" />}>
-          <SearchField
-            label={c.searchLabel}
-            placeholder={c.searchPlaceholder}
-            maxLength={ORDER_SEARCH_MAX}
-            className="w-full sm:max-w-sm"
-          />
-        </Suspense>
+      <div className="adm-stat-grid adm-kpi-grid adm-kpi-compact">
+        <StatTile label={t.nav.customers} numeric={count("all")} icon={Users} />
+        <StatTile label={c.filters.active} numeric={count("active")} icon={CalendarCheck} tone="positive" />
+        <StatTile
+          label={c.filters.ending}
+          numeric={count("ending")}
+          icon={CalendarClock}
+          tone={ending > 0 ? "caution" : "accent"}
+        />
+        <StatTile label={c.filters.new} numeric={count("new")} icon={UserPlus} tone="info" />
+      </div>
+
+      {/* The search takes the toolbar's row (the list has no button of its own: a new customer comes with an order). */}
+      <div className="grid gap-2">
+        <div className="adm-list-toolbar">
+          <Suspense fallback={<Skeleton className="h-11 min-w-0 flex-1 rounded-adm-control" />}>
+            <SearchField
+              label={c.searchLabel}
+              placeholder={c.searchPlaceholder}
+              maxLength={ORDER_SEARCH_MAX}
+              className="min-w-0 flex-1"
+            />
+          </Suspense>
+        </div>
         <p className="adm-caption tabular-nums" aria-live="polite">
           {found !== null && searching ? c.found(found) : c.lead}
         </p>
+        <p className="adm-caption">{filterLead(filter, t)}</p>
       </div>
-      <p className="adm-caption -mt-2">{filterLead(filter, t)}</p>
 
       {!result ? (
         <Notice tone="negative" retry={{ href: href({ filter, page: requestedPage, q: typed }), label: t.common.retry }}>

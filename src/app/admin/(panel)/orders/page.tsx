@@ -13,7 +13,7 @@ import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { SearchField } from "../../kit/SearchField";
 import { Skeleton } from "../../kit/Skeleton";
-import { TopBarActions, TopBarTabs } from "../../shell/TopBarSlot";
+import { TopBarTabs } from "../../shell/TopBarSlot";
 import { OrdersTable } from "./OrdersTable";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -90,34 +90,31 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
     </nav>
   );
 
-  // The primary button of the list: an order taken by phone or Telegram (/orders/new).
-  const addOrder = (
-    <Link href="/orders/new" title={t.orders.add} className="adm-btn adm-btn-primary">
-      <Plus aria-hidden="true" />
-      <span className="adm-bar-label">{t.orders.add}</span>
-    </Link>
-  );
-
-  // One tree for every state, so the search box keeps its place (and focus) whatever the search returns.
+  // One tree for every state, so the search box keeps its place (and focus) whatever the search returns. The toolbar
+  // (docs/plans/warm-wide-motion.md, slice 6, as the dishes' of slice 5): the search takes the row and "New order" (an
+  // order taken by phone or Telegram) sits at its right end, its words hidden on a phone, where the two share the row.
+  // The statuses stay the top bar's tabs with their counts: the list's one filter.
   return (
     <div className="adm-page">
       <TopBarTabs>{tabs}</TopBarTabs>
-      <TopBarActions>{addOrder}</TopBarActions>
-      {/* The top bar fills only once the scripts run; until then the same tabs and button sit on the page. */}
-      <BeforeHydration>
-        {tabs}
-        <div className="flex justify-end">{addOrder}</div>
-      </BeforeHydration>
+      {/* The top bar fills only once the scripts run; until then the same tabs sit on the page. */}
+      <BeforeHydration>{tabs}</BeforeHydration>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Suspense fallback={<Skeleton className="h-11 w-full rounded-adm-control sm:max-w-sm" />}>
-          <SearchField
-            label={t.orders.searchLabel}
-            placeholder={t.orders.searchPlaceholder}
-            maxLength={ORDER_SEARCH_MAX}
-            className="w-full sm:max-w-sm"
-          />
-        </Suspense>
+      <div className="grid gap-2">
+        <div className="adm-list-toolbar max-sm:flex-nowrap">
+          <Suspense fallback={<Skeleton className="h-11 min-w-0 flex-1 rounded-adm-control sm:min-w-[22rem]" />}>
+            <SearchField
+              label={t.orders.searchLabel}
+              placeholder={t.orders.searchPlaceholder}
+              maxLength={ORDER_SEARCH_MAX}
+              className="min-w-0 flex-1 sm:min-w-[22rem]"
+            />
+          </Suspense>
+          <Link href="/orders/new" title={t.orders.add} className="adm-btn adm-btn-primary ml-auto shrink-0">
+            <Plus aria-hidden="true" />
+            <span className="max-sm:sr-only">{t.orders.add}</span>
+          </Link>
+        </div>
         <p className="adm-caption tabular-nums" aria-live="polite">
           {found !== null && searching ? t.orders.found(found) : t.orders.lead}
         </p>

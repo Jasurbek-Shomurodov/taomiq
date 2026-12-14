@@ -20,13 +20,18 @@ function StaffMark({ locale }: { locale: Locale }) {
  * One page of orders: stacked blocks while the panel is narrow (phones, tablets; no sideways scroll), the table
  * once the panel itself is wide enough for it (a container query, so a folded sidebar counts). Every row opens the
  * order. Personal data: rendered only by the orders page (owners and managers).
+ *
+ * Wide windows (docs/plans/warm-wide-motion.md, slice 6): from a 90 rem panel (a window of about 1900 px and up, the
+ * owner's 2494 among them) the table uses the width, as Zar Kebab's orders do: the created time, the phone and the
+ * payment method move out of the two-line cells into columns of their own (at 1440 nine columns would not fit in
+ * Uzbek without a sideways scroll). The rows rise in one after another on first paint (.motion-stagger).
  */
 export function OrdersTable({ orders, locale }: { orders: OrderRow[]; locale: Locale }) {
   const t = getAdminDictionary(locale);
   return (
     <Panel flush className="@container">
       {/* Narrow: one stacked block per order. */}
-      <ul className="@3xl:hidden">
+      <ul className="motion-stagger @3xl:hidden">
         {orders.map((order) => (
           <li key={order.id} className="adm-row">
             <Link href={`/orders/${order.id}`} className="grid gap-1 px-4 py-3">
@@ -72,16 +77,20 @@ export function OrdersTable({ orders, locale }: { orders: OrderRow[]; locale: Lo
           <thead className="adm-table-head">
             <tr>
               <th className="px-4 py-2.5 font-medium">
-                {t.orders.number} · {t.orders.created}
+                {t.orders.number}
+                <span className="@[90rem]:hidden"> · {t.orders.created}</span>
               </th>
+              <th className="hidden px-4 py-2.5 font-medium @[90rem]:table-cell">{t.orders.created}</th>
               <th className="px-4 py-2.5 font-medium">{t.orders.customer}</th>
+              <th className="hidden px-4 py-2.5 font-medium @[90rem]:table-cell">{t.customers.phone}</th>
               <th className="px-4 py-2.5 font-medium">{t.orders.program}</th>
               <th className="px-4 py-2.5 font-medium">{t.orders.start}</th>
               <th className="px-4 py-2.5 text-right font-medium">{t.orders.sum}</th>
+              <th className="hidden px-4 py-2.5 font-medium @[90rem]:table-cell">{t.order.paymentMethod}</th>
               <th className="px-4 py-2.5 font-medium">{t.orders.status}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="motion-stagger">
             {orders.map((order) => (
               <tr key={order.id} className="adm-row">
                 <td className="px-4 py-3">
@@ -97,17 +106,23 @@ export function OrdersTable({ orders, locale }: { orders: OrderRow[]; locale: Lo
                       <StaffMark locale={locale} />
                     </>
                   )}
-                  <span className="block whitespace-nowrap text-[16px] tabular-nums text-adm-muted">
+                  <span className="block whitespace-nowrap text-[16px] tabular-nums text-adm-muted @[90rem]:hidden">
                     {formatDateTime(order.created_at, locale)}
                   </span>
+                </td>
+                <td className="hidden whitespace-nowrap px-4 py-3 tabular-nums text-adm-muted @[90rem]:table-cell">
+                  {formatDateTime(order.created_at, locale)}
                 </td>
                 <td className="px-4 py-3">
                   <Link href={`/orders/${order.id}`} tabIndex={-1} className="block">
                     <span className="block font-semibold text-adm-text">{order.customer_name}</span>
-                    <span className="block whitespace-nowrap text-[16px] tabular-nums text-adm-muted">
+                    <span className="block whitespace-nowrap text-[16px] tabular-nums text-adm-muted @[90rem]:hidden">
                       {formatPhone(order.phone)}
                     </span>
                   </Link>
+                </td>
+                <td className="hidden whitespace-nowrap px-4 py-3 tabular-nums @[90rem]:table-cell">
+                  {formatPhone(order.phone)}
                 </td>
                 <td className="px-4 py-3">
                   {order.program_name} / <span className="tabular-nums">{order.kcal}</span>
@@ -120,9 +135,16 @@ export function OrdersTable({ orders, locale }: { orders: OrderRow[]; locale: Lo
                 <td className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
                   {formatSum(order.total)}
                   {order.payment_method && (
-                    <span className="block text-[16px] text-adm-muted">
+                    <span className="block text-[16px] text-adm-muted @[90rem]:hidden">
                       {t.orders.paidBy(t.finance.methods[order.payment_method])}
                     </span>
+                  )}
+                </td>
+                <td className="hidden whitespace-nowrap px-4 py-3 @[90rem]:table-cell">
+                  {order.payment_method ? (
+                    t.finance.methods[order.payment_method]
+                  ) : (
+                    <span className="text-adm-muted">—</span>
                   )}
                 </td>
                 <td className="px-4 py-3">

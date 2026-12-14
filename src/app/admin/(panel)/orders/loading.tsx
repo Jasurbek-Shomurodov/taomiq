@@ -1,6 +1,6 @@
-import { PageSkeleton } from "../../kit/Skeleton";
+import { ListSkeleton } from "../../kit/Skeleton";
 
-/** Orders: the status switch over the table. */
+/** Orders: the toolbar (search and "New order") over the table; the status tabs are the bar's. */
 export default function Loading() {
-  return <PageSkeleton layout="table" />;
+  return <ListSkeleton action />;
 }

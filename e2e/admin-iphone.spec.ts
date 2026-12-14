@@ -304,6 +304,28 @@ test("admin iphone: stat tiles sit two to a row", async ({ page, adminURL }, inf
   expect(last.width, "the odd last tile spans the row").toBeGreaterThan(row.width - 1);
 });
 
+/**
+ * docs/plans/warm-wide-motion.md, slice 6: on the iPhone the orders' search and "New order" (its icon) share the
+ * toolbar's row, and the customers' four counts sit two to a row above the search.
+ */
+test("admin iphone: the orders' toolbar is one row, the customers' counts two to a row", async ({ page, adminURL }, info) => {
+  await open(page, adminURL, "/orders", info.title);
+  const toolbar = page.locator("main .adm-list-toolbar");
+  const search = (await toolbar.getByRole("searchbox", { name: ru.orders.searchLabel }).boundingBox())!;
+  const add = (await toolbar.getByRole("link", { name: ru.orders.add }).boundingBox())!;
+  expect(Math.round(search.y + search.height / 2), "one row").toBe(Math.round(add.y + add.height / 2));
+  expect(add.width, "the icon alone, its words hidden").toBeLessThan(64);
+  expect(add.height).toBeGreaterThanOrEqual(TAP);
+  expect(search.width, "the search takes the rest").toBeGreaterThan(SCREEN.width - 32 - add.width - 16);
+
+  await open(page, adminURL, "/customers", info.title);
+  const tiles = page.locator("main .adm-stat-grid").first().locator("> *");
+  await expect(tiles).toHaveCount(4);
+  const boxes = await tiles.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
+  expect(new Set(boxes).size, "four counts in two rows").toBe(2);
+  await expect(tiles.locator("[data-rolling-number]")).toHaveCount(4);
+});
+
 /** P2: the day switcher has the strip under the bar to itself, and the page's button is its icon. */
 test("admin iphone: the kitchen's day switcher takes the row under the bar", async ({ page, adminURL }, info) => {
   await open(page, adminURL, "/kitchen", info.title);
