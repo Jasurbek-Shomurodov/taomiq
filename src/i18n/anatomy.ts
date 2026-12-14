@@ -38,8 +38,8 @@ const ru: AnatomyCopy = {
     {
       eyebrow: "Белок",
       title: "Белок в каждом приёме пищи",
-      text: "Курица, говядина или рыба — в зависимости от блюда. Граммовки выверены, белки, жиры и углеводы посчитаны.",
-      spec: ["Курица", "говядина", "рыба", "взвешено до грамма"],
+      text: "Курица, говядина или рыба — в зависимости от блюда. Белки, жиры и углеводы посчитаны.",
+      spec: ["Курица", "говядина", "рыба", "БЖУ посчитаны"],
     },
     {
       eyebrow: "Овощи",
@@ -71,8 +71,8 @@ const uz: AnatomyCopy = {
     {
       eyebrow: "Oqsil",
       title: "Har bir ovqatda oqsil",
-      text: "Tovuq, mol goʻshti yoki baliq — taomga qarab. Grammlar aniq, oqsil, yogʻ va uglevodlar hisoblangan.",
-      spec: ["Tovuq", "mol goʻshti", "baliq", "grammigacha tortilgan"],
+      text: "Tovuq, mol goʻshti yoki baliq — taomga qarab. Oqsil, yogʻ va uglevodlar hisoblangan.",
+      spec: ["Tovuq", "mol goʻshti", "baliq", "OYU hisoblangan"],
     },
     {
       eyebrow: "Sabzavotlar",
@@ -104,8 +104,8 @@ const en: AnatomyCopy = {
     {
       eyebrow: "Protein",
       title: "Protein in every meal",
-      text: "Chicken, beef or fish, depending on the dish. Weighed to the gram, with protein, fat and carbs counted.",
-      spec: ["Chicken", "beef", "fish", "weighed to the gram"],
+      text: "Chicken, beef or fish, depending on the dish. Protein, fat and carbs counted.",
+      spec: ["Chicken", "beef", "fish", "macros counted"],
     },
     {
       eyebrow: "Vegetables",
