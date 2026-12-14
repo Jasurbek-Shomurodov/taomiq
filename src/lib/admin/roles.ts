@@ -40,3 +40,17 @@ export const STOCK_ROLES = ["owner", "manager"] as const satisfies readonly Staf
 export function canHandleStock(role: unknown): boolean {
   return typeof role === "string" && (STOCK_ROLES as readonly string[]).includes(role);
 }
+
+/**
+ * The settings key of the owner's switch that lets managers work on calorie levels (docs/plans/calorie-levels.md,
+ * slice 2; migration 0046): a JSON boolean, false when missing.
+ */
+export const LEVELS_MANAGERS_KEY = "levels_managers";
+
+/**
+ * Who may add, change, archive, restore and delete calorie levels: the owner, and a manager while the owner's switch is
+ * on (never an admin, never prices). Same rule as private.can_edit_levels() (migration 0046).
+ */
+export function canEditLevels(role: unknown, managersOn: boolean): boolean {
+  return role === "owner" || (role === "manager" && managersOn);
+}

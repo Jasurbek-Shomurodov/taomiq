@@ -7,20 +7,36 @@ import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { saveDurations, saveProgram, type FormState } from "@/lib/admin/actions";
 import { cycleHref } from "@/lib/admin/menu-board";
-import type { Duration, Program } from "@/lib/data/types";
+import type { LevelState } from "@/lib/admin/levels";
+import type { AdminProgram } from "@/lib/admin/queries";
+import type { Duration } from "@/lib/data/types";
 import { Panel } from "../../kit/Panel";
 import { PhotoField } from "../../kit/PhotoField";
 import { SwitchRow } from "../../kit/SwitchRow";
 import { EnglishField } from "../EnglishField";
 import { pct, resultClass, sumText } from "../finance/figures";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
+import { AddLevel, ArchivedLevels, LevelActions, Said, type LevelView } from "./Levels";
 
 /**
  * One settings row: the label (and a hint) on the left, the control on the right. On phones the control drops
  * under its label at full width. `htmlFor` ties the label to a single control; without it the row is a group named
  * by its label (several fields, each with its own short label).
  */
-function Row({ label, hint, htmlFor, children }: { label: ReactNode; hint?: ReactNode; htmlFor?: string; children: ReactNode }) {
+function Row({
+  label,
+  hint,
+  under,
+  htmlFor,
+  children,
+}: {
+  label: ReactNode;
+  hint?: ReactNode;
+  /** Below the label and hint, in the label's column: a calorie level's meals and its own actions. */
+  under?: ReactNode;
+  htmlFor?: string;
+  children: ReactNode;
+}) {
   const labelId = useId();
   const group = htmlFor ? {} : { role: "group", "aria-labelledby": labelId };
   return (
@@ -36,6 +52,7 @@ function Row({ label, hint, htmlFor, children }: { label: ReactNode; hint?: Reac
           </p>
         )}
         {hint && <p className="adm-caption mt-0.5">{hint}</p>}
+        {under}
       </div>
       <div className="min-w-0 flex-1 basis-full sm:basis-0">{children}</div>
     </div>
@@ -150,14 +167,21 @@ function LevelCostLine({ cost, locale }: { cost: LevelCost | undefined; locale: 
   );
 }
 
+/** What refers to a level (public.program_level_usage, migration 0046): live orders, all orders, cost history days. */
+export type LevelUsage = { live: number; orders: number; costDays: number };
+
 export function ProgramForm({
   program,
   costs,
+  usage,
   locale,
 }: {
-  program: Program;
+  /** With its archived levels (archived_at set): they are listed under "Archive", not edited here. */
+  program: AdminProgram;
   /** By variant id; null when the costs could not be read (the page says so once). */
   costs: Record<string, LevelCost> | null;
+  /** By variant id; null when it could not be read (then Archive and Delete wait, and the page says so). */
+  usage: Record<string, LevelUsage> | null;
   locale: Locale;
 }) {
   // The photo as this form last loaded or saved it (photo_url_prev): saveProgram replaces the photo only while the
@@ -176,6 +200,16 @@ export function ProgramForm({
   const p = t.programs;
   const lang = t.common.fieldLang;
   const id = program.id;
+  // The answer of the last Archive, Restore or Delete of a level: its row moves or goes, so the program shows it.
+  const [levelNote, setLevelNote] = useState<LevelState>({});
+  const levels = program.variants.filter((variant) => !variant.archived_at);
+  const view = (variant: AdminProgram["variants"][number]): LevelView => ({
+    id: variant.id,
+    kcal: variant.kcal,
+    meals: variant.meals_per_day,
+    archivedAt: variant.archived_at ?? null,
+    usage: usage ? (usage[variant.id] ?? { live: 0, orders: 0, costDays: 0 }) : null,
+  });
 
   return (
     <Panel
@@ -265,10 +299,11 @@ export function ProgramForm({
           </Row>
         </div>
 
-        {/* Calorie levels: one row each, price per day, meals and whether the site shows it. */}
+        {/* Calorie levels: one row each, price per day and whether the site shows it; under the calories, the level's
+            meals and its own actions (Levels.tsx: edit calories and meals, archive, delete), then Add and the archive. */}
         <h3 className="adm-table-head border-t border-adm-border px-4 py-2.5 sm:px-5">{p.variantsTitle}</h3>
         <div>
-          {program.variants.map((variant) => (
+          {levels.map((variant) => (
             <Row
               key={variant.id}
               label={
@@ -276,6 +311,7 @@ export function ProgramForm({
                   {variant.kcal} {t.common.kcal}
                 </span>
               }
+              under={<p className="adm-caption mt-0.5 tabular-nums">{t.levels.mealsCount(variant.meals_per_day)}</p>}
             >
               <input type="hidden" name="variant_id" value={variant.id} />
               <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
@@ -287,14 +323,6 @@ export function ProgramForm({
                     defaultValue={variant.price_per_day} className="adm-input tabular-nums"
                   />
                 </label>
-                <label className="adm-label w-28">
-                  <span className="adm-caption font-medium">{p.meals}</span>
-                  <input
-                    aria-label={p.mealsAria(variant.kcal)}
-                    name={`meals_${variant.id}`} type="number" min="1" max="5" required
-                    defaultValue={variant.meals_per_day} className="adm-input tabular-nums"
-                  />
-                </label>
                 <SwitchRow
                   label={p.onSite}
                   aria-label={p.showAria(variant.kcal)}
@@ -303,10 +331,30 @@ export function ProgramForm({
                   className="basis-full sm:basis-auto sm:gap-3"
                 />
               </div>
+              {!variant.active && variant.price_per_day <= 0 && <p className="adm-caption mt-2">{t.levels.needsPrice}</p>}
               {costs && <LevelCostLine cost={costs[variant.id]} locale={locale} />}
+              <LevelActions programName={program.name} level={view(variant)} locale={locale} onResult={setLevelNote} />
             </Row>
           ))}
+          <AddLevel
+            programId={program.id}
+            programName={program.name}
+            levels={levels.map((variant) => ({ id: variant.id, kcal: variant.kcal }))}
+            withPrice
+            locale={locale}
+          />
         </div>
+        <ArchivedLevels
+          programName={program.name}
+          levels={program.variants.filter((variant) => variant.archived_at).map(view)}
+          locale={locale}
+          onResult={setLevelNote}
+        />
+        {(levelNote.ok || levelNote.error) && (
+          <div className="border-t border-adm-border px-4 py-3 sm:px-5">
+            <Said state={levelNote} />
+          </div>
+        )}
 
         <SaveFoot
           state={state} pending={pending} changed={changed} blocked={uploading}

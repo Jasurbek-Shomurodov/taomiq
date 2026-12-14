@@ -4,7 +4,7 @@ import Link from "next/link";
 import { getAdminDictionary } from "@/i18n/admin";
 import { requireStaff } from "@/lib/admin/auth";
 import { buildCycle, cycleHref, nearDays, type BoardProgram, type CycleMeal } from "@/lib/admin/menu-board";
-import { listDishes, listPrograms, listWholeMenu, type MenuCell } from "@/lib/admin/queries";
+import { listDishes, listMenuSkips, listPrograms, listWholeMenu, type MenuCell, type MenuSkip } from "@/lib/admin/queries";
 import { localized } from "@/lib/data/localized";
 import { CYCLE_DAYS, SLOTS, type Dish, type Program } from "@/lib/data/types";
 import { Badge } from "../../../kit/Badge";
@@ -48,8 +48,14 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
   let programs: Program[];
   let dishes: Dish[];
   let menu: MenuCell[];
+  let skips: MenuSkip[];
   try {
-    [programs, dishes, menu] = await Promise.all([listPrograms(supabase), listDishes(supabase), listWholeMenu(supabase)]);
+    [programs, dishes, menu, skips] = await Promise.all([
+      listPrograms(supabase),
+      listDishes(supabase),
+      listWholeMenu(supabase),
+      listMenuSkips(supabase),
+    ]);
   } catch (error) {
     console.error("menu cycle read failed", error instanceof Error ? error.message : error);
     return (
@@ -84,7 +90,7 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
     active: program.active,
     levels: program.variants.map((v) => ({ id: v.id, kcal: v.kcal, mealsPerDay: v.meals_per_day })),
   };
-  const cycle = buildCycle(board, menu);
+  const cycle = buildCycle(board, menu, skips);
   const completeDays = cycle.days.filter((d) => d.needed > 0 && d.filled >= d.needed).length;
   const names = new Map(dishes.map((dish) => [dish.id, localized(dish, "name", locale)]));
   // A dish the catalogue no longer has (the database's keys prevent it): its id, never a blank.

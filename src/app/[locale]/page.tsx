@@ -20,6 +20,7 @@ import {
   getPrograms,
   getTodayCycleDay,
   isDemoCatalog,
+  menuDayComplete,
 } from "@/lib/data/catalog";
 import { promotionCovers, promotionPct, promotionRule } from "@/lib/data/promotions";
 import { localized } from "@/lib/data/localized";
@@ -61,7 +62,9 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   // The hero's ration label carries that day's totals only when the day is complete (every meal of the level is
   // on the menu): a half-filled day would print a total the customer never gets.
   const previewTotals =
-    featuredVariant && preview.length >= featuredVariant.meals_per_day ? sumNutrition(preview) : undefined;
+    featuredVariant && (await menuDayComplete(featuredVariant, preview === todayMenu ? today : 1, preview))
+      ? sumNutrition(preview)
+      : undefined;
 
   // The week on a curve (docs/plans/menu-week-carousel.md): the next menu days of the same level, from today on. With
   // fewer than three filled days it is left out.

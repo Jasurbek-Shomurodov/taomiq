@@ -5,10 +5,10 @@ import { getAdminDictionary } from "@/i18n/admin";
 import { htmlLang } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
 import { foldSearchText } from "@/lib/admin/dish-status";
-import { servedSlots, type BoardProgram, type BoardRow } from "@/lib/admin/menu-board";
-import { listDishes, listPrograms, listWholeMenu, type MenuCell } from "@/lib/admin/queries";
+import { daySlots, type BoardProgram, type BoardRow, type BoardSkip } from "@/lib/admin/menu-board";
+import { listDishes, listMenuSkips, listPrograms, listWholeMenu, type MenuCell, type MenuSkip } from "@/lib/admin/queries";
 import { localized } from "@/lib/data/localized";
-import { CYCLE_DAYS, type Dish, type Program } from "@/lib/data/types";
+import { CYCLE_DAYS, SLOTS, type Dish, type Program, type Slot } from "@/lib/data/types";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
 import { PageIntro } from "../../kit/PageIntro";
@@ -38,8 +38,14 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
   let programs: Program[];
   let dishes: Dish[];
   let menu: MenuCell[];
+  let skips: MenuSkip[];
   try {
-    [programs, dishes, menu] = await Promise.all([listPrograms(supabase), listDishes(supabase), listWholeMenu(supabase)]);
+    [programs, dishes, menu, skips] = await Promise.all([
+      listPrograms(supabase),
+      listDishes(supabase),
+      listWholeMenu(supabase),
+      listMenuSkips(supabase),
+    ]);
   } catch (error) {
     console.error("menu board read failed", error instanceof Error ? error.message : error);
     return <LoadFailed message={t.menu.loadFailed} retry={t.common.retry} href={`/menu?day=${day}`} />;
@@ -66,27 +72,39 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
     );
   }
 
-  // The day grid: per cycle day, each level's saved meals up to its meals a day.
+  // The day grid: per cycle day, each level's saved meals out of the meals it needs that day (daySlots: its count, less
+  // its skips, plus any meal it has a dish in).
   const levelIds = new Set(levels.map((level) => level.id));
-  const perLevelDay = new Map<string, number>();
+  const present = new Map<string, Slot[]>(); // "level|day" → the meals it has a dish in
   const daysOfDish = new Map<string, Set<number>>();
   for (const item of menu) {
     if (!levelIds.has(item.variant_id) || item.cycle_day < 1 || item.cycle_day > CYCLE_DAYS) continue;
+    if (!(SLOTS as readonly string[]).includes(item.slot)) continue;
     const key = `${item.variant_id}|${item.cycle_day}`;
-    perLevelDay.set(key, (perLevelDay.get(key) ?? 0) + 1);
+    present.set(key, [...(present.get(key) ?? []), item.slot]);
     const days = daysOfDish.get(item.dish_id) ?? new Set<number>();
     days.add(item.cycle_day);
     daysOfDish.set(item.dish_id, days);
   }
-  const filledByDay = Array.from({ length: CYCLE_DAYS }, (_, i) =>
-    levels.reduce((sum, level) => sum + Math.min(perLevelDay.get(`${level.id}|${i + 1}`) ?? 0, servedSlots(level.mealsPerDay).length), 0),
-  );
-  const picker: PickerProps = {
-    day,
-    filledByDay,
-    needed: levels.reduce((sum, level) => sum + servedSlots(level.mealsPerDay).length, 0),
-    locale: staff.locale,
-  };
+  const skipped = new Map<string, Slot[]>(); // "level|day" → the meals it skips
+  for (const skip of skips) {
+    const key = `${skip.variant_id}|${skip.cycle_day}`;
+    skipped.set(key, [...(skipped.get(key) ?? []), skip.slot]);
+  }
+  const filledByDay: number[] = [];
+  const neededByDay: number[] = [];
+  for (let d = 1; d <= CYCLE_DAYS; d++) {
+    let filled = 0;
+    let needed = 0;
+    for (const level of levels) {
+      const own = present.get(`${level.id}|${d}`) ?? [];
+      filled += own.length;
+      needed += daySlots(level.mealsPerDay, own, skipped.get(`${level.id}|${d}`) ?? []).length;
+    }
+    filledByDay.push(filled);
+    neededByDay.push(needed);
+  }
+  const picker: PickerProps = { day, filledByDay, neededByDay, locale: staff.locale };
 
   // The picker's dishes in the reader's language, the second language under the name, every name searchable.
   const second = staff.locale === "ru" ? "uz" : "ru";
@@ -117,6 +135,9 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
   const saved: BoardRow[] = menu
     .filter((item) => item.cycle_day === day && levelIds.has(item.variant_id))
     .map((item) => ({ variant_id: item.variant_id, slot: item.slot, dish_id: item.dish_id, weight_g: item.weight_g }));
+  const savedSkips: BoardSkip[] = skips
+    .filter((skip) => skip.cycle_day === day && levelIds.has(skip.variant_id))
+    .map((skip) => ({ variant_id: skip.variant_id, slot: skip.slot }));
 
   return (
     <div className="adm-page">
@@ -136,7 +157,15 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
           </Panel>
         ) : (
           // Remount on a day switch so the board starts from the saved day.
-          <DayBoard key={day} day={day} locale={staff.locale} programs={board} dishes={pickerDishes} saved={saved} />
+          <DayBoard
+            key={day}
+            day={day}
+            locale={staff.locale}
+            programs={board}
+            dishes={pickerDishes}
+            saved={saved}
+            savedSkips={savedSkips}
+          />
         )}
       </MenuWorkspace>
     </div>

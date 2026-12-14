@@ -16,7 +16,8 @@ import {
 } from "./demo";
 import { groupProgramIngredients, type ProgramIngredients } from "./program-ingredients";
 import { PROMOTION_COLUMNS, activePromotions, parsePromotions, promotionsTurnSoon, type Promotion } from "./promotions";
-import { cycleDayFor, type Dish, type Duration, type MenuEntry, type Program } from "./types";
+import { dayComplete } from "@/lib/admin/menu-board";
+import { cycleDayFor, type Dish, type Duration, type MenuEntry, type Program, type Slot, type Variant } from "./types";
 
 /** Cache tag for everything the back office can change. */
 export const CATALOG_TAG = "catalog";
@@ -80,6 +81,53 @@ export async function getMenuDay(variantId: string, cycleDay: number): Promise<M
   }
 
   return entries.sort((a, b) => order.indexOf(a.slot) - order.indexOf(b.slot));
+}
+
+/**
+ * The meals a calorie level does not get on one cycle day (menu_skips, migration 0046: public read, nothing private).
+ * With getMenuDay's slots they tell whether the day is complete (dayComplete). None without a database. A failed read
+ * (the migration not applied yet, a network error) is logged and counts as none, kept for minutes: the day then needs
+ * every meal its count serves, the rule before skips.
+ */
+export async function getMenuSkips(variantId: string, cycleDay: number): Promise<Slot[]> {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+
+  if (!isSupabaseConfigured) {
+    cacheLife("hours");
+    return [];
+  }
+
+  const { data, error } = await createPublicClient()
+    .from("menu_skips")
+    .select("slot")
+    .eq("variant_id", variantId)
+    .eq("cycle_day", cycleDay);
+  if (error) {
+    console.error("menu skips: read failed", error.code);
+    cacheLife("minutes");
+    return [];
+  }
+  cacheLife("hours");
+  return ((data ?? []) as { slot: Slot }[]).map((row) => row.slot);
+}
+
+/**
+ * Whether a level's menu day is complete: it has dishes, and every meal it needs (its count's meals less the ones it
+ * skips that day, docs/plans/calorie-levels.md) has one. `entries`: that day's getMenuDay. The ration label prints a
+ * day's totals only then.
+ */
+export async function menuDayComplete(
+  variant: Pick<Variant, "id" | "meals_per_day">,
+  cycleDay: number,
+  entries: readonly MenuEntry[],
+): Promise<boolean> {
+  if (entries.length === 0) return false;
+  return dayComplete(
+    variant.meals_per_day,
+    entries.map((entry) => entry.slot),
+    await getMenuSkips(variant.id, cycleDay),
+  );
 }
 
 /**

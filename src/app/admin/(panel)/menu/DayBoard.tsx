@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarRange, Plus, Printer, Scale, TriangleAlert } from "lucide-react";
+import { CalendarRange, Plus, Printer, Replace, Scale } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -11,28 +11,38 @@ import { saveMenuBoardDay } from "@/lib/admin/menu-actions";
 import {
   SHARED_SLOTS,
   boardRows,
+  boardSkips,
   buildBoard,
   cellDish,
   chooseDish,
+  chooseLevelDish,
   clearDish,
   cycleHref,
   fitProgram,
+  isServed,
   levelTotals,
+  liveSkips,
+  missingPortion,
   portionFigures,
   programCells,
   rowsKey,
+  servedSlots,
+  skipsKey,
   setGrams,
+  setServed,
   type Board,
   type BoardCell,
   type BoardDishFigures,
   type BoardProgram,
   type BoardRow,
+  type BoardSkip,
 } from "@/lib/admin/menu-board";
 import { withinTarget } from "@/lib/admin/ration-print";
 import { SLOTS, type Slot } from "@/lib/data/types";
 import { Badge } from "../../kit/Badge";
 import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
+import { CheckRow } from "../../kit/CheckRow";
 import { MacroLine } from "../../kit/MacroLine";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
@@ -48,8 +58,9 @@ const GRAMS_MAX = 2000;
 
 /**
  * One day of the 30-day menu for every program (docs/plans/menu-day-board.md, slice 1): a card per program, a row per
- * meal with the program's dish and, per calorie level, its grams and the portion's kcal, then each level's day against
- * its target. Keyed by day, so it starts from the saved day on every switch. One Save writes every level.
+ * meal with the program's dish and, per calorie level, whether it gets the meal, its grams, the portion's kcal and a
+ * dish of its own (docs/plans/calorie-levels.md, slice 3), then each level's day against its target. Keyed by day, so
+ * it starts from the saved day on every switch. One Save writes every level.
  *
  * The cards sit in one grid and span its rows as a subgrid, so on a wide window the meal rows line up across the
  * programs; on a phone the grid has one column and the cards stack.
@@ -60,12 +71,15 @@ export function DayBoard({
   programs,
   dishes,
   saved,
+  savedSkips: allSkips,
 }: {
   day: number;
   locale: Locale;
   programs: BoardProgram[];
   dishes: PickerDish[];
   saved: BoardRow[];
+  /** The day's menu_skips rows (migration 0046): the meals a level's count serves that it does not get. */
+  savedSkips: BoardSkip[];
 }) {
   const router = useRouter();
   const t = getAdminDictionary(locale);
@@ -79,25 +93,28 @@ export function DayBoard({
   // The board starts from the saved day. When the saved rows change on the server it takes them, unless the person
   // changed something since: then their edits stay, still marked unsaved.
   //
-  // `start` is the day as the board believes the database holds it: the save sends it with the edited rows, and the
-  // server writes only the pairs that differ between the two and refuses the save if someone else changed one of
-  // them meanwhile. It moves to the saved rows when the board is rebuilt, and after a save of this board has written
-  // (the refresh then brings what it wrote); a change that came from elsewhere while the board has edits leaves it,
-  // so the next save finds the conflict.
-  const savedKey = rowsKey(saved);
+  // `start` is the day as the board believes the database holds it, rows and skips: the save sends it with the edited
+  // ones, and the server writes only the pairs that differ between the two and refuses the save if someone else changed
+  // one of them meanwhile. It moves to the saved day when the board is rebuilt, and after a save of this board has
+  // written (the refresh then brings what it wrote); a change that came from elsewhere while the board has edits leaves
+  // it, so the next save finds the conflict.
+  const dayKey = (rows: BoardRow[], skips: BoardSkip[]) => `${rowsKey(rows)}${skipsKey(skips)}`;
+  // Only the skips the board would write back count (liveSkips), so a stale one never reads as an unsaved change.
+  const savedSkips = liveSkips(programs, saved, allSkips);
+  const savedKey = dayKey(saved, savedSkips);
   const [base, setBase] = useState(savedKey);
-  const [board, setBoard] = useState<Board>(() => buildBoard(programs, saved));
-  const [start, setStart] = useState<BoardRow[]>(saved);
-  /** The rows as they were when the last save that wrote started; null when there is none. */
+  const [board, setBoard] = useState<Board>(() => buildBoard(programs, saved, savedSkips));
+  const [start, setStart] = useState<{ rows: BoardRow[]; skips: BoardSkip[] }>({ rows: saved, skips: savedSkips });
+  /** The day as it was when the last save that wrote started; null when there is none. */
   const [sent, setSent] = useState<string | null>(null);
-  const currentKey = rowsKey(boardRows(programs, board));
+  const currentKey = dayKey(boardRows(programs, board), boardSkips(programs, board));
   if (savedKey !== base) {
     const ours = sent !== null;
     const untouched = currentKey === base || (ours && currentKey === sent);
     setBase(savedKey);
     setSent(null);
-    if (untouched) setBoard(buildBoard(programs, saved));
-    if (untouched || ours) setStart(saved);
+    if (untouched) setBoard(buildBoard(programs, saved, savedSkips));
+    if (untouched || ours) setStart({ rows: saved, skips: savedSkips });
   }
   const dirty = currentKey !== savedKey;
   // Rows that are being saved right now are not "unsaved": no leave question for them.
@@ -114,13 +131,20 @@ export function DayBoard({
 
   function save() {
     if (busy.current) return;
+    // A ticked level without its portion of a meal the others have: say so instead of saving a hole.
+    const missing = missingPortion(programs, board);
+    if (missing) {
+      setResult({ error: m.missingPortion(missing.program.name, missing.level.kcal, m.slots[missing.slot]) });
+      return;
+    }
     const rows = boardRows(programs, board);
     if (rows.some((row) => !Number.isInteger(row.weight_g) || row.weight_g < GRAMS_MIN || row.weight_g > GRAMS_MAX)) {
       setResult({ error: m.weightRange(GRAMS_MIN, GRAMS_MAX) });
       return;
     }
+    const skips = boardSkips(programs, board);
     busy.current = true;
-    setSent(rowsKey(rows));
+    setSent(dayKey(rows, skips));
     startTransition(async () => {
       try {
         const levels = programs.flatMap((program) => program.levels.map((level) => level.id));
@@ -129,8 +153,10 @@ export function DayBoard({
         const outcome = await saveMenuBoardDay(
           day,
           levels,
-          start.filter((row) => shown.has(row.variant_id)),
+          start.rows.filter((row) => shown.has(row.variant_id)),
           rows,
+          start.skips.filter((skip) => shown.has(skip.variant_id)),
+          skips,
         );
         setResult({ ok: outcome.ok, error: outcome.error });
         // Whenever the database changed, also after an error that came after a write, so the baseline is current.
@@ -149,14 +175,16 @@ export function DayBoard({
   }, [result]);
 
   // The picker: which program and meal it is open for (null: closed), the last one it was open for (it stays
-  // mounted while it closes, so the dialog can give focus back), and the button to return focus to.
-  type Target = { program: string; slot: Slot; opened: number };
+  // mounted while it closes, so the dialog can give focus back), and the button to return focus to. `level`: the picker
+  // chooses one calorie level's own dish, not the program's.
+  type Target = { program: string; slot: Slot; opened: number; level?: string };
   const [picking, setPicking] = useState<Target | null>(null);
   const [lastPick, setLastPick] = useState<Target | null>(null);
   const pickerReturn = useRef<HTMLElement | null>(null);
   const shown = picking ?? lastPick;
   const pickProgram = shown ? programs.find((p) => p.id === shown.program) : undefined;
   const pickCell = shown && pickProgram ? programCells(board, pickProgram)[shown.slot] : undefined;
+  const pickLevel = shown?.level && pickProgram ? pickProgram.levels.find((level) => level.id === shown.level) : undefined;
 
   const saveButton = (
     <button
@@ -214,13 +242,14 @@ export function DayBoard({
               figures={figures}
               day={day}
               locale={locale}
-              onPick={(slot, button) => {
+              onPick={(slot, button, level) => {
                 pickerReturn.current = button;
-                const target = { program: program.id, slot, opened: Date.now() };
+                const target = { program: program.id, slot, opened: Date.now(), level };
                 setPicking(target);
                 setLastPick(target);
               }}
               onGrams={(slot, levelId, text) => edit(setGrams(board, program, slot, levelId, text))}
+              onServed={(slot, levelId, on) => edit(setServed(board, program, slot, levelId, on, figures))}
               onFit={() => edit(fitProgram(board, program, figures))}
             />
           ))}
@@ -241,17 +270,22 @@ export function DayBoard({
           locale={locale}
           day={day}
           meal={m.slots[shown.slot]}
-          program={pickProgram.name}
+          program={pickLevel ? `${pickProgram.name} ${pickLevel.kcal}` : pickProgram.name}
+          lead={pickLevel ? m.levelPickerLead(day, pickLevel.kcal) : undefined}
           dishes={dishes}
-          current={pickCell.mixed ? null : pickCell.dish}
-          others={programs
-            .filter((p) => p.id !== pickProgram.id)
-            .map((p) => ({ id: p.id, name: p.name, color: p.color, active: p.active }))}
-          shareByDefault={SHARED_SLOTS.includes(shown.slot)}
-          canRemove={pickCell.dish !== null || pickCell.mixed !== null}
+          current={pickLevel ? cellDish(pickCell, pickLevel.id) : pickCell.mixed ? null : pickCell.dish}
+          // One level's own dish goes to that level only: no other programs, and no "Remove" (its tick does that).
+          others={
+            pickLevel
+              ? []
+              : programs.filter((p) => p.id !== pickProgram.id).map((p) => ({ id: p.id, name: p.name, color: p.color, active: p.active }))
+          }
+          shareByDefault={!pickLevel && SHARED_SLOTS.includes(shown.slot)}
+          canRemove={!pickLevel && (pickCell.dish !== null || pickCell.mixed !== null)}
           onChoose={(dishId, alsoFor) => {
             const dish = dishById.get(dishId);
-            if (dish) edit(chooseDish(board, programs, [pickProgram.id, ...alsoFor], shown.slot, dishId, dish));
+            if (dish && pickLevel) edit(chooseLevelDish(board, pickProgram, shown.slot, pickLevel.id, dishId, dish));
+            else if (dish) edit(chooseDish(board, programs, [pickProgram.id, ...alsoFor], shown.slot, dishId, dish));
             setPicking(null);
           }}
           onRemove={() => {
@@ -275,6 +309,7 @@ function ProgramCard({
   locale,
   onPick,
   onGrams,
+  onServed,
   onFit,
 }: {
   program: BoardProgram;
@@ -283,8 +318,10 @@ function ProgramCard({
   figures: ReadonlyMap<string, BoardDishFigures>;
   day: number;
   locale: Locale;
-  onPick: (slot: Slot, button: HTMLElement) => void;
+  /** `level`: one calorie level's own dish, not the program's. */
+  onPick: (slot: Slot, button: HTMLElement, level?: string) => void;
   onGrams: (slot: Slot, levelId: string, text: string) => void;
+  onServed: (slot: Slot, levelId: string, on: boolean) => void;
   onFit: () => void;
 }) {
   const t = getAdminDictionary(locale);
@@ -334,8 +371,9 @@ function ProgramCard({
           dishById={dishById}
           figures={figures}
           locale={locale}
-          onPick={(button) => onPick(slot, button)}
+          onPick={(button, level) => onPick(slot, button, level)}
           onGrams={(levelId, text) => onGrams(slot, levelId, text)}
+          onServed={(levelId, on) => onServed(slot, levelId, on)}
         />
       ))}
 
@@ -381,7 +419,11 @@ function ProgramCard({
                       ? m.withinTarget
                       : m.offTarget(`${deviation > 0 ? "+" : ""}${deviation}`)}
                 </Badge>
-                <Badge tone={total.filled >= total.meals ? "positive" : "neutral"} className="tabular-nums">
+                {/* A meal the level gets with no dish yet is still to fill. */}
+                <Badge
+                  tone={total.filled >= total.meals ? "positive" : total.filled > 0 ? "caution" : "neutral"}
+                  className="tabular-nums"
+                >
                   {m.meals(total.filled, total.meals)}
                 </Badge>
               </div>
@@ -404,6 +446,7 @@ function MealRow({
   locale,
   onPick,
   onGrams,
+  onServed,
 }: {
   program: BoardProgram;
   slot: Slot;
@@ -411,8 +454,9 @@ function MealRow({
   dishById: ReadonlyMap<string, PickerDish>;
   figures: ReadonlyMap<string, BoardDishFigures>;
   locale: Locale;
-  onPick: (button: HTMLElement) => void;
+  onPick: (button: HTMLElement, level?: string) => void;
   onGrams: (levelId: string, text: string) => void;
+  onServed: (levelId: string, on: boolean) => void;
 }) {
   const t = getAdminDictionary(locale);
   const m = t.menu;
@@ -426,21 +470,12 @@ function MealRow({
     <div className="adm-row grid content-start gap-2 px-4 py-3 sm:px-5">
       <p className="adm-micro">{meal}</p>
 
+      {/* Each level's own dish is named under its grams. */}
       {cell.mixed && (
         <div className="grid gap-1.5">
-          <Badge tone="caution" icon={<TriangleAlert aria-hidden="true" className="size-3.5" />} className="justify-self-start">
+          <Badge tone="info" className="justify-self-start">
             {m.mixed}
           </Badge>
-          <ul className="grid gap-0.5 text-sm">
-            {program.levels.map((level) => {
-              const id = cell.mixed?.[level.id] ?? null;
-              return (
-                <li key={level.id} className="[overflow-wrap:anywhere]">
-                  <span className="tabular-nums text-adm-muted">{level.kcal}:</span> {id ? dishName(id) : "—"}
-                </li>
-              );
-            })}
-          </ul>
           <p className="adm-caption">{m.mixedHint}</p>
         </div>
       )}
@@ -465,36 +500,78 @@ function MealRow({
         )}
       </button>
 
+      {/* An empty meal: which levels it is still to fill for. Untick a level that does not get it that day. */}
+      {!filled && (
+        <div className="flex flex-wrap gap-x-3 gap-y-1">
+          {program.levels
+            .filter((level) => servedSlots(level.mealsPerDay).includes(slot))
+            .map((level) => (
+              <CheckRow
+                key={level.id}
+                checked={isServed(cell, level, slot)}
+                aria-label={m.servedAria(program.name, level.kcal, meal)}
+                onChange={(event) => onServed(level.id, event.target.checked)}
+                className="text-sm font-semibold tabular-nums"
+              >
+                {level.kcal}
+              </CheckRow>
+            ))}
+        </div>
+      )}
+
+      {/* Per calorie level: whether it gets the meal (the tick), its grams and kcal, and a dish of its own. */}
       {filled &&
         program.levels.map((level) => {
           const levelDish = cellDish(cell, level.id);
-          const portion = portionFigures(cell, level.id, figures);
+          const served = isServed(cell, level, slot);
+          const portion = served ? portionFigures(cell, level.id, figures) : null;
           return (
-            <label key={level.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span className="w-12 shrink-0 text-sm font-semibold tabular-nums text-adm-text">{level.kcal}</span>
-              <input
-                aria-label={m.gramsAria(program.name, level.kcal, meal)}
-                type="text"
-                inputMode="numeric"
-                enterKeyHint="done"
-                autoComplete="off"
-                placeholder="—"
-                disabled={levelDish === null}
-                value={cell.grams[level.id] ?? ""}
-                onChange={(event) => onGrams(level.id, event.target.value)}
-                className="adm-input adm-input-compact w-20 text-right tabular-nums"
-              />
-              <span className="text-sm text-adm-muted">{t.common.g}</span>
-              <span className="ml-auto text-sm tabular-nums text-adm-muted">
-                {portion ? (
-                  <>
-                    <b className="font-semibold text-adm-text">{portion.kcal}</b> {t.common.kcal}
-                  </>
-                ) : (
-                  "—"
-                )}
-              </span>
-            </label>
+            <div key={level.id} className="grid gap-0.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <CheckRow
+                  checked={served}
+                  aria-label={m.servedAria(program.name, level.kcal, meal)}
+                  onChange={(event) => onServed(level.id, event.target.checked)}
+                  className="w-[4.75rem] shrink-0 text-sm font-semibold tabular-nums"
+                >
+                  {level.kcal}
+                </CheckRow>
+                <input
+                  aria-label={m.gramsAria(program.name, level.kcal, meal)}
+                  type="text"
+                  inputMode="numeric"
+                  enterKeyHint="done"
+                  autoComplete="off"
+                  placeholder="—"
+                  disabled={!served || levelDish === null}
+                  value={cell.grams[level.id] ?? ""}
+                  onChange={(event) => onGrams(level.id, event.target.value)}
+                  className="adm-input adm-input-compact w-20 text-right tabular-nums"
+                />
+                <span className="text-sm text-adm-muted">{t.common.g}</span>
+                <span className="ml-auto text-sm tabular-nums text-adm-muted">
+                  {portion ? (
+                    <>
+                      <b className="font-semibold text-adm-text">{portion.kcal}</b> {t.common.kcal}
+                    </>
+                  ) : (
+                    "—"
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={(event) => onPick(event.currentTarget, level.id)}
+                  aria-label={m.levelDishAria(program.name, level.kcal, meal)}
+                  title={m.levelDish}
+                  className="adm-btn adm-btn-ghost adm-btn-sm adm-btn-icon"
+                >
+                  <Replace aria-hidden="true" />
+                </button>
+              </div>
+              {cell.mixed && (
+                <p className="adm-caption pl-7 [overflow-wrap:anywhere]">{levelDish ? dishName(levelDish) : m.noLevelDish}</p>
+              )}
+            </div>
           );
         })}
     </div>

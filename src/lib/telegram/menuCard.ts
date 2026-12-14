@@ -18,7 +18,7 @@ export type MenuLevelCost = {
   margin: number | null;
   marginPct: number | null;
   missing: number;
-  /** The day has at least meals_per_day dishes (the menu editor's "complete"). */
+  /** Every meal the level needs that day has a dish (its count's meals less its skips; the menu board's "complete"). */
   full: boolean;
 };
 

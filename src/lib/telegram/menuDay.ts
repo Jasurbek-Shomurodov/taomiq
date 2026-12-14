@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO_ANCHOR } from "@/lib/data/demo";
+import { dayComplete } from "@/lib/admin/menu-board";
 import { SLOTS, cycleDayFor, type Slot } from "@/lib/data/types";
 import { techCardBatchCost, type CostLine, type MenuDayInput, type MenuLevelCost } from "./menuCard";
 
@@ -44,16 +45,19 @@ const numberOrNull = (value: unknown) => {
   return Number.isFinite(n) ? n : null;
 };
 
-function levelCost(row: CostRow | undefined): MenuLevelCost {
+/**
+ * A level's money row. `full`: every meal the level needs that day has a dish (dayComplete, with its skips: the rule of
+ * private.menu_day_full that telegram_menu_costs prices by, migration 0046).
+ */
+function levelCost(row: CostRow | undefined, slots: readonly Slot[], skipped: readonly Slot[]): MenuLevelCost {
   if (!row) return { cost: null, margin: null, marginPct: null, missing: 0, full: false };
-  const items = numberOrNull(row.items) ?? 0;
-  const meals = numberOrNull(row.meals_per_day) ?? Number.POSITIVE_INFINITY;
+  const meals = numberOrNull(row.meals_per_day);
   return {
     cost: numberOrNull(row.cost),
     margin: numberOrNull(row.margin),
     marginPct: numberOrNull(row.margin_pct),
     missing: numberOrNull(row.missing) ?? 0,
-    full: items >= meals,
+    full: meals !== null && slots.length > 0 && dayComplete(meals, slots, skipped),
   };
 }
 
@@ -161,7 +165,7 @@ export async function loadMenuDay(supabase: SupabaseClient, day: string, signal:
     );
   if (variants.length === 0) return null;
 
-  const [itemsRead, costs] = await Promise.all([
+  const [itemsRead, skipsRead, costs] = await Promise.all([
     supabase
       .from("menu_items")
       .select(
@@ -175,9 +179,24 @@ export async function loadMenuDay(supabase: SupabaseClient, day: string, signal:
         variants.map((variant) => variant.id),
       )
       .abortSignal(signal),
+    supabase
+      .from("menu_skips")
+      .select("variant_id, slot")
+      .eq("cycle_day", cycleDay)
+      .in(
+        "variant_id",
+        variants.map((variant) => variant.id),
+      )
+      .abortSignal(signal),
     readCosts(supabase, cycleDay, signal),
   ]);
   if (itemsRead.error) throw new Error(`menu day: menu ${itemsRead.error.code}`);
+  // A failed skips read counts as none (logged), as on the site: a day then needs every meal its count serves.
+  if (skipsRead.error) console.error("telegram menu: skips read failed", skipsRead.error.code);
+  const skipsOf = new Map<string, Slot[]>();
+  for (const skip of (skipsRead.data ?? []) as { variant_id: string; slot: string }[]) {
+    if (isSlot(skip.slot)) skipsOf.set(skip.variant_id, [...(skipsOf.get(skip.variant_id) ?? []), skip.slot]);
+  }
 
   const dishes = new Map<string, DishRow>();
   const byVariant = new Map<string, { slot: Slot; dishId: string; weightG: number }[]>();
@@ -197,7 +216,13 @@ export async function loadMenuDay(supabase: SupabaseClient, day: string, signal:
       tagColor: variant.tagColor,
       kcal: variant.kcal,
       price: variant.price,
-      cost: costs ? levelCost(costs.get(variant.id)) : null,
+      cost: costs
+        ? levelCost(
+            costs.get(variant.id),
+            (byVariant.get(variant.id) ?? []).map((item) => item.slot),
+            skipsOf.get(variant.id) ?? [],
+          )
+        : null,
       items: (byVariant.get(variant.id) ?? []).sort((a, b) => SLOTS.indexOf(a.slot) - SLOTS.indexOf(b.slot)),
     }))
     .filter((level) => level.items.length > 0);

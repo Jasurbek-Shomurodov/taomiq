@@ -131,6 +131,12 @@ insert into public.menu_items (variant_id, cycle_day, slot, dish_id, weight_g) v
   ('00000000-0000-0000-0000-00000000bb02', :ca, 'lunch', '00000000-0000-0000-0000-00000000d003', 100),
   ('00000000-0000-0000-0000-00000000bb02', :cx, 'breakfast', '00000000-0000-0000-0000-00000000d001', 400),
   ('00000000-0000-0000-0000-00000000bb02', :cx, 'lunch', '00000000-0000-0000-0000-00000000d003', 100);
+-- A day is full when every meal the count serves (three at the least) has a dish or is skipped (0046): both levels
+-- skip dinner on every day, so their two dishes are a full day.
+insert into public.menu_skips (variant_id, cycle_day, slot)
+select v, d, 'dinner'
+from unnest(array['00000000-0000-0000-0000-00000000bb01', '00000000-0000-0000-0000-00000000bb02']::uuid[]) v,
+  generate_series(1, 30) d;
 
 -- Orders: two V1 rations on A and B, one V2 ration on A, one V2 ration on X, and a confirmed (unpaid) order that
 -- never counts.

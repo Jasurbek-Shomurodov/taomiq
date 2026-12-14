@@ -49,6 +49,7 @@ export function DishPicker({
   day,
   meal,
   program,
+  lead,
   dishes,
   current,
   others,
@@ -64,6 +65,8 @@ export function DishPicker({
   day: number;
   meal: string;
   program: string;
+  /** Under the title, instead of the day's line (one calorie level's own dish says so). */
+  lead?: string;
   dishes: PickerDish[];
   /** The meal's dish now (null when empty or different per level). */
   current: string | null;
@@ -109,7 +112,7 @@ export function DishPicker({
               <Dialog.Title className="text-lg font-bold tracking-display text-adm-text [overflow-wrap:anywhere]">
                 {m.pickerTitle(meal, program)}
               </Dialog.Title>
-              <Dialog.Description className="text-sm text-pretty text-adm-muted">{m.pickerLead(day)}</Dialog.Description>
+              <Dialog.Description className="text-sm text-pretty text-adm-muted">{lead ?? m.pickerLead(day)}</Dialog.Description>
             </div>
             {/* The kit's search box (kit/SearchField.tsx, SearchInput), with a ref for the first focus. */}
             <label className="relative block">

@@ -8,21 +8,25 @@ import { notifySiteChange } from "@/lib/indexnow/ping";
 import { scheduleTelegramDrain } from "@/lib/telegram/drain";
 import type { FormState } from "./actions";
 import { requireStaff } from "./auth";
-import type { BoardRow } from "./menu-board";
+import { servedSlots, type BoardRow, type BoardSkip } from "./menu-board";
 
 /*
  * The menu day board's save (docs/plans/menu-day-board.md, slice 1). Every staff role may write the menu, as before
  * (requireStaff; menu_items' policies check staff). The board sends the calorie levels it shows (`levels`), the day's
- * rows of those levels as the board was loaded (`start`) and as they are now (`rows`).
+ * rows of those levels as the board was loaded (`start`) and as they are now (`rows`), and the same for the day's skips
+ * (`startSkips`, `skips`: menu_skips of migration 0046, the per-level tick of calorie-levels slice 3; staff write them,
+ * as menu_items).
  *
  * Only the (level, meal) pairs that differ between `start` and `rows` are written: a pair the person did not change is
  * never written or deleted, so a board open for a while does not put back what someone else changed meanwhile. If any
  * changed pair is no longer in the database as it was in `start` (dish and grams; absent on both sides counts as
- * equal), someone else changed it: the whole save is refused and nothing is written.
+ * equal), someone else changed it: the whole save is refused and nothing is written. Skips go the same way: only the
+ * (level, meal) skips added or removed on the board are written, and only if each is still as it was in `startSkips`.
  *
- * One read of the day, then one upsert of the new or changed rows and one delete of the rows taken off. The two writes
- * are not one transaction (nor is the read before them): a failed delete leaves a removed meal in place, the error is
- * shown, and saving again finishes it. `wrote` tells the board that the database changed, so it reloads its baseline
+ * One read of the day (rows and skips), then one upsert of the new or changed rows, one delete of the rows taken off,
+ * one insert of the new skips (after that delete: the database refuses a skip where a dish still is) and one delete of
+ * the skips taken off. The writes are not one transaction (nor is the read
+ * before them): a failed write leaves part of the day as it was, the error is shown, and saving again finishes it. `wrote` tells the board that the database changed, so it reloads its baseline
  * even when the answer is an error.
  */
 
@@ -42,7 +46,14 @@ const samePair = (a: Pair | undefined, b: Pair | undefined) =>
   a === undefined || b === undefined ? a === b : a.dish_id === b.dish_id && a.weight_g === b.weight_g;
 const pairKey = (row: { variant_id: string; slot: string }) => `${row.variant_id}|${row.slot}`;
 
-export async function saveMenuBoardDay(day: number, levels: string[], start: BoardRow[], rows: BoardRow[]): Promise<BoardSaveState> {
+export async function saveMenuBoardDay(
+  day: number,
+  levels: string[],
+  start: BoardRow[],
+  rows: BoardRow[],
+  startSkips: BoardSkip[] = [],
+  skips: BoardSkip[] = [],
+): Promise<BoardSaveState> {
   const { supabase, staff } = await requireStaff();
   const t = getAdminDictionary(staff.locale);
   const m = t.menu;
@@ -75,36 +86,85 @@ export async function saveMenuBoardDay(day: number, levels: string[], start: Boa
   const before = check(start, false);
   if (!(before instanceof Map)) return before;
 
+  /** Checks a list of skips: levels of the board, meals, no pair twice. */
+  function checkSkips(list: unknown): { error: string } | Set<string> {
+    if (!Array.isArray(list) || list.length > levels.length * SLOTS.length) return { error: m.duplicateMeal };
+    const keys = new Set<string>();
+    for (const skip of list as BoardSkip[]) {
+      if (!skip || !isId(skip.variant_id) || !levelSet.has(skip.variant_id)) return { error: m.variantNotFound };
+      if (!(SLOTS as readonly string[]).includes(skip.slot)) return { error: m.invalidSlot };
+      const key = pairKey(skip);
+      if (keys.has(key)) return { error: m.duplicateMeal };
+      keys.add(key);
+    }
+    return keys;
+  }
+  const split = (key: string) => {
+    const at = key.lastIndexOf("|");
+    return { variant_id: key.slice(0, at), cycle_day: day, slot: key.slice(at + 1) as Slot };
+  };
+  const nextSkips = checkSkips(skips);
+  if (!(nextSkips instanceof Set)) return nextSkips;
+  const beforeSkips = checkSkips(startSkips);
+  if (!(beforeSkips instanceof Set)) return beforeSkips;
+
+  // A level's meal is a dish or a skip, never both.
+  if ([...nextSkips].some((key) => next.has(key)) || [...beforeSkips].some((key) => before.has(key))) return { error: m.duplicateMeal };
+
   // The pairs the person changed on the board.
   const changedKeys = [...new Set([...before.keys(), ...next.keys()])].filter((key) => !samePair(before.get(key), next.get(key)));
-  if (changedKeys.length === 0) return { ok: m.daySaved(day) };
+  const changedSkips = [...new Set([...beforeSkips, ...nextSkips])].filter((key) => beforeSkips.has(key) !== nextSkips.has(key));
+  if (changedKeys.length === 0 && changedSkips.length === 0) return { ok: m.daySaved(day) };
 
-  const [variants, current] = await Promise.all([
-    supabase.from("program_variants").select("id").in("id", levels),
+  const [variants, current, currentSkips] = await Promise.all([
+    // An archived level (migration 0046) is not on the board: a board loaded before it was archived cannot write it.
+    supabase.from("program_variants").select("id, meals_per_day").in("id", levels).is("archived_at", null),
     supabase
       .from("menu_items")
       .select("id, variant_id, slot, dish_id, weight_g")
       .eq("cycle_day", day)
       .in("variant_id", levels),
+    supabase.from("menu_skips").select("variant_id, slot").eq("cycle_day", day).in("variant_id", levels),
   ]);
   if (variants.error) {
     console.error("menu board: levels read failed", variants.error.code);
     return { error: t.common.saveFailed(variants.error.message) };
   }
   if ((variants.data ?? []).length !== levels.length) return { error: m.variantNotFound };
+  // A skip is only for a meal the level's count serves now (the meals per day may have changed since the board loaded).
+  const mealsOf = new Map((variants.data as { id: string; meals_per_day: number }[]).map((v) => [v.id, v.meals_per_day]));
+  if (changedSkips.some((key) => nextSkips.has(key) && !servedSlots(mealsOf.get(split(key).variant_id) ?? 0).includes(split(key).slot))) {
+    return { error: m.invalidSlot };
+  }
   if (current.error) {
     console.error("menu board: day read failed", current.error.code);
     return { error: t.common.saveFailed(current.error.message) };
   }
 
+  if (currentSkips.error) {
+    console.error("menu board: skips read failed", currentSkips.error.code);
+    return { error: t.common.saveFailed(currentSkips.error.message) };
+  }
+
   type Saved = { id: string; variant_id: string; slot: Slot; dish_id: string; weight_g: number };
   const saved = new Map((current.data as Saved[]).map((row) => [pairKey(row), row]));
-  // Someone else changed a pair this save would write: nothing is written.
-  if (changedKeys.some((key) => !samePair(saved.get(key), before.get(key)))) return { error: m.changedElsewhere };
+  const savedSkips = new Set((currentSkips.data as BoardSkip[]).map(pairKey));
+  // Someone else changed a meal this save would write, its dish or its skip (one unit per level and meal): nothing is
+  // written.
+  const changed = new Set([...changedKeys, ...changedSkips]);
+  if ([...changed].some((key) => !samePair(saved.get(key), before.get(key)) || savedSkips.has(key) !== beforeSkips.has(key))) {
+    return { error: m.changedElsewhere };
+  }
+  const addSkips = changedSkips.filter((key) => nextSkips.has(key)).map(split);
+  const dropSkips = changedSkips.filter((key) => !nextSkips.has(key)).map(split);
 
   const upserts = changedKeys.map((key) => next.get(key)).filter((row): row is BoardRow => row !== undefined);
   const gone = changedKeys.filter((key) => !next.has(key)).map((key) => saved.get(key)).filter((row): row is Saved => row !== undefined);
-  const touched = new Set([...upserts.map((row) => row.variant_id), ...gone.map((row) => row.variant_id)]);
+  const touched = new Set([
+    ...upserts.map((row) => row.variant_id),
+    ...gone.map((row) => row.variant_id),
+    ...changedSkips.map((key) => split(key).variant_id),
+  ]);
 
   let error: string | null = null;
   let wrote = false;
@@ -124,7 +184,34 @@ export async function saveMenuBoardDay(day: number, levels: string[], start: Boa
     const { error: deleteError } = await supabase.from("menu_items").delete().in("id", gone.map((row) => row.id));
     if (deleteError) {
       console.error("menu board: delete failed", deleteError.code);
-      error = t.common.saveFailed(deleteError.message);
+      error ??= t.common.saveFailed(deleteError.message);
+    } else {
+      wrote = true;
+    }
+  }
+  // After the rows that go: the database refuses a skip where the level still has a dish (menu_skip_has_dish, 0046).
+  if (addSkips.length > 0 && error === null) {
+    // ignoreDuplicates: a skip someone added at this moment too is the same skip.
+    const { error: skipError } = await supabase
+      .from("menu_skips")
+      .upsert(addSkips, { onConflict: "variant_id,cycle_day,slot", ignoreDuplicates: true });
+    if (skipError) {
+      console.error("menu board: skip insert failed", skipError.code);
+      error = skipError.message.includes("menu_skip_has_dish") ? m.changedElsewhere : t.common.saveFailed(skipError.message);
+    } else {
+      wrote = true;
+    }
+  }
+  for (const [variantId, slots] of Map.groupBy(dropSkips, (skip) => skip.variant_id)) {
+    const { error: dropError } = await supabase
+      .from("menu_skips")
+      .delete()
+      .eq("cycle_day", day)
+      .eq("variant_id", variantId)
+      .in("slot", slots.map((skip) => skip.slot));
+    if (dropError) {
+      console.error("menu board: skip delete failed", dropError.code);
+      error ??= t.common.saveFailed(dropError.message);
     } else {
       wrote = true;
     }

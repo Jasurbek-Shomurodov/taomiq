@@ -80,6 +80,11 @@ insert into public.program_variants (id, program_id, kcal, meals_per_day, price_
 insert into public.menu_items (variant_id, cycle_day, slot, dish_id, weight_g)
 select '00000000-0000-0000-0000-00000000fb01', d, 'breakfast', '00000000-0000-0000-0000-00000000f0d1', 200
 from generate_series(1, 30) d;
+-- A day is full when every meal the count serves (three at the least) has a dish or is skipped (0046): lunch and
+-- dinner are skipped on every day.
+insert into public.menu_skips (variant_id, cycle_day, slot)
+select '00000000-0000-0000-0000-00000000fb01', d, s::public.meal_slot
+from generate_series(1, 30) d, unnest(array['lunch', 'dinner']) s;
 insert into public.orders (status, variant_id, program_name, kcal, days, start_date, price_per_day, total, customer_name,
   phone, address, delivery_window)
 values ('completed', '00000000-0000-0000-0000-00000000fb01', 'T MINI', 1200, 14, date '2025-02-25', 100000, 1400000,

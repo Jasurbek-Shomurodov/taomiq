@@ -22,10 +22,10 @@ export const menuHref = (day: number) => `/menu?day=${day}`;
 
 export type PickerProps = {
   day: number;
-  /** Saved meals per cycle day across every calorie level (each level counted up to its meals a day), day 1 first. */
+  /** Saved meals per cycle day across every calorie level, day 1 first. */
   filledByDay: number[];
-  /** The meals a day needs: every calorie level's meals a day, added up. */
-  needed: number;
+  /** The meals each day needs: every calorie level's meals of that day (menu-board.ts daySlots), added up. */
+  neededByDay: number[];
   locale: Locale;
 };
 
@@ -156,7 +156,7 @@ const STATE_SWATCH = {
  * differ in shape as well as colour: a ring for the selected day, a fill when complete, a dot when partly filled, a
  * dashed outline when empty.
  */
-function MenuPicker({ day, filledByDay, needed, locale }: PickerProps) {
+function MenuPicker({ day, filledByDay, neededByDay, locale }: PickerProps) {
   const m = getAdminDictionary(locale).menu;
 
   return (
@@ -165,6 +165,7 @@ function MenuPicker({ day, filledByDay, needed, locale }: PickerProps) {
         <nav aria-label={m.daysAria} className="grid grid-cols-6 gap-2 sm:max-w-xl sm:grid-cols-10">
           {Array.from({ length: CYCLE_DAYS }, (_, i) => i + 1).map((d) => {
             const filled = filledByDay[d - 1] ?? 0;
+            const needed = neededByDay[d - 1] ?? 0;
             const partial = filled > 0 && filled < needed;
             const state = d === day ? "selected" : needed > 0 && filled >= needed ? "complete" : partial ? "partial" : "empty";
             const tooltip = m.dayTooltip(d, filled, needed);

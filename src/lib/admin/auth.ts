@@ -5,7 +5,7 @@ import { storedLocale, type Locale } from "@/i18n/config";
 import { defaultAdminLocale } from "@/i18n/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSessionClient } from "@/lib/supabase/server";
-import { canHandleOrders, canHandleStock, type StaffRole } from "./roles";
+import { LEVELS_MANAGERS_KEY, canEditLevels, canHandleOrders, canHandleStock, type StaffRole } from "./roles";
 
 type SessionClient = Awaited<ReturnType<typeof createSessionClient>>;
 
@@ -107,4 +107,39 @@ export async function requireStockAccess() {
   const session = await requireStaff();
   if (!canHandleStock(session.staff.role)) redirect("/");
   return session;
+}
+
+/**
+ * Whether the owner lets managers work on calorie levels (settings levels_managers, migration 0046; readable by every
+ * signed-in member). Memoised per request, so the panel layout (the sidebar's Programs row) and the page share one read.
+ * False when the row is missing or the read fails: the database refuses a manager then anyway.
+ */
+export const levelsManagersOn = cache(async (): Promise<boolean> => {
+  const { supabase } = await requireStaff();
+  try {
+    return await readLevelsManagers(supabase);
+  } catch (error) {
+    console.error("auth: levels_managers read failed", error instanceof Error ? error.message : error);
+    return false;
+  }
+});
+
+/** The owner's switch as stored (true only for a JSON true). Throws when the read fails (the Settings page says so). */
+export async function readLevelsManagers(supabase: SessionClient): Promise<boolean> {
+  const { data, error } = await supabase.from("settings").select("value").eq("key", LEVELS_MANAGERS_KEY);
+  if (error) throw new Error(`settings: ${error.code} ${error.message}`);
+  return (data ?? []).some((row: { value: unknown }) => row.value === true);
+}
+
+/**
+ * Calorie levels gate (docs/plans/calorie-levels.md, slice 2): the owner, or a manager while the owner's switch is on
+ * (canEditLevels, lib/admin/roles.ts). Anyone else is sent back to the overview. `isOwner` tells the page and the
+ * actions whether prices, costs and "On the site" belong in the answer. The database holds the same rule
+ * (private.can_edit_levels(), migration 0046: the level functions refuse anyone else).
+ */
+export async function requireLevelsAccess() {
+  const session = await requireStaff();
+  const isOwner = session.staff.role === "owner";
+  if (!isOwner && !canEditLevels(session.staff.role, await levelsManagersOn())) redirect("/");
+  return { ...session, isOwner };
 }

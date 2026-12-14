@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
-import { requireOwner } from "@/lib/admin/auth";
+import { readLevelsManagers, requireOwner } from "@/lib/admin/auth";
 import { loadBackdateDays, loadFeeRates, loadFinanceSettings } from "@/lib/admin/finance/queries";
 import { FINANCE_SETTING_NAMES } from "@/lib/admin/finance/settings";
 import {
@@ -39,6 +39,7 @@ import {
   ThemeChoice,
   WindowsField,
 } from "./Controls";
+import { LevelsManagersField } from "./LevelsControls";
 import {
   OutboxStatusBadge,
   ResendButton,
@@ -77,6 +78,7 @@ export default async function SettingsPage() {
   // Read the clock only after the session (a request-time read). Tashkent day, as the menu cycle counts it.
   const today = tashkentDay(new Date())!;
 
+  const levelsRead = settle("levels_managers read", () => readLevelsManagers(supabase));
   const [business, finance, backdate, feeRates, migrations, telegram, outbox] = await Promise.all([
     settle("settings read", () => loadBusinessSettings(supabase)),
     settle("finance settings read", () => loadFinanceSettings(supabase)),
@@ -86,6 +88,9 @@ export default async function SettingsPage() {
     settle("telegram settings read", () => loadTelegramSettings(supabase)),
     settle("telegram status read", () => loadTelegramStatus(supabase)),
   ]);
+  // docs/plans/calorie-levels.md, slice 2 (migration 0046): whether managers may work on calorie levels (started with
+  // the reads above, so it waits for none of them).
+  const levelsManagers = await levelsRead;
 
   const failed = (
     <Notice tone="negative" retry={{ href: SELF, label: t.common.retry }} className="m-4 sm:m-5">
@@ -113,6 +118,10 @@ export default async function SettingsPage() {
           {business ? <AnchorField initial={business.value.cycleAnchor} today={today} locale={locale} /> : failed}
         </Section>
 
+        <Section id="levels" title={t.levels.settingsTitle} lead={t.levels.settingsLead}>
+          {levelsManagers ? <LevelsManagersField initial={levelsManagers.value} locale={locale} /> : failed}
+        </Section>
+
         <Section id="contacts" title={s.sections.contacts.title} lead={s.sections.contacts.lead}>
           {business ? (
             <>
@@ -123,7 +132,6 @@ export default async function SettingsPage() {
             failed
           )}
         </Section>
-
 
         <Section id="finance" title={s.sections.finance.title} lead={s.sections.finance.lead}>
           {finance ? (

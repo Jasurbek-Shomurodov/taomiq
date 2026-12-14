@@ -99,9 +99,12 @@ export function sectionViewOf(key: NavKey, allowed: (key: NavKey) => boolean): {
   return children.length > 1 ? { section, children } : null;
 }
 
-/** The rows this role sees, in sidebar order. */
-export function navFor(role: StaffRole) {
-  return NAV.filter((item) => (item.roles as readonly StaffRole[]).includes(role));
+/**
+ * The rows this role sees, in sidebar order. `extra`: rows this person sees beyond their role, by an owner's switch
+ * (Programs for a manager while managers may work on calorie levels; docs/plans/calorie-levels.md, slice 2).
+ */
+export function navFor(role: StaffRole, extra: readonly NavKey[] = []) {
+  return NAV.filter((item) => (item.roles as readonly StaffRole[]).includes(role) || extra.includes(item.key));
 }
 
 /** A sidebar row as the server layout hands it to the shell: allowed for this role, labelled in their language. */

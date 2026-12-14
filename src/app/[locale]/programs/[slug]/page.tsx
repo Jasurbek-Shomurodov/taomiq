@@ -23,6 +23,7 @@ import {
   getProgramIngredients,
   getPrograms,
   isDemoCatalog,
+  menuDayComplete,
 } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
 import { CYCLE_DAYS, lowestPricePerDay, sumNutrition } from "@/lib/data/types";
@@ -77,7 +78,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
   const sample = firstVariant ? await getMenuDay(firstVariant.id, 1) : [];
   const tagline = localized(program, "tagline", locale);
   // The ration label prints the sample day's totals only when that day is complete (every meal of the level).
-  const sampleTotals = firstVariant && sample.length >= firstVariant.meals_per_day ? sumNutrition(sample) : undefined;
+  const sampleTotals = firstVariant && (await menuDayComplete(firstVariant, 1, sample)) ? sumNutrition(sample) : undefined;
 
   const intro = (
     <>

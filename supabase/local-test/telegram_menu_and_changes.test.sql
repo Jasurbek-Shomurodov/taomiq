@@ -235,6 +235,9 @@ insert into public.menu_items (variant_id, cycle_day, slot, dish_id, weight_g) v
   -- Not full (3 meals, 2 dishes): no cost, though both dishes have one.
   ('00000000-0000-0000-0000-0000000042f5', 20, 'breakfast', '00000000-0000-0000-0000-0000000042d5', 200),
   ('00000000-0000-0000-0000-0000000042f5', 20, 'lunch', '00000000-0000-0000-0000-0000000042d5', 300);
+-- A day is full when every meal its count serves (three at the least) has a dish or is skipped (0046, menu_skips): 1200
+-- skips dinner that day.
+insert into public.menu_skips (variant_id, cycle_day, slot) values ('00000000-0000-0000-0000-0000000042f4', 20, 'dinner');
 select t.check(
   (select row(c.price_per_day, c.items, c.missing, c.cost, c.margin, c.margin_pct)::text
      from public.telegram_menu_costs(20) c where c.variant_id = '00000000-0000-0000-0000-0000000042f4')

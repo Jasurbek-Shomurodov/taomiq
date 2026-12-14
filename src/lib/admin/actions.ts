@@ -287,13 +287,21 @@ export async function saveProgram(_prev: FormState, form: FormData): Promise<For
 
   for (const variantId of form.getAll("variant_id").map(String)) {
     const price = Math.round(num(form, `price_${variantId}`));
+    // Meals are changed with the level's own Edit since migration 0046 (lib/admin/levels.ts, which re-fits the menu);
+    // a form that still sends them (one loaded before) keeps writing them.
+    const mealsSent = form.get(`meals_${variantId}`) !== null;
     const meals = Math.round(num(form, `meals_${variantId}`));
-    if (!(price >= 0) || !(meals >= 1)) return { error: t.programs.priceMeals };
+    if (!(price >= 0) || (mealsSent && !(meals >= 1))) return { error: t.programs.priceMeals };
     const { error: variantError } = await supabase
       .from("program_variants")
-      .update({ price_per_day: price, meals_per_day: meals, active: form.get(`active_${variantId}`) === "on" })
+      .update({ price_per_day: price, ...(mealsSent ? { meals_per_day: meals } : {}), active: form.get(`active_${variantId}`) === "on" })
       .eq("id", variantId);
-    if (variantError) return { error: t.common.saveFailed(variantError.message) };
+    if (variantError) {
+      // Migration 0046: a level on the site needs a price; an archived level (archived in another window) stays off.
+      if (variantError.message.includes("program_variants_active_priced")) return { error: t.levels.needsPriceToShow };
+      if (variantError.message.includes("program_variants_archived_hidden")) return { error: t.levels.archivedLevel };
+      return { error: t.common.saveFailed(variantError.message) };
+    }
   }
 
   updateTag(CATALOG_TAG);

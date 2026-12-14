@@ -751,6 +751,7 @@ const SETTING_NAMES: Record<string, string> = {
   cycle_anchor: "начало 30-дневного цикла меню",
   contact_phone: "телефон для связи",
   contact_telegram: "Telegram для связи",
+  levels_managers: "менеджеры могут менять калорийности",
   trial_deal: "скидка на пробные дни",
   pause_max_days: "сколько дней можно поставить на паузу",
   finance_monthly_rent: "аренда в месяц",
@@ -816,6 +817,7 @@ const CHANGE_FIELDS: Record<string, string> = {
   note: "примечание",
   price_per_day: "цена в день",
   meals_per_day: "приёмов пищи",
+  kcal: "калорийность",
   markup_pct: "наценка",
   is_trial: "пробный срок",
   days: "дней",
@@ -840,6 +842,7 @@ function changeValue(field: string, value: unknown): string {
   if (n !== null && typeof value !== "string") {
     if (MONEY_FIELDS.has(field)) return `${formatSum(n)} сум`;
     if (GRAM_FIELDS.has(field)) return `${formatSum(n)} г`;
+    if (field === "kcal") return `${formatSum(n)} ккал`;
     if (field === "markup_pct") return `${decimal(n)} %`;
     return decimal(n);
   }
@@ -885,9 +888,18 @@ function changeItems(table: string, items: string[], more: number): string | nul
   return rest > 0 ? `${shown.join(", ")} и ещё ${rest}` : shown.join(", ");
 }
 
+/**
+ * A calorie level's archive and restore (migration 0046) reach the audit log as a change of archived_at: from empty to a
+ * time is "archived", back to empty "restored". Null for anything else.
+ */
+function levelArchiveAction(table: string, changes: Record<string, unknown>): ChangeAction | null {
+  if (table !== "program_variants" || !changes.archived_at || typeof changes.archived_at !== "object") return null;
+  const change = changes.archived_at as Payload;
+  return change.to ? "archived" : "restored";
+}
+
 function renderChange(p: Payload): string {
   const table = str(p.table) ?? "";
-  const actions = list(p.actions);
   const items = list(p.items);
   const more = Math.max(num(p.items_more) ?? 0, 0);
   const actor = str(p.actor);
@@ -895,9 +907,13 @@ function renderChange(p: Payload): string {
   const changes = (detail.changes && typeof detail.changes === "object" && !Array.isArray(detail.changes)
     ? detail.changes
     : {}) as Record<string, unknown>;
+  const archive = levelArchiveAction(table, changes);
+  const actions = archive ? [archive] : list(p.actions);
 
   // Old → new of the quoted fields (a setting's value is named by the setting itself), then the other changed fields.
+  // A level's archived_at is said by the heading ("убран в архив"), never quoted as a time.
   const quoted = Object.entries(changes)
+    .filter(([field]) => !(archive && field === "archived_at"))
     .slice(0, 4)
     .map(([field, value]) => {
       const change = (value && typeof value === "object" ? value : {}) as Payload;

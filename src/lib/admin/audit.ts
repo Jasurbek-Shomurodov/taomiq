@@ -276,6 +276,8 @@ function fieldLabel(field: string, { t }: Ctx): string {
     food_cost: d.foodCost,
     rations: d.rationsLabel,
     rations_costed: d.rationsCostedLabel,
+    kcal: d.kcalLabel,
+    meals_per_day: d.mealsLabel,
   };
   return labels[field] ?? field;
 }
@@ -359,6 +361,8 @@ const SETTING_LABELS: Record<string, (t: AdminDictionary) => string> = {
   cycle_anchor: (t) => t.settings.anchor.label,
   contact_phone: (t) => t.settings.phone.label,
   contact_telegram: (t) => t.settings.telegram.label,
+  // docs/plans/calorie-levels.md, slice 2 (migration 0046): the owner's switch for managers.
+  levels_managers: (t) => t.levels.managersSwitch,
   // Migration 0041's trial deal, replaced by promotions (0045): its old records keep their words.
   trial_deal: (t) => t.audit.details.trialDeal,
   finance_monthly_rent: (t) => t.finance.settings.fields.monthlyRent,
@@ -577,6 +581,12 @@ export function auditLine(item: AuditItem, t: AdminDictionary, locale: Locale): 
           facts: compact([price && `${d.price}: ${price}`, shown(s.active, ctx)]),
           notes: [],
         };
+      }
+      // Migration 0046: archived_at going from empty to a time is the archive, back to empty the restore.
+      const archive = record(record(s.changes).archived_at);
+      if ("archived_at" in record(s.changes)) {
+        const title = archive.to ? l.levelArchived(name) : l.levelRestored(name);
+        return { title, facts: [], notes: changeNotes(s, ctx, ["archived_at"]) };
       }
       return { title: l.levelChanged(name), facts: [], notes: changeNotes(s, ctx) };
     }

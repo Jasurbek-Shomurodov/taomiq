@@ -45,6 +45,25 @@ export function servedSlots(mealsPerDay: number, present: Iterable<Slot> = []): 
   return inOrder([...base, ...present]);
 }
 
+/**
+ * The meals a level needs on one day of the cycle (docs/plans/calorie-levels.md, slice 3): the meals its count serves
+ * (servedSlots) less the ones `skipped` that day (menu_skips, migration 0046: the board's per-level tick), plus every meal
+ * it has a dish in (`present`). A needed meal without a dish is a meal still to fill. The board, the day grid, the 30
+ * days, a level's re-fit, the site's full day and the database (private.menu_day_full) all count a day's meals this way.
+ */
+export function daySlots(mealsPerDay: number, present: Iterable<Slot>, skipped: Iterable<Slot> = []): Slot[] {
+  const have = new Set(present);
+  const skip = new Set(skipped);
+  const byCount = servedSlots(mealsPerDay);
+  return SLOTS.filter((slot) => have.has(slot) || (!skip.has(slot) && byCount.includes(slot)));
+}
+
+/** Whether a level's day is complete: every meal it needs (daySlots) has a dish. */
+export function dayComplete(mealsPerDay: number, present: Iterable<Slot>, skipped: Iterable<Slot> = []): boolean {
+  const have = new Set(present);
+  return daySlots(mealsPerDay, have, skipped).every((slot) => have.has(slot));
+}
+
 /** Each meal's share of the day, in percent, for the set of meals of a day (adds up to 100). */
 export function mealShares(slots: Iterable<Slot>): Partial<Record<Slot, number>> {
   const set = inOrder(slots);
@@ -126,15 +145,20 @@ export type BoardProgram = { id: string; name: string; color: string; active: bo
 /** A menu_items row of the day as the board reads and saves it. */
 export type BoardRow = { variant_id: string; slot: Slot; dish_id: string; weight_g: number };
 
+/** A menu_skips row of the day (migration 0046): a meal the level's count serves but the level does not get that day. */
+export type BoardSkip = { variant_id: string; slot: Slot };
+
 /**
- * One meal of one program. `dish` is the dish of every level; when the levels hold different dishes (old data)
- * `dish` is null and `mixed` has each level's dish. `grams` per level as typed: "" means the level does not get the
- * meal.
+ * One meal of one program. `dish` is the dish of every level; when a level takes its own dish (slice 3 of
+ * calorie-levels, or old data) `dish` is null and `mixed` has each level's dish. `served` per level: whether the level
+ * gets the meal (the board's tick; daySlots with the day's skips when the day is loaded). `grams` per level as typed:
+ * always "" for a level that does not get the meal.
  */
 export type BoardCell = {
   dish: string | null;
   mixed: Record<string, string | null> | null;
   grams: Record<string, string>;
+  served: Record<string, boolean>;
 };
 
 /** The day: per program id, per meal. */
@@ -143,15 +167,17 @@ export type Board = Record<string, Record<Slot, BoardCell>>;
 /** The dish numbers the board needs. */
 export type BoardDishFigures = { kcal: number; protein: number; fat: number; carbs: number; weight: number };
 
-const emptyCell = (program: BoardProgram): BoardCell => ({
+/** An empty meal: no dish, no grams, and each level gets it as its meal count says. */
+const emptyCell = (program: BoardProgram, slot: Slot): BoardCell => ({
   dish: null,
   mixed: null,
   grams: Object.fromEntries(program.levels.map((level) => [level.id, ""])),
+  served: Object.fromEntries(program.levels.map((level) => [level.id, servedSlots(level.mealsPerDay).includes(slot)])),
 });
 
 /** Five empty meals of a program. */
 export function emptyCells(program: BoardProgram): Record<Slot, BoardCell> {
-  return Object.fromEntries(SLOTS.map((slot) => [slot, emptyCell(program)])) as Record<Slot, BoardCell>;
+  return Object.fromEntries(SLOTS.map((slot) => [slot, emptyCell(program, slot)])) as Record<Slot, BoardCell>;
 }
 
 /**
@@ -162,13 +188,24 @@ export function programCells(board: Board, program: BoardProgram): Record<Slot, 
   return board[program.id] ?? emptyCells(program);
 }
 
-/** The board of a day from its menu_items rows. */
-export function buildBoard(programs: BoardProgram[], rows: BoardRow[]): Board {
+/** The board of a day from its menu_items and menu_skips rows. */
+export function buildBoard(programs: BoardProgram[], rows: BoardRow[], skips: readonly BoardSkip[] = []): Board {
   const board: Board = {};
   for (const program of programs) {
     const cells = {} as Record<Slot, BoardCell>;
+    const served = new Map(
+      program.levels.map((level) => [
+        level.id,
+        daySlots(
+          level.mealsPerDay,
+          rows.filter((row) => row.variant_id === level.id).map((row) => row.slot),
+          skips.filter((skip) => skip.variant_id === level.id).map((skip) => skip.slot),
+        ),
+      ]),
+    );
     for (const slot of SLOTS) {
-      const cell = emptyCell(program);
+      const cell = emptyCell(program, slot);
+      for (const level of program.levels) cell.served[level.id] = served.get(level.id)?.includes(slot) ?? false;
       const perLevel: Record<string, string | null> = {};
       for (const level of program.levels) {
         const row = rows.find((r) => r.variant_id === level.id && r.slot === slot);
@@ -190,14 +227,27 @@ export function cellDish(cell: BoardCell, levelId: string): string | null {
   return cell.mixed ? (cell.mixed[levelId] ?? null) : cell.dish;
 }
 
+/**
+ * Whether a level gets a meal. A level the board was not built with (it arrived with a refresh; its rows and skips are
+ * not known here) gets an empty meal as its count says, and no meal that already has a dish: the board then writes
+ * neither a row nor a skip for it.
+ */
+export function isServed(cell: BoardCell, level: BoardLevel, slot: Slot): boolean {
+  return cell.served?.[level.id] ?? (cell.dish === null && cell.mixed === null && servedSlots(level.mealsPerDay).includes(slot));
+}
+
+const servedMap = (cell: BoardCell, program: BoardProgram, slot: Slot): Record<string, boolean> =>
+  Object.fromEntries(program.levels.map((level) => [level.id, isServed(cell, level, slot)]));
+
 /** Grams as typed ("250", "250,5"); NaN when it is not a number. */
 export function gramsOf(text: string): number {
   const trimmed = text.trim();
   return trimmed === "" ? Number.NaN : Number(trimmed.replace(",", "."));
 }
 
-/** Whether a level has a portion in a cell: a dish and grams typed. */
-const hasPortion = (cell: BoardCell, levelId: string) => cellDish(cell, levelId) !== null && (cell.grams[levelId] ?? "").trim() !== "";
+/** Whether a level has a portion in a cell: it gets the meal, a dish and grams typed. */
+const hasPortion = (cell: BoardCell, levelId: string) =>
+  cell.served?.[levelId] !== false && cellDish(cell, levelId) !== null && (cell.grams[levelId] ?? "").trim() !== "";
 
 /**
  * The day's rows of every level of the board: a row wherever a level has a dish and grams. Grams are rounded to whole
@@ -220,18 +270,46 @@ export function boardRows(programs: BoardProgram[], board: Board): BoardRow[] {
   return rows;
 }
 
-/** The meals a level of a program is served on the board (its count, and any slot it already has a portion in). */
-export function levelSlots(cells: Record<Slot, BoardCell>, level: BoardLevel): Slot[] {
-  return servedSlots(
-    level.mealsPerDay,
-    SLOTS.filter((slot) => hasPortion(cells[slot], level.id)),
-  );
+/**
+ * The day's skips of every level of the board (menu_skips): a meal the level's count serves whose tick is off. A level
+ * the board was not built with has none (isServed).
+ */
+export function boardSkips(programs: BoardProgram[], board: Board): BoardSkip[] {
+  const skips: BoardSkip[] = [];
+  for (const program of programs) {
+    const cells = programCells(board, program);
+    for (const level of program.levels) {
+      const byCount = servedSlots(level.mealsPerDay);
+      for (const slot of SLOTS) {
+        if (byCount.includes(slot) && cells[slot].served?.[level.id] === false) skips.push({ variant_id: level.id, slot });
+      }
+    }
+  }
+  return skips;
 }
 
 /**
- * Puts `dishId` in one meal of each of `programIds`. A level that already has this dish in the meal keeps its grams;
- * every other level that is served the meal gets its grams from the meal's share of its calories; a level that does
- * not get the meal stays without. A mixed cell becomes one dish.
+ * The saved skips that mean something on the board, as boardSkips gives them back: a level of the board, a meal its
+ * count serves now, and no dish there (a dish wins). Others (a meal count changed since) change nothing.
+ */
+export function liveSkips(programs: BoardProgram[], rows: readonly BoardRow[], skips: readonly BoardSkip[]): BoardSkip[] {
+  const meals = new Map(programs.flatMap((program) => program.levels.map((level) => [level.id, level.mealsPerDay] as const)));
+  const filled = new Set(rows.map((row) => `${row.variant_id}|${row.slot}`));
+  return skips.filter((skip) => {
+    const count = meals.get(skip.variant_id);
+    return count !== undefined && servedSlots(count).includes(skip.slot) && !filled.has(`${skip.variant_id}|${skip.slot}`);
+  });
+}
+
+/** The meals a level of a program is served on the board: its ticks (daySlots when the day was loaded). */
+export function levelSlots(cells: Record<Slot, BoardCell>, level: BoardLevel): Slot[] {
+  return SLOTS.filter((slot) => isServed(cells[slot], level, slot));
+}
+
+/**
+ * Puts `dishId` in one meal of each of `programIds`, for every level. A level that already has this dish in the meal
+ * keeps its grams; every other level that is served the meal gets its grams from the meal's share of its calories; a
+ * level that does not get the meal stays without (its tick stays). A mixed cell becomes one dish.
  */
 export function chooseDish(
   board: Board,
@@ -255,15 +333,93 @@ export function chooseDish(
       const served = levelSlots(cells, level);
       grams[level.id] = served.includes(slot) ? String(sharePortion(slot, served, level.kcal, dish.kcal, dish.weight)) : "";
     }
-    next[program.id] = { ...cells, [slot]: { dish: dishId, mixed: null, grams } };
+    next[program.id] = { ...cells, [slot]: { dish: dishId, mixed: null, grams, served: servedMap(cells[slot], program, slot) } };
   }
   return next;
 }
 
-/** Empties one meal of one program. */
+/**
+ * Puts `dishId` in one meal of one level only (slice 3 of calorie-levels: "a different dish" for a calorie level). The
+ * level gets the meal; its grams stay when it already had this dish, else come from the meal's share of its calories.
+ * The other levels keep their dish and grams. When every level then has the same dish, the meal is one dish again.
+ */
+export function chooseLevelDish(
+  board: Board,
+  program: BoardProgram,
+  slot: Slot,
+  levelId: string,
+  dishId: string,
+  dish: BoardDishFigures,
+): Board {
+  const level = program.levels.find((l) => l.id === levelId);
+  if (!level) return board;
+  const cells = programCells(board, program);
+  const cell = cells[slot];
+  const served = { ...servedMap(cell, program, slot), [levelId]: true };
+  const perLevel = Object.fromEntries(program.levels.map((l) => [l.id, l.id === levelId ? dishId : cellDish(cell, l.id)]));
+  const keep = cellDish(cell, levelId) === dishId && hasPortion(cell, levelId);
+  const slots = levelSlots({ ...cells, [slot]: { ...cell, served } }, level);
+  const grams = { ...cell.grams, [levelId]: keep ? cell.grams[levelId] : String(sharePortion(slot, slots, level.kcal, dish.kcal, dish.weight)) };
+  const distinct = new Set(Object.values(perLevel).filter((id): id is string => id !== null));
+  // One dish again when every level that gets the meal has the same one (a level without one does not get it).
+  const one = distinct.size === 1 && Object.entries(perLevel).every(([id, d]) => d !== null || !served[id]);
+  const next: BoardCell = one ? { dish: dishId, mixed: null, grams, served } : { dish: null, mixed: perLevel, grams, served };
+  return { ...board, [program.id]: { ...cells, [slot]: next } };
+}
+
+/**
+ * Ticks or unticks one level's meal (slice 3 of calorie-levels). Off: the level's portion goes and the save writes a
+ * skip (a meal its count serves) and removes its row. On: the skip goes; the level gets the meal's dish (its own, in a
+ * mixed meal) with grams from the meal's share of its calories, and a level without a dish there waits for one (a meal
+ * to fill). Other meals keep their grams: "Fit grams" re-fits the level's day.
+ */
+export function setServed(
+  board: Board,
+  program: BoardProgram,
+  slot: Slot,
+  levelId: string,
+  on: boolean,
+  dishes: ReadonlyMap<string, BoardDishFigures>,
+): Board {
+  const level = program.levels.find((l) => l.id === levelId);
+  if (!level) return board;
+  const cells = programCells(board, program);
+  const cell = cells[slot];
+  const served = { ...servedMap(cell, program, slot), [levelId]: on };
+  let text = "";
+  if (on) {
+    const id = cellDish(cell, levelId);
+    const dish = id ? dishes.get(id) : undefined;
+    const slots = levelSlots({ ...cells, [slot]: { ...cell, served } }, level);
+    if (dish) text = String(sharePortion(slot, slots, level.kcal, dish.kcal, dish.weight));
+  }
+  return { ...board, [program.id]: { ...cells, [slot]: { ...cell, served, grams: { ...cell.grams, [levelId]: text } } } };
+}
+
+/** Empties one meal of one program: the dish and grams go; which levels get the meal (the ticks) stays. */
 export function clearDish(board: Board, program: BoardProgram, slot: Slot): Board {
   const cells = programCells(board, program);
-  return { ...board, [program.id]: { ...cells, [slot]: emptyCell(program) } };
+  const cell = cells[slot];
+  return { ...board, [program.id]: { ...cells, [slot]: { ...emptyCell(program, slot), served: servedMap(cell, program, slot) } } };
+}
+
+/**
+ * The first level of the board that gets a meal with a dish but has no portion there (no grams, or no dish of its own in
+ * a mixed meal): the board refuses to save it, so a level is never left without its portion of a meal the others have.
+ * Null when there is none. A meal with no dish at all is a meal still to fill, not missing.
+ */
+export function missingPortion(programs: BoardProgram[], board: Board): { program: BoardProgram; level: BoardLevel; slot: Slot } | null {
+  for (const program of programs) {
+    const cells = programCells(board, program);
+    for (const slot of SLOTS) {
+      const cell = cells[slot];
+      if (cell.dish === null && cell.mixed === null) continue;
+      for (const level of program.levels) {
+        if (isServed(cell, level, slot) && !hasPortion(cell, level.id)) return { program, level, slot };
+      }
+    }
+  }
+  return null;
 }
 
 /** Sets the grams of one level in one meal, as typed. */
@@ -300,13 +456,16 @@ export function fitProgram(board: Board, program: BoardProgram, dishes: Readonly
 
 export type LevelTotals = { kcal: number; protein: number; fat: number; carbs: number; filled: number; meals: number };
 
-/** The day of one level: calories and macros (each portion rounded, as the ration print adds them), meals filled. */
+/**
+ * The day of one level: calories and macros (each portion rounded, as the ration print adds them), meals filled out of
+ * the meals it gets.
+ */
 export function levelTotals(
   cells: Record<Slot, BoardCell>,
   level: BoardLevel,
   dishes: ReadonlyMap<string, BoardDishFigures>,
 ): LevelTotals {
-  const totals: LevelTotals = { kcal: 0, protein: 0, fat: 0, carbs: 0, filled: 0, meals: servedSlots(level.mealsPerDay).length };
+  const totals: LevelTotals = { kcal: 0, protein: 0, fat: 0, carbs: 0, filled: 0, meals: levelSlots(cells, level).length };
   for (const slot of SLOTS) {
     const portion = portionFigures(cells[slot], level.id, dishes);
     if (!portion) continue;
@@ -338,6 +497,11 @@ export function portionFigures(
   };
 }
 
+/** A stable key of the day's skips, to tell whether the board's ticks differ from what is saved. */
+export function skipsKey(skips: readonly BoardSkip[]): string {
+  return JSON.stringify(skips.map((s) => `${s.variant_id}|${s.slot}`).sort());
+}
+
 /** A stable key of the day's rows, to tell whether the board differs from what is saved. */
 export function rowsKey(rows: BoardRow[]): string {
   return JSON.stringify(
@@ -361,7 +525,7 @@ export type CycleMeal =
 export type CycleDay = {
   day: number;
   meals: Record<Slot, CycleMeal>;
-  /** Meals filled out of those needed, over the program's levels (each level up to the meals it is served). */
+  /** Meals filled out of those needed, over the program's levels (each level's meals of the day: daySlots, skips counted). */
   filled: number;
   needed: number;
 };
@@ -396,8 +560,12 @@ export function nearDays(days: readonly number[], day: number, within = 10): num
 /** A menu row with its cycle day. */
 export type CycleRow = BoardRow & { cycle_day: number };
 
-/** A program's 30 days from the menu rows (rows of other programs are ignored). */
-export function buildCycle(program: BoardProgram, rows: readonly CycleRow[]): ProgramCycle {
+/** A menu_skips row with its cycle day. */
+export type CycleSkip = BoardSkip & { cycle_day: number };
+
+/** A program's 30 days from the menu rows and skips (those of other programs are ignored). */
+export function buildCycle(program: BoardProgram, rows: readonly CycleRow[], skips: readonly CycleSkip[] = []): ProgramCycle {
+  const skipped = new Set(skips.map((skip) => `${skip.variant_id}|${skip.cycle_day}|${skip.slot}`));
   const levelIds = new Set(program.levels.map((level) => level.id));
   const byPair = new Map<string, BoardRow>();
   const daysOfDish = new Map<string, Set<number>>();
@@ -408,8 +576,6 @@ export function buildCycle(program: BoardProgram, rows: readonly CycleRow[]): Pr
     set.add(row.cycle_day);
     daysOfDish.set(row.dish_id, set);
   }
-  const needed = program.levels.reduce((sum, level) => sum + servedSlots(level.mealsPerDay).length, 0);
-
   const days: CycleDay[] = [];
   for (let day = 1; day <= CYCLE_DAYS; day++) {
     const meals = {} as Record<Slot, CycleMeal>;
@@ -418,8 +584,12 @@ export function buildCycle(program: BoardProgram, rows: readonly CycleRow[]): Pr
       const distinct = new Set(levels.map((level) => level.dish).filter((dish): dish is string => dish !== null));
       meals[slot] = distinct.size === 0 ? { kind: "empty" } : distinct.size === 1 ? { kind: "dish", dish: [...distinct][0] } : { kind: "mixed", levels };
     }
-    const filled = program.levels.reduce(
-      (sum, level) => sum + Math.min(SLOTS.filter((slot) => byPair.has(`${level.id}|${day}|${slot}`)).length, servedSlots(level.mealsPerDay).length),
+    const present = (levelId: string) => SLOTS.filter((slot) => byPair.has(`${levelId}|${day}|${slot}`));
+    const skippedOf = (levelId: string) => SLOTS.filter((slot) => skipped.has(`${levelId}|${day}|${slot}`));
+    // Every meal a level has a dish in is one it needs (daySlots), so filled never exceeds needed.
+    const filled = program.levels.reduce((sum, level) => sum + present(level.id).length, 0);
+    const needed = program.levels.reduce(
+      (sum, level) => sum + daySlots(level.mealsPerDay, present(level.id), skippedOf(level.id)).length,
       0,
     );
     days.push({ day, meals, filled, needed });

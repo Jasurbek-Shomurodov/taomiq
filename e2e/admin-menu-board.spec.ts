@@ -4,23 +4,34 @@ import {
   PORTION_LIMITS,
   STEP_G,
   boardRows,
+  boardSkips,
   buildBoard,
   buildCycle,
   chooseDish,
+  chooseLevelDish,
+  clearDish,
   cycleDistance,
+  dayComplete,
+  daySlots,
   fitDay,
   fitProgram,
+  levelTotals,
+  liveSkips,
   mealShares,
+  missingPortion,
   nearDays,
   programCells,
   servedNear,
   servedSlots,
   setGrams,
+  setServed,
   sharePortion,
+  skipsKey,
   type BoardProgram,
   type BoardRow,
   type FitMeal,
 } from "../src/lib/admin/menu-board";
+import { refitLevel } from "../src/lib/admin/level-menu";
 import { SLOTS } from "../src/lib/data/types";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { inspectFit } from "./admin-fit";
@@ -34,8 +45,11 @@ import { expect, test } from "./fixtures";
  * whose "-board-" staff sessions see two programs and a menu of their own (scripts/e2e-mock-supabase.mjs):
  *   BALANCE  1800 (5 meals), 2200 (5 meals)     LIGHT  1200 (4 meals), 1500 (5 meals)
  *   day 1  breakfast Омлет (150 kcal/100 g), lunch Куриное филе на пару (120), dinner Курица с морковью (150), every level
- *   day 2  BALANCE lunch: the fillet for 1800, the chicken for 2200 (old data: a "mixed" cell)
+ *   day 2  BALANCE lunch: the fillet for 1800, the chicken for 2200 (a "mixed" cell: each level its own dish)
  *   other days empty.
+ * Per calorie level (docs/plans/calorie-levels.md, slice 3): a level may take its own dish in a meal, and its meals of
+ * the day are ticked (which of the five it gets): an unticked meal its count serves is a skip (menu_skips, migration
+ * 0046), kept per session by the mock; a meal it needs with no dish is still to fill (daySlots).
  * Runs only in the `account` projects (Desktop Chrome and Pixel 7).
  */
 const t = getAdminDictionary("ru");
@@ -167,7 +181,7 @@ test("the board from rows and back: one dish per program and meal, a mixed cell 
   const board = buildBoard(programs, rows);
   expect(board.b.lunch.mixed).toEqual({ b18: "fillet", b22: "chicken" });
   expect(board.b.lunch.dish).toBeNull();
-  expect(board.l.dinner).toEqual({ dish: "fish", mixed: null, grams: { l12: "200", l15: "250" } });
+  expect(board.l.dinner).toEqual({ dish: "fish", mixed: null, grams: { l12: "200", l15: "250" }, served: { l12: true, l15: true } });
   expect(boardRows(programs, board)).toEqual(expect.arrayContaining(rows));
   expect(boardRows(programs, board)).toHaveLength(rows.length);
 
@@ -199,7 +213,7 @@ test("a program or level the board was not built with reads as empty, and edits 
     { ...programs[0], levels: [...programs[0].levels, { id: "b25", kcal: 2500, mealsPerDay: 5 }] },
     { id: "n", name: "NEW", color: "#000", active: false, levels: [{ id: "n14", kcal: 1400, mealsPerDay: 5 }] },
   ];
-  expect(programCells(board, later[1]).lunch).toEqual({ dish: null, mixed: null, grams: { n14: "" } });
+  expect(programCells(board, later[1]).lunch).toEqual({ dish: null, mixed: null, grams: { n14: "" }, served: { n14: true } });
   expect(boardRows(later, board)).toEqual([{ variant_id: "b18", slot: "lunch", dish_id: "fillet", weight_g: 300 }]);
   const dish = { kcal: 120, protein: 10, fat: 5, carbs: 12, weight: 300 };
   const next = fitProgram(chooseDish(board, later, ["n"], "dinner", "fish", dish), later[0], new Map([["fillet", dish]]));
@@ -207,6 +221,175 @@ test("a program or level the board was not built with reads as empty, and edits 
   // The new level has no lunch until someone gives it grams.
   expect(boardRows(later, next).filter((row) => row.variant_id === "b25")).toEqual([]);
   expect(next.b.lunch.grams.b18).toBe(String(fitDay(1800, [{ slot: "lunch", kcal100: 120, defaultWeight: 300 }], SLOTS).lunch));
+});
+
+// ---------- per calorie level (docs/plans/calorie-levels.md, slice 3) ----------
+
+const LEVELS: BoardProgram = {
+  id: "b",
+  name: "BALANCE",
+  color: "#000",
+  active: true,
+  levels: [{ id: "b18", kcal: 1800, mealsPerDay: 5 }, { id: "b22", kcal: 2200, mealsPerDay: 5 }],
+};
+const DISHES = new Map([
+  ["oats", { kcal: 150, protein: 6, fat: 5, carbs: 20, weight: 300 }],
+  ["yogurt", { kcal: 120, protein: 8, fat: 4, carbs: 12, weight: 180 }],
+  ["fillet", { kcal: 120, protein: 20, fat: 3, carbs: 0, weight: 300 }],
+  ["soup", { kcal: 60, protein: 3, fat: 2, carbs: 8, weight: 350 }],
+  ["fish", { kcal: 150, protein: 18, fat: 6, carbs: 2, weight: 300 }],
+]);
+const fullDay = (levels: string[]): BoardRow[] =>
+  levels.flatMap((variant_id) => [
+    { variant_id, slot: "breakfast" as const, dish_id: "oats", weight_g: 300 },
+    { variant_id, slot: "snack1" as const, dish_id: "yogurt", weight_g: 150 },
+    { variant_id, slot: "lunch" as const, dish_id: "fillet", weight_g: 350 },
+    { variant_id, slot: "snack2" as const, dish_id: "yogurt", weight_g: 150 },
+    { variant_id, slot: "dinner" as const, dish_id: "fish", weight_g: 300 },
+  ]);
+
+test("a level's meals of a day: its count's meals less its skips, plus any it has a dish in", () => {
+  // Nothing skipped: the count says.
+  expect(daySlots(5, [], [])).toEqual([...SLOTS]);
+  expect(daySlots(4, [], [])).toEqual(servedSlots(4));
+  // The second snack skipped: it is not needed that day, filled or not.
+  expect(daySlots(5, ["breakfast", "lunch"], ["snack2"])).toEqual(["breakfast", "snack1", "lunch", "dinner"]);
+  // A meal it has a dish in counts whatever the count or a skip says.
+  expect(daySlots(3, ["snack1"], [])).toEqual(["breakfast", "snack1", "lunch", "dinner"]);
+  // Complete only when every needed meal has a dish: a missing row is a meal to fill, never a skip.
+  expect(dayComplete(5, ["breakfast", "snack1", "lunch", "dinner"], ["snack2"])).toBe(true);
+  expect(dayComplete(5, ["breakfast", "snack1", "lunch", "dinner"], [])).toBe(false);
+  expect(dayComplete(3, ["breakfast", "lunch", "dinner"])).toBe(true);
+  expect(dayComplete(5, [], [...SLOTS])).toBe(true);
+});
+
+test("the board reads a level's meals from its skips: a skipped meal is unticked, a missing row is still to fill", () => {
+  const rows = fullDay(["b18", "b22"]).filter((row) => !(row.variant_id === "b22" && row.slot === "snack2"));
+  // Without a skip, 2200's missing second snack is a meal it still needs.
+  const unsaved = buildBoard([LEVELS], rows);
+  expect(unsaved.b.snack2.served).toEqual({ b18: true, b22: true });
+  expect(levelTotals(unsaved.b, LEVELS.levels[1], DISHES)).toMatchObject({ filled: 4, meals: 5 });
+  // With it, 2200 gets four meals that day, all filled.
+  const board = buildBoard([LEVELS], rows, [{ variant_id: "b22", slot: "snack2" }]);
+  expect(board.b.snack2.served).toEqual({ b18: true, b22: false });
+  expect(board.b.snack2.grams.b22).toBe("");
+  expect(levelTotals(board.b, LEVELS.levels[1], DISHES)).toMatchObject({ filled: 4, meals: 4 });
+  expect(boardSkips([LEVELS], board)).toEqual([{ variant_id: "b22", slot: "snack2" }]);
+  // Fit grams fits its four meals to its whole target (a four-meal day without the second snack: 27/13/35/25).
+  const fitted = fitProgram(board, LEVELS, DISHES);
+  const four = ["breakfast", "snack1", "lunch", "dinner"] as const;
+  const meals = four.map((slot) => ({ slot, kcal100: DISHES.get(rows.find((r) => r.slot === slot)!.dish_id)!.kcal, defaultWeight: 300 }));
+  const want = fitDay(2200, meals, four);
+  for (const slot of four) expect(fitted.b[slot].grams.b22).toBe(String(want[slot]));
+  expect(Math.abs(levelTotals(fitted.b, LEVELS.levels[1], DISHES).kcal - 2200)).toBeLessThanOrEqual(5);
+  expect(fitted.b.snack2.grams.b22).toBe("");
+  // Saved and read back, the level still does not get the meal.
+  expect(buildBoard([LEVELS], boardRows([LEVELS], fitted), boardSkips([LEVELS], fitted)).b.snack2.served).toEqual({ b18: true, b22: false });
+  // A four-meal level's second snack is not served by its count: no skip is written for it.
+  const four4: BoardProgram = { ...LEVELS, levels: [{ id: "l12", kcal: 1200, mealsPerDay: 4 }] };
+  expect(boardSkips([four4], buildBoard([four4], []))).toEqual([]);
+  // Saved skips the board would not write back (outside the count now, under a dish, another level) do not count.
+  const stale = [
+    { variant_id: "l12", slot: "snack2" as const },
+    { variant_id: "l12", slot: "lunch" as const },
+    { variant_id: "l12", slot: "dinner" as const },
+    { variant_id: "x", slot: "lunch" as const },
+  ];
+  expect(liveSkips([four4], [{ variant_id: "l12", slot: "lunch", dish_id: "fillet", weight_g: 300 }], stale)).toEqual([
+    { variant_id: "l12", slot: "dinner" },
+  ]);
+});
+
+test("a tick takes a level's portion off (a skip) or gives it the meal's share; any level may be unticked", () => {
+  const board = buildBoard([LEVELS], fullDay(["b18", "b22"]));
+  const off = setServed(board, LEVELS, "snack2", "b22", false, DISHES);
+  expect(off.b.snack2.served.b22).toBe(false);
+  expect(off.b.snack2.grams.b22).toBe("");
+  expect(boardRows([LEVELS], off).some((row) => row.variant_id === "b22" && row.slot === "snack2")).toBe(false);
+  expect(boardSkips([LEVELS], off)).toEqual([{ variant_id: "b22", slot: "snack2" }]);
+  // The last level too: the meal then is on no level's day.
+  const none = setServed(off, LEVELS, "snack2", "b18", false, DISHES);
+  expect(boardRows([LEVELS], none).some((row) => row.slot === "snack2")).toBe(false);
+  expect(boardSkips([LEVELS], none)).toHaveLength(2);
+  expect(missingPortion([LEVELS], none)).toBeNull();
+  // On again: the skip goes, the snack's share of 2200 over its five meals.
+  const on = setServed(off, LEVELS, "snack2", "b22", true, DISHES);
+  expect(on.b.snack2.grams.b22).toBe(String(sharePortion("snack2", SLOTS, 2200, 120)));
+  expect(boardSkips([LEVELS], on)).toEqual([]);
+  // Removing the dish keeps the ticks: 2200 still skips the meal, 1800 still needs it (to fill).
+  expect(clearDish(off, LEVELS, "snack2").b.snack2).toMatchObject({ dish: null, served: { b18: true, b22: false } });
+  // An empty meal is unticked the same way.
+  const empty = buildBoard([LEVELS], []);
+  expect(boardSkips([LEVELS], setServed(empty, LEVELS, "dinner", "b18", false, DISHES))).toEqual([{ variant_id: "b18", slot: "dinner" }]);
+  // A choice for the program keeps the untick.
+  const chosen = chooseDish(off, [LEVELS], ["b"], "snack2", "oats", DISHES.get("oats")!);
+  expect(chosen.b.snack2).toMatchObject({ dish: "oats", served: { b18: true, b22: false } });
+  expect(chosen.b.snack2.grams.b22).toBe("");
+  // Keys of the day's skips do not depend on their order.
+  expect(skipsKey([{ variant_id: "a", slot: "lunch" }, { variant_id: "b", slot: "dinner" }])).toBe(
+    skipsKey([{ variant_id: "b", slot: "dinner" }, { variant_id: "a", slot: "lunch" }]),
+  );
+});
+
+test("a level's own dish: the meal shows each level's dish, the same dish again makes it one, a program choice sets all", () => {
+  const board = buildBoard([LEVELS], fullDay(["b18", "b22"]));
+  const own = chooseLevelDish(board, LEVELS, "lunch", "b22", "soup", DISHES.get("soup")!);
+  expect(own.b.lunch.dish).toBeNull();
+  expect(own.b.lunch.mixed).toEqual({ b18: "fillet", b22: "soup" });
+  // 1800 keeps its fillet and grams; 2200 gets the soup's share of its day.
+  expect(own.b.lunch.grams).toEqual({ b18: "350", b22: String(sharePortion("lunch", SLOTS, 2200, 60, 350)) });
+  // Saved and read back: still each level's own dish.
+  expect(buildBoard([LEVELS], boardRows([LEVELS], own)).b.lunch.mixed).toEqual({ b18: "fillet", b22: "soup" });
+  // The fillet for 2200 again: one dish for the meal.
+  const back = chooseLevelDish(own, LEVELS, "lunch", "b22", "fillet", DISHES.get("fillet")!);
+  expect(back.b.lunch).toMatchObject({ dish: "fillet", mixed: null });
+  // The program's choice gives every level the same dish.
+  const all = chooseDish(own, [LEVELS], ["b"], "lunch", "fish", DISHES.get("fish")!);
+  expect(all.b.lunch).toMatchObject({ dish: "fish", mixed: null });
+  // A level's own dish in a meal it did not get ticks it.
+  const unticked = setServed(board, LEVELS, "snack1", "b22", false, DISHES);
+  const ticked = chooseLevelDish(unticked, LEVELS, "snack1", "b22", "oats", DISHES.get("oats")!);
+  expect(ticked.b.snack1.served.b22).toBe(true);
+  expect(ticked.b.snack1.mixed).toEqual({ b18: "yogurt", b22: "oats" });
+});
+
+test("a ticked level without a portion is caught before saving; an empty meal is still to fill, not missing", () => {
+  const board = buildBoard(
+    [LEVELS],
+    fullDay(["b18"]).filter((row) => row.slot !== "dinner"),
+    (["breakfast", "snack1", "lunch", "snack2"] as const).map((slot) => ({ variant_id: "b22", slot })),
+  );
+  // 2200 skips the meals 1800 has, and the empty dinner is still to fill for both. Nothing is missing.
+  expect(missingPortion([LEVELS], board)).toBeNull();
+  const typed = setGrams(board, LEVELS, "lunch", "b18", "");
+  expect(missingPortion([LEVELS], typed)).toMatchObject({ level: { id: "b18" }, slot: "lunch" });
+  const ticked = setServed(board, LEVELS, "lunch", "b22", true, DISHES);
+  expect(missingPortion([LEVELS], ticked)).toBeNull();
+  expect(ticked.b.lunch.grams.b22).not.toBe("");
+  // A level with no row and no skip where the others have a dish needs its portion.
+  expect(missingPortion([LEVELS], buildBoard([LEVELS], fullDay(["b18"])))).toMatchObject({ level: { id: "b22" } });
+});
+
+test("the 30 days and a level's re-fit count a day's meals per level with its skips, as the board does", () => {
+  const program: BoardProgram = { ...LEVELS };
+  const rows = fullDay(["b18", "b22"])
+    .filter((row) => !(row.variant_id === "b22" && row.slot === "snack2"))
+    .map((row) => ({ ...row, cycle_day: 1 }));
+  // Without the skip, 2200's second snack is a meal to fill: nine of ten.
+  expect(buildCycle(program, rows).days[0]).toMatchObject({ filled: 9, needed: 10 });
+  // With it, 2200 gets four meals on day 1: the day is complete with nine of nine.
+  const skips = [{ variant_id: "b22", slot: "snack2" as const, cycle_day: 1 }];
+  expect(buildCycle(program, rows, skips).days[0]).toMatchObject({ filled: 9, needed: 9 });
+  // Day 2 has nothing: every meal of both levels is still to fill.
+  expect(buildCycle(program, rows, skips).days[1]).toMatchObject({ filled: 0, needed: 10 });
+
+  // 2200's calories change: its four meals are fitted to the whole new target, not to four fifths of it.
+  const own = rows.filter((row) => row.variant_id === "b22");
+  const dishes = new Map([...DISHES].map(([id, d]) => [id, { kcal: d.kcal, weight: d.weight }]));
+  const next = refitLevel(own, dishes, 2400, 5, { skips });
+  const kcal = next.reduce((sum, row) => sum + (dishes.get(row.dish_id)!.kcal * row.weight_g) / 100, 0);
+  expect(next.map((row) => row.slot)).toEqual(["breakfast", "snack1", "lunch", "dinner"]);
+  expect(Math.abs(kcal - 2400)).toBeLessThanOrEqual(5);
 });
 
 // ---------- the board in the browser ----------
@@ -459,6 +642,124 @@ test("grams out of range are refused before anything is sent", async ({ page, ad
   await grams(page, "LIGHT", 1500, "lunch").fill("320");
   await saveButton(page).click();
   await expect(page.getByText(m.daySaved(1)).filter({ visible: true })).toBeVisible();
+});
+
+const served = (page: Page, program: string, kcal: number, slot: (typeof SLOTS)[number]) =>
+  page.getByRole("checkbox", { name: m.servedAria(program, kcal, m.slots[slot]), exact: true }).filter({ visible: true });
+const levelDish = (page: Page, program: string, kcal: number, slot: (typeof SLOTS)[number]) =>
+  page.getByRole("button", { name: m.levelDishAria(program, kcal, m.slots[slot]), exact: true }).filter({ visible: true });
+
+test("one calorie level takes its own dish in a meal; the meal shows each level's dish, and a choice for the program sets all", async ({ page, adminURL }, info) => {
+  await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=1");
+  const balance = card(page, "BALANCE");
+
+  await levelDish(page, "BALANCE", 2200, "lunch").click();
+  const picker = dialog(page);
+  await expect(picker.getByRole("heading")).toHaveText(m.pickerTitle(m.slots.lunch, "BALANCE 2200"));
+  await expect(picker.getByText(m.levelPickerLead(1, 2200))).toBeVisible();
+  // One level only: no other programs to tick, nothing to remove.
+  await expect(picker.getByRole("checkbox")).toHaveCount(0);
+  await expect(picker.getByRole("button", { name: m.removeDish })).toHaveCount(0);
+  await option(picker, "Курица с морковью").click();
+  await expect(picker).toBeHidden();
+
+  await expect(balance.getByText(m.mixed)).toBeVisible();
+  await expect(grams(page, "BALANCE", 1800, "lunch")).toHaveValue("350");
+  await expect(grams(page, "BALANCE", 2200, "lunch")).toHaveValue(String(sharePortion("lunch", SLOTS, 2200, 150)));
+  // LIGHT keeps its lunch.
+  await expect(cell(page, "LIGHT", "lunch", "Куриное филе на пару")).toBeVisible();
+
+  await saveButton(page).click();
+  await expect(page.getByText(m.daySaved(1)).filter({ visible: true })).toBeVisible();
+  await page.reload();
+  await expect(saveButton(page)).toBeVisible();
+  await expect(card(page, "BALANCE").getByText(m.mixed)).toBeVisible();
+  await expect(grams(page, "BALANCE", 2200, "lunch")).toHaveValue(String(sharePortion("lunch", SLOTS, 2200, 150)));
+
+  // The program's dish again for every level.
+  await cell(page, "BALANCE", "lunch").click();
+  await dialog(page).getByRole("checkbox", { name: "LIGHT" }).uncheck();
+  await option(dialog(page), "Куриное филе").click();
+  await expect(card(page, "BALANCE").getByText(m.mixed)).toHaveCount(0);
+  await expect(grams(page, "BALANCE", 1800, "lunch")).toHaveValue("350");
+  await expect(grams(page, "BALANCE", 2200, "lunch")).toHaveValue(String(sharePortion("lunch", SLOTS, 2200, 120)));
+});
+
+test("a level's meals are ticked per day: an unticked meal leaves its day, Fit grams fits the rest to its target, and it is kept", async ({ page, adminURL }, info) => {
+  await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=1");
+  const balance = card(page, "BALANCE");
+  // Both snacks for BALANCE (snacks are the program's own: LIGHT is not ticked).
+  await cell(page, "BALANCE", "snack1").click();
+  await option(dialog(page), "Куриное филе").click();
+  await cell(page, "BALANCE", "snack2").click();
+  await option(dialog(page), "Курица с морковью").click();
+
+  // 2200 does not get the second snack today.
+  await expect(served(page, "BALANCE", 2200, "snack2")).toBeChecked();
+  await served(page, "BALANCE", 2200, "snack2").uncheck();
+  await expect(grams(page, "BALANCE", 2200, "snack2")).toHaveValue("");
+  await expect(grams(page, "BALANCE", 2200, "snack2")).toBeDisabled();
+  // Any level may be unticked, the last one too.
+  await expect(served(page, "BALANCE", 1800, "snack2")).toBeEnabled();
+  await expect(balance).toContainText(m.meals(4, 4));
+
+  // Fit grams: 2200's four meals reach its whole target, 1800's five reach its own.
+  await balance.getByRole("button", { name: m.fitAria("BALANCE") }).click();
+  const four: FitMeal[] = [
+    { slot: "breakfast", kcal100: 150, defaultWeight: 300 },
+    { slot: "snack1", kcal100: 120, defaultWeight: 300 },
+    { slot: "lunch", kcal100: 120, defaultWeight: 300 },
+    { slot: "dinner", kcal100: 150, defaultWeight: 300 },
+  ];
+  const fitted = fitDay(2200, four, four.map((meal) => meal.slot));
+  for (const meal of four) await expect(grams(page, "BALANCE", 2200, meal.slot)).toHaveValue(String(fitted[meal.slot]));
+  await expect(balance.getByText(m.withinTarget)).toHaveCount(2);
+
+  // Saved and read back: 2200 still does not get the second snack.
+  await saveButton(page).click();
+  await expect(page.getByText(m.daySaved(1)).filter({ visible: true })).toBeVisible();
+  await page.reload();
+  await expect(saveButton(page)).toBeVisible();
+  await expect(served(page, "BALANCE", 2200, "snack2")).not.toBeChecked();
+  await expect(served(page, "BALANCE", 1800, "snack2")).toBeChecked();
+  await expect(card(page, "BALANCE").getByText(m.withinTarget)).toHaveCount(2);
+
+  // Ticked again: the meal's share of 2200's five-meal day.
+  await served(page, "BALANCE", 2200, "snack2").check();
+  await expect(grams(page, "BALANCE", 2200, "snack2")).toHaveValue(String(sharePortion("snack2", SLOTS, 2200, 150)));
+});
+
+test("a ticked level without grams is refused before anything is sent", async ({ page, adminURL }, info) => {
+  await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=1");
+  await grams(page, "BALANCE", 1800, "breakfast").fill("");
+  await saveButton(page).click();
+  await expect(page.getByText(m.missingPortion("BALANCE", 1800, m.slots.breakfast)).filter({ visible: true })).toBeVisible();
+  // Unticked instead, it saves.
+  await served(page, "BALANCE", 1800, "breakfast").uncheck();
+  await saveButton(page).click();
+  await expect(page.getByText(m.daySaved(1)).filter({ visible: true })).toBeVisible();
+});
+
+test("an empty meal is still to fill for every level that needs it, until a level is unticked there, and that is kept", async ({ page, adminURL }, info) => {
+  await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=1");
+  const balance = card(page, "BALANCE");
+  // Day 1 has breakfast, lunch and dinner: both snacks are still to fill for BALANCE's five-meal levels.
+  await expect(balance.getByText(m.meals(3, 5))).toHaveCount(2);
+  for (const kcal of [1800, 2200]) {
+    for (const slot of ["snack1", "snack2"] as const) {
+      await expect(served(page, "BALANCE", kcal, slot)).toBeChecked();
+      await served(page, "BALANCE", kcal, slot).uncheck();
+    }
+  }
+  await expect(balance.getByText(m.meals(3, 3))).toHaveCount(2);
+  await saveButton(page).click();
+  await expect(page.getByText(m.daySaved(1)).filter({ visible: true })).toBeVisible();
+  await page.reload();
+  await expect(saveButton(page)).toBeVisible();
+  await expect(served(page, "BALANCE", 2200, "snack1")).not.toBeChecked();
+  await expect(card(page, "BALANCE").getByText(m.meals(3, 3))).toHaveCount(2);
+  // LIGHT was not touched: its snacks are still to fill.
+  await expect(served(page, "LIGHT", 1500, "snack2")).toBeChecked();
 });
 
 // ---------- layout ----------

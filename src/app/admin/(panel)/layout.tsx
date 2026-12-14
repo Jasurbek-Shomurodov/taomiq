@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import { htmlLang } from "@/i18n/config";
-import { requireStaff } from "@/lib/admin/auth";
+import { levelsManagersOn, requireStaff } from "@/lib/admin/auth";
 import { canHandleOrders } from "@/lib/admin/roles";
 import { PageSkeleton } from "../kit/Skeleton";
 import { AdminShell } from "../shell/AdminShell";
@@ -20,12 +20,17 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const { staff } = await requireStaff();
   const t = getAdminDictionary(staff.locale);
   const isOwner = staff.role === "owner";
+  // A manager sees Programs (its calorie levels only) while the owner lets managers work on them (migration 0046).
+  const levelsManager = staff.role === "manager" && (await levelsManagersOn());
 
   return (
     <AdminShell
       lang={htmlLang[staff.locale]}
       locale={staff.locale}
-      items={navFor(staff.role).map((item) => ({ key: item.key, label: t.nav[item.key] }))}
+      items={navFor(staff.role, levelsManager ? ["programs"] : []).map((item) => ({
+        key: item.key,
+        label: item.key === "programs" && levelsManager ? t.levels.navManager : t.nav[item.key],
+      }))}
       badges={{
         // Orders hold personal data: only the roles that handle orders (owner, manager) see the row and its count.
         // Its own boundary, so a slow or failed count never holds up the frame.

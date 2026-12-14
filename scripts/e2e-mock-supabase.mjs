@@ -64,7 +64,21 @@
 //  - Menu day board (e2e/admin-menu-board.spec.ts, docs/plans/menu-day-board.md): a staff session whose id contains
 //    "-board-" sees two programs (BALANCE 1800 / 2200 and LIGHT 1200 with four meals / 1500) and a menu of its own,
 //    kept per session: GET, POST (upsert on variant_id, cycle_day, slot) and DELETE (id=in.) of /rest/v1/menu_items,
-//    with eq. and in. filters, and GET /rest/v1/program_variants. Every other session sees what it saw before.
+//    with eq. and in. filters, and GET /rest/v1/program_variants. Its menu_skips (migration 0046, the per-level ticks)
+//    start empty and are kept per session too (GET, POST, DELETE with eq. and in. filters). Every other session sees what
+//    it saw before, and no skips.
+//  - Calorie levels (e2e/admin-levels.spec.ts, migration 0046): a staff session whose id contains "-levels-" sees
+//    BALANCE 1800 / 2200 and LIGHT 1200 / 1500 with ids shaped like the database's (the level actions check them),
+//    kept per session with their own menu (the board's day 1): GET /rest/v1/programs and /rest/v1/program_variants,
+//    menu_items as for the board, and the RPCs add_program_level, update_program_level, archive_program_level,
+//    restore_program_level, delete_program_level and program_level_usage with the database's rules. BALANCE 1800 has a
+//    live order (it cannot be archived or change its calories); LIGHT 1500 has a finished one (it cannot be deleted).
+//    Managers (slice 2): a session whose id starts with "staff-manager-" is a manager, not the owner. The owner's switch
+//    levels_managers (GET /rest/v1/settings?key=eq.levels_managers) is on for a session whose id contains "-lvon-" and
+//    off for every other, until the session saves it (POST /rest/v1/settings, kept per session). The level RPCs refuse
+//    a manager while it is off (not_allowed, 42501), and a price from a manager, as private.can_edit_levels() does; and
+//    a manager's change, archive or delete of a level on the site (level_on_site). Its menu_skips are kept per session
+//    (none at first), go with a deleted level, and lose the meals a new meal count does not serve.
 // The customer is made up (e2e/account-fixture.json). Nothing here is a real key or a real person.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -355,7 +369,9 @@ const staffLocales = new Map();
 const staffRowOf = (session) => {
   const row = session.startsWith("staff-admin-")
     ? { ...staffRow, name: "E2E Admin", role: "admin" }
-    : session.startsWith("staff-en-")
+    : session.startsWith("staff-manager-")
+      ? { ...staffRow, name: "E2E Manager", role: "manager" }
+      : session.startsWith("staff-en-")
       ? { ...staffRow, locale: "en" }
       : session.startsWith("staff-uz-")
         ? { ...staffRow, locale: "uz" }
@@ -885,8 +901,7 @@ function matchesIn(row, params) {
 }
 
 /** GET, POST (upsert) and DELETE of a board session's menu_items. */
-async function boardMenuItems(req, url, session, send, rows) {
-  const list = boardMenu(session);
+async function boardMenuItems(req, url, session, send, rows, list = boardMenu(session), skipList = boardSkipList(session)) {
   const picked = () => list.filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams));
   if (req.method === "POST") {
     const body = await readBody(req);
@@ -894,6 +909,11 @@ async function boardMenuItems(req, url, session, send, rows) {
       const at = list.findIndex((r) => r.variant_id === row.variant_id && r.cycle_day === row.cycle_day && r.slot === row.slot);
       if (at >= 0) list[at] = { ...list[at], ...row };
       else list.push({ id: `e2e-board-${randomUUID()}`, ...row });
+      // menu_items_drop_skip (0046): a dish put in a meal removes the level's skip there.
+      for (let i = skipList.length - 1; i >= 0; i--) {
+        const skip = skipList[i];
+        if (skip.variant_id === row.variant_id && skip.cycle_day === row.cycle_day && skip.slot === row.slot) skipList.splice(i, 1);
+      }
     }
     return send(201);
   }
@@ -903,6 +923,181 @@ async function boardMenuItems(req, url, session, send, rows) {
     return send(204);
   }
   return rows(paged(picked(), url.searchParams));
+}
+
+/** A board session's menu_skips (migration 0046), fresh (none) per session. */
+const boardSkipLists = new Map();
+function boardSkipList(session) {
+  let list = boardSkipLists.get(session);
+  if (!list) {
+    list = [];
+    boardSkipLists.set(session, list);
+  }
+  return list;
+}
+
+/** GET, POST (insert; a skip already there stays, as on_conflict … ignore-duplicates) and DELETE of a session's menu_skips. */
+async function sessionMenuSkips(req, url, send, rows, list, menuList) {
+  const picked = () => list.filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams));
+  if (req.method === "POST") {
+    const body = await readBody(req);
+    const all = Array.isArray(body) ? body : [body];
+    // A dish wins (menu_skips_check_dish, 0046): no skip where the level has a dish; nothing of the request is written.
+    const sameMeal = (a, b) => a.variant_id === b.variant_id && a.cycle_day === b.cycle_day && a.slot === b.slot;
+    if (all.some((row) => menuList.some((item) => sameMeal(item, row)))) {
+      return send(400, { code: "23514", details: null, hint: null, message: "menu_skip_has_dish" });
+    }
+    for (const row of all) {
+      const there = list.some((r) => r.variant_id === row.variant_id && r.cycle_day === row.cycle_day && r.slot === row.slot);
+      if (!there) list.push({ variant_id: row.variant_id, cycle_day: row.cycle_day, slot: row.slot });
+    }
+    return send(201);
+  }
+  if (req.method === "DELETE") {
+    const gone = new Set(picked());
+    for (let i = list.length - 1; i >= 0; i--) if (gone.has(list[i])) list.splice(i, 1);
+    return send(204);
+  }
+  return rows(paged(picked(), url.searchParams));
+}
+
+// ---------- calorie levels (e2e/admin-levels.spec.ts, migration 0046) ----------
+
+const isLevelsSession = (session) => isStaffSession(session) && session.includes("-levels-");
+const levelId = (n) => `e2e00000-0000-4000-8000-0000000001${n}`;
+const LEVEL_BALANCE = "e2e00000-0000-4000-8000-0000000002b1";
+const LEVEL_LIGHT = "e2e00000-0000-4000-8000-0000000002b2";
+
+/** A levels session's catalogue, orders and menu, fresh per session. */
+function freshLevels() {
+  const level = (n, program_id, kcal, meals_per_day, price_per_day, sort) => ({
+    id: levelId(n), program_id, kcal, meals_per_day, price_per_day, sort, active: true, archived_at: null,
+  });
+  const variants = [
+    level("01", LEVEL_BALANCE, 1800, 5, 255000, 1),
+    level("02", LEVEL_BALANCE, 2200, 5, 285000, 2),
+    level("03", LEVEL_LIGHT, 1200, 4, 205000, 1),
+    level("04", LEVEL_LIGHT, 1500, 5, 225000, 2),
+  ];
+  const programs = [
+    { ...program, id: LEVEL_BALANCE, variants: [] },
+    { ...program, id: LEVEL_LIGHT, slug: "light", name: "LIGHT", tag_color: "#7FA37A", sort: 2, variants: [] },
+  ];
+  // The board's day 1 (freshBoardMenu), under these ids.
+  const ids = { "e2e-balance-1800": levelId("01"), "e2e-balance-2200": levelId("02"), "e2e-light-1200": levelId("03"), "e2e-light-1500": levelId("04") };
+  const menu = freshBoardMenu()
+    .filter((row) => row.cycle_day === 1 && ids[row.variant_id])
+    .map((row) => ({ ...row, id: `e2e-levels-${randomUUID()}`, variant_id: ids[row.variant_id] }));
+  // live: new / confirmed / paid / active orders; orders: any.
+  const orders = { [levelId("01")]: { live: 1, orders: 1 }, [levelId("04")]: { live: 0, orders: 1 } };
+  return { programs, variants, menu, orders, skips: [] };
+}
+
+const levelSessions = new Map();
+function levelState(session) {
+  let state = levelSessions.get(session);
+  if (!state) {
+    state = freshLevels();
+    levelSessions.set(session, state);
+  }
+  return state;
+}
+
+const levelPrograms = (state) =>
+  state.programs.map((p) => ({ ...p, variants: state.variants.filter((v) => v.program_id === p.id).map((v) => ({ ...v })) }));
+
+/** The owner's levels_managers switch per session: on for "-lvon-" sessions until the session saves it. */
+const levelsManagers = new Map();
+const levelsManagersOf = (session) => levelsManagers.get(session) ?? session.includes("-lvon-");
+
+/** The level RPCs of 0046 with the database's rules: the owner, or a manager while the owner's switch is on. */
+async function levelsRpc(req, name, session, send) {
+  const state = levelState(session);
+  const body = name === "program_level_usage" ? {} : await readBody(req);
+  const fail = (status, code, message, details = null) => send(status, { code, details, hint: null, message });
+  const role = staffRowOf(session).role;
+  if (!(role === "owner" || (role === "manager" && levelsManagersOf(session)))) return fail(403, "42501", "not_allowed");
+  if (name === "add_program_level" && role !== "owner" && body.p_price !== null && body.p_price !== undefined) return fail(403, "42501", "not_allowed");
+  const live = (id) => state.orders[id]?.live ?? 0;
+  const orders = (id) => state.orders[id]?.orders ?? 0;
+  const resort = (programId) =>
+    state.variants
+      .filter((v) => v.program_id === programId)
+      .sort((a, b) => a.kcal - b.kcal)
+      .forEach((v, i) => {
+        v.sort = i + 1;
+      });
+  const valid = (kcal, meals) => Number.isInteger(kcal) && kcal >= 500 && kcal <= 6000 && Number.isInteger(meals) && meals >= 3 && meals <= 5;
+  const level = state.variants.find((v) => v.id === body.p_id);
+  // A level on the site is the owner's (level_on_site, 0046): a manager may not change, archive or delete it.
+  const ownerOnly = (v) => role !== "owner" && v.active && !v.archived_at;
+  const served = (meals) =>
+    meals >= 5 ? ["breakfast", "snack1", "lunch", "snack2", "dinner"] : meals === 4 ? ["breakfast", "snack1", "lunch", "dinner"] : ["breakfast", "lunch", "dinner"];
+
+  switch (name) {
+    case "program_level_usage":
+      return send(200, state.variants.map((v) => ({ variant_id: v.id, live_orders: live(v.id), orders: orders(v.id), cost_days: 0 })));
+    case "add_program_level": {
+      if (!state.programs.some((p) => p.id === body.p_program_id) || !valid(body.p_kcal, body.p_meals)) return fail(400, "22023", "invalid_level");
+      const same = state.variants.find((v) => v.program_id === body.p_program_id && v.kcal === body.p_kcal);
+      if (same) return fail(409, "23505", same.archived_at ? "duplicate_kcal_archived" : "duplicate_kcal");
+      const id = randomUUID();
+      state.variants.push({
+        id, program_id: body.p_program_id, kcal: body.p_kcal, meals_per_day: body.p_meals, price_per_day: body.p_price ?? 0, sort: 0, active: false, archived_at: null,
+      });
+      resort(body.p_program_id);
+      return send(200, id);
+    }
+    case "update_program_level": {
+      if (!valid(body.p_kcal, body.p_meals)) return fail(400, "22023", "invalid_level");
+      if (!level) return fail(404, "P0002", "not_found");
+      if (level.archived_at) return fail(400, "55000", "archived");
+      if (level.kcal === body.p_kcal && level.meals_per_day === body.p_meals) return send(200, null);
+      if (ownerOnly(level)) return fail(400, "55000", "level_on_site");
+      if (live(level.id) > 0) return fail(400, "55000", "live_orders", String(live(level.id)));
+      if (level.kcal !== body.p_kcal) {
+        const same = state.variants.find((v) => v.program_id === level.program_id && v.kcal === body.p_kcal && v.id !== level.id);
+        if (same) return fail(409, "23505", same.archived_at ? "duplicate_kcal_archived" : "duplicate_kcal");
+      }
+      level.kcal = body.p_kcal;
+      level.meals_per_day = body.p_meals;
+      // program_variants_prune_skips: the skips the new count no longer serves go.
+      for (let i = state.skips.length - 1; i >= 0; i--) {
+        const skip = state.skips[i];
+        if (skip.variant_id === level.id && !served(level.meals_per_day).includes(skip.slot)) state.skips.splice(i, 1);
+      }
+      resort(level.program_id);
+      return send(200, null);
+    }
+    case "archive_program_level":
+      if (!level) return fail(404, "P0002", "not_found");
+      if (!level.archived_at) {
+        if (ownerOnly(level)) return fail(400, "55000", "level_on_site");
+        if (live(level.id) > 0) return fail(400, "55000", "live_orders", String(live(level.id)));
+        level.archived_at = new Date().toISOString();
+        level.active = false;
+      }
+      return send(200, null);
+    case "restore_program_level":
+      // The answer: menu rows removed for archived dishes (none in this mock).
+      if (!level) return fail(404, "P0002", "not_found");
+      if (level.archived_at) {
+        level.archived_at = null;
+        level.active = false;
+      }
+      return send(200, 0);
+    case "delete_program_level":
+      if (!level) return fail(404, "P0002", "not_found");
+      if (ownerOnly(level)) return fail(400, "55000", "level_on_site");
+      if (orders(level.id) > 0) return fail(409, "23503", "has_orders", String(orders(level.id)));
+      state.variants.splice(state.variants.indexOf(level), 1);
+      for (let i = state.menu.length - 1; i >= 0; i--) if (state.menu[i].variant_id === level.id) state.menu.splice(i, 1);
+      for (let i = state.skips.length - 1; i >= 0; i--) if (state.skips[i].variant_id === level.id) state.skips.splice(i, 1);
+      resort(level.program_id);
+      return send(200, null);
+    default:
+      return fail(404, "PGRST202", `e2e mock: no ${name}`);
+  }
 }
 
 /**
@@ -1499,6 +1694,19 @@ export function startMockSupabase(port) {
         if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
         return pricesRpc(req, sessionOf(token), send);
       case "/rest/v1/settings":
+        // The owner's levels_managers switch (calorie levels, slice 2) is kept per staff session.
+        if (signedIn && isStaffSession(sessionOf(token))) {
+          if (req.method === "POST") {
+            return readBody(req).then((body) => {
+              for (const item of Array.isArray(body) ? body : [body]) {
+                if (item?.key === "levels_managers") levelsManagers.set(sessionOf(token), item.value === true);
+              }
+              send(201);
+            });
+          }
+          const own = [...SETTINGS, { key: "levels_managers", value: levelsManagersOf(sessionOf(token)) }];
+          return rows(own.filter((row) => matches(row, url.searchParams)));
+        }
         return rows(SETTINGS.filter((row) => matches(row, url.searchParams)));
       case "/rest/v1/promotions": {
         // As the table's RLS: the public reads the automatic ones switched on; staff read every row.
@@ -1507,18 +1715,49 @@ export function startMockSupabase(port) {
         return rows(visible.filter((row) => matches(row, url.searchParams)));
       }
       case "/rest/v1/programs":
+        if (signedIn && isLevelsSession(sessionOf(token))) {
+          return rows(levelPrograms(levelState(sessionOf(token))).filter((row) => matches(row, url.searchParams)));
+        }
         if (signedIn && isBoardSession(sessionOf(token))) return rows(BOARD_PROGRAMS);
         return rows([program]);
       case "/rest/v1/program_variants":
+        if (signedIn && isLevelsSession(sessionOf(token))) {
+          return rows(levelState(sessionOf(token)).variants.filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams)));
+        }
         // Board sessions only; every other read falls through to the empty answer, as before.
         if (!signedIn || !isBoardSession(sessionOf(token))) return rows([]);
         return rows(BOARD_PROGRAMS.flatMap((p) => p.variants).filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams)));
+      case "/rest/v1/rpc/program_level_usage":
+      case "/rest/v1/rpc/add_program_level":
+      case "/rest/v1/rpc/update_program_level":
+      case "/rest/v1/rpc/archive_program_level":
+      case "/rest/v1/rpc/restore_program_level":
+      case "/rest/v1/rpc/delete_program_level":
+        if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
+        // Other staff sessions: no orders on any level, and no writes.
+        if (!isLevelsSession(sessionOf(token))) return send(200, url.pathname.endsWith("/program_level_usage") ? [] : null);
+        return levelsRpc(req, url.pathname.slice("/rest/v1/rpc/".length), sessionOf(token), send);
       case "/rest/v1/durations":
         return rows(durations);
       case "/rest/v1/menu_items":
+        if (signedIn && isLevelsSession(sessionOf(token))) {
+          const state = levelState(sessionOf(token));
+          return boardMenuItems(req, url, sessionOf(token), send, rows, state.menu, state.skips);
+        }
         if (signedIn && isBoardSession(sessionOf(token))) return boardMenuItems(req, url, sessionOf(token), send, rows);
         if (signedIn && isStaffSession(sessionOf(token))) return rows(STAFF_MENU.filter((row) => matches(row, url.searchParams)));
         return rows(menu.filter((row) => matches(row, url.searchParams)));
+      case "/rest/v1/menu_skips":
+        // Kept per session for levels and board sessions; none for everyone else (the public menu skips nothing).
+        if (signedIn && isLevelsSession(sessionOf(token))) {
+          return sessionMenuSkips(req, url, send, rows, levelState(sessionOf(token)).skips, levelState(sessionOf(token)).menu);
+        }
+        if (signedIn && isBoardSession(sessionOf(token))) {
+          return sessionMenuSkips(req, url, send, rows, boardSkipList(sessionOf(token)), boardMenu(sessionOf(token)));
+        }
+        if (req.method === "POST") return send(201);
+        if (req.method === "DELETE") return send(204);
+        return rows([]);
       case "/rest/v1/dishes": {
         if (!signedIn || !isStaffSession(sessionOf(token))) return rows(SLOT_DISHES.map(([, d]) => d));
         if (req.method === "PATCH" || req.method === "POST") return writeDish(req, url, sessionOf(token), send);

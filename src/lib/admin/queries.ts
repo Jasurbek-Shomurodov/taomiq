@@ -1,6 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Dish, Duration, MenuItem, Program } from "@/lib/data/types";
+import type { Dish, Duration, MenuItem, Program, Variant } from "@/lib/data/types";
 import { parseLocation } from "@/lib/order/location";
 import {
   ORDER_EVENT_KINDS,
@@ -12,14 +12,25 @@ import {
 } from "./orders";
 import { PAUSE_MAX_DAYS_KEY, parsePauseMax, type OrderPause } from "./pauses";
 
-/** Programs with all calorie levels, including inactive ones. */
-export async function listPrograms(supabase: SupabaseClient): Promise<Program[]> {
+/** A calorie level as the back office reads it: archived_at (migration 0046) is set for an archived level. */
+export type AdminVariant = Variant & { archived_at?: string | null };
+export type AdminProgram = Omit<Program, "variants"> & { variants: AdminVariant[] };
+
+/**
+ * Programs with their calorie levels, hidden ones included. Archived levels (docs/plans/calorie-levels.md) are left out
+ * unless `archived` is true (the Programs page, which lists them under "Archive"): the menu board, the 30 days, the ration
+ * print, the kitchen sheet, the overview and the order form never show them.
+ */
+export async function listPrograms(supabase: SupabaseClient, { archived = false }: { archived?: boolean } = {}): Promise<AdminProgram[]> {
   const { data, error } = await supabase
     .from("programs")
     .select("*, variants:program_variants(*)")
     .order("sort");
   if (error) throw new Error(error.message);
-  return (data as Program[]).map((p) => ({ ...p, variants: [...p.variants].sort((a, b) => a.sort - b.sort) }));
+  return (data as AdminProgram[]).map((p) => ({
+    ...p,
+    variants: p.variants.filter((v) => archived || !v.archived_at).sort((a, b) => a.sort - b.sort || a.kcal - b.kcal),
+  }));
 }
 
 export async function listDishes(supabase: SupabaseClient): Promise<Dish[]> {
@@ -62,6 +73,27 @@ export async function listWholeMenu(supabase: SupabaseClient): Promise<MenuCell[
       .range(from, from + MENU_PAGE - 1);
     if (error) throw new Error(error.message);
     const page = (data ?? []) as MenuCell[];
+    all.push(...page);
+    if (page.length < MENU_PAGE) return all;
+  }
+}
+
+/** A menu_skips row (migration 0046): a meal a calorie level's count serves but that it does not get on one cycle day. */
+export type MenuSkip = { variant_id: string; cycle_day: number; slot: MenuItem["slot"] };
+
+/** Every skip of every calorie level, in pages like listWholeMenu (at most one per level, day and meal). */
+export async function listMenuSkips(supabase: SupabaseClient): Promise<MenuSkip[]> {
+  const all: MenuSkip[] = [];
+  for (let from = 0; ; from += MENU_PAGE) {
+    const { data, error } = await supabase
+      .from("menu_skips")
+      .select("variant_id, cycle_day, slot")
+      .order("variant_id")
+      .order("cycle_day")
+      .order("slot")
+      .range(from, from + MENU_PAGE - 1);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as MenuSkip[];
     all.push(...page);
     if (page.length < MENU_PAGE) return all;
   }
