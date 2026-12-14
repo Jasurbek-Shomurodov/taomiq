@@ -244,6 +244,12 @@ const ru = {
     /** The back arrow's name in the top bar of a dish page. */
     back: "Все блюда",
     newTitle: "Новое блюдо",
+    /** A calorie level's recipe copy (migration 0050), on its dish and tech-card pages; `level` e.g. "Balance 1500". */
+    levelCopy: (level: string | null) =>
+      `Это рецепт ${level ? `уровня ${level}` : "одного калорийного уровня"}: свои граммы и техкарта, а названия, фото и состав берутся из основного блюда.`,
+    toMainDish: "Открыть основное блюдо",
+    /** A main dish's kitchen code (З-31, Г-02). */
+    kitchenCode: (code: string) => `Код на кухне: ${code}`,
     // Panels of the editor
     namesTitle: "Названия и состав",
     nutritionTitle: "Пищевая ценность",

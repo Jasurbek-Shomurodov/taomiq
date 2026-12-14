@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getAdminDictionary } from "@/i18n/admin";
 import { requireStaff } from "@/lib/admin/auth";
+import { mainDishOf } from "@/lib/admin/level-copies";
 import { buildCycle, cycleHref, nearDays, type BoardProgram, type CycleMeal } from "@/lib/admin/menu-board";
 import { listDishes, listMenuSkips, listPrograms, listWholeMenu, readMenuCycle, type MenuCell, type MenuSkip } from "@/lib/admin/queries";
 import { localized } from "@/lib/data/localized";
@@ -107,7 +108,9 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
     active: program.active,
     levels: program.variants.map((v) => ({ id: v.id, kcal: v.kcal, mealsPerDay: v.meals_per_day })),
   };
-  const cycle = buildCycle(board, menu, skips, cycleDays);
+  // A calorie level's recipe copy (migration 0050) counts as its main dish: one dish per meal, its days, its repeats.
+  const mainOf = mainDishOf(dishes);
+  const cycle = buildCycle(board, menu, skips, cycleDays, mainOf);
   const slug = program.slug || program.id;
   // For the editor: this program's rows and skips, and the picker's dishes with the days this program serves them.
   const levelIds = new Set(board.levels.map((level) => level.id));
@@ -125,7 +128,7 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
 
   /** The mark of a dish the program serves again within the repeat rule's days: the other days. */
   const repeatMark = (id: string, day: number) => {
-    const again = nearDays(cycle.daysOfDish.get(id) ?? [], day, cycleDays);
+    const again = nearDays(cycle.daysOfDish.get(mainOf(id)) ?? [], day, cycleDays);
     return (
       again.length > 0 && (
           <Badge tone="caution" icon={<Repeat aria-hidden="true" className="size-3.5" />} className={`tabular-nums ${WRAP}`}>

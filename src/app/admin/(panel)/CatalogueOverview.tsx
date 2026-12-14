@@ -4,6 +4,7 @@ import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
 import { dishesHref, matchesDishStatus } from "@/lib/admin/dish-status";
+import { isLevelCopy } from "@/lib/admin/level-copies";
 import { listDishes, listPrograms, menuCounts, readMenuCycle } from "@/lib/admin/queries";
 import { EmptyState } from "../kit/EmptyState";
 import { Notice } from "../kit/Notice";
@@ -31,7 +32,8 @@ export async function CatalogueOverview({ locale }: { locale: Locale }) {
   const { supabase } = await requireStaff();
   const t = getAdminDictionary(locale);
   const [dishes, programs, menu] = await Promise.all([
-    settle("dishes", listDishes(supabase)),
+    // A calorie level's recipe copy is not a dish of the catalogue (the dishes list leaves it out too).
+    settle("dishes", listDishes(supabase).then((all) => all.filter((dish) => !isLevelCopy(dish)))),
     settle("programs", listPrograms(supabase)),
     // The days 1..length of the menu cycle: a day kept past it (a shortened cycle) is not counted.
     settle(

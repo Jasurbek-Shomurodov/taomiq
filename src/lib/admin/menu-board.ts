@@ -315,6 +315,17 @@ export function cellDish(cell: BoardCell, levelId: string): string | null {
 }
 
 /**
+ * The one dish a cell shows: its dish, or in a mixed cell the main dish (`mainOf`) every level's dish belongs to, when
+ * there is one (each level's recipe copy of one dish, migration 0050); null when empty or truly different per level.
+ * The cell keeps each level's own dish for the save: only what it shows is one dish.
+ */
+export function shownCellDish(cell: BoardCell, mainOf: (id: string) => string = (id) => id): string | null {
+  if (!cell.mixed) return cell.dish;
+  const mains = new Set(Object.values(cell.mixed).filter((id): id is string => id !== null).map(mainOf));
+  return mains.size === 1 ? [...mains][0] : null;
+}
+
+/**
  * Whether a level gets a meal. A level the board was not built with (it arrived with a refresh; its rows and skips are
  * not known here) gets an empty meal as its count says, and no meal that already has a dish: the board then writes
  * neither a row nor a skip for it.
@@ -630,7 +641,7 @@ export function rowsKey(rows: BoardRow[]): string {
  */
 export type CycleMeal =
   | { kind: "empty" }
-  | { kind: "dish"; dish: string }
+  | { kind: "dish"; dish: string } // the main dish when the levels hold its recipe copies
   | { kind: "mixed"; levels: { levelId: string; dish: string | null }[] };
 
 export type CycleDay = {
@@ -645,7 +656,7 @@ export type ProgramCycle = {
   days: CycleDay[];
   /** The meals the cycle's days show (shownSlots): the five, and each other meal a level's count serves or a day has a dish in. */
   slots: Slot[];
-  /** Per dish id, the cycle days this program serves it on (any level, any meal), in order. */
+  /** Per dish id (a recipe copy's main dish), the cycle days this program serves it on (any level, any meal), in order. */
   daysOfDish: Map<string, number[]>;
   /** Distinct dishes on the program's days of the cycle. */
   dishes: number;
@@ -692,6 +703,8 @@ export function buildCycle(
   rows: readonly CycleRow[],
   skips: readonly CycleSkip[] = [],
   length: number = DEFAULT_CYCLE_DAYS,
+  /** A dish's main dish (level-copies.ts mainDishOf): meals, days and repeats count a recipe copy as its main dish. */
+  mainOf: (id: string) => string = (id) => id,
 ): ProgramCycle {
   const skipped = new Set(skips.map((skip) => `${skip.variant_id}|${skip.cycle_day}|${skip.slot}`));
   const levelIds = new Set(program.levels.map((level) => level.id));
@@ -702,16 +715,16 @@ export function buildCycle(
     if (!levelIds.has(row.variant_id) || !(row.cycle_day >= 1 && row.cycle_day <= length)) continue;
     byPair.set(`${row.variant_id}|${row.cycle_day}|${row.slot}`, row);
     withDish.add(row.slot);
-    const set = daysOfDish.get(row.dish_id) ?? new Set<number>();
+    const set = daysOfDish.get(mainOf(row.dish_id)) ?? new Set<number>();
     set.add(row.cycle_day);
-    daysOfDish.set(row.dish_id, set);
+    daysOfDish.set(mainOf(row.dish_id), set);
   }
   const days: CycleDay[] = [];
   for (let day = 1; day <= length; day++) {
     const meals = {} as Record<Slot, CycleMeal>;
     for (const slot of SLOTS) {
       const levels = program.levels.map((level) => ({ levelId: level.id, dish: byPair.get(`${level.id}|${day}|${slot}`)?.dish_id ?? null }));
-      const distinct = new Set(levels.map((level) => level.dish).filter((dish): dish is string => dish !== null));
+      const distinct = new Set(levels.map((level) => level.dish).filter((dish): dish is string => dish !== null).map(mainOf));
       meals[slot] = distinct.size === 0 ? { kind: "empty" } : distinct.size === 1 ? { kind: "dish", dish: [...distinct][0] } : { kind: "mixed", levels };
     }
     const present = (levelId: string) => SLOTS.filter((slot) => byPair.has(`${levelId}|${day}|${slot}`));

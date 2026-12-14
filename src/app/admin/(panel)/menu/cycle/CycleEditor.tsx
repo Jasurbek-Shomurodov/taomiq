@@ -25,7 +25,7 @@ import {
 } from "@/lib/admin/menu-board";
 import type { Slot } from "@/lib/data/types";
 import { Badge } from "../../../kit/Badge";
-import { DishPicker, type PickerDish } from "../DishPicker";
+import { DishPicker, sameMainDish, type PickerDish } from "../DishPicker";
 
 const GRAMS_MIN = 1;
 const GRAMS_MAX = 2000;
@@ -172,7 +172,7 @@ export function CycleEditor({
           program={`${program.name} · ${m.day(shown.day)}`}
           lead={c.pickerLead(shown.day)}
           dishes={dishes}
-          current={cell.mixed ? null : cell.dish}
+          current={cell.mixed ? sameMainDish(Object.values(cell.mixed), dishes) : cell.dish}
           // This program only: the other programs' days are theirs.
           others={[]}
           shareByDefault={false}

@@ -192,6 +192,10 @@ const uz: AdminDictionary = {
     title: "Taom",
     back: "Barcha taomlar",
     newTitle: "Yangi taom",
+    levelCopy: (level: string | null) =>
+      `Bu ${level ? `${level} darajasining` : "bitta kaloriya darajasining"} retsepti: grammlari va texnologik kartasi oʻziniki, nomlari, surati va tarkibi asosiy taomdan olinadi.`,
+    toMainDish: "Asosiy taomni ochish",
+    kitchenCode: (code: string) => `Oshxonadagi kodi: ${code}`,
     namesTitle: "Nomlari va tarkibi",
     nutritionTitle: "Ozuqaviy qiymati",
     visibilityTitle: "Koʻrinishi",

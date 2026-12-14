@@ -34,6 +34,7 @@ import {
   skipsKey,
   setGrams,
   setServed,
+  shownCellDish,
   type Board,
   type BoardCell,
   type BoardDishFigures,
@@ -52,7 +53,7 @@ import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { TONE_FILL } from "../../kit/ProgressRow";
 import { TopBarActions } from "../../shell/TopBarSlot";
-import { DishPicker, type PickerDish } from "./DishPicker";
+import { DishPicker, sameMainDish, type PickerDish } from "./DishPicker";
 import { menuHref, useReportDirty, useShownProgram } from "./MenuWorkspace";
 
 /** The board's form id: the top bar's Save submits it with form=. */
@@ -303,7 +304,9 @@ export function DayBoard({
           program={pickLevel ? `${pickProgram.name} ${pickLevel.kcal}` : pickProgram.name}
           lead={pickLevel ? m.levelPickerLead(day, pickLevel.kcal) : undefined}
           dishes={dishes}
-          current={pickLevel ? cellDish(pickCell, pickLevel.id) : pickCell.mixed ? null : pickCell.dish}
+          current={
+            pickLevel ? cellDish(pickCell, pickLevel.id) : pickCell.mixed ? sameMainDish(Object.values(pickCell.mixed), dishes) : pickCell.dish
+          }
           // One level's own dish goes to that level only: no other programs, and no "Remove" (its menu's "serve" does that).
           others={
             pickLevel
@@ -659,7 +662,10 @@ function MealRow({
   const m = t.menu;
   const cell = cells[slot];
   const meal = m.slots[slot];
-  const dish = cell.dish ? dishById.get(cell.dish) : undefined;
+  // Each level's recipe copy of one dish (migration 0050) shows as that main dish, not as different dishes.
+  const shownId = shownCellDish(cell, (id) => dishById.get(id)?.base ?? id);
+  const mixed = cell.mixed !== null && shownId === null;
+  const dish = shownId ? dishById.get(shownId) : undefined;
   const filled = cell.dish !== null || cell.mixed !== null;
   const share = shareLabel(program, cells, slot);
   // An empty meal lists the levels whose meal count serves it; a meal with a dish lists every level.
@@ -673,7 +679,7 @@ function MealRow({
       </p>
 
       {/* Each level's own dish is named under its grams. */}
-      {cell.mixed && (
+      {mixed && (
         <div className="grid gap-1.5">
           <Badge tone="info" className="justify-self-start">
             {m.mixed}
@@ -685,18 +691,18 @@ function MealRow({
       <button
         type="button"
         onClick={(event) => onPick(event.currentTarget)}
-        aria-label={m.cellAria(program.name, meal, cell.mixed ? null : dish ? dish.name : cell.dish)}
+        aria-label={m.cellAria(program.name, meal, mixed ? null : dish ? dish.name : shownId)}
         className={
-          cell.dish
+          shownId
             ? "adm-btn adm-btn-outline h-auto w-full justify-start py-2 text-left whitespace-normal"
             : "adm-btn h-auto w-full justify-start border-dashed border-adm-border py-2 text-left whitespace-normal text-adm-muted hover:border-adm-accent hover:text-adm-text"
         }
       >
-        {cell.dish ? (
+        {shownId ? (
           <span className="grid min-w-0 gap-0.5">
-            <span className="[overflow-wrap:anywhere]">{dish ? dish.name : cell.dish}</span>
-            {/* What a portion is made of, so a choice is informed: per 100 g. */}
-            {dish && (
+            <span className="[overflow-wrap:anywhere]">{dish ? dish.name : shownId}</span>
+            {/* What a portion is made of, so a choice is informed: per 100 g (each level's copy has its own: not shown). */}
+            {dish && cell.dish && (
               <span className="text-sm font-normal text-adm-muted tabular-nums">
                 {m.per100}: {dish.kcal} {t.common.kcal} · <MacroLine protein={dish.protein} fat={dish.fat} carbs={dish.carbs} labels={t.common} />
               </span>
@@ -772,6 +778,8 @@ function LevelRow({
   const trigger = useRef<HTMLButtonElement>(null);
   const filled = cell.dish !== null || cell.mixed !== null;
   const levelDish = cellDish(cell, level.id);
+  // Recipe copies of one main dish (migration 0050) are not a level's own dish.
+  const mixed = cell.mixed !== null && shownCellDish(cell, (id) => dishById.get(id)?.base ?? id) === null;
   const served = isServed(cell, level, slot);
   const portion = served ? portionFigures(cell, level.id, figures) : null;
   const actions = m.levelActionsAria(program.name, level.kcal, meal);
@@ -843,7 +851,7 @@ function LevelRow({
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
-      {cell.mixed && levelDish !== null && (
+      {mixed && levelDish !== null && (
         <p className="col-span-2 col-start-2 -mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-adm-muted">
           <Badge tone="info">{m.ownDish}</Badge>
           <span className="min-w-0 [overflow-wrap:anywhere]">{dishById.get(levelDish)?.name ?? levelDish}</span>

@@ -197,6 +197,10 @@ const en: AdminDictionary = {
     title: "Dish",
     back: "All dishes",
     newTitle: "New dish",
+    levelCopy: (level: string | null) =>
+      `This is the recipe of ${level ? `the ${level} level` : "one calorie level"}: its own grams and tech card, while the names, photo and ingredients come from the main dish.`,
+    toMainDish: "Open the main dish",
+    kitchenCode: (code: string) => `Kitchen code: ${code}`,
     namesTitle: "Names and ingredients",
     nutritionTitle: "Nutrition",
     visibilityTitle: "Visibility",

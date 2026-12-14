@@ -6,6 +6,7 @@ import { getAdminDictionary } from "@/i18n/admin";
 import { formatSum, htmlLang, locales } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
 import { TECH_CARD_VIEW_COOKIE, foldSearchText, parseTechCardView } from "@/lib/admin/dish-status";
+import { isLevelCopy } from "@/lib/admin/level-copies";
 import { listDishes } from "@/lib/admin/queries";
 import { canHandleStock } from "@/lib/admin/roles";
 import type { DishNutrition } from "@/lib/admin/nutrition";
@@ -66,7 +67,8 @@ export default async function TechCardsPage() {
       </div>
     );
   }
-  const dishes: Dish[] = dishesResult.value.filter((dish) => !dish.archived_at);
+  // A calorie level's recipe copy is not listed: its main dish stands for it (the copies share their dishes' names).
+  const dishes: Dish[] = dishesResult.value.filter((dish) => !dish.archived_at && !isLevelCopy(dish));
   const overview: Map<string, RecipeOverview> = overviewResult.value;
   const costs: Map<string, DishCost> | null = costsResult.status === "fulfilled" ? costsResult.value : null;
   const nutrition: Map<string, DishNutrition> | null = nutritionResult.status === "fulfilled" ? nutritionResult.value : null;

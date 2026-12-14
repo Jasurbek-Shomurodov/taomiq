@@ -96,6 +96,14 @@ export type Dish = {
    * can be calculated) instead of being typed by hand. False (by hand) in the demo data.
    */
   nutrition_from_card?: boolean;
+  /** The kitchen's dish code (З-31, Г-02; migration 0050). Absent in the demo data. */
+  code?: string | null;
+  /**
+   * A per-level recipe copy (migration 0050): the main dish it belongs to and its calorie level, both set on a copy and
+   * both null on a main dish. Lists and pickers leave copies out (lib/admin/level-copies.ts). Absent in the demo data.
+   */
+  base_dish_id?: string | null;
+  level_variant_id?: string | null;
 };
 
 export type MenuItem = {

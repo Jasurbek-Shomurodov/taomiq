@@ -28,9 +28,22 @@ export type PickerDish = {
   weight: number;
   /** Offered in the picker: switched on and not archived. */
   active: boolean;
+  /** A calorie level's recipe copy (migration 0050): its main dish, which the picker shows in its place. Null otherwise. */
+  base: string | null;
   /** The cycle days the dish is on the saved menu, any program, sorted. */
   days: number[];
 };
+
+/**
+ * The dish a meal with different dishes per level shows as its current one, when they are all one main dish (its
+ * calorie levels' recipe copies, or the main dish itself): the first of them; else null.
+ */
+export function sameMainDish(ids: (string | null)[], dishes: readonly PickerDish[]): string | null {
+  const byId = new Map(dishes.map((dish) => [dish.id, dish]));
+  const present = ids.filter((id): id is string => id !== null);
+  const mains = new Set(present.map((id) => byId.get(id)?.base ?? id));
+  return mains.size === 1 ? present[0] : null;
+}
 
 const enterExit =
   "transition-[opacity,scale] duration-(--duration-base) ease-out-calm data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-(--motion-exit) data-ending-style:ease-exit";
@@ -73,7 +86,7 @@ export function DishPicker({
   /** Under the title, instead of the day's line (one calorie level's own dish says so). */
   lead?: string;
   dishes: PickerDish[];
-  /** The meal's dish now (null when empty or different per level). */
+  /** The meal's dish now (null when empty or different per level); a recipe copy shows as its main dish. */
   current: string | null;
   /** The other programs, for the "also put in" ticks. */
   /** The other programs; an active one is ticked by default where the meal is shared. */
@@ -93,8 +106,14 @@ export function DishPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
+  // A calorie level's recipe copy is never offered: its main dish stands for it, and is the current one when the meal
+  // holds the copy. Choosing that main dish again keeps the copy (its level's own grams) and changes nothing.
+  const chosenId = dishes.find((dish) => dish.id === current)?.base ?? current;
+  const keepsCopy = chosenId !== current;
   const words = foldSearchText(query).split(" ").filter(Boolean);
-  const shown = dishes.filter((dish) => (dish.active || dish.id === current) && words.every((word) => dish.search.includes(word)));
+  const shown = dishes.filter(
+    (dish) => !dish.base && (dish.active || dish.id === chosenId) && words.every((word) => dish.search.includes(word)),
+  );
 
   return (
     <Dialog.Root
@@ -171,14 +190,14 @@ export function DishPicker({
             ) : (
               <ul aria-label={m.pickerTitle(meal, program)}>
                 {shown.map((dish) => {
-                  const chosen = dish.id === current;
+                  const chosen = dish.id === chosenId;
                   const recent = servedNear(dish.days, day, cycleDays);
                   return (
                     <li key={dish.id} className="border-b border-(--adm-hairline) last:border-b-0">
                       <button
                         type="button"
                         aria-current={chosen ? "true" : undefined}
-                        onClick={() => onChoose(dish.id, [...also])}
+                        onClick={() => (chosen && keepsCopy ? onClose() : onChoose(dish.id, [...also]))}
                         className={`grid w-full gap-1 px-4 py-3 text-left transition-colors hover:bg-adm-hover focus-visible:bg-adm-hover focus-visible:outline-none sm:px-5 ${
                           chosen ? "bg-adm-accent-tint" : ""
                         }`}

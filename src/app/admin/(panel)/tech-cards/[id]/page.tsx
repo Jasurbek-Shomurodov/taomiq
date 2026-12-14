@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
 import { htmlLang } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
+import { isLevelCopy, readLevelCopyNote } from "@/lib/admin/level-copies";
 import { listDishes } from "@/lib/admin/queries";
 import { canHandleStock } from "@/lib/admin/roles";
 import { listCategories, listIngredients } from "@/lib/admin/stock-queries";
@@ -97,12 +98,22 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
     return <Failed href={`/tech-cards/${id}`} message={tc.loadFailed} retry={t.common.retry} back={tc.back} />;
   }
 
+  // A calorie level's recipe copy (migration 0050) says which level it is and links to its main dish's card.
+  const copy = await readLevelCopyNote(supabase, dish);
   const head = (
     <>
       <TopBarBack href="/tech-cards" label={tc.back} />
       <TopBarTitle>
         <span className="adm-truncate">{name}</span>
       </TopBarTitle>
+      {copy && (
+        <Notice tone="info">
+          {t.dish.levelCopy(copy.level)}{" "}
+          <Link href={`/tech-cards/${copy.mainId}`} className="font-semibold underline underline-offset-4">
+            {t.dish.toMainDish}
+          </Link>
+        </Notice>
+      )}
     </>
   );
 
@@ -187,7 +198,7 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
   const copySources =
     overviewResult.status === "fulfilled" && dishesResult.status === "fulfilled"
       ? dishesResult.value
-          .filter((other) => other.id !== id && overviewResult.value.get(other.id)?.state === "ready")
+          .filter((other) => other.id !== id && !isLevelCopy(other) && overviewResult.value.get(other.id)?.state === "ready")
           .map((other) => ({ id: other.id, name: localized(other, "name", locale) }))
           .sort((a, b) => collator.compare(a.name, b.name))
       : null;

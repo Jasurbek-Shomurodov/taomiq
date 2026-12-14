@@ -7,6 +7,7 @@ import { getAdminDictionary } from "@/i18n/admin";
 import { htmlLang, locales } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
 import { DISH_VIEW_COOKIE, foldSearchText, parseDishView } from "@/lib/admin/dish-status";
+import { isLevelCopy } from "@/lib/admin/level-copies";
 import { listDishes } from "@/lib/admin/queries";
 import { localized } from "@/lib/data/localized";
 import type { Dish } from "@/lib/data/types";
@@ -55,9 +56,11 @@ export default async function DishesPage() {
     );
   }
 
-  // listDishes() sorts by the Russian name; sort by the name shown in the panel's language instead.
+  // listDishes() sorts by the Russian name; sort by the name shown in the panel's language instead. A calorie level's
+  // recipe copy is not listed: its main dish stands for it.
   const collator = new Intl.Collator(htmlLang[staff.locale]);
   const items: DishListItem[] = dishes
+    .filter((dish) => !isLevelCopy(dish))
     .map((dish) => ({
       id: dish.id,
       title: localized(dish, "name", staff.locale),
