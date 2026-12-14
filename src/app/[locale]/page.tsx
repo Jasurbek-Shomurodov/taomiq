@@ -14,14 +14,14 @@ import { WeekCarousel, type WeekCard } from "@/components/WeekCarousel";
 import { getDictionary } from "@/i18n";
 import { formatSum, isLocale, plural } from "@/i18n/config";
 import {
-  getActiveTrialDeal,
+  getActivePromotions,
   getDurations,
   getMenuDay,
   getPrograms,
   getTodayCycleDay,
   isDemoCatalog,
 } from "@/lib/data/catalog";
-import { trialDealPct, trialDealRule } from "@/lib/data/trial-deal";
+import { promotionCovers, promotionPct, promotionRule } from "@/lib/data/promotions";
 import { localized } from "@/lib/data/localized";
 import { getMenuWeek } from "@/lib/data/menu-week";
 import { lowestPricePerDay, pricePerDay, sumNutrition, trialAtWeekPrice } from "@/lib/data/types";
@@ -79,12 +79,12 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       : [];
 
   // The final call to action invites a trial: where the trial costs the same per day as a week, it says so, so the
-  // trial never reads like a discount; while the trial deal applies, it states the deal instead. Left out if the
-  // durations cannot be read.
+  // trial never reads like a discount; while a promotion covers the trial, it states the promotion instead. Left out if
+  // the durations cannot be read.
   let trialNote = "";
   // The hero's offer line and the final button invite the trial: its length, and the lowest price per day a visitor
-  // really pays for it (the cheapest level at the trial's markup, with the deal while it applies), by the same rule the
-  // order form and the database price it with. Without a trial (or without the durations) the plain "from" line.
+  // really pays for it (the cheapest level at the trial's markup, with the promotion that applies to it), by the same
+  // rule the order form and the database price it with. Without a trial (or without the durations) the plain "from" line.
   let trial: {
     days: number;
     label: string;
@@ -93,20 +93,32 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
     price: number | null;
     dealPct: number;
   } | null = null;
-  // The level with the lowest base price (ties: the first in catalogue order): the trial line's price is its price.
-  let cheapest: { program: string; kcal: number; price: number } | null = null;
-  for (const p of programs) {
-    for (const v of p.variants) {
-      if (!cheapest || v.price_per_day < cheapest.price) cheapest = { program: p.slug, kcal: v.kcal, price: v.price_per_day };
-    }
-  }
   try {
-    const [durations, deal] = await Promise.all([getDurations(), getActiveTrialDeal()]);
+    const [durations, promotions] = await Promise.all([getDurations(), getActivePromotions()]);
     const trialDuration = durations.find((d) => d.is_trial);
-    if (deal && trialDuration) trialNote = trialDealRule(deal, t.durations, t.order.monthNames);
-    else if (trialAtWeekPrice(durations)) trialNote = t.durations.trialSamePrice;
+    // The promotions that cover the trial for some program: their rule replaces "the same price as a week".
+    const trialPromotions = trialDuration
+      ? promotions.filter((promo) =>
+          programs.some((p) => p.variants.length > 0 && promotionCovers(promo, { programId: p.id, days: trialDuration.days })),
+        )
+      : [];
+    if (trialPromotions.length > 0) {
+      trialNote = trialPromotions.map((promo) => promotionRule(promo, locale, t.durations, t.order.monthNames)).join(" ");
+    } else if (trialAtWeekPrice(durations)) trialNote = t.durations.trialSamePrice;
     if (trialDuration) {
-      const dealPct = trialDealPct(deal, trialDuration);
+      // The level a visitor pays least for on the trial (ties: the lower base price, then the first in catalogue
+      // order; without a promotion that is the level with the lowest base price). A promotion may cover one program
+      // only, so each level is priced with its own.
+      let cheapest: { program: string; kcal: number; base: number; price: number; pct: number } | null = null;
+      for (const p of programs) {
+        const pct = promotionPct(promotions, p.id, trialDuration.days);
+        for (const v of p.variants) {
+          const price = pricePerDay(v.price_per_day, trialDuration.markup_pct, pct);
+          if (!cheapest || price < cheapest.price || (price === cheapest.price && v.price_per_day < cheapest.base)) {
+            cheapest = { program: p.slug, kcal: v.kcal, base: v.price_per_day, price, pct };
+          }
+        }
+      }
       trial = {
         days: trialDuration.days,
         label: `${trialDuration.days} ${plural(trialDuration.days, t.durations.dayForms, locale)}`,
@@ -116,9 +128,8 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         offerHref: cheapest
           ? `/${locale}/order?program=${cheapest.program}&kcal=${cheapest.kcal}&days=${trialDuration.days}`
           : `/${locale}/order?days=${trialDuration.days}`,
-        // pricePerDay only rounds, so the cheapest level stays the cheapest at any markup and deal.
-        price: minPrice === null ? null : pricePerDay(minPrice, trialDuration.markup_pct, dealPct),
-        dealPct,
+        price: cheapest?.price ?? null,
+        dealPct: cheapest?.pct ?? 0,
       };
     }
   } catch (error) {

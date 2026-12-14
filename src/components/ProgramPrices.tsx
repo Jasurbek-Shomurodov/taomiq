@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Dictionary } from "@/i18n";
 import { formatSum, plural, type Locale } from "@/i18n/config";
 import { DealBadge } from "./DealBadge";
-import { trialDealPct, type ActiveTrialDeal } from "@/lib/data/trial-deal";
+import { promotionPct, type Promotion } from "@/lib/data/promotions";
 import { pricePerDay, type Duration, type Program } from "@/lib/data/types";
 
 /**
@@ -12,19 +12,19 @@ import { pricePerDay, type Duration, type Program } from "@/lib/data/types";
  * from md a table. Used on the program page and on /prices, so both always show the same figures; the order
  * form and the Offer structured data compute them with the same pricePerDay().
  *
- * `deal`: the trial deal while it applies (getActiveTrialDeal): the trial's column gets a «−20%» badge, and each of its
- * prices the regular one struck through before the price with the deal.
+ * `promotions`: the promotions that apply today (getActivePromotions): a length one of them covers for this program gets
+ * a «−15%» badge, and each of its prices the regular one struck through before the price with the promotion.
  */
 export function ProgramPrices({
   program,
   durations,
-  deal = null,
+  promotions = [],
   locale,
   t,
 }: {
   program: Program;
   durations: Duration[];
-  deal?: ActiveTrialDeal | null;
+  promotions?: readonly Promotion[];
   locale: Locale;
   t: Dictionary;
 }) {
@@ -32,13 +32,15 @@ export function ProgramPrices({
   // "2 дня", "7 дней": Russian agrees the noun with the number; both Uzbek dictionaries repeat one form.
   const durationLabel = (d: Duration) =>
     `${d.is_trial ? `${t.durations.trial} · ` : ""}${d.days} ${plural(d.days, t.durations.dayForms, locale)}`;
+  // The percent off each length for this program (0: none).
+  const pctOf = (d: Duration) => promotionPct(promotions, program.id, d.days);
   const dealBadge = (d: Duration) => {
-    const pct = trialDealPct(deal, d);
+    const pct = pctOf(d);
     return pct > 0 ? <DealBadge pct={pct} className="ml-2" /> : null;
   };
-  /** The regular price struck through, before the price with the deal; nothing without a deal. */
+  /** The regular price struck through, before the price with the promotion; nothing without one. */
   const wasPrice = (variant: Program["variants"][number], d: Duration) =>
-    trialDealPct(deal, d) > 0 ? (
+    pctOf(d) > 0 ? (
       <s className="mr-1.5 text-sm font-normal text-muted-foreground" data-regular-price>
         <span className="sr-only">{t.durations.regularPrice}: </span>
         {formatSum(pricePerDay(variant.price_per_day, d.markup_pct))}
@@ -59,7 +61,7 @@ export function ProgramPrices({
             </p>
             <dl className="mt-4 divide-y divide-border border-y border-border tabular-nums">
               {durations.map((d) => {
-                const perDay = pricePerDay(variant.price_per_day, d.markup_pct, trialDealPct(deal, d));
+                const perDay = pricePerDay(variant.price_per_day, d.markup_pct, pctOf(d));
                 return (
                   <div key={d.days} className="flex items-baseline justify-between gap-4 py-3">
                     <dt className="text-sm text-foreground">
@@ -115,7 +117,7 @@ export function ProgramPrices({
                   </Link>
                 </th>
                 {durations.map((d) => {
-                  const perDay = pricePerDay(variant.price_per_day, d.markup_pct, trialDealPct(deal, d));
+                  const perDay = pricePerDay(variant.price_per_day, d.markup_pct, pctOf(d));
                   return (
                     <td key={d.days} className="p-4">
                       {wasPrice(variant, d)}

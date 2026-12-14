@@ -8,9 +8,9 @@ import { PageTransition } from "@/components/PageTransition";
 import { ProgramPrices } from "@/components/ProgramPrices";
 import { getDictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
-import { getActiveTrialDeal, getDurations, getPrograms } from "@/lib/data/catalog";
+import { getActivePromotions, getDurations, getPrograms } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
-import { trialDealRule, type ActiveTrialDeal } from "@/lib/data/trial-deal";
+import { lengthHasPromotion, promotionCovers, promotionRule, type Promotion } from "@/lib/data/promotions";
 import { lowestPricePerDay, trialAtWeekPrice, type Duration, type Program } from "@/lib/data/types";
 import { directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
@@ -37,22 +37,29 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
   // The page still renders (heading, rules, Telegram) if the catalogue cannot be read.
   let programs: Program[] = [];
   let durations: Duration[] = [];
-  let deal: ActiveTrialDeal | null = null;
+  let promotions: Promotion[] = [];
   try {
-    [programs, durations, deal] = await Promise.all([getPrograms(), getDurations(), getActiveTrialDeal()]);
+    [programs, durations, promotions] = await Promise.all([getPrograms(), getDurations(), getActivePromotions()]);
   } catch (error) {
     console.error("prices page: catalogue unavailable", error);
   }
   const listed = durations.length > 0 ? programs.filter((p) => p.variants.length > 0) : [];
 
   // The price rules as the site already states them (order form, delivery page, "included" list).
-  // Where the trial costs the same per day as a week, that is a rule too: the trial is not a discount. While the trial
-  // deal applies, the deal is the rule instead.
+  // Where the trial costs the same per day as a week, that is a rule too: the trial is not a discount. While a promotion
+  // covers the trial, that line would be wrong and is left out. Each promotion that applies to a listed price is a rule.
+  const programIds = listed.map((p) => p.id);
+  const shown = promotions.filter((promo) =>
+    listed.some((p) => durations.some((d) => promotionCovers(promo, { programId: p.id, days: d.days }))),
+  );
+  const trial = durations.find((d) => d.is_trial);
   const rules = [
     t.prices.perDayRule,
     t.order.daysNote,
-    ...(deal && durations.some((d) => d.is_trial) ? [trialDealRule(deal, t.durations, t.order.monthNames)] : []),
-    ...(trialAtWeekPrice(durations, Boolean(deal)) ? [t.durations.trialSamePrice] : []),
+    ...shown.map((promo) => promotionRule(promo, locale, t.durations, t.order.monthNames)),
+    ...(trialAtWeekPrice(durations, trial ? lengthHasPromotion(promotions, trial.days, programIds) : false)
+      ? [t.durations.trialSamePrice]
+      : []),
     t.delivery.priceText,
     t.prices.samePrice,
   ];
@@ -60,7 +67,7 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
   return (
     <PageTransition>
       {listed.length > 0 && (
-        <JsonLd data={programPriceList(listed, durations, locale, t.programs.kcal, t.prices.title, deal)} />
+        <JsonLd data={programPriceList(listed, durations, locale, t.programs.kcal, t.prices.title, promotions)} />
       )}
       <JsonLd data={breadcrumbList(locale, [{ name: t.prices.title, path: "/prices" }])} />
       <section>
@@ -105,7 +112,7 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
                 </Link>
               </div>
               <div className="mt-6">
-                <ProgramPrices program={program} durations={durations} deal={deal} locale={locale} t={t} />
+                <ProgramPrices program={program} durations={durations} promotions={promotions} locale={locale} t={t} />
               </div>
             </section>
           ))}

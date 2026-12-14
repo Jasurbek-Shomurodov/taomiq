@@ -150,6 +150,10 @@ export function auditHref(item: AuditItem): string | null {
     case "program_variants":
     case "durations":
       return "/programs";
+    case "promotions": {
+      const id = subjectId(item.subject);
+      return UUID_RE.test(id) ? `/promotions/${id}` : "/promotions";
+    }
     case "orders": {
       const id = subjectId(item.subject);
       return UUID_RE.test(id) ? `/orders/${id}` : null;
@@ -291,13 +295,72 @@ function changeNotes(s: Record<string, unknown>, ctx: Ctx, skip: readonly string
     });
 }
 
+/** A promotion's name in the reader's language (the audit summary carries all three). */
+function promotionName(s: Record<string, unknown>, locale: Locale): string {
+  const byLocale = locale === "ru" ? s.name_ru : locale === "en" ? s.name_en : s.name;
+  return str(byLocale) ?? str(s.name_ru) ?? str(s.name) ?? "—";
+}
+
+/** One field of a promotion as the Promotions tab shows it. */
+function promotionValue(field: string, value: unknown, ctx: Ctx): string {
+  const { t } = ctx;
+  const d = t.audit.details;
+  switch (field) {
+    case "percent_off": {
+      const pct = num(value);
+      return pct === null ? d.empty : `${pct}%`;
+    }
+    case "starts_on":
+      return day(value, ctx) ?? d.empty;
+    case "ends_on":
+      return day(value, ctx) ?? d.notSet;
+    case "durations": {
+      const days = Array.isArray(value) ? value.map(num).filter((n): n is number => n !== null) : [];
+      return days.length === 0 ? d.allDurations : days.map((n) => t.audit.days(n)).join(", ");
+    }
+    case "program_ids":
+      return d.programsCount(Array.isArray(value) ? value.length : (num(value) ?? 0));
+    case "active":
+      return value === true ? d.promotionOn : d.promotionOff;
+    default:
+      return fieldValue(field, value, ctx);
+  }
+}
+
+/** "Скидка: 10% → 15%" for each changed field of a promotion. */
+function promotionNotes(s: Record<string, unknown>, ctx: Ctx): string[] {
+  const { t } = ctx;
+  const d = t.audit.details;
+  const labels: Record<string, string> = {
+    name: t.promotions.nameUz,
+    name_ru: d.nameRu,
+    name_en: d.nameEn,
+    percent_off: d.percentOff,
+    starts_on: d.startsOn,
+    ends_on: d.endsOn,
+    durations: d.durations,
+    program_ids: d.programsLabel,
+    active: d.promotionState,
+  };
+  const changes = record(s.changes);
+  return Object.keys(changes).map((field) => {
+    const change = record(changes[field]);
+    return d.change(
+      labels[field] ?? fieldLabel(field, ctx),
+      promotionValue(field, change.from, ctx),
+      promotionValue(field, change.to, ctx),
+    );
+  });
+}
+
 const SETTING_LABELS: Record<string, (t: AdminDictionary) => string> = {
   delivery_windows: (t) => t.settings.windows.label,
   order_cutoff_hour: (t) => t.settings.cutoff.label,
   cycle_anchor: (t) => t.settings.anchor.label,
   contact_phone: (t) => t.settings.phone.label,
   contact_telegram: (t) => t.settings.telegram.label,
-  trial_deal: (t) => t.settings.sections.deal.title,
+  // Migration 0041's trial deal, replaced by promotions (0045): its old records keep their words.
+  trial_deal: (t) => t.audit.details.trialDeal,
   finance_monthly_rent: (t) => t.finance.settings.fields.monthlyRent,
   finance_break_even_daily: (t) => t.finance.settings.fields.breakEvenDaily,
   finance_tax_rate_pct: (t) => t.finance.settings.fields.taxRatePct,
@@ -332,7 +395,7 @@ function settingValue(key: string, value: unknown, ctx: Ctx): string {
     const pct = num(deal.percent_off);
     const until = str(deal.ends_on);
     if (typeof deal.enabled === "boolean" && pct !== null) {
-      return t.settings.deal.auditValue(deal.enabled, pct, until && DAY_RE.test(until) ? formatDay(until, locale) : null);
+      return d.trialDealValue(deal.enabled, pct, until && DAY_RE.test(until) ? formatDay(until, locale) : null);
     }
   }
   // A bank fee rate (migration 0024): { method, rate_bp, effective_from }.
@@ -530,6 +593,26 @@ export function auditLine(item: AuditItem, t: AdminDictionary, locale: Locale): 
         };
       }
       return { title: l.durationChanged(name), facts: [], notes: changeNotes(s, ctx, ["days"]) };
+    }
+
+    case "promotions": {
+      const name = promotionName(s, locale);
+      if (item.action === "added" || item.action === "deleted") {
+        const pct = num(s.percent_off);
+        const from = day(s.starts_on, ctx);
+        return {
+          title: item.action === "added" ? l.promotionAdded(name) : l.promotionDeleted(name),
+          facts: compact([
+            pct !== null && t.promotions.pct(pct),
+            from && t.promotions.dates(from, day(s.ends_on, ctx)),
+            promotionValue("durations", s.durations, ctx),
+            promotionValue("program_ids", num(s.programs) ?? 0, ctx),
+            s.active === false && d.promotionOff,
+          ]),
+          notes: [],
+        };
+      }
+      return { title: l.promotionChanged(name), facts: [], notes: promotionNotes(s, ctx) };
     }
 
     case "orders": {

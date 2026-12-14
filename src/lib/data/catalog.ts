@@ -4,17 +4,18 @@ import { createPublicClient } from "@/lib/supabase/public";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { PAUSE_MAX_DAYS_DEFAULT, PAUSE_MAX_DAYS_KEY, parsePauseMax } from "@/lib/admin/pauses";
 import { DEFAULT_CUTOFF_HOUR, DEFAULT_DELIVERY_WINDOWS } from "@/lib/order/rules";
-import { DEMO_ANCHOR, demoDishes, demoDurations, demoMenu, demoProgramIngredients, demoPrograms } from "./demo";
-import { groupProgramIngredients, type ProgramIngredients } from "./program-ingredients";
+import { tashkentToday } from "@/lib/order/days";
 import {
-  TRIAL_DEAL_KEY,
-  TRIAL_DEAL_OFF,
-  activeTrialDeal,
-  parseTrialDeal,
-  tashkentToday,
-  type ActiveTrialDeal,
-  type TrialDeal,
-} from "./trial-deal";
+  DEMO_ANCHOR,
+  demoDishes,
+  demoDurations,
+  demoMenu,
+  demoProgramIngredients,
+  demoPrograms,
+  demoPromotions,
+} from "./demo";
+import { groupProgramIngredients, type ProgramIngredients } from "./program-ingredients";
+import { PROMOTION_COLUMNS, activePromotions, parsePromotions, promotionsTurnSoon, type Promotion } from "./promotions";
 import { cycleDayFor, type Dish, type Duration, type MenuEntry, type Program } from "./types";
 
 /** Cache tag for everything the back office can change. */
@@ -163,14 +164,9 @@ export type OrderSettings = {
   cutoffHour: number;
   /** The cap of paused delivery days per order (pause_max_days, migration 0028). */
   pauseMaxDays: number;
-  /**
-   * The trial deal as stored (trial_deal, migration 0041), whether or not it applies today: a page that renders per
-   * request checks its end date against the clock (activeTrialDeal); a static page reads getActiveTrialDeal().
-   */
-  trialDeal: TrialDeal;
 };
 
-/** Delivery windows, the order cutoff, the pause cap and the trial deal from the settings table. */
+/** Delivery windows, the order cutoff and the pause cap from the settings table. */
 export async function getOrderSettings(): Promise<OrderSettings> {
   "use cache";
   cacheTag(CATALOG_TAG);
@@ -180,15 +176,13 @@ export async function getOrderSettings(): Promise<OrderSettings> {
     deliveryWindows: DEFAULT_DELIVERY_WINDOWS,
     cutoffHour: DEFAULT_CUTOFF_HOUR,
     pauseMaxDays: PAUSE_MAX_DAYS_DEFAULT,
-    // The demo catalogue has no deal (e2e/trial-deal-off.spec.ts checks the regular price there).
-    trialDeal: TRIAL_DEAL_OFF,
   };
   if (!isSupabaseConfigured) return settings;
 
   const { data, error } = await createPublicClient()
     .from("settings")
     .select("key, value")
-    .in("key", ["delivery_windows", "order_cutoff_hour", PAUSE_MAX_DAYS_KEY, TRIAL_DEAL_KEY]);
+    .in("key", ["delivery_windows", "order_cutoff_hour", PAUSE_MAX_DAYS_KEY]);
   if (error) throw new Error(`settings: ${error.message}`);
 
   for (const row of data ?? []) {
@@ -205,37 +199,72 @@ export async function getOrderSettings(): Promise<OrderSettings> {
       if (Number.isInteger(hour) && hour >= 0 && hour <= 24) settings.cutoffHour = hour;
     }
     if (row.key === PAUSE_MAX_DAYS_KEY) settings.pauseMaxDays = parsePauseMax(row.value);
-    if (row.key === TRIAL_DEAL_KEY) settings.trialDeal = parseTrialDeal(row.value);
   }
   return settings;
 }
 
 /**
- * The trial deal when it applies today (Tashkent), for static pages (prices, program pages, home, calculator,
- * llms.txt, structured data): the day is read inside the cache, so the answer is kept with the page. On the deal's
- * last day it is kept for minutes instead of hours, so it ends on the site soon after midnight, not up to an hour
- * later. The order form checks the end date against the clock itself (it renders per request), and the database
- * charges by the same rule, so a stale page can never make an order cost less than the database says.
- *
- * A failed settings read is no deal (logged; kept for minutes): the regular price is shown, never a made-up one.
+ * The promotions the public may see (docs/plans/promotions.md, migration 0045): switched on, without a code, not ended
+ * (one that starts later is included, for a page that checks the day itself). Oldest first. null when the read fails
+ * (logged; kept for minutes). It never throws: an error inside a cached function fails a prerender even when the
+ * caller catches it, and a promotion that cannot be read must only mean the regular prices.
  */
-export async function getActiveTrialDeal(): Promise<ActiveTrialDeal | null> {
+async function readPromotions(): Promise<Promotion[] | null> {
   "use cache";
   cacheTag(CATALOG_TAG);
 
-  let deal: TrialDeal;
-  try {
-    deal = (await getOrderSettings()).trialDeal;
-  } catch (error) {
-    console.error("trial deal: settings read failed", error instanceof Error ? error.message : error);
+  if (!isSupabaseConfigured) {
+    cacheLife("hours");
+    return demoPromotions;
+  }
+
+  const today = tashkentToday(new Date());
+  const { data, error } = await createPublicClient()
+    .from("promotions")
+    .select(PROMOTION_COLUMNS)
+    .eq("active", true)
+    .is("code", null)
+    .order("created_at");
+  if (error) {
+    console.error("promotions: read failed", error.message);
     cacheLife("minutes");
     return null;
   }
+  cacheLife("hours");
+  return parsePromotions(data).filter((p) => p.endsOn === null || p.endsOn >= today);
+}
+
+/**
+ * The public promotions for a page that renders per request (the order form), which checks their days against the
+ * clock itself (activePromotions()). A failed read is none: the regular prices are shown, and the database charges by
+ * its own copy of the rules (private.order_quote) anyway.
+ */
+export async function getPromotions(): Promise<Promotion[]> {
+  return (await readPromotions()) ?? [];
+}
+
+/**
+ * The promotions that apply today (Tashkent), for static pages (prices, program pages, home, llms.txt, structured
+ * data): the day is read inside the cache, so the answer is kept with the page. When one ends today or starts
+ * tomorrow the answer is kept for minutes instead of hours, so the site changes soon after midnight, not up to an hour
+ * later. The order form checks the dates against the clock itself (it renders per request), and the database charges
+ * by the same rule, so a stale page can never make an order cost less than the database says.
+ *
+ * A failed read is no promotion (kept for minutes): the regular price is shown, never a made-up one.
+ */
+export async function getActivePromotions(): Promise<Promotion[]> {
+  "use cache";
+  cacheTag(CATALOG_TAG);
+
+  const all = await readPromotions();
+  if (all === null) {
+    cacheLife("minutes");
+    return [];
+  }
   const today = tashkentToday(new Date());
-  const active = activeTrialDeal(deal, today);
-  if (active?.endsOn === today) cacheLife("minutes");
+  if (promotionsTurnSoon(all, today)) cacheLife("minutes");
   else cacheLife("hours");
-  return active;
+  return activePromotions(all, today);
 }
 
 /** The cycle's anchor date (settings.cycle_anchor; the demo's anchor without a database). */

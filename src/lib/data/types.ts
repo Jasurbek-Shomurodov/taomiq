@@ -109,9 +109,9 @@ export function sumNutrition(entries: { dish: Dish; weight_g: number }[]): Nutri
 
 /**
  * Price per day for a duration, rounded half up to the nearest 1,000 UZS: base × (100 + markup) × (100 − deal) / 10 000,
- * where `dealPct` is the trial deal's percent off (trialDealPct() in ./trial-deal.ts; 0 for every other duration).
- * Integer arithmetic (markup has two decimals, the deal is a whole percent), so a value that is exactly …500 is never
- * nudged below the half by floating point. `private.order_plan_price()` in the database (migration 0041), which
+ * where `dealPct` is the percent off of the promotion that applies (promotionPct() in ./promotions.ts; 0 for none).
+ * Integer arithmetic (markup has two decimals, the percent is whole), so a value that is exactly …500 is never
+ * nudged below the half by floating point. `private.order_quote()` in the database (migration 0045), which
  * `submit_order()` and `staff_create_order()` price orders with, uses the same rule.
  */
 export function pricePerDay(basePrice: number, markupPct: number, dealPct = 0): number {
@@ -123,7 +123,8 @@ export function pricePerDay(basePrice: number, markupPct: number, dealPct = 0): 
 /**
  * Whether a trial is offered at the same markup (so the same price per day) as the 7-day order, or, without a 7-day
  * order, as the shortest other one. Then the site says so next to the trial, so it never reads like a discount.
- * `dealActive`: a trial deal applies now (./trial-deal.ts), so the trial costs less and the line would be wrong.
+ * `dealActive`: a promotion covers the trial's length now (./promotions.ts), so the trial may cost less and the line
+ * would be wrong.
  */
 export function trialAtWeekPrice(durations: Duration[], dealActive = false): boolean {
   if (dealActive) return false;

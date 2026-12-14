@@ -23,14 +23,13 @@ import {
   readFinanceSettingInput,
   type FinanceSettingName,
 } from "@/lib/admin/finance/settings";
-import { formatDay, formatPhone } from "@/lib/admin/orders";
+import { formatPhone } from "@/lib/admin/orders";
 import {
   saveContactPhone,
   saveContactTelegram,
   saveCutoffHour,
   saveCycleAnchor,
   saveDeliveryWindows,
-  saveTrialDeal,
 } from "@/lib/admin/settings";
 import {
   SETTING_LIMITS,
@@ -41,13 +40,9 @@ import {
   readContactTelegram,
   readCutoffHour,
   readCycleAnchor,
-  readTrialDealInput,
   splitWindow,
   type DeliveryWindow,
 } from "@/lib/admin/settings-rules";
-import { TRIAL_DEAL_LIMITS, activeTrialDeal, trialDealEnded, type TrialDeal } from "@/lib/data/trial-deal";
-import { Badge } from "../../kit/Badge";
-import { SwitchRow } from "../../kit/SwitchRow";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { setAdminTheme, useAdminTheme } from "../../shell/theme";
 import { FormMessage } from "../finance/payroll/FormMessage";
@@ -333,144 +328,6 @@ export function TelegramField({ initial, locale }: { initial: string; locale: Lo
       input={{ type: "text", maxLength: 64, placeholder: s.telegram.placeholder, spellCheck: false, autoCapitalize: "none" }}
       locale={locale}
     />
-  );
-}
-
-// ---------- trial deal (migration 0041) ----------
-
-const dealKey = (deal: TrialDeal) => `${deal.enabled}|${deal.percentOff}|${deal.endsOn ?? ""}`;
-
-/**
- * The trial deal (docs/plans/trial-deals.md): a switch, the percent off the trial's price per day and an optional last
- * day, saved together. Above them, what the site shows now by the saved deal: on, off, or ended (switched on with its
- * last day passed). `today` is the Tashkent day the page was rendered on.
- */
-export function TrialDealField({ initial, today, locale }: { initial: TrialDeal; today: string; locale: Locale }) {
-  const s = getAdminDictionary(locale).settings;
-  const d = s.deal;
-  const id = useId();
-  const [enabled, setEnabled] = useState(initial.enabled);
-  const [percent, setPercent] = useState(String(initial.percentOff));
-  const [endsOn, setEndsOn] = useState(initial.endsOn ?? "");
-  const [saved, setSaved] = useState(initial);
-  const reading = readTrialDealInput({ enabled, percent, endsOn }, today);
-  const changed = "deal" in reading ? dealKey(reading.deal) !== dealKey(saved) : true;
-  const { formAction, pending, message, clear } = useSave(saveTrialDeal, () => {
-    if ("deal" in reading) setSaved(reading.deal);
-  });
-  // Like the one-field controls: a problem shows once something was edited (an ended deal says so in its status).
-  const edited =
-    enabled !== initial.enabled || percent !== String(initial.percentOff) || endsOn !== (initial.endsOn ?? "");
-  const problem =
-    "error" in reading && edited
-      ? reading.error === "percent"
-        ? s.errors.dealPercent
-        : reading.error === "past"
-          ? s.errors.dealPast
-          : s.errors.dealDate
-      : null;
-  const onEdit = () => {
-    if (message.ok || message.error) clear();
-  };
-
-  const active = activeTrialDeal(saved, today);
-  const ended = trialDealEnded(saved, today);
-  const until = (day: string | null) => (day === null ? null : formatDay(day, locale));
-
-  return (
-    <SettingRow label={d.label} hint={d.hint}>
-      <form action={formAction} className="grid gap-4">
-        <div className="flex flex-wrap items-start gap-x-3 gap-y-1.5 sm:pt-1.5" aria-live="polite" data-trial-deal-status>
-          <Badge tone={active ? "positive" : ended ? "caution" : "neutral"} status>
-            {active ? d.badgeOn : ended ? d.badgeEnded : d.badgeOff}
-          </Badge>
-          <p className="adm-caption min-w-0 flex-1 basis-60">
-            {active
-              ? d.statusOn(active.percentOff, until(active.endsOn))
-              : ended && saved.endsOn
-                ? d.statusEnded(formatDay(saved.endsOn, locale))
-                : d.statusOff}
-          </p>
-        </div>
-
-        <SwitchRow
-          label={d.enabled}
-          id={`${id}-on`}
-          role="switch"
-          name="enabled"
-          value="on"
-          checked={enabled}
-          disabled={pending}
-          onChange={(event) => {
-            setEnabled(event.currentTarget.checked);
-            onEdit();
-          }}
-          className="-my-1.5 sm:max-w-sm"
-        />
-
-        {/* content-start: the two blocks are as tall as the taller one (its hint has two lines); without it the
-            shorter block's rows share the spare height and its field grows and drops off the other's line. */}
-        <div className="flex flex-wrap gap-x-5 gap-y-3">
-          <div className="grid content-start gap-1">
-            <label htmlFor={`${id}-pct`} className="text-sm font-medium text-adm-text">
-              {d.percent}
-            </label>
-            <input
-              id={`${id}-pct`}
-              name="percent"
-              type="number"
-              inputMode="numeric"
-              min={TRIAL_DEAL_LIMITS.percentMin}
-              max={TRIAL_DEAL_LIMITS.percentMax}
-              step={1}
-              value={percent}
-              disabled={pending}
-              aria-invalid={"error" in reading && reading.error === "percent" ? true : undefined}
-              aria-describedby={`${id}-pct-hint`}
-              onChange={(event) => {
-                setPercent(event.currentTarget.value);
-                onEdit();
-              }}
-              autoComplete="off"
-              className="adm-input w-28 tabular-nums"
-            />
-            <p id={`${id}-pct-hint`} className="adm-caption">
-              {d.percentHint}
-            </p>
-          </div>
-          <div className="grid content-start gap-1">
-            <label htmlFor={`${id}-ends`} className="text-sm font-medium text-adm-text">
-              {d.endsOn}
-            </label>
-            <DateInput
-              id={`${id}-ends`}
-              name="ends_on"
-              min={enabled ? today : undefined}
-              value={endsOn}
-              disabled={pending}
-              aria-invalid={"error" in reading && reading.error !== "percent" ? true : undefined}
-              aria-describedby={`${id}-ends-hint`}
-              onValueChange={(day) => {
-                setEndsOn(day);
-                onEdit();
-              }}
-              className="w-48"
-            />
-            <p id={`${id}-ends-hint`} className="adm-caption max-w-xs">
-              {d.endsOnHint}
-            </p>
-          </div>
-        </div>
-
-        <SaveLine
-          pending={pending}
-          disabled={!changed || "error" in reading}
-          message={message}
-          problem={problem}
-          locale={locale}
-        />
-      </form>
-    </SettingRow>
   );
 }
 

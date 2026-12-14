@@ -82,37 +82,23 @@ update public.settings set value = jsonb_build_object('enabled', false, 'percent
 where key = 'trial_deal';
 select t.check(t.price(2) = 281000, 'off with a percent: the regular trial price');
 
--- ---------- 3. deal on, 20 % ----------
--- 255 000 × 1.10 × 0.80 = 224 400 → 224 000. Only the trial changes.
+-- ---------- 3. deal on: the percent is still read, but no price follows it since 0045 ----------
+-- 0045 (promotions) carried the live deal over as a promotion and prices orders with private.order_quote; the setting,
+-- its check and trial_deal_pct stay, unused. supabase/local-test/promotions.test.sql checks the carried-over prices.
 update public.settings set value = '{"enabled": true, "percent_off": 20, "ends_on": null}' where key = 'trial_deal';
 select t.check(private.trial_deal_pct(true) = 20, 'on: 20 % for the trial');
 select t.check(private.trial_deal_pct(false) = 0, 'on: nothing for other durations');
 select t.check(private.trial_deal_pct(null) = 0, 'on: nothing for an unknown duration kind');
-select t.check(t.price(2) = 224000, 'on: the trial costs 224 000 a day');
+select t.check(t.price(2) = 281000, 'on, after 0045: the trial keeps its price (no promotion)');
 select t.check(t.price(7) = 281000, 'on: a week still costs 281 000 a day');
-select t.check(t.price(14) = 268000, 'on: 14 days still cost 268 000 a day');
-select t.check(t.price(30) = 255000, 'on: 30 days still cost 255 000 a day');
-
--- Half up at the thousand: 245 000 × 1.10 × 0.85 = 229 075 → 229 000; 250 000 × 1.10 × 0.90 = 247 500 → 248 000.
-update public.program_variants set price_per_day = 245000 where id = '00000000-0000-0000-0000-00000000d002';
-update public.settings set value = '{"enabled": true, "percent_off": 15, "ends_on": null}' where key = 'trial_deal';
-select t.check(t.price(2) = 229000, '15 %: 229 075 rounds to 229 000');
-update public.program_variants set price_per_day = 250000 where id = '00000000-0000-0000-0000-00000000d002';
-update public.settings set value = '{"enabled": true, "percent_off": 10, "ends_on": null}' where key = 'trial_deal';
-select t.check(t.price(2) = 248000, '10 %: 247 500 rounds half up to 248 000');
-update public.program_variants set price_per_day = 255000 where id = '00000000-0000-0000-0000-00000000d002';
 
 -- ---------- 4. the end date (Tashkent day, inclusive) ----------
 update public.settings set value = jsonb_build_object('enabled', true, 'percent_off', 20, 'ends_on', :'today'::text)
 where key = 'trial_deal';
-select t.check(t.price(2) = 224000, 'ends today: still on');
-update public.settings set value = jsonb_build_object('enabled', true, 'percent_off', 20, 'ends_on', (:'today'::date + 30)::text)
-where key = 'trial_deal';
-select t.check(t.price(2) = 224000, 'ends later: on');
+select t.check(private.trial_deal_pct(true) = 20, 'ends today: still on');
 update public.settings set value = jsonb_build_object('enabled', true, 'percent_off', 20, 'ends_on', (:'today'::date - 1)::text)
 where key = 'trial_deal';
 select t.check(private.trial_deal_pct(true) = 0, 'ended yesterday: no percent');
-select t.check(t.price(2) = 281000, 'ended yesterday: the regular trial price');
 
 -- ---------- 5. the plan errors are unchanged ----------
 select t.expect_error('select * from private.order_plan_price(''00000000-0000-0000-0000-00000000d002'', 3)', 'invalid_days');
@@ -169,7 +155,6 @@ select t.expect_error(
 -- A fresh row is checked too (the owner's upsert after a delete).
 delete from public.settings where key = 'trial_deal';
 select t.check(private.trial_deal_pct(true) = 0, 'no row: no percent');
-select t.check(t.price(2) = 281000, 'no row: the regular trial price');
 select t.expect_error(
   $q$insert into public.settings (key, value) values ('trial_deal', '{"enabled": true, "percent_off": 95, "ends_on": null}')$q$,
   'bad_setting'
@@ -177,8 +162,7 @@ select t.expect_error(
 -- The edges are accepted.
 insert into public.settings (key, value) values ('trial_deal', '{"enabled": true, "percent_off": 5, "ends_on": "2028-02-29"}');
 update public.settings set value = '{"enabled": true, "percent_off": 90, "ends_on": null}' where key = 'trial_deal';
--- 255 000 × 1.10 × 0.10 = 28 050 → 28 000.
-select t.check(t.price(2) = 28000, '90 %: 28 000 a day');
+select t.check(private.trial_deal_pct(true) = 90, '90 % is accepted');
 
 -- Other keys are not this check's business.
 update public.settings set value = '15' where key = 'order_cutoff_hour';

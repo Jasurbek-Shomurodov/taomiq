@@ -57,6 +57,8 @@ const ALIGNED_PAGES = [
   "/purchases?tab=usage",
   "/equipment",
   "/programs",
+  "/promotions",
+  "/promotions/new",
   "/finance",
   "/finance/records",
   "/finance/payroll",

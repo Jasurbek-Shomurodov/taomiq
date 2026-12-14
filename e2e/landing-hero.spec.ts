@@ -9,7 +9,7 @@ import { expect, test } from "./fixtures";
  * The home hero that sells (docs/plans/landing-conversion.md, slice 1): a benefit headline, three proof chips, the
  * order button and one quiet offer line with the trial, all on a phone's first screen; the offer line and the final
  * call to action open the order form on the trial (?days=2), which an unknown length leaves at the default. Demo
- * build: no trial deal, so the trial's regular price (the deal switched on: e2e/trial-deal-on.spec.ts).
+ * build: no promotion, so the trial's regular price (promotions on: e2e/promotions-on.spec.ts).
  */
 
 const trial = demoDurations.find((d) => d.is_trial)!;

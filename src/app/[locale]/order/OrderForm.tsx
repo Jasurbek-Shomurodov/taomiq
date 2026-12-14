@@ -32,9 +32,10 @@ import {
   type AllergenKey,
 } from "@/lib/allergens";
 import { track } from "@/lib/analytics/client";
-import { tashkentToday, trialDealPct, type ActiveTrialDeal } from "@/lib/data/trial-deal";
+import { activePromotions, bestPromotion, promotionCovers, promotionLine, promotionRule, type Promotion } from "@/lib/data/promotions";
 import { pricePerDay, type Duration } from "@/lib/data/types";
 import { haptic, invalidFeedback } from "@/lib/feedback";
+import { tashkentToday } from "@/lib/order/days";
 import { submitOrder, type OrderGeneralError, type OrderState } from "@/lib/order/actions";
 import {
   clearDraft,
@@ -68,6 +69,8 @@ import { LocationShare, type SharedLocation } from "./LocationShare";
 import { StepProgress } from "./StepProgress";
 
 export type OrderProgram = {
+  /** programs.id: the promotions name the programs they cover by it. */
+  id: string;
   slug: string;
   name: string;
   tagColor: string;
@@ -112,13 +115,18 @@ type Props = {
   turnstileKey: string;
   /** "The trial costs the same per day as a week", under the durations; "" when that is not so (trialAtWeekPrice). */
   trialNote?: string;
-  /** The Tashkent day the page was rendered on ("YYYY-MM-DD"): the trial deal's last day is compared with it. */
+  /** The Tashkent day the page was rendered on ("YYYY-MM-DD"): the promotions' days are compared with it. */
   today?: string;
   /**
-   * The trial deal while it applies (docs/plans/trial-deals.md), with its words in the page's language: the summary's
-   * line, the rule shown instead of trialNote, and the screen readers' name of a struck-through price. null: none.
+   * The promotions the public may see, not ended (docs/plans/promotions.md): the form checks their days against the
+   * clock and prices each program and length with the best one, as the database charges it.
    */
-  trialDeal?: (ActiveTrialDeal & { line: string; rule: string; regularPrice: string }) | null;
+  promotions?: readonly Promotion[];
+  /**
+   * Their words in the page's language (dictionary `durations`): the summary's line, the rule under the lengths, and
+   * the screen readers' name of a struck-through price.
+   */
+  promoWords?: { promoLine: string; promoRule: string; promoRuleUntil: string; regularPrice: string };
   prefill?: OrderPrefill;
   /** Signed in: the "Save for next time" checkbox is shown (unticked). */
   canSaveDelivery?: boolean;
@@ -149,7 +157,11 @@ function defaultDays(durations: Duration[]): number {
   return (durations.find((d) => d.days === 7) ?? durations.find((d) => !d.is_trial) ?? durations[0]).days;
 }
 
-/** The clock, for the trial deal's last day: checked every minute while the form is open. */
+/** The defaults without promotions. */
+const NO_PROMOTIONS: readonly Promotion[] = [];
+const NO_PROMO_WORDS = { promoLine: "", promoRule: "", promoRuleUntil: "", regularPrice: "" };
+
+/** The clock, for the promotions' first and last days: checked every minute while the form is open. */
 function subscribeMinute(onChange: () => void) {
   const timer = window.setInterval(onChange, 60_000);
   return () => window.clearInterval(timer);
@@ -290,7 +302,8 @@ function OrderFormBody({
   turnstileKey,
   trialNote = "",
   today = "",
-  trialDeal = null,
+  promotions = NO_PROMOTIONS,
+  promoWords = NO_PROMO_WORDS,
   prefill,
   canSaveDelivery = false,
   pauseInAccount = false,
@@ -437,12 +450,23 @@ function OrderFormBody({
   const program = programs.find((p) => p.slug === programSlug) ?? programs[0];
   const variant = program.variants.find((v) => v.id === variantId) ?? program.variants[0];
   const duration = durations.find((d) => d.days === days) ?? durations[0];
-  // The trial deal, until its last day ends in Tashkent: a form left open past midnight stops showing it, as the
-  // database stops charging it. The server's day first (no hydration mismatch), then the clock.
+  // The promotions of today in Tashkent: a form left open past midnight stops (or starts) showing one as the database
+  // stops (or starts) charging it. The server's day first (no hydration mismatch), then the clock.
   const todayNow = useSyncExternalStore(subscribeMinute, () => tashkentToday(new Date()), () => today);
-  const deal = trialDeal && (trialDeal.endsOn === null || trialDeal.endsOn >= todayNow) ? trialDeal : null;
-  const dealPct = trialDealPct(deal, duration);
+  const running = activePromotions(promotions, todayNow);
+  /** The percent off a length of the chosen program (0: none). */
+  const pctOf = (d: Duration) => bestPromotion(running, { programId: program.id, days: d.days })?.pct ?? 0;
+  const applied = bestPromotion(running, { programId: program.id, days: duration.days });
+  const dealPct = applied?.pct ?? 0;
   const perDay = pricePerDay(variant.price, duration.markup_pct, dealPct);
+  // The rules under the lengths: each promotion of this program, then "the trial costs the same as a week" unless a
+  // promotion covers the trial (then it would be wrong).
+  const programPromotions = running.filter((p) => durations.some((d) => promotionCovers(p, { programId: program.id, days: d.days })));
+  const trialDuration = durations.find((d) => d.is_trial);
+  const daysRules = [
+    ...programPromotions.map((p) => promotionRule(p, locale, promoWords, t.monthNames)),
+    ...(trialNote && !(trialDuration && pctOf(trialDuration) > 0) ? [trialNote] : []),
+  ];
   const total = perDay * duration.days;
 
   const choices: DraftChoices = {
@@ -1007,26 +1031,25 @@ function OrderFormBody({
                       {d.is_trial && (
                         <span className="label mb-1 inline-block rounded-full bg-warm-tint px-2 py-0.5 text-warm-ink">{t.trial}</span>
                       )}
-                      {trialDealPct(deal, d) > 0 && <DealBadge pct={trialDealPct(deal, d)} className="mb-1 ml-1.5" />}
+                      {pctOf(d) > 0 && <DealBadge pct={pctOf(d)} className="mb-1 ml-1.5" />}
                       <span className="block text-2xl font-bold leading-tight tracking-tight tabular-nums">
                         {d.days} <span className="text-base font-semibold tracking-normal">{daysWord(d.days)}</span>
                       </span>
                       <span className="mt-1 block text-xs tabular-nums opacity-75">
-                        {deal && trialDealPct(deal, d) > 0 && (
+                        {pctOf(d) > 0 && (
                           <s className="mr-1 opacity-75" data-regular-price>
-                            <span className="sr-only">{deal.regularPrice}: </span>
+                            <span className="sr-only">{promoWords.regularPrice}: </span>
                             {formatSum(pricePerDay(variant.price, d.markup_pct))}
                           </s>
                         )}
-                        {formatSum(pricePerDay(variant.price, d.markup_pct, trialDealPct(deal, d)))} {t.perDay}
+                        {formatSum(pricePerDay(variant.price, d.markup_pct, pctOf(d)))} {t.perDay}
                       </span>
                     </Choice>
                   ))}
                 </div>
                 <p id="order-days-note" className="mt-2 text-sm text-muted-foreground">
                   {t.daysNote}
-                  {/* While the deal applies, the trial does not cost the same as a week: the deal is said instead. */}
-                  {deal ? ` ${deal.rule}` : trialNote && ` ${trialNote}`}
+                  {daysRules.map((rule) => ` ${rule}`).join("")}
                 </p>
                 <FieldError id={fieldId("duration")} text={errorText("duration")} />
               </fieldset>
@@ -1450,9 +1473,9 @@ function OrderFormBody({
               <p className="mt-1 text-sm text-muted-foreground tabular-nums" data-order-total>
                 {totalLine}
               </p>
-              {deal && dealPct > 0 && (
-                <p className="mt-1 text-sm font-semibold text-warm-ink" data-order-trial-deal>
-                  {deal.line}
+              {applied && (
+                <p className="mt-1 text-sm font-semibold text-warm-ink" data-order-promotion>
+                  {promotionLine(applied, locale, promoWords)}
                 </p>
               )}
             </div>
@@ -1480,8 +1503,8 @@ function OrderFormBody({
             <PerDay amount={money(perDay)} unit={t.dayForms[0]} label={t.perDay} className="text-xl text-foreground" />
             <p className="truncate text-xs text-muted-foreground tabular-nums" data-order-total>
               {totalLine}
-              {/* The phone bar has no room for the deal's line: its percent closes the total's line. */}
-              {dealPct > 0 && <span className="font-semibold text-warm-ink" data-order-trial-deal-short> · −{dealPct}%</span>}
+              {/* The phone bar has no room for the promotion's line: its percent closes the total's line. */}
+              {dealPct > 0 && <span className="font-semibold text-warm-ink" data-order-promotion-short> · −{dealPct}%</span>}
             </p>
           </div>
           {/* Two different buttons (keys), so React never turns the Next under a finger into the Order button:

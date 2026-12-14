@@ -28,7 +28,10 @@ for file in "$root"/supabase/migrations/*.sql; do
   run -d taomiq_test -f "$file"
 done
 echo "all migrations applied"
-# Checks of the functions, each file one transaction that rolls itself back (supabase/local-test/*.test.sql).
+# Checks of the functions, each file one transaction that rolls itself back (supabase/local-test/*.test.sql). Run from
+# the repository's root, so a check can read a file next to it by its path from there (promotions.test.sql reads
+# supabase/local-test/promotion_prices.json).
+cd "$root"
 for file in "$root"/supabase/local-test/*.test.sql; do
   [ -e "$file" ] || continue
   echo "checking $(basename "$file")"

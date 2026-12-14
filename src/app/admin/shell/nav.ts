@@ -1,4 +1,5 @@
 import {
+  BadgePercent,
   CalendarDays,
   Carrot,
   ChartNoAxesCombined,
@@ -45,6 +46,8 @@ export const NAV = [
   { key: "purchases", href: "/purchases", icon: ShoppingBasket, group: "kitchen", roles: STOCK_ROLES },
   { key: "equipment", href: "/equipment", icon: CookingPot, group: "kitchen", roles: STOCK_ROLES },
   { key: "programs", href: "/programs", icon: Tags, group: "business", roles: OWNER },
+  // docs/plans/promotions.md: percent-off promotions, a tab beside the programs.
+  { key: "promotions", href: "/promotions", icon: BadgePercent, group: "business", roles: OWNER },
   { key: "finance", href: "/finance", icon: Wallet, group: "business", roles: OWNER },
   { key: "reports", href: "/reports", icon: ChartNoAxesCombined, group: "business", roles: OWNER },
   { key: "settings", href: "/settings", icon: Settings, group: "business", roles: OWNER },
@@ -70,6 +73,7 @@ export type NavKey = (typeof NAV)[number]["key"];
  */
 export const NAV_SECTIONS = [
   { key: "dishes", icon: UtensilsCrossed, children: ["dishes", "techCards"] },
+  { key: "programs", icon: Tags, children: ["programs", "promotions"] },
   { key: "stock", icon: Warehouse, children: ["ingredients", "purchases", "equipment"] },
   { key: "settings", icon: Settings, children: ["settings", "team", "audit"] },
 ] as const satisfies readonly { key: string; icon: LucideIcon; children: readonly NavKey[] }[];

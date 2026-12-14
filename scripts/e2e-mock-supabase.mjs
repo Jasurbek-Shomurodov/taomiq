@@ -53,10 +53,14 @@
 //    opening=eq.true) and ends with a change from per kg to per piece. ingredient_price_moves answers unit_before,
 //    unit_after, unit_changed and effect_unknown_reason by the rule of 0039 (the rice is on the menu in a unit that
 //    does not convert).
-//  - Settings (GET /rest/v1/settings, with eq. filters): only the trial deal (migration 0041), switched on at 20 % without
-//    an end date, so this build's site shows the trial with the deal (e2e/trial-deal-on.spec.ts); every other key is
-//    missing, so the app's defaults apply (delivery windows, cutoff, cycle anchor), as before. The demo build has no deal
-//    (e2e/trial-deal-off.spec.ts).
+//  - Settings (GET /rest/v1/settings, with eq. filters): only the old trial deal row of migration 0041, switched on at
+//    20 % without an end date. Promotions (0045) replaced it and nothing reads it any more: e2e/promotions-on.spec.ts
+//    checks the trial shows the promotion's 10 %, never these 20 %. Every other key is missing, so the app's defaults
+//    apply (delivery windows, cutoff, cycle anchor), as before.
+//  - Promotions (GET /rest/v1/promotions, docs/plans/promotions.md, with eq. filters): seven, dated from today (Tashkent)
+//    so the suite runs the same on any date (PROMOTIONS below). The public reads only the ones switched on and without a
+//    code, as the table's RLS does; staff sessions read all. e2e/promotions-on.spec.ts and admin-promotions.spec.ts. The
+//    demo build has none (e2e/promotions-off.spec.ts).
 //  - Menu day board (e2e/admin-menu-board.spec.ts, docs/plans/menu-day-board.md): a staff session whose id contains
 //    "-board-" sees two programs (BALANCE 1800 / 2200 and LIGHT 1200 with four meals / 1500) and a menu of its own,
 //    kept per session: GET, POST (upsert on variant_id, cycle_day, slot) and DELETE (id=in.) of /rest/v1/menu_items,
@@ -115,8 +119,43 @@ const durations = [
   { days: 30, markup_pct: 0, is_trial: false },
 ];
 
-/** public.settings rows: the trial deal on (20 %, no last day). Read by the public site and the back office alike. */
+/** public.settings rows: the old trial deal on (20 %, no last day), which nothing reads since promotions (0045). */
 const SETTINGS = [{ key: "trial_deal", value: { enabled: true, percent_off: 20, ends_on: null } }];
+
+/**
+ * public.promotions rows (migration 0045), dated from today in Tashkent: the trial's 10 % for every program (the
+ * production row 0045 seeds), 15 % on two weeks of BALANCE only until 20 days from now, 25 % on a month of LIGHT only
+ * (not on the public site, so never shown), 50 % on everything from tomorrow (sent to the site, which must not show it
+ * yet), 40 % that ended yesterday, 60 % switched off, and 70 % behind a code (slice 2: never automatic). Ids are fixed
+ * (e2e/admin-promotions.spec.ts opens them).
+ */
+function promotionRows() {
+  const row = (n, names, percent_off, extra) => ({
+    id: `e2e00000-0000-4000-8000-0000000000a${n}`,
+    name: names[0],
+    name_ru: names[1],
+    name_en: names[2],
+    percent_off,
+    starts_on: tashkentDay(-10),
+    ends_on: null,
+    durations: [],
+    program_ids: [],
+    active: true,
+    code: null,
+    once_per_phone: false,
+    created_at: `2026-12-0${n}T00:00:00Z`,
+    ...extra,
+  });
+  return [
+    row(1, ["Sinov kunlari chegirmasi", "Скидка на пробные дни", "Trial days deal"], 10, { durations: [2] }),
+    row(2, ["Ikki hafta", "Две недели", "Two weeks"], 15, { durations: [14], program_ids: ["e2e-balance"], starts_on: tashkentDay(-1), ends_on: tashkentDay(20) }),
+    row(3, ["LIGHT oyi", "Месяц LIGHT", "LIGHT month"], 25, { durations: [30], program_ids: ["e2e-light"] }),
+    row(4, ["Tez orada", "Скоро", "Coming soon"], 50, { starts_on: tashkentDay(1) }),
+    row(5, ["Tugagan", "Закончилась", "Ended"], 40, { starts_on: tashkentDay(-30), ends_on: tashkentDay(-1) }),
+    row(6, ["Oʻchirilgan", "Выключена", "Switched off"], 60, { active: false }),
+    row(7, ["Kod bilan", "По коду", "With a code"], 70, { code: "E2E70" }),
+  ];
+}
 
 const dish = (id, name_uz, name_ru, weight, kcal_100) => ({
   id,
@@ -1461,6 +1500,12 @@ export function startMockSupabase(port) {
         return pricesRpc(req, sessionOf(token), send);
       case "/rest/v1/settings":
         return rows(SETTINGS.filter((row) => matches(row, url.searchParams)));
+      case "/rest/v1/promotions": {
+        // As the table's RLS: the public reads the automatic ones switched on; staff read every row.
+        const staff = signedIn && isStaffSession(sessionOf(token));
+        const visible = promotionRows().filter((row) => staff || (row.active && row.code === null));
+        return rows(visible.filter((row) => matches(row, url.searchParams)));
+      }
       case "/rest/v1/programs":
         if (signedIn && isBoardSession(sessionOf(token))) return rows(BOARD_PROGRAMS);
         return rows([program]);

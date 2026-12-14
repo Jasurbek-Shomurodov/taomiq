@@ -5,14 +5,15 @@ import { PageTransition } from "@/components/PageTransition";
 import { SuspenseInPlace } from "@/components/SuspenseInPlace";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { isLocale, type Locale } from "@/i18n/config";
-import { getDurations, getOrderSettings, getProgramIngredients, getPrograms } from "@/lib/data/catalog";
+import { getDurations, getOrderSettings, getProgramIngredients, getPrograms, getPromotions } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
 import { stripIngredients } from "@/lib/data/program-ingredients";
-import { activeTrialDeal, tashkentToday, trialDealLine, trialDealRule } from "@/lib/data/trial-deal";
+import type { Promotion } from "@/lib/data/promotions";
 import { trialAtWeekPrice } from "@/lib/data/types";
 import { getCustomer } from "@/lib/account/auth";
 import { parseExclusions } from "@/lib/allergens";
 import { readRepeatOrder, readSavedDelivery, type RepeatOrder } from "@/lib/account/delivery";
+import { tashkentToday } from "@/lib/order/days";
 import { isAccountEnabled } from "@/lib/account/methods";
 import { pickRepeatVariant, repeatNumberOf } from "@/lib/order/repeat";
 import { SOURCE_KEYS, SOURCE_VALUE_MAX, phoneDigits, startDateRange } from "@/lib/order/rules";
@@ -83,6 +84,9 @@ async function OrderLoader({
     return <Unavailable t={t} message={t.order.general.failed} />;
   }
   const [allPrograms, durations, settings] = catalog;
+  // The promotions (docs/plans/promotions.md): a failed read is none (the regular prices), never a blocked order. The
+  // database charges by its own copy of the same rule (private.order_quote).
+  const promotions: Promotion[] = await getPromotions();
   // The strip of each level's most used products under the level chips: small (names, icons and picture paths, twelve
   // per level), so every level's strip is sent with the form and a level change needs no request. Read from the cache; never blocks
   // the order (getProgramIngredients answers an empty list on failure).
@@ -98,6 +102,7 @@ async function OrderLoader({
   const programs: OrderProgram[] = allPrograms
     .filter((p) => p.variants.length > 0)
     .map((p) => ({
+      id: p.id,
       slug: p.slug,
       name: p.name,
       tagColor: p.tag_color,
@@ -121,10 +126,8 @@ async function OrderLoader({
 
   const now = new Date();
   const { earliest, latest } = startDateRange(now, settings.cutoffHour);
-  // The trial deal as it applies now (the database prices the order by the same rule). The form checks the last day
-  // against the clock again, so a page left open past the deal's end stops showing it.
+  // Today in Tashkent: the form checks the promotions' days against it, then against the clock.
   const today = tashkentToday(now);
-  const deal = activeTrialDeal(settings.trialDeal, today);
   const customer = await customerPromise;
   const profile = customer?.profile;
 
@@ -198,16 +201,13 @@ async function OrderLoader({
       turnstileKey={turnstileWidgetKey}
       trialNote={trialAtWeekPrice(durations) ? t.durations.trialSamePrice : ""}
       today={today}
-      trialDeal={
-        deal && durations.some((d) => d.is_trial)
-          ? {
-              ...deal,
-              line: trialDealLine(deal, t.durations),
-              rule: trialDealRule(deal, t.durations, t.order.monthNames),
-              regularPrice: t.durations.regularPrice,
-            }
-          : null
-      }
+      promotions={promotions}
+      promoWords={{
+        promoLine: t.durations.promoLine,
+        promoRule: t.durations.promoRule,
+        promoRuleUntil: t.durations.promoRuleUntil,
+        regularPrice: t.durations.regularPrice,
+      }}
       prefill={prefill}
       canSaveDelivery={Boolean(customer)}
       pauseInAccount={isAccountEnabled}

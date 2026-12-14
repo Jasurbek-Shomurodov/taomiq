@@ -5,6 +5,7 @@
  */
 import { SLOTS, type Dish, type Duration, type MenuItem, type Program } from "./types";
 import type { ProgramIngredientRow } from "./program-ingredients";
+import type { Promotion } from "./promotions";
 
 export const DEMO_ANCHOR = "2026-12-01";
 
@@ -75,6 +76,12 @@ export const demoDurations: Duration[] = [
   { days: 14, markup_pct: 5, is_trial: false },
   { days: 30, markup_pct: 0, is_trial: false },
 ];
+
+/**
+ * The demo catalogue has no promotion (docs/plans/promotions.md): the demo build shows the regular prices, which
+ * e2e/promotions-off.spec.ts checks. Promotions on are checked against the Supabase mock (e2e/promotions-on.spec.ts).
+ */
+export const demoPromotions: Promotion[] = [];
 
 /** The demo dishes in English: name and ingredients, by dish id. */
 const DEMO_DISHES_EN: Record<string, [name: string, ingredients: string]> = {

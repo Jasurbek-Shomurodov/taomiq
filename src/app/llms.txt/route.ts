@@ -1,7 +1,7 @@
 import { localeNameEn, locales } from "@/i18n/config";
-import { getActiveTrialDeal, getDurations, getPrograms } from "@/lib/data/catalog";
+import { getActivePromotions, getDurations, getPrograms } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
-import { trialDealPct } from "@/lib/data/trial-deal";
+import { promotionCovers, promotionPct } from "@/lib/data/promotions";
 import { pricePerDay } from "@/lib/data/types";
 import { site } from "@/lib/site";
 import { socialLinks } from "@/lib/contacts";
@@ -12,7 +12,7 @@ import { socialLinks } from "@/lib/contacts";
  * is built from site.url. States only what the site itself shows.
  */
 export async function GET() {
-  const [programs, durations, deal] = await Promise.all([getPrograms(), getDurations(), getActiveTrialDeal()]);
+  const [programs, durations, promotions] = await Promise.all([getPrograms(), getDurations(), getActivePromotions()]);
   const url = (locale: string, path = "") => `${site.url}/${locale}${path}`;
   const everyLocale = (path: string) => locales.map((l) => `${l}: ${url(l, path)}`).join(" · ");
   const sum = (n: number) => `${Math.round(n).toLocaleString("en-US").replace(/,/g, " ")} UZS`;
@@ -26,7 +26,7 @@ export async function GET() {
       "",
       ...program.variants.map((v) => {
         // Per-day price for each order length, as the price table on the program page shows it.
-        const prices = durations.length > 0 ? durations.map((d) => pricePerDay(v.price_per_day, d.markup_pct, trialDealPct(deal, d))) : [v.price_per_day];
+        const prices = durations.length > 0 ? durations.map((d) => pricePerDay(v.price_per_day, d.markup_pct, promotionPct(promotions, program.id, d.days))) : [v.price_per_day];
         const low = Math.min(...prices);
         const high = Math.max(...prices);
         const price =
@@ -42,14 +42,22 @@ export async function GET() {
   const languages =
     languageList.length > 1 ? `${languageList.slice(0, -1).join(", ")} and ${languageList.at(-1)}` : languageList[0];
 
-  // The trial deal while it applies (as the price pages state it).
-  const durationText = durations
-    .map((d) => {
-      const pct = trialDealPct(deal, d);
-      const offer = pct > 0 ? `, ${pct}% off the price per day${deal?.endsOn ? ` until ${deal.endsOn} inclusive` : ""}` : "";
-      return `${d.days} days${d.is_trial ? ` (trial${offer})` : ""}`;
-    })
-    .join(", ");
+  const durationText = durations.map((d) => `${d.days} days${d.is_trial ? " (trial)" : ""}`).join(", ");
+  // The promotions that apply today to a listed price (as the price pages state them): name, percent, what they cover,
+  // last day.
+  const listed = programs.filter((p) => p.variants.length > 0);
+  const offerLines = promotions
+    .filter((promo) => listed.some((p) => durations.some((d) => promotionCovers(promo, { programId: p.id, days: d.days }))))
+    .map((promo) => {
+      const lengths =
+        promo.durations.length > 0
+          ? `${[...promo.durations].sort((a, b) => a - b).join(", ")}-day orders`
+          : "every order length";
+      const names = listed.filter((p) => promo.programIds.includes(p.id)).map((p) => p.name);
+      const scope = promo.programIds.length > 0 ? ` of ${names.join(", ")}` : "";
+      const until = promo.endsOn ? `, until ${promo.endsOn} inclusive` : "";
+      return `- Offer "${promo.names.en}": ${promo.percentOff}% off the price per day on ${lengths}${scope}${until}. The prices below include it.`;
+    });
 
   const body = [
     `# ${site.name}`,
@@ -58,6 +66,7 @@ export async function GET() {
     "",
     `- Delivery: inside the Tashkent ring road, every morning, 7 days a week or weekdays only; delivery is included in the price.`,
     `- Order lengths: ${durationText}. Prices are per day, in Uzbek sum (UZS), and the price on the site is the price paid.`,
+    ...offerLines,
     `- Menu: a 30-day cycle without repeats, published on the site before ordering.`,
     `- Halal: no pork and no alcohol.`,
     `- Ordering: online form on the site; a manager confirms the order and payment by phone or Telegram.`,

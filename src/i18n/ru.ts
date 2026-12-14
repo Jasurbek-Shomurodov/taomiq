@@ -35,7 +35,7 @@ const ru = {
     chips: ["Халяль", "Доставка включена", "Меню на 30 дней открыто"],
     /** {days}: the trial length with its word ("2 дня"); {price}: the lowest trial price per day. */
     trialOffer: "Попробуйте {days} — от {price} сум в день",
-    /** After trialOffer while the trial deal applies; {pct}: the percent off. */
+    /** After trialOffer while a promotion covers the trial (docs/plans/promotions.md); {pct}: the percent off. */
     trialDeal: "Пробные дни сейчас на {pct}% дешевле",
     /** The final call to action's button when a trial exists; opens the order form on the trial. */
     trialCta: "Попробовать {days}",
@@ -222,11 +222,14 @@ const ru = {
     trial: "Пробные",
     /** Shown where a trial is offered at the same price per day as a week (trialAtWeekPrice). */
     trialSamePrice: "Пробные дни стоят столько же в день, сколько при заказе на неделю.",
-    /** The trial deal (docs/plans/trial-deals.md): the summary's line, and the rule where trialSamePrice would be. */
-    dealLine: "Акция на пробные дни −{pct}%",
-    /** {pct}: the percent off; dealRuleUntil adds {until}, the last day ("31 дек"). */
-    dealRule: "Акция: пробные дни на {pct}% дешевле.",
-    dealRuleUntil: "Акция: пробные дни на {pct}% дешевле — до {until} включительно.",
+    /**
+     * A promotion (docs/plans/promotions.md): the order summary's line, and the rule shown with the price rules (where
+     * trialSamePrice would be when it covers the trial). {name}: the promotion's name; {pct}: the percent off;
+     * promoRuleUntil adds {until}, the last day ("31 дек").
+     */
+    promoLine: "{name} −{pct}%",
+    promoRule: "Акция «{name}»: −{pct}% к цене за день.",
+    promoRuleUntil: "Акция «{name}»: −{pct}% к цене за день — до {until} включительно.",
     /** Read before a struck-through price by screen readers. */
     regularPrice: "Обычная цена",
     perDay: "в день",

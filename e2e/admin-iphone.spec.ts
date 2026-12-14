@@ -427,8 +427,12 @@ const CONTROL_PAGES: { path: string; boxes: number; pickers: number; open?: (pag
   { path: "/dishes/new", boxes: 13, pickers: 1 },
   // Per program: "show on the site" and one switch per calorie level; its photo.
   { path: "/programs", boxes: 2, pickers: 1 },
-  // The trial deal's switch and the eight kinds of Telegram message.
-  { path: "/settings", boxes: 9, pickers: 0 },
+  // The eight kinds of Telegram message.
+  { path: "/settings", boxes: 8, pickers: 0 },
+  // A switch per promotion (the mock's seven).
+  { path: "/promotions", boxes: 7, pickers: 0 },
+  // Four lengths, one program and "on".
+  { path: "/promotions/new", boxes: 6, pickers: 0 },
   // "Print with cost", "select all" and three dishes.
   { path: "/tech-cards", boxes: 5, pickers: 0 },
   { path: "/ingredients/new", boxes: 1, pickers: 0 },

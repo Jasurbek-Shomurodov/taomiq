@@ -17,7 +17,7 @@ import { RationLabel } from "@/components/RationLabel";
 import { getDictionary } from "@/i18n";
 import { isLocale, locales } from "@/i18n/config";
 import {
-  getActiveTrialDeal,
+  getActivePromotions,
   getDurations,
   getMenuDay,
   getProgramIngredients,
@@ -64,11 +64,11 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
   if (!isLocale(locale)) notFound();
   const t = getDictionary(locale);
 
-  const [programs, durations, ingredients, deal] = await Promise.all([
+  const [programs, durations, ingredients, promotions] = await Promise.all([
     getPrograms(),
     getDurations(),
     getProgramIngredients(),
-    getActiveTrialDeal(),
+    getActivePromotions(),
   ]);
   const program = programs.find((p) => p.slug === slug);
   if (!program) notFound();
@@ -127,7 +127,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
 
   return (
     <PageTransition>
-      <JsonLd data={programProduct(program, durations, locale, t.programs.kcal, deal)} />
+      <JsonLd data={programProduct(program, durations, locale, t.programs.kcal, promotions)} />
       <section>
         {/* Above the photo on phones too: the hero grid below orders the photo first. */}
         <Breadcrumbs
@@ -196,7 +196,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
         <h2 className="display-lg text-foreground">{t.durations.title}</h2>
 
         <div className="mt-6">
-          <ProgramPrices program={program} durations={durations} deal={deal} locale={locale} t={t} />
+          <ProgramPrices program={program} durations={durations} promotions={promotions} locale={locale} t={t} />
         </div>
 
         {/* The goal pages this program serves */}

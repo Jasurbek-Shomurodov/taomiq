@@ -1,0 +1,12 @@
+[
+  { "base": 255000, "markup": 10, "pct": 0, "regular": 281000, "price": 281000 },
+  { "base": 255000, "markup": 10, "pct": 10, "regular": 281000, "price": 252000 },
+  { "base": 255000, "markup": 10, "pct": 20, "regular": 281000, "price": 224000 },
+  { "base": 245000, "markup": 10, "pct": 15, "regular": 270000, "price": 229000 },
+  { "base": 250000, "markup": 10, "pct": 10, "regular": 275000, "price": 248000 },
+  { "base": 255000, "markup": 5, "pct": 15, "regular": 268000, "price": 228000 },
+  { "base": 199000, "markup": 0, "pct": 25, "regular": 199000, "price": 149000 },
+  { "base": 210000, "markup": 12.5, "pct": 7, "regular": 236000, "price": 220000 },
+  { "base": 255000, "markup": 0, "pct": 90, "regular": 255000, "price": 26000 },
+  { "base": 123456, "markup": 7.25, "pct": 33, "regular": 132000, "price": 89000 }
+]

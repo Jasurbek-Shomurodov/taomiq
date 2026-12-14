@@ -7,9 +7,10 @@ import { getCustomer } from "@/lib/admin/customer-queries";
 import { customerHref, parseCustomerKey } from "@/lib/admin/customers";
 import { formatPhone } from "@/lib/admin/orders";
 import { listDurations, listPrograms } from "@/lib/admin/queries";
+import { listPromotions } from "@/lib/admin/promotion-queries";
 import { loadBusinessSettings } from "@/lib/admin/settings-queries";
 import { tashkentDay } from "@/lib/admin/stats";
-import { activeTrialDeal, trialDealPct } from "@/lib/data/trial-deal";
+import type { Promotion } from "@/lib/data/promotions";
 import { EmptyState } from "../../../kit/EmptyState";
 import { Notice } from "../../../kit/Notice";
 import { Panel } from "../../../kit/Panel";
@@ -51,12 +52,18 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/admin/o
       })
     : Promise.resolve(null);
 
-  let data: { programs: FormProgram[]; durations: FormDuration[]; windows: string[] } | null = null;
+  let data: { programs: FormProgram[]; durations: FormDuration[]; windows: string[]; promotions: Promotion[] } | null = null;
   try {
-    const [programs, durations, settings] = await Promise.all([
+    const [programs, durations, settings, promotions] = await Promise.all([
       listPrograms(supabase),
       listDurations(supabase),
       loadBusinessSettings(supabase),
+      // The promotions staff_create_order prices with (migration 0045). A failed read shows the regular prices; the
+      // database still charges the promotion, so it never blocks an order.
+      listPromotions(supabase).catch((error: unknown) => {
+        console.error("new order: promotions read failed", error instanceof Error ? error.message : error);
+        return [];
+      }),
     ]);
     data = {
       programs: programs
@@ -69,13 +76,10 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/admin/o
             .map((v) => ({ id: v.id, kcal: v.kcal, price: v.price_per_day })),
         }))
         .filter((p) => p.variants.length > 0),
-      // The trial deal as it applies today (migration 0041): staff_create_order prices with it too.
-      durations: durations.map((d) => ({
-        days: d.days,
-        markup: Number(d.markup_pct),
-        dealPct: trialDealPct(activeTrialDeal(settings.trialDeal, today), d),
-      })),
+      durations: durations.map((d) => ({ days: d.days, markup: Number(d.markup_pct) })),
       windows: settings.deliveryWindows,
+      // Not ended; the form picks the one that applies today, as staff_create_order does.
+      promotions: promotions.filter((p) => p.endsOn === null || p.endsOn >= today),
     };
   } catch (error) {
     console.error("new order: catalogue read failed", error instanceof Error ? error.message : error);
@@ -137,6 +141,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/admin/o
             programs={data.programs}
             durations={data.durations}
             windows={data.windows}
+            promotions={data.promotions}
             today={today}
             locale={locale}
           />

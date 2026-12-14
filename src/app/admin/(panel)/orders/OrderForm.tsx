@@ -18,6 +18,7 @@ import {
   type StaffOrderField,
 } from "@/lib/admin/order-form";
 import { STAFF_NOTE_MAX, formatDay, formatPhone } from "@/lib/admin/orders";
+import { bestPromotion, type Promotion } from "@/lib/data/promotions";
 import { pricePerDay } from "@/lib/data/types";
 import { LIMITS, addDays } from "@/lib/order/rules";
 import { BarLabel } from "../../kit/BarLabel";
@@ -41,8 +42,7 @@ import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 export type NewOrderInitial = { name: string; phone: string; address: string; window?: string };
 
 export type FormProgram = { id: string; name: string; variants: { id: string; kcal: number; price: number }[] };
-/** `dealPct`: the trial deal's percent off this duration today (lib/data/trial-deal.ts), 0 for none. */
-export type FormDuration = { days: number; markup: number; dealPct: number };
+export type FormDuration = { days: number; markup: number };
 
 type Schedule = "daily" | "weekdays";
 
@@ -408,6 +408,7 @@ export function NewOrderForm({
   programs,
   durations,
   windows,
+  promotions = [],
   today,
   initial,
   locale,
@@ -417,6 +418,11 @@ export function NewOrderForm({
   programs: FormProgram[];
   durations: FormDuration[];
   windows: string[];
+  /**
+   * The promotions not ended (docs/plans/promotions.md): the one that applies today to the chosen program and length
+   * is taken off the price, as staff_create_order charges it (migration 0045).
+   */
+  promotions?: readonly Promotion[];
   /** Tashkent day, "YYYY-MM-DD". */
   today: string;
   locale: Locale;
@@ -463,8 +469,10 @@ export function NewOrderForm({
     clear(field);
   };
 
-  const perDay = variant && duration ? pricePerDay(variant.price, duration.markup, duration.dealPct) : null;
-  const regularPerDay = variant && duration && duration.dealPct > 0 ? pricePerDay(variant.price, duration.markup) : null;
+  const applied = program && duration ? bestPromotion(promotions, { programId: program.id, days: duration.days }, today) : null;
+  const dealPct = applied?.pct ?? 0;
+  const perDay = variant && duration ? pricePerDay(variant.price, duration.markup, dealPct) : null;
+  const regularPerDay = variant && duration && dealPct > 0 ? pricePerDay(variant.price, duration.markup) : null;
   const sum = (amount: number) => `${formatSum(amount)} ${t.common.currency}`;
   const planProblem = problem("plan");
   const durationProblem = problem("duration");
@@ -547,11 +555,15 @@ export function NewOrderForm({
                   className="adm-input font-normal tabular-nums"
                   aria-invalid={durationProblem.invalid || undefined}
                 >
-                  {durations.map((d) => (
-                    <option key={d.days} value={d.days}>
-                      {`${f.daysOption(d.days)}${d.dealPct > 0 ? ` · −${d.dealPct}%` : ""}`}
-                    </option>
-                  ))}
+                  {durations.map((d) => {
+                    // The percent off this length for the chosen program today (0: none).
+                    const pct = program ? (bestPromotion(promotions, { programId: program.id, days: d.days }, today)?.pct ?? 0) : 0;
+                    return (
+                      <option key={d.days} value={d.days}>
+                        {`${f.daysOption(d.days)}${pct > 0 ? ` · −${pct}%` : ""}`}
+                      </option>
+                    );
+                  })}
                 </select>
               </Field>
             </div>
@@ -649,9 +661,9 @@ export function NewOrderForm({
                 </dd>
               </div>
             </dl>
-            {duration && duration.dealPct > 0 && (
-              <p className="mt-2 text-sm font-medium text-adm-positive" data-order-trial-deal>
-                {f.trialDeal(duration.dealPct)}
+            {applied && (
+              <p className="mt-2 text-sm font-medium text-adm-positive" data-order-promotion>
+                {f.promotion(applied.names[locale], applied.pct)}
               </p>
             )}
             <p className="adm-caption mt-3">{f.priceHint}</p>

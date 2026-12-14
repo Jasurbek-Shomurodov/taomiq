@@ -3,7 +3,6 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { authMethods } from "@/lib/account/methods";
 import { posthogKey } from "@/lib/analytics/config";
 import { DEMO_ANCHOR } from "@/lib/data/demo";
-import { TRIAL_DEAL_OFF, parseTrialDeal } from "@/lib/data/trial-deal";
 import { DEFAULT_CUTOFF_HOUR, DEFAULT_DELIVERY_WINDOWS } from "@/lib/order/rules";
 import { isOrderAlertConfigured } from "@/lib/order/telegram";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -20,7 +19,7 @@ import { SETTING_KEYS, type BusinessSettings } from "./settings-rules";
 
 /**
  * The settings from public.settings rows ({ key, value }). A missing or malformed value falls back the way the public
- * site does (lib/data/catalog.ts: the default windows and cutoff, no trial deal; kitchen.ts: the demo anchor), and
+ * site does (lib/data/catalog.ts: the default windows and cutoff; kitchen.ts: the demo anchor), and
  * contacts to "".
  */
 export function parseBusinessSettings(rows: readonly { key: unknown; value: unknown }[]): BusinessSettings {
@@ -30,7 +29,6 @@ export function parseBusinessSettings(rows: readonly { key: unknown; value: unkn
     cycleAnchor: DEMO_ANCHOR,
     contactPhone: "",
     contactTelegram: "",
-    trialDeal: TRIAL_DEAL_OFF,
   };
   for (const { key, value } of rows) {
     if (key === SETTING_KEYS.deliveryWindows) {
@@ -46,14 +44,12 @@ export function parseBusinessSettings(rows: readonly { key: unknown; value: unkn
       if (typeof value === "string") settings.contactPhone = value;
     } else if (key === SETTING_KEYS.contactTelegram) {
       if (typeof value === "string") settings.contactTelegram = value;
-    } else if (key === SETTING_KEYS.trialDeal) {
-      settings.trialDeal = parseTrialDeal(value);
     }
   }
   return settings;
 }
 
-/** Delivery windows, cutoff hour, cycle start, contacts and the trial deal. Throws when the read fails. */
+/** Delivery windows, cutoff hour, cycle start and contacts. Throws when the read fails. */
 export async function loadBusinessSettings(supabase: SupabaseClient): Promise<BusinessSettings> {
   const { data, error } = await supabase.from("settings").select("key, value").in("key", Object.values(SETTING_KEYS));
   if (error) throw new Error(`settings: ${error.code} ${error.message}`);

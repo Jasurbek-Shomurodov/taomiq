@@ -54,7 +54,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
         signOut: t.nav.signOut,
         switcher: t.switcher.label,
         groups: t.shell.groups,
-        sections: { dishes: t.nav.dishes, stock: t.nav.stock, settings: t.nav.settings },
+        sections: { dishes: t.nav.dishes, stock: t.nav.stock, settings: t.nav.settings, programs: t.nav.programs },
         theme: t.shell.theme,
       }}
     >
