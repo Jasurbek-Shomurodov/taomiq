@@ -45,6 +45,8 @@ const ru = {
     deleting: "Удаляем…",
     /** The dismiss button of a confirmation dialog. */
     cancel: "Отмена",
+    /** The close button of a dialog (kit/Dialog.tsx). */
+    close: "Закрыть",
     /** The link beside a failed load that loads the page again. */
     retry: "Попробовать снова",
     saved: "Сохранено.",

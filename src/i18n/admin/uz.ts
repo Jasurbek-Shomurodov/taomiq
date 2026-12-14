@@ -8,6 +8,7 @@ const uz: AdminDictionary = {
     saving: "Saqlanmoqda…",
     deleting: "Oʻchirilmoqda…",
     cancel: "Bekor qilish",
+    close: "Yopish",
     retry: "Qayta urinish",
     saved: "Saqlandi.",
     saveFailed: (message) => `Saqlab boʻlmadi: ${message}`,

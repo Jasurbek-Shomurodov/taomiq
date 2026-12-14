@@ -8,8 +8,9 @@ import { expect, test } from "./fixtures";
 /**
  * The back office's Promotions tab (docs/plans/promotions.md, slice 1): a tab beside Programs, the list with each
  * promotion's state, percent and terms and its switch, the form (names in three languages, percent, days, lengths,
- * programs) that refuses a bad promotion before sending, and the new-order form pricing with the promotion that applies
- * today. Runs only in the `account` projects, on admin.localhost against the local Supabase mock, whose "staff-"
+ * programs) that refuses a bad promotion before sending, the same form in a dialog over the list when it is opened from
+ * there (a bottom sheet on a phone; a direct load is the full page), and the new-order form pricing with the promotion
+ * that applies today. Runs only in the `account` projects, on admin.localhost against the local Supabase mock, whose "staff-"
  * sessions are the owner and read its seven promotions (scripts/e2e-mock-supabase.mjs).
  */
 const ru = getAdminDictionary("ru");
@@ -99,6 +100,117 @@ test("a new promotion is checked before it is sent", async ({ page, adminURL }, 
   // Fixing a field takes its problem away.
   await page.locator("[data-promotion-form] input[name=percent]").fill("15");
   await expect(form.getByText(tp.fieldErrors.percent, { exact: true })).toHaveCount(0);
+});
+
+test("New promotion opens the form in a dialog over the list, and Escape closes it back to the list", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL("/promotions"));
+  const bar = page.locator(".adm-topbar");
+  const rows = page.locator("[data-promotion-row]");
+  await expect(rows).toHaveCount(7);
+
+  await bar.getByRole("link", { name: tp.add }).click();
+  const dialog = page.getByRole("dialog", { name: tp.newTitle });
+  await expect(dialog).toBeVisible();
+  await expect(page).toHaveURL(/\/promotions\/new$/);
+  await expect(dialog.locator("[data-promotion-form]")).toHaveCount(1);
+  await expect(dialog.locator("input[name=name]")).toHaveValue("");
+  await expect(dialog.getByRole("button", { name: ru.common.save })).toBeVisible();
+  // The list stays under it, and the form puts nothing in the top bar: no second title, no Save up there.
+  await expect(rows).toHaveCount(7);
+  await expect(bar.locator("h1")).toHaveCount(1);
+  await expect(bar.locator("h1")).not.toHaveText(tp.newTitle);
+  await expect(bar.locator("button[form=promotion-form]")).toHaveCount(0);
+
+  await dialog.locator("input[name=name]").fill("Bahor");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/promotions$/);
+  await expect(rows).toHaveCount(7);
+
+  // Opened again, the form starts empty: what was typed before was dropped with the dialog.
+  await bar.getByRole("link", { name: tp.add }).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("input[name=name]")).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/promotions$/);
+});
+
+test("a promotion's row opens its form in the dialog; the close button, Cancel and the scrim close it", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL("/promotions"));
+  const row = page.locator("[data-promotion-row]").filter({ hasText: "Две недели" });
+  const dialog = page.getByRole("dialog", { name: "Две недели" });
+
+  await row.getByRole("link", { name: "Две недели" }).click();
+  await expect(page).toHaveURL(new RegExp(`/promotions/${TWO_WEEKS}$`));
+  await expect(dialog.locator("input[name=name_ru]")).toHaveValue("Две недели");
+  await expect(dialog.locator("input[name=percent]")).toHaveValue("15");
+  await dialog.getByRole("button", { name: ru.common.close }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/promotions$/);
+
+  await row.getByRole("link", { name: "Две недели" }).click();
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: ru.common.cancel }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/promotions$/);
+
+  // A press on the scrim, outside the dialog (the top left corner on a wide screen, above the sheet on a phone).
+  await row.getByRole("link", { name: "Две недели" }).click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(4, 4);
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/\/promotions$/);
+});
+
+test("saving in the dialog closes it on the list", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL("/promotions"));
+  await page.locator(".adm-topbar").getByRole("link", { name: tp.add }).click();
+  const dialog = page.getByRole("dialog", { name: tp.newTitle });
+  await expect(dialog.locator("[data-promotion-form]")).toHaveCount(1);
+  // Every length and program (none ticked), from today. The mock answers the insert with its rows, as a saved one.
+  await dialog.locator("input[name=name]").fill("Bahor");
+  await dialog.locator("input[name=name_ru]").fill("Весна");
+  await dialog.locator("input[name=name_en]").fill("Spring");
+  await dialog.locator("input[name=percent]").fill("12");
+  await dialog.getByRole("button", { name: ru.common.save }).click();
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/promotions$/);
+  await expect(page.locator("[data-promotion-row]")).toHaveCount(7);
+});
+
+test("a direct load of /promotions/new is the full page, not a dialog", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL("/promotions/new"));
+  await expect(page.locator("[data-promotion-form]")).toHaveCount(1);
+  await expect(page.locator(".adm-topbar").getByRole("heading", { level: 1 })).toHaveText(tp.newTitle);
+  await expect(page.locator("dialog[open]")).toHaveCount(0);
+  await expect(page.locator("[data-promotion-row]")).toHaveCount(0);
+});
+
+test("the dialog is a bottom sheet on a phone and centred on a wide screen", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL("/promotions"));
+  await page.locator(".adm-topbar").getByRole("link", { name: tp.add }).click();
+  const dialog = page.getByRole("dialog", { name: tp.newTitle });
+  await expect(dialog.locator("[data-promotion-form]")).toHaveCount(1);
+  const viewport = page.viewportSize()!;
+  const phone = viewport.width < 640;
+  // Polled: the sheet rises (and the dialog fades in) before it rests.
+  await expect
+    .poll(async () => {
+      const box = (await dialog.boundingBox())!;
+      return phone
+        ? Math.abs(box.y + box.height - viewport.height) <= 1 && box.x === 0 && Math.round(box.width) === viewport.width
+        : box.y > 0 && box.y + box.height < viewport.height && Math.abs(box.x + box.width / 2 - viewport.width / 2) <= 1;
+    })
+    .toBe(true);
+  // The form scrolls inside the dialog; Save stays on its bottom edge.
+  const save = dialog.getByRole("button", { name: ru.common.save });
+  await expect(save).toBeInViewport();
 });
 
 test("a new order by hand is priced with the promotion that applies today", async ({ page, adminURL }, info) => {

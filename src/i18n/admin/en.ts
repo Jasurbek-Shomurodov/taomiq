@@ -14,6 +14,7 @@ const en: AdminDictionary = {
     saving: "Saving…",
     deleting: "Deleting…",
     cancel: "Cancel",
+    close: "Close",
     retry: "Try again",
     saved: "Saved.",
     saveFailed: (message) => `Could not save: ${message}`,

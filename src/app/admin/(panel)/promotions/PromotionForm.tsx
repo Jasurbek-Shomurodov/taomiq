@@ -16,6 +16,7 @@ import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { CheckRow } from "../../kit/CheckRow";
 import { DateInput } from "../../kit/DateInput";
+import { DialogClose, DialogFooter } from "../../kit/Dialog";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { SwitchRow } from "../../kit/SwitchRow";
@@ -84,7 +85,8 @@ const same = (a: PromotionInput, b: PromotionInput) =>
  * The promotion editor (docs/plans/promotions.md, slice 1): the names in uz / ru / en and the percent, then the days,
  * the order lengths and programs it covers (none ticked: all) and the switch. Save in the top bar, off until something
  * changed; the fields are checked with the action's own rules (promotion-rules.ts) before sending. Saving goes back to
- * the list.
+ * the list. In the dialog over the list (`variant="dialog"`) nothing goes to the top bar, which belongs to the list:
+ * Cancel and Save sit in the dialog's footer, and the save's move to the list closes the dialog.
  */
 export function PromotionForm({
   promotion,
@@ -92,6 +94,7 @@ export function PromotionForm({
   programs,
   today,
   locale,
+  variant = "page",
 }: {
   promotion: Promotion | null;
   durations: { days: number; trial: boolean }[];
@@ -99,6 +102,8 @@ export function PromotionForm({
   /** Tashkent day the page was rendered on: a new promotion starts on it. */
   today: string;
   locale: Locale;
+  /** The full page (Save in the top bar) or the dialog over the list (Cancel and Save in its footer). */
+  variant?: "page" | "dialog";
 }) {
   const [state, action, pending] = useActionState<PromotionFormState, FormData>(savePromotion, {});
   const t = getAdminDictionary(locale);
@@ -159,7 +164,7 @@ export function PromotionForm({
 
   return (
     <>
-      <TopBarActions>{button}</TopBarActions>
+      {variant === "page" && <TopBarActions>{button}</TopBarActions>}
       <form
         id={FORM_ID}
         action={action}
@@ -328,9 +333,16 @@ export function PromotionForm({
           </div>
         </Panel>
 
-        <BeforeHydration>
-          <div>{button}</div>
-        </BeforeHydration>
+        {variant === "page" ? (
+          <BeforeHydration>
+            <div>{button}</div>
+          </BeforeHydration>
+        ) : (
+          <DialogFooter>
+            <DialogClose>{t.common.cancel}</DialogClose>
+            {button}
+          </DialogFooter>
+        )}
       </form>
     </>
   );
