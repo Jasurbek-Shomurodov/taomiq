@@ -4,8 +4,8 @@ import type { Locale } from "@/i18n/config";
  * The one place a date becomes text. Every date the site, the back office and the Telegram cards show goes through
  * these functions, so a day reads the same on every screen and in every language: "15 dek. 2026" (uz),
  * "15 дек. 2026" (ru), "15 Dec 2026" (en). Nothing is left to the browser's or the server's own date form, and no
- * screen builds a date out of its parts itself. The only numeric form, "15.12.2026", is what a person types into a
- * date field (formatDayNumeric, parseDayInput).
+ * screen builds a date out of its parts itself. Date fields show the same "15 dek. 2026" and also read a typed
+ * "15.12.2026" (parseDayInput).
  *
  * A calendar day ("YYYY-MM-DD") is printed as written; a timestamp is printed in Tashkent time. The month and weekday
  * names are written out here, not taken from Intl, so the server and every browser give the same string.
@@ -144,23 +144,48 @@ export function formatMonthShort(month: string | number, locale: Locale): string
   return MONTH_ALONE_SHORT[locale][index - 1] ?? "";
 }
 
-/** "2026-12-13" → "13.12.2026": only for what a date field shows and reads back (DateInput). */
+/** "2026-12-13" → "13.12.2026": the numeric form a person may type into a date field; nothing shows it. */
 export function formatDayNumeric(day: string): string {
   const m = ISO_DAY.exec(day);
   return m ? `${m[3]}.${m[2]}.${m[1]}` : day;
 }
 
+/** A typed month word ("dek", "дек.", "December", "iyun") → 1–12; null when it names no month or more than one. */
+function monthFromWord(word: string): number | null {
+  const token = word.toLocaleLowerCase("ru").replace(/\.$/, "");
+  if (token.length < 3) return null;
+  const found = new Set<number>();
+  for (const table of [MONTH_SHORT, MONTH_LONG, MONTH_ALONE_SHORT]) {
+    for (const names of Object.values(table)) {
+      names.forEach((name, i) => {
+        const plain = name.toLocaleLowerCase("ru").replace(/\.$/, "");
+        // "дек" in "декабря", "dekabr" in "dek"; or a case ending on the same stem ("декабря" for "декабрь").
+        const stem = Math.min(token.length, plain.length) - 1;
+        const sameStem = stem >= 4 && token.slice(0, stem) === plain.slice(0, stem);
+        if (plain.startsWith(token) || token.startsWith(plain) || sameStem) found.add(i + 1);
+      });
+    }
+  }
+  return found.size === 1 ? [...found][0] : null;
+}
+
 /**
- * What a person typed into a date field → "YYYY-MM-DD", or null when it is not a real date. Reads "13.12.2026",
- * "13/12/2026", "13-12-2026", "13 12 2026", "13.12.26" and "13122026", day first.
+ * What a person typed into a date field → "YYYY-MM-DD", or null when it is not a real date. Reads the field's own
+ * form "13 dek. 2026" (a month word in any of the three languages), and "13.12.2026", "13/12/2026", "13-12-2026",
+ * "13 12 2026", "13.12.26" and "13122026", day first.
  */
 export function parseDayInput(text: string): string | null {
   const trimmed = text.trim();
-  const m = /^(\d{1,2})[.\/\-\s,]+(\d{1,2})[.\/\-\s,]+(\d{2}|\d{4})$/.exec(trimmed) ?? /^(\d{2})(\d{2})(\d{4})$/.exec(trimmed);
-  if (!m) return null;
-  const day = Number(m[1]);
-  const month = Number(m[2]);
-  const year = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]);
+  const worded = /^(\d{1,2})[\s.\-]*([^\d\s.,\-]+)\.?[\s,]*(\d{2}|\d{4})$/u.exec(trimmed);
+  const m = worded
+    ? null
+    : (/^(\d{1,2})[.\/\-\s,]+(\d{1,2})[.\/\-\s,]+(\d{2}|\d{4})$/.exec(trimmed) ?? /^(\d{2})(\d{2})(\d{4})$/.exec(trimmed));
+  if (!m && !worded) return null;
+  const parts = (worded ?? m)!;
+  const month = worded ? monthFromWord(worded[2]) : Number(parts[2]);
+  if (month === null) return null;
+  const day = Number(parts[1]);
+  const year = parts[3].length === 2 ? 2000 + Number(parts[3]) : Number(parts[3]);
   const date = new Date(Date.UTC(year, month - 1, day));
   if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;

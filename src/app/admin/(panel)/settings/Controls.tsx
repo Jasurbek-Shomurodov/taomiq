@@ -163,6 +163,7 @@ function SingleField({
   read,
   hidden,
   input,
+  field,
   after,
   locale,
 }: {
@@ -178,6 +179,8 @@ function SingleField({
   read: (text: string) => Reading;
   hidden?: Record<string, string>;
   input: InputHTMLAttributes<HTMLInputElement>;
+  /** Draws the field itself in place of the plain input (a date field); gets the text and its setter. */
+  field?: (props: { id: string; name: string; text: string; setText: (text: string) => void; disabled: boolean; invalid: boolean }) => ReactNode;
   /** Shown under the field, from what is typed now (a preview, a warning). */
   after?: (reading: Reading, changed: boolean) => ReactNode;
   locale: Locale;
@@ -197,20 +200,34 @@ function SingleField({
         {Object.entries(hidden ?? {}).map(([key, value]) => (
           <input key={key} type="hidden" name={key} value={value} />
         ))}
-        <input
-          id={id}
-          name={name}
-          value={text}
-          onChange={(event) => {
-            setText(event.currentTarget.value);
-            if (message.ok || message.error) clear();
-          }}
-          disabled={pending}
-          aria-invalid={problem ? true : undefined}
-          autoComplete="off"
-          className="adm-input max-w-sm"
-          {...input}
-        />
+        {field ? (
+          field({
+            id,
+            name,
+            text,
+            setText: (next) => {
+              setText(next);
+              if (message.ok || message.error) clear();
+            },
+            disabled: pending,
+            invalid: Boolean(problem),
+          })
+        ) : (
+          <input
+            id={id}
+            name={name}
+            value={text}
+            onChange={(event) => {
+              setText(event.currentTarget.value);
+              if (message.ok || message.error) clear();
+            }}
+            disabled={pending}
+            aria-invalid={problem ? true : undefined}
+            autoComplete="off"
+            className="adm-input max-w-sm"
+            {...input}
+          />
+        )}
         {after?.(reading, changed)}
         <SaveLine
           pending={pending}
@@ -273,7 +290,19 @@ export function AnchorField({ initial, today, cycleDays, locale }: { initial: st
         const anchor = readCycleAnchor(text);
         return anchor === null ? { problem: s.errors.anchor } : { value: anchor };
       }}
-      input={{ type: "date", className: "adm-input w-48 tabular-nums" }}
+      input={{}}
+      field={({ id, name, text, setText, disabled, invalid }) => (
+        <DateInput
+          id={id}
+          name={name}
+          value={text}
+          onValueChange={setText}
+          required
+          disabled={disabled}
+          aria-invalid={invalid || undefined}
+          className="w-48"
+        />
+      )}
       after={(reading, changed) =>
         "value" in reading && (
           <>

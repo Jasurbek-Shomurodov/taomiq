@@ -12,7 +12,8 @@ import { expect, test } from "./fixtures";
  * against the local Supabase mock, whose "staff-" sessions are the owner (scripts/e2e-mock-supabase.mjs).
  */
 const ru = getAdminDictionary("ru");
-const NUMERIC_DAY = /^\d{2}\.\d{2}\.\d{4}$/;
+/** A date field reads like every date: "13 дек. 2026" (the suite signs in with Russian). */
+const WRITTEN_DAY = /^\d{1,2} [а-яё]+\.? \d{4}$/;
 
 async function signIn(page: Page, adminURL: (path?: string) => string, title: string, project: string) {
   const session = `staff-${project}-forms-${title.length}-${Date.now()}`;
@@ -24,7 +25,13 @@ test("the one date formatter writes a day with dots in every language and reads 
   for (const typed of ["13.12.2026", "13/12/2026", "13-12-2026", "13 12 2026", "13.12.26", "13122026"]) {
     expect(parseDayInput(typed), typed).toBe("2026-12-13");
   }
-  for (const typed of ["31.02.2026", "13.13.2026", "tomorrow", ""]) expect(parseDayInput(typed), typed).toBeNull();
+  for (const typed of ["13 dek. 2026", "13 дек. 2026", "13 Dec 2026", "13 December 26", "13 декабря 2026"]) {
+    expect(parseDayInput(typed), typed).toBe("2026-12-13");
+  }
+  expect(parseDayInput("13 iyun 2026")).toBe("2026-06-13");
+  for (const typed of ["31.02.2026", "13.13.2026", "tomorrow", "", "13 iyu 2026", "31 fev. 2026"]) {
+    expect(parseDayInput(typed), typed).toBeNull();
+  }
 });
 
 test("every date is written by lib/dates.ts: day, short month, year", () => {
@@ -45,11 +52,11 @@ test("every date is written by lib/dates.ts: day, short month, year", () => {
   expect(formatMonth("2026-12", "ru")).toBe("Декабрь 2026");
 });
 
-test("a date field reads dd.mm.yyyy, never the browser's own form", async ({ page, adminURL }, info) => {
+test("a date field reads like every date, never the browser's own form", async ({ page, adminURL }, info) => {
   await signIn(page, adminURL, info.title, info.project.name);
   await page.goto(adminURL("/purchases"));
   const field = page.locator(".adm-date > input[type=text]").first();
-  await expect(field).toHaveValue(NUMERIC_DAY);
+  await expect(field).toHaveValue(WRITTEN_DAY);
   // The browser's own date field is there only to open the calendar: nobody sees or tabs to its text.
   const native = page.locator(".adm-date > input[type=date]").first();
   await expect(native).toHaveAttribute("aria-hidden", "true");
@@ -63,23 +70,27 @@ test("a typed day is read on leaving the field; nonsense goes back to the day it
   await signIn(page, adminURL, info.title, info.project.name);
   await page.goto(adminURL("/purchases"));
   const field = page.locator(".adm-date > input[type=text]").first();
-  const today = await field.inputValue();
-  const [d, m, y] = today.split(".");
-  const iso = `${y}-${m}-${d}`;
+  const iso = parseDayInput(await field.inputValue())!;
+  const [y, m, d] = iso.split("-");
   const yesterday = new Date(Date.UTC(Number(y), Number(m) - 1, Number(d) - 1)).toISOString().slice(0, 10);
 
   await field.fill(formatDayNumeric(yesterday).replaceAll(".", "/"));
   await field.blur();
-  await expect(field).toHaveValue(formatDayNumeric(yesterday));
+  await expect(field).toHaveValue(formatDate(yesterday, "ru"));
 
   await field.fill("not a day");
   await field.blur();
-  await expect(field).toHaveValue(formatDayNumeric(yesterday));
+  await expect(field).toHaveValue(formatDate(yesterday, "ru"));
+
+  // Its own written form is read back too, in any of the languages.
+  await field.fill(formatDate(yesterday, "uz"));
+  await field.blur();
+  await expect(field).toHaveValue(formatDate(yesterday, "ru"));
 
   // A day the form does not take (a year ahead) moves to the latest allowed one: today.
   await field.fill(`${d}.${m}.${Number(y) + 1}`);
   await field.blur();
-  await expect(field).toHaveValue(formatDayNumeric(iso));
+  await expect(field).toHaveValue(formatDate(iso, "ru"));
 });
 
 test("the new receipt's three top fields start on one line and are equally tall", async ({ page, adminURL, isMobile }, info) => {

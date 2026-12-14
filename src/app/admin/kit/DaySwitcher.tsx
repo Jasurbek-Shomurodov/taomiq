@@ -63,7 +63,7 @@ export function DaySwitcher({
         max={max}
         required
         aria-label={labels.date}
-        className="max-md:min-w-0 max-md:flex-1 md:w-[10.5rem]"
+        className="max-md:min-w-0 max-md:flex-1 md:w-[11.5rem]"
         inputClassName="adm-input-compact"
         onValueChange={go}
       />

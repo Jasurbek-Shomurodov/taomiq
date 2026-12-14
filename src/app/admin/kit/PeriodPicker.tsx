@@ -57,7 +57,7 @@ export function PeriodPicker({
             defaultValue={from}
             min={min}
             max={max}
-            className="max-sm:min-w-0 sm:w-[10.5rem]"
+            className="max-sm:min-w-0 sm:w-[11.5rem]"
             inputClassName="adm-input-compact"
           />
         </label>
@@ -71,7 +71,7 @@ export function PeriodPicker({
             defaultValue={to}
             min={min}
             max={max}
-            className="max-sm:min-w-0 sm:w-[10.5rem]"
+            className="max-sm:min-w-0 sm:w-[11.5rem]"
             inputClassName="adm-input-compact"
           />
         </label>

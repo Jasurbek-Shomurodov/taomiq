@@ -702,7 +702,7 @@ test("admin iphone: a long title wraps onto a second line, and a day page's titl
     expect(title.lines, `${path}: on one line or two`).toBeLessThanOrEqual(2);
     expect(title.text, `${path}: no date in the title`).not.toMatch(/\d{4}/);
     // The date is in the switcher's field, right under the title.
-    await expect(page.locator(".adm-topbar-tabs input[type=text]").first()).toHaveValue(/^\d{2}\.\d{2}\.\d{4}$/);
+    await expect(page.locator(".adm-topbar-tabs input[type=text]").first()).toHaveValue(/^\d{1,2} [а-яё]+\.? \d{4}$/);
   }
 });
 
