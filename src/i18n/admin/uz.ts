@@ -395,7 +395,7 @@ const uz: AdminDictionary = {
   },
   programs: {
     title: "Dasturlar va narxlar",
-    lead: "Kaloriya darajasining narxi — eng uzoq muddatga buyurtma berilganda bir kunlik narx. Qisqaroq muddatlarga ustama qoʻshiladi.",
+    lead: "Kaloriya darajasining narxi — eng uzoq muddatga buyurtma berilganda bir kunlik narx. Qisqaroq muddatlarga ustama qoʻshiladi — u «Aksiyalar» boʻlimida belgilanadi.",
     durations: "Muddatlar va ustamalar",
     menu: "Menyu",
     menuAria: (program) => `30 kunlik menyu: ${program}`,

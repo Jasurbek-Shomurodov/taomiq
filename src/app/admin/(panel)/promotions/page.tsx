@@ -5,9 +5,9 @@ import { getAdminDictionary } from "@/i18n/admin";
 import { requireOwner, requireStaff } from "@/lib/admin/auth";
 import { formatDay } from "@/lib/admin/orders";
 import { listPromotions } from "@/lib/admin/promotion-queries";
-import { listPrograms } from "@/lib/admin/queries";
+import { listDurations, listPrograms } from "@/lib/admin/queries";
 import { promotionState, type Promotion, type PromotionState } from "@/lib/data/promotions";
-import type { Program } from "@/lib/data/types";
+import type { Duration, Program } from "@/lib/data/types";
 import { tashkentToday } from "@/lib/order/days";
 import { Badge, type Tone } from "../../kit/Badge";
 import { EmptyState } from "../../kit/EmptyState";
@@ -15,6 +15,7 @@ import { Notice } from "../../kit/Notice";
 import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { TopBarActions } from "../../shell/TopBarSlot";
+import { DurationsForm } from "../programs/Forms";
 import { PromotionSwitch } from "./PromotionSwitch";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -34,7 +35,8 @@ const STATE_ORDER: PromotionState[] = ["running", "scheduled", "off", "ended"];
 
 /**
  * Promotions (owner only; docs/plans/promotions.md, slice 1): every promotion with its state on today's Tashkent day,
- * percent, lengths, programs and dates, a switch that turns it on or off at once, and a link to edit it.
+ * percent, lengths, programs and dates, a switch that turns it on or off at once, and a link to edit it. Below them,
+ * the terms and their markups (moved here from Programs and prices on 14 Dec 2026): the regular price of each term.
  */
 export default async function PromotionsPage() {
   const { supabase, staff } = await requireOwner();
@@ -52,8 +54,13 @@ export default async function PromotionsPage() {
 
   let promotions: Promotion[];
   let programs: Program[];
+  let durations: Duration[];
   try {
-    [promotions, programs] = await Promise.all([listPromotions(supabase), listPrograms(supabase)]);
+    [promotions, programs, durations] = await Promise.all([
+      listPromotions(supabase),
+      listPrograms(supabase),
+      listDurations(supabase),
+    ]);
   } catch (error) {
     console.error("promotions failed", error instanceof Error ? error.message : error);
     return (
@@ -124,6 +131,9 @@ export default async function PromotionsPage() {
               })}
             </ul>
           </Panel>
+        )}
+        {durations.length > 0 && (
+          <DurationsForm durations={durations.map((d) => ({ ...d, markup_pct: Number(d.markup_pct) }))} locale={locale} />
         )}
       </div>
     </div>

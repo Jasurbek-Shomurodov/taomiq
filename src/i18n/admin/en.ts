@@ -399,7 +399,7 @@ const en: AdminDictionary = {
   },
   programs: {
     title: "Programs and prices",
-    lead: "A calorie level's price is per day for the longest term. Shorter terms add a markup to it.",
+    lead: "A calorie level's price is per day for the longest term. Shorter terms add a markup to it, set on the Promotions tab.",
     durations: "Terms and markups",
     menu: "Menu",
     menuAria: (program) => `30-day menu: ${program}`,

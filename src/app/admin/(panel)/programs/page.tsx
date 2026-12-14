@@ -2,16 +2,15 @@ import { Layers } from "lucide-react";
 import type { Metadata } from "next";
 import { getAdminDictionary } from "@/i18n/admin";
 import { requireLevelsAccess } from "@/lib/admin/auth";
-import { listDurations, listPrograms } from "@/lib/admin/queries";
+import { listPrograms } from "@/lib/admin/queries";
 import { loadRationCosts } from "@/lib/admin/tech-card-queries";
 import type { AdminProgram } from "@/lib/admin/queries";
-import type { Duration } from "@/lib/data/types";
 import type { Locale } from "@/i18n/config";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
 import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
-import { DurationsForm, ProgramForm, type LevelCost, type LevelUsage } from "./Forms";
+import { ProgramForm, type LevelCost, type LevelUsage } from "./Forms";
 import { ProgramLevels } from "./Levels";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,7 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Programs and prices (owner): one flush panel per program, then the durations, each saved on its own. A manager, while
+ * Programs and prices (owner): one flush panel per program, each saved on its own (the terms and their markups are on
+ * the Promotions tab). A manager, while
  * the owner lets managers work on calorie levels (docs/plans/calorie-levels.md, slice 2), sees only each program's
  * levels: no prices, costs, "On the site", program texts, photo or durations (ManagerPrograms).
  */
@@ -31,12 +31,11 @@ export default async function ProgramsAdminPage() {
   if (!isOwner) return <ManagerPrograms supabase={supabase} locale={staff.locale} />;
 
   let programs: AdminProgram[];
-  let durations: Duration[];
   // What refers to each level (live orders, any order, cost history: migration 0046): whether Archive and Delete are
   // offered. A failed read keeps both off and says so; the rest of the page works.
   const usageRead = loadLevelUsage(supabase);
   try {
-    [programs, durations] = await Promise.all([listPrograms(supabase, { archived: true }), listDurations(supabase)]);
+    programs = await listPrograms(supabase, { archived: true });
   } catch (error) {
     console.error("programs failed", error instanceof Error ? error.message : error);
     return (
@@ -85,14 +84,6 @@ export default async function ProgramsAdminPage() {
           </Panel>
         ) : (
           programs.map((program) => <ProgramForm key={program.id} program={program} costs={costs} usage={usage} locale={staff.locale} />)
-        )}
-
-        {durations.length === 0 ? (
-          <Panel title={t.programs.durations}>
-            <p className="adm-muted">{t.programs.noDurations}</p>
-          </Panel>
-        ) : (
-          <DurationsForm durations={durations.map((d) => ({ ...d, markup_pct: Number(d.markup_pct) }))} locale={staff.locale} />
         )}
       </div>
     </div>

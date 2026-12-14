@@ -47,6 +47,9 @@ test("Promotions is a tab beside Programs and lists every promotion with its sta
   await expect(rows.filter({ hasText: "Скоро" })).toContainText(tp.states.scheduled);
   await expect(rows.filter({ hasText: "Закончилась" }).first()).toContainText(tp.states.ended);
 
+  // The terms and their markups live here, under the promotions (moved from Programs and prices).
+  await expect(page.getByRole("heading", { name: ru.programs.durations, exact: true }).first()).toBeVisible();
+
   // Each row's switch is named after it and shows whether it is on.
   await expect(page.getByRole("switch", { name: tp.switchAria("Две недели") })).toBeChecked();
   await expect(page.getByRole("switch", { name: tp.switchAria("Выключена") })).not.toBeChecked();
