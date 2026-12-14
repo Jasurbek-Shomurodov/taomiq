@@ -16,8 +16,8 @@ import {
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { cycleHref } from "@/lib/admin/menu-board";
-import { CYCLE_DAYS } from "@/lib/data/types";
 import { TopBarTabs } from "../../shell/TopBarSlot";
+import { CycleLength, type CycleInfo } from "./CycleLength";
 import { MenuTabs } from "./MenuTabs";
 
 /** A day of the board. `?variant=` of older links is ignored: the board shows every program. */
@@ -25,7 +25,9 @@ export const menuHref = (day: number) => `/menu?day=${day}`;
 
 export type PickerProps = {
   day: number;
-  /** Saved meals per cycle day across every calorie level, day 1 first. */
+  /** The menu cycle: the grid shows its days; the owner changes its length here. */
+  cycle: CycleInfo;
+  /** Saved meals per cycle day across every calorie level, day 1 first (one per day of the cycle). */
   filledByDay: number[];
   /** The meals each day needs: every calorie level's meals of that day (menu-board.ts daySlots), added up. */
   neededByDay: number[];
@@ -69,7 +71,7 @@ export function MenuWorkspace({
   children,
 }: {
   picker: PickerProps;
-  /** The board's programs, for the 30 days tab's link. */
+  /** The board's programs, for the "All days" tab's link. */
   programs: { id: string; slug: string }[];
   /** The program a phone shows first (`?program=`), or null for the first. */
   program: string | null;
@@ -194,14 +196,14 @@ const STATE_SWATCH = {
  * differ in shape as well as colour: a ring for the selected day, a fill when complete, a dot when partly filled, a
  * dashed outline when empty.
  */
-function MenuPicker({ day, filledByDay, neededByDay, locale }: PickerProps) {
+function MenuPicker({ day, cycle, filledByDay, neededByDay, locale }: PickerProps) {
   const m = getAdminDictionary(locale).menu;
 
   return (
     <section className="adm-panel adm-panel-flush">
       <div className="grid gap-4 p-4 sm:p-5">
         <nav aria-label={m.daysAria} className="grid grid-cols-6 gap-2 sm:max-w-xl sm:grid-cols-10">
-          {Array.from({ length: CYCLE_DAYS }, (_, i) => i + 1).map((d) => {
+          {Array.from({ length: cycle.days }, (_, i) => i + 1).map((d) => {
             const filled = filledByDay[d - 1] ?? 0;
             const needed = neededByDay[d - 1] ?? 0;
             const partial = filled > 0 && filled < needed;
@@ -238,6 +240,8 @@ function MenuPicker({ day, filledByDay, neededByDay, locale }: PickerProps) {
             </li>
           ))}
         </ul>
+
+        <CycleLength cycle={cycle} day={day} locale={locale} />
       </div>
     </section>
   );

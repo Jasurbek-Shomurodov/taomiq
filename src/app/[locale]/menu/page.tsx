@@ -18,6 +18,7 @@ import { isLocale, plural, type Locale } from "@/i18n/config";
 import { ALLERGEN_KEYS, allergenName, allergenWords, allergensIn, normalizeTags, parseAllergenParam, type AllergenKey } from "@/lib/allergens";
 import {
   currentCycleDay,
+  getMenuCycle,
   getMenuDay,
   getProgramIngredients,
   getPrograms,
@@ -26,7 +27,8 @@ import {
   isDemoCatalog,
 } from "@/lib/data/catalog";
 import { stripIngredients, type ProgramIngredients } from "@/lib/data/program-ingredients";
-import { CYCLE_DAYS, lowestPricePerDay, type MenuEntry, type Program } from "@/lib/data/types";
+import { withCycleDays } from "@/lib/data/cycle-copy";
+import { isCycleDay, lowestPricePerDay, nextCycleDay, prevCycleDay, type MenuEntry, type Program } from "@/lib/data/types";
 import { brandWith, directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
 import { contacts } from "@/lib/contacts";
@@ -49,6 +51,8 @@ export default async function MenuPage({ params, searchParams }: PageProps<"/[lo
   // before launch instead.
   let programs: Program[] = [];
   let published = true;
+  // The cycle's length for the skeleton's day row (cached with the catalogue; never throws).
+  const cycle = await getMenuCycle();
   try {
     programs = await getPrograms();
     published = await hasAnyMenu(programs);
@@ -66,7 +70,8 @@ export default async function MenuPage({ params, searchParams }: PageProps<"/[lo
           <IntroAnswer
             text={directAnswer(
               t.answer,
-              published ? t.answer.menu : t.answer.menuSoon,
+              // The cycle's length in the answer ("the 30-day menu"; settings.cycle_days).
+              withCycleDays(published ? t.answer.menu : t.answer.menuSoon, cycle.days, t.menu.dayForms, locale),
               { brand: brandWith(t.answer, programs.filter((p) => p.variants.length > 0).map((p) => p.name)) },
               lowestPricePerDay(programs),
             )}
@@ -85,7 +90,7 @@ export default async function MenuPage({ params, searchParams }: PageProps<"/[lo
         <SuspenseInPlace
           fallback={
             <ViewTransition exit="menu-skeleton-out" default="none">
-              <MenuSkeleton t={t} />
+              <MenuSkeleton t={t} locale={locale} days={cycle.days} />
             </ViewTransition>
           }
         >
@@ -126,13 +131,14 @@ async function MenuBrowser({
   // on the server, so the outlined menu is in the HTML; unknown keys are dropped.
   const flagged = parseAllergenParam(query.allergens);
   const allergensParam: Record<string, string> = flagged.length > 0 ? { allergens: flagged.join(",") } : {};
-  // The day is the menu's cycle day (1–30), never the calendar date. Without ?day= it is the day the kitchen cooks
-  // today, and the caption says so.
+  // The day is the menu's cycle day (1 to the cycle's length, settings.cycle_days), never the calendar date. Without
+  // ?day= it is the day the kitchen cooks today, and the caption says so.
   const requestedDay = Number(pick("day"));
   // Per request (not cached): the "cooked today" mark and the default day turn over at midnight in Tashkent.
   const todayDay = await currentCycleDay();
-  const day = Number.isInteger(requestedDay) && requestedDay >= 1 && requestedDay <= CYCLE_DAYS ? requestedDay : todayDay;
-  const dayOf = (n: number) => t.menu.dayOf.replace("{n}", String(n)).replace("{total}", String(CYCLE_DAYS));
+  const { days: cycleDays } = await getMenuCycle();
+  const day = isCycleDay(requestedDay, cycleDays) ? requestedDay : todayDay;
+  const dayOf = (n: number) => withCycleDays(t.menu.dayOf.replace("{n}", String(n)), cycleDays, t.menu.dayForms, locale);
 
   const [entries, levelHasMenu, ingredients] = variant
     ? await Promise.all([getMenuDay(variant.id, day), hasMenu(variant.id), getProgramIngredients()])
@@ -162,9 +168,9 @@ async function MenuBrowser({
   // server answers (data-chip-group on the row, data-nav-pending from components/TapFeedback.tsx).
   const chip = `chip ${CHIP}`;
 
-  // The cycle repeats, so the day before day 1 is day 30.
-  const prevDay = day === 1 ? CYCLE_DAYS : day - 1;
-  const nextDay = day === CYCLE_DAYS ? 1 : day + 1;
+  // The cycle repeats, so the day before day 1 is its last day.
+  const prevDay = prevCycleDay(day, cycleDays);
+  const nextDay = nextCycleDay(day, cycleDays);
   const dayHref = `/${locale}/menu?${searchOf({
     program: program.slug,
     ...(variant ? { kcal: String(variant.kcal) } : {}),
@@ -303,7 +309,7 @@ async function MenuBrowser({
             </p>
             <div className="mt-2">
               <DayPicker
-                days={CYCLE_DAYS}
+                days={cycleDays}
                 active={day}
                 hrefPrefix={dayHref}
                 labelledBy="menu-day-label"
@@ -311,7 +317,7 @@ async function MenuBrowser({
               />
             </div>
             <p id="menu-day-hint" className="mt-2 text-sm text-muted-foreground">
-              {t.menu.cycleHint.replace("{total}", String(CYCLE_DAYS))}
+              {withCycleDays(t.menu.cycleHint, cycleDays, t.menu.dayForms, locale)}
             </p>
           </div>
 
@@ -361,7 +367,7 @@ async function MenuBrowser({
           )}
         </>
       ) : (
-        // Nothing on any day of this level yet: one calm block instead of 30 empty days.
+        // Nothing on any day of this level yet: one calm block instead of a row of empty days.
         <div className="mt-8 card p-6 md:p-8">
           <h2 className="display-md text-foreground">{t.menu.unpublished}</h2>
           <p className="mt-3 max-w-xl text-muted-foreground">{t.menu.unpublishedText}</p>

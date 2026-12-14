@@ -1,17 +1,19 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readCycleDays } from "@/lib/data/types";
 import type { PricesInput, PricesItem } from "./pricesCard";
 
 /*
  * The ingredient price card's data (./pricesCard.ts): every ingredient that is not archived and that a tech card of a
- * dish on the 30-day menu uses (menu_items → tech_card_lines → ingredients, any level, any cycle day), with its category,
- * purchase unit, usual price and the weight of one piece. Categories that are not food (ingredient_categories.is_food,
- * 0035: packaging) are left out. Read with the server's secret key by the drain when it sends a prices row (kind 'menu',
- * payload view 'prices'). Prices only, no personal data.
+ * dish on the menu uses (menu_items → tech_card_lines → ingredients, any level, any day within the cycle's length; days
+ * kept from a longer cycle do not count, migration 0049), with its category, purchase unit, usual price and the weight
+ * of one piece. Categories that are not food (ingredient_categories.is_food, 0035: packaging) are left out. Read with
+ * the server's secret key by the drain when it sends a prices row (kind 'menu', payload view 'prices'). Prices only,
+ * no personal data.
  *
- * Two round trips under the one AbortSignal the caller passes: the dishes on the menu (each dish once, with one menu
- * item embedded to prove it is there, so a full 30-day menu is not read row by row), then the ingredients their cards
- * use (each ingredient once, one card line embedded; in parallel parts of 80 dishes when the menu has more).
+ * Three round trips under the one AbortSignal the caller passes: the cycle's length, the dishes on the menu (each dish
+ * once, with one menu item embedded to prove it is there, so a full menu is not read row by row), then the ingredients
+ * their cards use (each ingredient once, one card line embedded; in parallel parts of 80 dishes when the menu has more).
  */
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
@@ -41,9 +43,15 @@ const numberOrNull = (value: unknown) => {
 export async function loadPricesDay(supabase: SupabaseClient, day: string, signal: AbortSignal): Promise<PricesInput> {
   if (!ISO_DAY.test(day)) throw new Error("prices day: bad day");
 
+  // The cycle's length (settings.cycle_days; a missing row is 30, as private.cycle_days()).
+  const lengthRead = await supabase.from("settings").select("value").eq("key", "cycle_days").abortSignal(signal);
+  if (lengthRead.error) throw new Error(`prices day: cycle ${lengthRead.error.code}`);
+  const cycleDays = readCycleDays(((lengthRead.data ?? []) as { value: unknown }[])[0]?.value);
+
   const dishesRead = await supabase
     .from("dishes")
     .select("id, menu_items!inner(id)")
+    .lte("menu_items.cycle_day", cycleDays)
     .limit(1, { referencedTable: "menu_items" })
     .limit(MAX_ROWS)
     .abortSignal(signal);

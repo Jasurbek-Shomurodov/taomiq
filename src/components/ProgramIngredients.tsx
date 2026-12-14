@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { Dictionary } from "@/i18n";
 import { plural, type Locale } from "@/i18n/config";
+import { withCycleDays } from "@/lib/data/cycle-copy";
 import { localized } from "@/lib/data/localized";
 import type { LevelIngredients, ProgramIngredients as ProgramIngredientsData } from "@/lib/data/program-ingredients";
 import type { Program } from "@/lib/data/types";
@@ -22,12 +23,15 @@ export function ProgramIngredients({
   ingredients,
   locale,
   t,
+  cycleDays,
   demo = false,
 }: {
   program: Program;
   ingredients: ProgramIngredientsData;
   locale: Locale;
   t: Dictionary;
+  /** The menu cycle's length (getMenuCycle), named in the count line. */
+  cycleDays: number;
   /** Demonstration data: say so under the lists. */
   demo?: boolean;
 }) {
@@ -54,7 +58,7 @@ export function ProgramIngredients({
           label={t.programs.levels}
           levels={levels.map(({ variant }) => ({ kcal: variant.kcal, label: `${variant.kcal} ${t.programs.kcal}` }))}
           panels={levels.map(({ variant, list }) => (
-            <LevelPanel key={variant.id} idBase={`${idBase}-${variant.kcal}`} list={list} locale={locale} t={t} />
+            <LevelPanel key={variant.id} idBase={`${idBase}-${variant.kcal}`} list={list} locale={locale} t={t} cycleDays={cycleDays} />
           ))}
         />
       </div>
@@ -69,17 +73,24 @@ function LevelPanel({
   list,
   locale,
   t,
+  cycleDays,
 }: {
   idBase: string;
   list: LevelIngredients;
   locale: Locale;
   t: Dictionary;
+  cycleDays: number;
 }) {
   const ti = t.ingredients;
   return (
     <>
       <p className="text-base font-medium text-foreground tabular-nums">
-        {ti.count.replace("{n}", String(list.count)).replace("{products}", plural(list.count, ti.productForms, locale))}
+        {withCycleDays(
+          ti.count.replace("{n}", String(list.count)).replace("{products}", plural(list.count, ti.productForms, locale)),
+          cycleDays,
+          t.menu.dayForms,
+          locale,
+        )}
       </p>
       {/* From lg the groups flow in two columns (each group kept whole), so short groups do not leave wide gaps. */}
       <div className="mt-6 lg:columns-2 lg:gap-x-12">

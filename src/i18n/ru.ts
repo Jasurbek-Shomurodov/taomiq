@@ -32,7 +32,7 @@ const ru = {
     titleAccent: "Каждое утро у вашей двери.",
     subtitle: "Доставка правильного питания по Ташкенту: калории и БЖУ посчитаны, готовим ночью, привозим к утру.",
     /** Only facts the site states elsewhere: halal (FAQ), delivery in the price (Included, prices), the open menu. */
-    chips: ["Халяль", "Доставка включена", "Меню на 30 дней открыто"],
+    chips: ["Халяль", "Доставка включена", "Меню на {days} {dayWord} открыто"],
     /** {days}: the trial length with its word ("2 дня"); {price}: the lowest trial price per day. */
     trialOffer: "Попробуйте {days} — от {price} сум в день",
     /** After trialOffer while a promotion covers the trial (docs/plans/promotions.md); {pct}: the percent off. */
@@ -45,7 +45,7 @@ const ru = {
     perDay: "сум в день",
   },
   pillars: [
-    { title: "Вкус", text: "Ресторанное качество и меню на 30 дней без повторов." },
+    { title: "Вкус", text: "Ресторанное качество и меню на {days} {dayWord} без повторов." },
     { title: "Баланс", text: "Калории, белки, жиры и углеводы посчитаны в каждом блюде." },
     { title: "Забота", text: "Доставка каждое утро в удобное для вас окно." },
     { title: "Доверие", text: "Прозрачный состав и одна честная цена без доплат." },
@@ -111,13 +111,13 @@ const ru = {
   },
   /**
    * Program page: «Из чего готовим», the ingredient cards of each calorie level (components/ProgramIngredients.tsx). The
-   * list comes from the dishes' tech cards on the level's 30-day menu, so the copy claims nothing more than that.
+   * list comes from the dishes' tech cards on the days of the level's menu cycle, so the copy claims nothing more than that.
    */
   ingredients: {
     title: "Из чего готовим",
     lead: "Продукты, из которых кухня готовит блюда этой калорийности. В каждой группе первым идёт то, чего в меню больше.",
-    /** {n}: the number of cards shown; {products}: plural(n, productForms). */
-    count: "{n} {products} в меню на 30 дней",
+    /** {n}: the number of cards shown; {products}: plural(n, productForms); {days} {dayWord}: the menu cycle (withCycleDays). */
+    count: "{n} {products} в меню на {days} {dayWord}",
     productForms: ["продукт", "продукта", "продуктов"],
     /** The strip on /order and /menu (components/IngredientStrip.tsx): the level's most used products. */
     stripAll: "Все продукты",
@@ -126,17 +126,18 @@ const ru = {
     demoNote: "Это демонстрационный список. Настоящий появится вместе с технологическими картами блюд.",
   },
   menu: {
-    metaTitle: "Меню правильного питания на неделю и 30 дней",
+    metaTitle: "Меню правильного питания на неделю и месяц",
     metaDescription:
-      "Меню правильного питания на каждый день: блюда, калории и БЖУ. Посмотрите меню программ LIGHT, BALANCE и PROTEIN на 30 дней до заказа.",
+      "Меню правильного питания на каждый день: блюда, калории и БЖУ. Посмотрите меню программ LIGHT, BALANCE и PROTEIN на каждый день до заказа.",
     title: "Меню",
     today: "Сегодня в меню",
     day: "День",
-    /** The day picker's label: the menu is a cycle of CYCLE_DAYS days, not the calendar. */
+    /** The day picker's label: the menu is a cycle of days (settings.cycle_days), not the calendar. */
     cycleDay: "День меню",
-    /** {n}: the menu day, {total}: the days in the cycle. */
+    /** {n}: the menu day, {total}: the days in the cycle; {dayWord}: plural(total, dayForms) (withCycleDays). */
     dayOf: "День меню {n} из {total}",
-    cycleHint: "Меню повторяется каждые {total} дней: это номер дня меню, а не число месяца.",
+    cycleHint: "Меню повторяется каждые {total} {dayWord}: это номер дня меню, а не число месяца.",
+    dayForms: ["день", "дня", "дней"],
     /** After dayOf, when the shown day is the one the kitchen cooks today. */
     todayMark: "готовим сегодня",
     program: "Программа",
@@ -154,7 +155,7 @@ const ru = {
     ingredients: "Состав",
     allergens: "Аллергены",
     demoNote: "Показано демонстрационное меню. Финальные блюда и значения появятся после проверки технологических карт.",
-    full: "Всё меню на 30 дней",
+    full: "Всё меню на {days} {dayWord}",
     /** The home page's week on a curve (components/WeekCarousel.tsx). */
     week: {
       title: "Что вы будете есть на неделе",
@@ -694,7 +695,7 @@ const ru = {
           },
           {
             q: "Где посмотреть калории и БЖУ?",
-            a: "В меню: у каждого блюда указаны калории, белки, жиры и углеводы, а внизу — итог за день. Меню на 30 дней можно посмотреть до заказа.",
+            a: "В меню: у каждого блюда указаны калории, белки, жиры и углеводы, а внизу — итог за день. Меню на каждый день можно посмотреть до заказа.",
           },
           {
             q: "Можно ли исключить продукты, которые я не ем?",
@@ -715,7 +716,7 @@ const ru = {
           },
           {
             q: "Где посмотреть, сколько белка в рационе?",
-            a: "В меню: у каждого блюда указаны калории, белки, жиры и углеводы, а внизу — итог за день. Меню на 30 дней открыто до заказа.",
+            a: "В меню: у каждого блюда указаны калории, белки, жиры и углеводы, а внизу — итог за день. Меню на все дни открыто до заказа.",
           },
         ],
       },
@@ -723,7 +724,7 @@ const ru = {
         short: "Сбалансированное питание",
         metaTitle: "Сбалансированное питание с доставкой в Ташкенте",
         metaDescription:
-          "Сбалансированный рацион на каждый день: калории, белки, жиры и углеводы посчитаны в каждом блюде. Меню на 30 дней, доставка каждое утро по Ташкенту.",
+          "Сбалансированный рацион на каждый день: калории, белки, жиры и углеводы посчитаны в каждом блюде. Меню на каждый день, доставка каждое утро по Ташкенту.",
         title: "Сбалансированное питание с доставкой в Ташкенте",
         faq: [
           {
@@ -749,7 +750,7 @@ const ru = {
           },
           {
             q: "Где посмотреть состав блюд?",
-            a: "В меню: у каждого блюда указаны состав, аллергены, калории и БЖУ. Меню на 30 дней открыто до заказа.",
+            a: "В меню: у каждого блюда указаны состав, аллергены, калории и БЖУ. Меню на все дни открыто до заказа.",
           },
         ],
       },
@@ -810,9 +811,9 @@ const ru = {
     programKind: "программа питания",
     prices:
       "Цены на рационы {brand} с доставкой по Ташкенту указаны за один день, а рядом — сумма за весь срок заказа для каждой программы и калорийности.",
-    menu: "Меню на 30 дней для программ {brand} с доставкой по Ташкенту: у каждого блюда указаны калории и БЖУ, и вы видите его до оплаты.",
+    menu: "Меню на {days} {dayWord} для программ {brand} с доставкой по Ташкенту: у каждого блюда указаны калории и БЖУ, и вы видите его до оплаты.",
     menuSoon:
-      "Меню на 30 дней для программ {brand} с доставкой по Ташкенту мы публикуем перед запуском — с калориями и БЖУ каждого блюда.",
+      "Меню на {days} {dayWord} для программ {brand} с доставкой по Ташкенту мы публикуем перед запуском — с калориями и БЖУ каждого блюда.",
     delivery:
       "{brand} привозит рацион на весь день каждое утро в пределах Ташкентской кольцевой автодороги (ТКАД) — в выбранное вами двухчасовое окно, 7 дней в неделю или только по будням.",
     calculator:

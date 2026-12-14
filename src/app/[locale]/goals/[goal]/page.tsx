@@ -9,9 +9,10 @@ import { PageTransition } from "@/components/PageTransition";
 import { HowItWorks, Included } from "@/components/ServiceSections";
 import { getDictionary } from "@/i18n";
 import { formatSum, isLocale, locales } from "@/i18n/config";
-import { getMenuDay, getPrograms, isDemoCatalog } from "@/lib/data/catalog";
+import { getMenuCycle, getMenuDay, getPrograms, isDemoCatalog } from "@/lib/data/catalog";
+import { withCycleDays } from "@/lib/data/cycle-copy";
 import { localized } from "@/lib/data/localized";
-import { CYCLE_DAYS, lowestPricePerDay, type MenuEntry, type Program } from "@/lib/data/types";
+import { lowestPricePerDay, type MenuEntry, type Program } from "@/lib/data/types";
 import { brandWith, directAnswer } from "@/lib/direct-answer";
 import { GOAL_PAGES, GOAL_SHARED_FAQ, goalPrograms, isGoalPage } from "@/lib/goal-pages";
 import { notFoundMetadata, pageMetadata } from "@/lib/seo";
@@ -44,6 +45,8 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
   if (!isLocale(locale) || !isGoalPage(goal)) notFound();
   const t = getDictionary(locale);
   const page = t.goals.pages[goal];
+  // The cycle's length in the sample day's "Day 1 of N" (cached with the catalogue; never throws).
+  const cycle = await getMenuCycle();
 
   // The page still renders (copy, steps, questions, links) if the catalogue cannot be read.
   let programs: Program[] = [];
@@ -185,12 +188,12 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
             <div>
               <p className="label label-wide tabular">
                 TAOMIQ {featured.name} / {featuredVariant.kcal} ·{" "}
-                {t.menu.dayOf.replace("{n}", "1").replace("{total}", String(CYCLE_DAYS))}
+                {withCycleDays(t.menu.dayOf.replace("{n}", "1"), cycle.days, t.menu.dayForms, locale)}
               </p>
               <h2 className="reveal mt-2 display-lg text-foreground">{t.goals.sampleTitle}</h2>
             </div>
             <Link href={`/${locale}/menu?program=${featured.slug}`} className="btn btn-secondary">
-              {t.menu.full}
+              {withCycleDays(t.menu.full, cycle.days, t.menu.dayForms, locale)}
             </Link>
           </div>
           <div className="mt-8">

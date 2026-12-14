@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { plural } from "../src/i18n/config";
 import ru from "../src/i18n/ru";
+import { withCycleDays } from "../src/lib/data/cycle-copy";
+import { DEFAULT_CYCLE_DAYS } from "../src/lib/data/types";
 import uz from "../src/i18n/uz";
 import { expect, test } from "./fixtures";
 
@@ -15,7 +17,9 @@ const ti = ru.ingredients;
 const tab = (page: Page, kcal: number) => page.getByRole("tab", { name: `${kcal} ${ru.programs.kcal}` });
 const panel = (page: Page) => page.getByRole("tabpanel");
 const cards = (page: Page) => panel(page).getByRole("listitem");
-const countLine = (n: number) => ti.count.replace("{n}", String(n)).replace("{products}", plural(n, ti.productForms));
+// The demo build has no settings: the default 30-day cycle.
+const countLine = (n: number) =>
+  withCycleDays(ti.count.replace("{n}", String(n)).replace("{products}", plural(n, ti.productForms)), DEFAULT_CYCLE_DAYS, ru.menu.dayForms, "ru");
 
 async function expectCountMatchesCards(page: Page) {
   const n = await cards(page).count();

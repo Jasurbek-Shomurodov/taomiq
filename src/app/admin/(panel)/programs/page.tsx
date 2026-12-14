@@ -48,7 +48,7 @@ export default async function ProgramsAdminPage() {
   }
 
   // What a day of each calorie level really costs, beside its price: the same figures as Finance's ration cost panel
-  // (public.ration_costs: the 30-day menu, the tech cards, today's usual ingredient prices). A failed read leaves the
+  // (public.ration_costs: the menu cycle's days, the tech cards, today's usual ingredient prices). A failed read leaves the
   // prices editable and says so; it never blocks the page.
   let costs: Record<string, LevelCost> | null = null;
   try {
@@ -62,6 +62,7 @@ export default async function ProgramsAdminPage() {
           daysComplete: level.daysComplete,
           daysNotFull: level.daysNotFull,
           daysNoCost: level.daysNoCost,
+          cycleDays: level.cycleDays,
         },
       ]),
     );

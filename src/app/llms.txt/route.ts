@@ -1,5 +1,5 @@
 import { localeNameEn, locales } from "@/i18n/config";
-import { getActivePromotions, getDurations, getPrograms } from "@/lib/data/catalog";
+import { getActivePromotions, getDurations, getMenuCycle, getPrograms } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
 import { promotionCovers, promotionPct } from "@/lib/data/promotions";
 import { pricePerDay } from "@/lib/data/types";
@@ -12,7 +12,12 @@ import { socialLinks } from "@/lib/contacts";
  * is built from site.url. States only what the site itself shows.
  */
 export async function GET() {
-  const [programs, durations, promotions] = await Promise.all([getPrograms(), getDurations(), getActivePromotions()]);
+  const [programs, durations, promotions, cycle] = await Promise.all([
+    getPrograms(),
+    getDurations(),
+    getActivePromotions(),
+    getMenuCycle(),
+  ]);
   const url = (locale: string, path = "") => `${site.url}/${locale}${path}`;
   const everyLocale = (path: string) => locales.map((l) => `${l}: ${url(l, path)}`).join(" · ");
   const sum = (n: number) => `${Math.round(n).toLocaleString("en-US").replace(/,/g, " ")} UZS`;
@@ -67,7 +72,7 @@ export async function GET() {
     `- Delivery: inside the Tashkent ring road, every morning, 7 days a week or weekdays only; delivery is included in the price.`,
     `- Order lengths: ${durationText}. Prices are per day, in Uzbek sum (UZS), and the price on the site is the price paid.`,
     ...offerLines,
-    `- Menu: a 30-day cycle without repeats, published on the site before ordering.`,
+    `- Menu: a ${cycle.days}-day cycle without repeats, published on the site before ordering.`,
     `- Halal: no pork and no alcohol.`,
     `- Ordering: online form on the site; a manager confirms the order and payment by phone or Telegram.`,
     "",
@@ -85,7 +90,7 @@ export async function GET() {
     "",
     `- Home: ${everyLocale("")}`,
     `- All programs compared (calorie levels, meals per day, protein, price per day, who each is for): ${everyLocale("/programs")}`,
-    `- 30-day menu: ${everyLocale("/menu")}`,
+    `- ${cycle.days}-day menu: ${everyLocale("/menu")}`,
     `- All prices (every program, calorie level and order length): ${everyLocale("/prices")}`,
     `- Program finder (three questions: goal, activity, sex, age, height and weight; recommends a program, calorie level and price per day): ${everyLocale("/quiz")}`,
     `- Calculator (sex, age, height, weight, muscularity, activity and goal weight; figures that change with them; daily calories, protein, fat and carbs, water, BMI with its WHO class, fibre, a steady pace to the goal, the closest program level, and adult vitamin and mineral reference intakes): ${everyLocale("/calculator")}`,

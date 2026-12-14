@@ -359,6 +359,8 @@ const SETTING_LABELS: Record<string, (t: AdminDictionary) => string> = {
   delivery_windows: (t) => t.settings.windows.label,
   order_cutoff_hour: (t) => t.settings.cutoff.label,
   cycle_anchor: (t) => t.settings.anchor.label,
+  // Migration 0049: the menu cycle's length, set on Kitchen → Menu.
+  cycle_days: (t) => t.menu.cycleLength.label,
   contact_phone: (t) => t.settings.phone.label,
   contact_telegram: (t) => t.settings.telegram.label,
   // docs/plans/calorie-levels.md, slice 2 (migration 0046): the owner's switch for managers.

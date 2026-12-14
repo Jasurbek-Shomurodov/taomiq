@@ -19,6 +19,7 @@ import { isLocale, locales } from "@/i18n/config";
 import {
   getActivePromotions,
   getDurations,
+  getMenuCycle,
   getMenuDay,
   getProgramIngredients,
   getPrograms,
@@ -26,7 +27,8 @@ import {
   menuDayComplete,
 } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
-import { CYCLE_DAYS, lowestPricePerDay, sumNutrition } from "@/lib/data/types";
+import { withCycleDays } from "@/lib/data/cycle-copy";
+import { lowestPricePerDay, sumNutrition } from "@/lib/data/types";
 import { brandWith, directAnswer, joinWords } from "@/lib/direct-answer";
 import { goalsForProgram } from "@/lib/goal-pages";
 import { notFoundMetadata, pageMetadata } from "@/lib/seo";
@@ -65,11 +67,12 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
   if (!isLocale(locale)) notFound();
   const t = getDictionary(locale);
 
-  const [programs, durations, ingredients, promotions] = await Promise.all([
+  const [programs, durations, ingredients, promotions, cycle] = await Promise.all([
     getPrograms(),
     getDurations(),
     getProgramIngredients(),
     getActivePromotions(),
+    getMenuCycle(),
   ]);
   const program = programs.find((p) => p.slug === slug);
   if (!program) notFound();
@@ -226,12 +229,12 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
             <div>
               <p className="label label-wide tabular">
                 TAOMIQ {program.name} / {firstVariant.kcal} ·{" "}
-                {t.menu.dayOf.replace("{n}", "1").replace("{total}", String(CYCLE_DAYS))}
+                {withCycleDays(t.menu.dayOf.replace("{n}", "1"), cycle.days, t.menu.dayForms, locale)}
               </p>
               <h2 className="mt-2 display-lg text-foreground">{t.menu.title}</h2>
             </div>
             <Link href={`/${locale}/menu?program=${program.slug}`} className="btn btn-secondary">
-              {t.menu.full}
+              {withCycleDays(t.menu.full, cycle.days, t.menu.dayForms, locale)}
             </Link>
           </div>
           <div className="mt-8">
@@ -242,13 +245,13 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
       ) : (
         <div className="container-page pb-14 md:pb-16">
           <Link href={`/${locale}/menu?program=${program.slug}`} className="btn btn-secondary">
-            {t.menu.full}
+            {withCycleDays(t.menu.full, cycle.days, t.menu.dayForms, locale)}
           </Link>
         </div>
       )}
 
       {/* What each calorie level is cooked from: absent until a level's dishes have tech cards. */}
-      <ProgramIngredients program={program} ingredients={ingredients} locale={locale} t={t} demo={isDemoCatalog} />
+      <ProgramIngredients program={program} ingredients={ingredients} locale={locale} t={t} cycleDays={cycle.days} demo={isDemoCatalog} />
 
       {/* Wayfinding: the sibling programs, then the next steps for a visitor still choosing */}
       <div className="bg-secondary">

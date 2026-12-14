@@ -2,7 +2,8 @@ import { getDictionary } from "../src/i18n";
 import { formatSum, locales, plural } from "../src/i18n/config";
 import ru from "../src/i18n/ru";
 import { demoDurations, demoPrograms } from "../src/lib/data/demo";
-import { lowestPricePerDay, pricePerDay } from "../src/lib/data/types";
+import { withCycleDays } from "../src/lib/data/cycle-copy";
+import { DEFAULT_CYCLE_DAYS, lowestPricePerDay, pricePerDay } from "../src/lib/data/types";
 import { expect, test } from "./fixtures";
 
 /**
@@ -35,7 +36,8 @@ for (const locale of locales) {
       await expect(h1).toContainText(t.hero.title);
       await expect(h1).toContainText(t.hero.titleAccent);
       const chips = hero.locator("[data-hero-chips] > li");
-      await expect(chips).toHaveText([...t.hero.chips]);
+      // The demo build has no settings: the default 30-day cycle in the menu chip.
+      await expect(chips).toHaveText(t.hero.chips.map((chip) => withCycleDays(chip, DEFAULT_CYCLE_DAYS, t.menu.dayForms, locale)));
       const primary = hero.locator(".hero-cta a.btn-accent");
       await expect(primary).toHaveAttribute("href", `/${locale}/order`);
 

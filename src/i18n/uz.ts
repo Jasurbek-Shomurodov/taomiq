@@ -32,7 +32,7 @@ const uz: Dictionary = {
     titleAccent: "Har tong eshigingiz oldida.",
     subtitle:
       "Toshkent boʻylab toʻgʻri ovqatlanish yetkazib berish: kaloriya va OYU hisoblangan, tunda pishiramiz, ertalab yetkazamiz.",
-    chips: ["Halol", "Yetkazib berish narxda", "30 kunlik menyu ochiq"],
+    chips: ["Halol", "Yetkazib berish narxda", "{days} kunlik menyu ochiq"],
     trialOffer: "{days} sinab koʻring — kuniga {price} soʻmdan",
     trialDeal: "Sinov kunlari hozir {pct}% arzon",
     trialCta: "{days} sinab koʻrish",
@@ -42,7 +42,7 @@ const uz: Dictionary = {
     perDay: "soʻmdan",
   },
   pillars: [
-    { title: "Taʼm", text: "Restoran darajasidagi sifat va 30 kunlik takrorlanmas menyu." },
+    { title: "Taʼm", text: "Restoran darajasidagi sifat va {days} kunlik takrorlanmas menyu." },
     { title: "Muvozanat", text: "Har bir taomda kaloriya, oqsil, yogʻ va uglevod hisoblangan." },
     { title: "Gʻamxoʻrlik", text: "Har kuni ertalab, sizga qulay vaqtda yetkazib beramiz." },
     { title: "Ishonch", text: "Ochiq tarkib va qoʻshimcha toʻlovlarsiz halol narx." },
@@ -103,22 +103,23 @@ const uz: Dictionary = {
   ingredients: {
     title: "Nimadan tayyorlaymiz",
     lead: "Oshxona ushbu kaloriyadagi taomlarni tayyorlaydigan mahsulotlar. Har bir guruhda menyuda koʻproq ishlatiladigani birinchi turadi.",
-    count: "30 kunlik menyuda {n} {products}",
+    count: "{days} kunlik menyuda {n} {products}",
     productForms: ["xil mahsulot", "xil mahsulot", "xil mahsulot"],
     stripAll: "Barcha mahsulotlar",
     stripRegion: "{level}: menyuda eng koʻp ishlatiladigan mahsulotlar",
     demoNote: "Bu namunaviy roʻyxat. Haqiqiysi taomlarning texnologik kartalari bilan birga chiqadi.",
   },
   menu: {
-    metaTitle: "Haftalik sogʻlom menyu va 30 kunlik ratsion",
+    metaTitle: "Haftalik va oylik sogʻlom menyu",
     metaDescription:
-      "Har kun uchun sogʻlom menyu: taomlar, kaloriya va OYU. LIGHT, BALANCE va PROTEIN dasturlarining 30 kunlik menyusini buyurtmadan oldin koʻring.",
+      "Har kun uchun sogʻlom menyu: taomlar, kaloriya va OYU. LIGHT, BALANCE va PROTEIN dasturlarining har kungi menyusini buyurtmadan oldin koʻring.",
     title: "Menyu",
     today: "Bugungi menyu",
     day: "Kun",
     cycleDay: "Menyu kuni",
     dayOf: "Menyuning {n}-kuni, jami {total}",
     cycleHint: "Menyu har {total} kunda takrorlanadi: bu menyu kunining raqami, oy sanasi emas.",
+    dayForms: ["kun", "kun", "kun"],
     todayMark: "bugun tayyorlanadi",
     program: "Dastur",
     level: "Kaloriya",
@@ -135,7 +136,7 @@ const uz: Dictionary = {
     ingredients: "Tarkibi",
     allergens: "Allergenlar",
     demoNote: "Namunaviy menyu koʻrsatilgan. Yakuniy taomlar va koʻrsatkichlar texnologik kartalar tekshirilgach chiqadi.",
-    full: "30 kunlik toʻliq menyu",
+    full: "{days} kunlik toʻliq menyu",
     /** The home page's week on a curve (components/WeekCarousel.tsx). */
     week: {
       title: "Hafta davomida nima yeysiz",
@@ -622,7 +623,7 @@ const uz: Dictionary = {
           },
           {
             q: "Kaloriya va OYU ni qayerda koʻrish mumkin?",
-            a: "Menyuda: har bir taomning kaloriyasi, oqsil, yogʻ va uglevodlari koʻrsatilgan, pastda esa kunlik jami. 30 kunlik menyuni buyurtmadan oldin koʻrish mumkin.",
+            a: "Menyuda: har bir taomning kaloriyasi, oqsil, yogʻ va uglevodlari koʻrsatilgan, pastda esa kunlik jami. Har kungi menyuni buyurtmadan oldin koʻrish mumkin.",
           },
           {
             q: "Men yemaydigan mahsulotlarni chiqarib tashlash mumkinmi?",
@@ -643,7 +644,7 @@ const uz: Dictionary = {
           },
           {
             q: "Ratsionda qancha oqsil borligini qayerda koʻrish mumkin?",
-            a: "Menyuda: har bir taomning kaloriyasi, oqsil, yogʻ va uglevodlari koʻrsatilgan, pastda esa kunlik jami. 30 kunlik menyu buyurtmadan oldin ochiq.",
+            a: "Menyuda: har bir taomning kaloriyasi, oqsil, yogʻ va uglevodlari koʻrsatilgan, pastda esa kunlik jami. Barcha kunlar menyusi buyurtmadan oldin ochiq.",
           },
         ],
       },
@@ -651,7 +652,7 @@ const uz: Dictionary = {
         short: "Muvozanatli ovqatlanish",
         metaTitle: "Muvozanatli ovqatlanish — Toshkentda yetkazib berish",
         metaDescription:
-          "Har kun uchun muvozanatli ratsion: har bir taomda kaloriya, oqsil, yogʻ va uglevod hisoblangan. 30 kunlik menyu, Toshkent boʻylab har kuni ertalab.",
+          "Har kun uchun muvozanatli ratsion: har bir taomda kaloriya, oqsil, yogʻ va uglevod hisoblangan. Har kungi menyu, Toshkent boʻylab har kuni ertalab.",
         title: "Muvozanatli ovqatlanish — Toshkentda yetkazib berish",
         faq: [
           {
@@ -677,7 +678,7 @@ const uz: Dictionary = {
           },
           {
             q: "Taomlar tarkibini qayerda koʻrish mumkin?",
-            a: "Menyuda: har bir taomning tarkibi, allergenlari, kaloriyasi va OYU koʻrsatilgan. 30 kunlik menyu buyurtmadan oldin ochiq.",
+            a: "Menyuda: har bir taomning tarkibi, allergenlari, kaloriyasi va OYU koʻrsatilgan. Barcha kunlar menyusi buyurtmadan oldin ochiq.",
           },
         ],
       },
@@ -729,9 +730,9 @@ const uz: Dictionary = {
     programKind: "ovqatlanish dasturi",
     prices:
       "Toshkent boʻylab yetkazib beriladigan {brand} ratsionlarining narxi bir kun uchun koʻrsatilgan, yonida esa har bir dastur va kaloriya boʻyicha butun muddat uchun jami summa.",
-    menu: "Toshkent boʻylab yetkazib beriladigan {brand} dasturlarining 30 kunlik menyusi: har bir taomning kaloriyasi va OYU koʻrsatilgan, uni toʻlovdan oldin koʻrasiz.",
+    menu: "Toshkent boʻylab yetkazib beriladigan {brand} dasturlarining {days} kunlik menyusi: har bir taomning kaloriyasi va OYU koʻrsatilgan, uni toʻlovdan oldin koʻrasiz.",
     menuSoon:
-      "Toshkent boʻylab yetkazib beriladigan {brand} dasturlarining 30 kunlik menyusini ishga tushirishdan oldin eʼlon qilamiz — har bir taomning kaloriyasi va OYU bilan.",
+      "Toshkent boʻylab yetkazib beriladigan {brand} dasturlarining {days} kunlik menyusini ishga tushirishdan oldin eʼlon qilamiz — har bir taomning kaloriyasi va OYU bilan.",
     delivery:
       "{brand} bir kunlik ratsionni har kuni ertalab Toshkent halqa avtomobil yoʻli ichida — siz tanlagan ikki soatlik oraliqda, haftada 7 kun yoki faqat ish kunlari olib keladi.",
     calculator:

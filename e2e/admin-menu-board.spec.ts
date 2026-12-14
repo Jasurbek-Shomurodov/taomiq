@@ -457,7 +457,7 @@ test("choose a dish: the grams of every level come from the meal's share; breakf
   // The omelette is on day 1, two days before day 3.
   const omelette = option(picker, "Омлет");
   await expect(omelette).toContainText(m.servedOn("1"));
-  await expect(omelette).toContainText(m.recent);
+  await expect(omelette).toContainText(m.recent(10));
   await omelette.click();
   await expect(picker).toBeHidden();
   // Focus is back on the meal's button.
@@ -646,7 +646,7 @@ test("the picker: nothing found says so, Escape closes it and gives focus back, 
   // Day 20 is 11 days from day 1 around the cycle: not recent.
   const omelette = option(dialog(page), "Омлет");
   await expect(omelette).toContainText(m.servedOn("1"));
-  await expect(omelette).not.toContainText(m.recent);
+  await expect(omelette).not.toContainText(m.recent(10));
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toBeHidden();
   await expect(await cell(page, "LIGHT", "dinner")).toBeFocused();
@@ -904,16 +904,22 @@ test("on a phone one program is on screen at a time, edits are kept across the s
 
 test("the day bar: previous and next day around the cycle, the arrow keys, and the day's state", async ({ page, adminURL }, info) => {
   await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=1");
-  // Day 1 has three of five meals: partly filled.
-  await expect(page.locator("#menu-board-form").getByText(m.legend.partial, { exact: true })).toBeVisible();
+  // Day 1 has three of five meals: partly filled. (While a page streams in, a hidden copy of the board may still be
+  // in the document: only the visible state counts.)
+  await expect(page.locator("#menu-board-form").getByText(m.legend.partial, { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("link", { name: m.prevDay(30) })).toHaveAttribute("href", "/menu?day=30");
   await page.getByRole("link", { name: m.nextDay(2) }).click();
   await expect(page).toHaveURL(/\/menu\?day=2$/);
   await expect(page.getByRole("heading", { name: m.day(2), exact: true })).toBeVisible();
-  // The keys, outside a field.
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press("ArrowLeft");
-  await expect(page).toHaveURL(/\/menu\?day=1$/);
+  // The keys, outside a field. Under load the day bar's key listener is attached a moment after day 2 shows: press
+  // until the day changes, and never again once it has (a late first press must not go on to day 30).
+  await expect(async () => {
+    if (!/\/menu\?day=1$/.test(page.url())) {
+      await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+      await page.keyboard.press("ArrowLeft");
+    }
+    await expect(page).toHaveURL(/\/menu\?day=1$/, { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByRole("heading", { name: m.day(1), exact: true })).toBeVisible();
   // In a grams field the arrows move the caret, not the day.
   const field = await grams(page, "BALANCE", 1800, "lunch");
@@ -923,7 +929,7 @@ test("the day bar: previous and next day around the cycle, the arrow keys, and t
   // Day 3 is empty.
   await page.goto(adminURL("/menu?day=3"));
   await expect(saveButton(page)).toBeVisible();
-  await expect(page.locator("#menu-board-form").getByText(m.legend.empty, { exact: true })).toBeVisible();
+  await expect(page.locator("#menu-board-form").getByText(m.legend.empty, { exact: true }).filter({ visible: true })).toBeVisible();
 });
 
 for (const window of [
@@ -1001,7 +1007,7 @@ test("the cycle page shows the program's 30 days with mixed meals, repeats and a
   // The figures: no day complete (three of five meals), three dishes, two repeats (fillet and chicken on days 1 and 2).
   await expect(tile(page, c.complete)).toContainText(c.completeValue(0, 30));
   await expect(tile(page, c.dishes)).toContainText("3");
-  await expect(tile(page, c.repeats)).toContainText("2");
+  await expect(tile(page, c.repeats(10))).toContainText("2");
 
   const one = dayRow(page, 1);
   await expect(one).toContainText("Омлет");
@@ -1030,7 +1036,7 @@ test("the cycle page switches programs, marks a hidden one, and an unknown progr
   await expect(page).toHaveURL(/\/menu\/cycle\?program=light$/);
   await expect(cycleTable(page, "LIGHT")).toBeVisible();
   // LIGHT serves each dish once: no repeats.
-  await expect(tile(page, c.repeats)).toContainText("0");
+  await expect(tile(page, c.repeats(10))).toContainText("0");
   await expect(page.getByText(c.repeat([2]), { exact: true }).filter({ visible: true })).toHaveCount(0);
   // The day tab returns to the board, with LIGHT on a phone's screen.
   await expect(viewTab(page, "day")).toHaveAttribute("href", "/menu?program=light");

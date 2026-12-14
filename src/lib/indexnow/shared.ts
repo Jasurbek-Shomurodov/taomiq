@@ -26,8 +26,11 @@ export function indexNowKeyFrom(raw: string | null | undefined): string | null {
   return isValidIndexNowKey(key) ? key : null;
 }
 
-/** The settings the public site shows (Settings screen, src/lib/admin/settings.ts). */
-export type PublicSetting = "deliveryWindows" | "cutoffHour" | "cycleAnchor";
+/**
+ * The settings the public site shows (Settings screen, src/lib/admin/settings.ts; the cycle's length: Kitchen → Menu,
+ * src/lib/admin/menu-cycle-actions.ts).
+ */
+export type PublicSetting = "deliveryWindows" | "cutoffHour" | "cycleAnchor" | "cycleDays";
 
 /** One change in the back office, as the admin action knows it. */
 export type SiteChange =
@@ -86,6 +89,9 @@ export function changedPaths(change: SiteChange, catalogue: CatalogueOutline): s
       if (change.name === "deliveryWindows") return ["/delivery"];
       // The cutoff is on the delivery page and in the "how it works" steps of the home and goal pages.
       if (change.name === "cutoffHour") return ["", "/delivery", ...goalPaths(GOAL_PAGES)];
+      // The cycle's length: the home page's chips, the menu page's days, and "Day 1 of N" with the ingredient count on
+      // each program and goal page.
+      if (change.name === "cycleDays") return ["", "/menu", ...programPaths(catalogue), ...goalPaths(GOAL_PAGES)];
       // The anchor decides which menu day is "today": the home page's menu and the menu page's default day.
       return ["", "/menu"];
   }

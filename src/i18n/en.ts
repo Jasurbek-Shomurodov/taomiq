@@ -32,7 +32,7 @@ const en: Dictionary = {
     title: "Ready meals for the whole day.",
     titleAccent: "At your door every morning.",
     subtitle: "Healthy meal delivery across Tashkent: calories and macros counted, cooked overnight, delivered by morning.",
-    chips: ["Halal", "Delivery included", "30-day menu on view"],
+    chips: ["Halal", "Delivery included", "{days}-day menu on view"],
     trialOffer: "Try {days} — from {price} sum a day",
     trialDeal: "Trial days are {pct}% off right now",
     trialCta: "Try {days}",
@@ -42,7 +42,7 @@ const en: Dictionary = {
     perDay: "sum a day",
   },
   pillars: [
-    { title: "Taste", text: "Restaurant quality and a 30-day menu with no repeats." },
+    { title: "Taste", text: "Restaurant quality and a {days}-day menu with no repeats." },
     { title: "Balance", text: "Calories, protein, fat and carbs counted in every dish." },
     { title: "Care", text: "Delivery every morning in a window that suits you." },
     { title: "Trust", text: "Clear ingredients and one honest price with no extras." },
@@ -103,22 +103,23 @@ const en: Dictionary = {
   ingredients: {
     title: "What we cook with",
     lead: "The ingredients the kitchen uses for this calorie level. In each group, the most used comes first.",
-    count: "{n} {products} on the 30-day menu",
+    count: "{n} {products} on the {days}-day menu",
     productForms: ["ingredient", "ingredients", "ingredients"],
     stripAll: "All ingredients",
     stripRegion: "{level}: the most used ingredients on the menu",
     demoNote: "This is a sample list. The real one will appear with the dishes' technical cards.",
   },
   menu: {
-    metaTitle: "Healthy menu for a week and 30 days",
+    metaTitle: "Healthy menu for a week and a month",
     metaDescription:
-      "A healthy menu for every day: dishes, calories and macros. See the 30-day menu of the LIGHT, BALANCE and PROTEIN programs before you order.",
+      "A healthy menu for every day: dishes, calories and macros. See the menu of the LIGHT, BALANCE and PROTEIN programs for every day before you order.",
     title: "Menu",
     today: "On today's menu",
     day: "Day",
     cycleDay: "Menu day",
     dayOf: "Menu day {n} of {total}",
-    cycleHint: "The menu repeats every {total} days: this is the menu day, not the date.",
+    cycleHint: "The menu repeats every {total} {dayWord}: this is the menu day, not the date.",
+    dayForms: ["day", "days", "days"],
     todayMark: "cooking today",
     program: "Program",
     level: "Calorie level",
@@ -135,7 +136,7 @@ const en: Dictionary = {
     ingredients: "Ingredients",
     allergens: "Allergens",
     demoNote: "This is a sample menu. Final dishes and values will appear once the technical cards are verified.",
-    full: "The full 30-day menu",
+    full: "The full {days}-day menu",
     week: {
       title: "What you will eat this week",
       lead: "A new menu every day. Here are the dishes for the coming days: tap a card to open the whole day.",
@@ -612,7 +613,7 @@ const en: Dictionary = {
           },
           {
             q: "Where can I see calories and macros?",
-            a: "On the menu: every dish shows its calories, protein, fat and carbs, with the daily total below. You can see the 30-day menu before you order.",
+            a: "On the menu: every dish shows its calories, protein, fat and carbs, with the daily total below. You can see the menu for every day before you order.",
           },
           {
             q: "Can I leave out foods I don't eat?",
@@ -633,7 +634,7 @@ const en: Dictionary = {
           },
           {
             q: "Where can I see how much protein is in a plan?",
-            a: "On the menu: every dish shows its calories, protein, fat and carbs, with the daily total below. The 30-day menu is open before you order.",
+            a: "On the menu: every dish shows its calories, protein, fat and carbs, with the daily total below. The menu for every day is open before you order.",
           },
         ],
       },
@@ -641,7 +642,7 @@ const en: Dictionary = {
         short: "Balanced meals",
         metaTitle: "Balanced meal delivery in Tashkent",
         metaDescription:
-          "A balanced plan for every day: calories, protein, fat and carbs counted in every dish. A 30-day menu, delivered every morning across Tashkent.",
+          "A balanced plan for every day: calories, protein, fat and carbs counted in every dish. A menu for every day, delivered every morning across Tashkent.",
         title: "Balanced meal delivery in Tashkent",
         faq: [
           {
@@ -667,7 +668,7 @@ const en: Dictionary = {
           },
           {
             q: "Where can I see what is in each dish?",
-            a: "On the menu: every dish shows its ingredients, allergens, calories and macros. The 30-day menu is open before you order.",
+            a: "On the menu: every dish shows its ingredients, allergens, calories and macros. The menu for every day is open before you order.",
           },
         ],
       },
@@ -719,9 +720,9 @@ const en: Dictionary = {
     programKind: "a meal program",
     prices:
       "{brand} meal plan prices, delivered across Tashkent, are shown per day, with the total for the whole order beside them for every program and calorie level.",
-    menu: "The 30-day menu of {brand} programs, delivered across Tashkent: every dish shows its calories and macros, and you see it before you pay.",
+    menu: "The {days}-day menu of {brand} programs, delivered across Tashkent: every dish shows its calories and macros, and you see it before you pay.",
     menuSoon:
-      "The 30-day menu of {brand} programs, delivered across Tashkent, is published before launch — with the calories and macros of every dish.",
+      "The {days}-day menu of {brand} programs, delivered across Tashkent, is published before launch — with the calories and macros of every dish.",
     delivery:
       "{brand} delivers a full day's food every morning within the Tashkent Ring Road (TKAD) — in the two-hour window you choose, 7 days a week or weekdays only.",
     calculator:

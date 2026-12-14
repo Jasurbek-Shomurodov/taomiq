@@ -1,8 +1,13 @@
-import { CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
+import { MAX_CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
 import { daySlots, fitDay, servedSlots, type FitMeal } from "./menu-board";
 
+// Every day a menu row may be on (1..MAX_CYCLE_DAYS, migrations 0049 and 0052), not only the cycle's current length:
+// a level's refit or copy keeps the days a shortened cycle left out, so they come back as they were if the cycle is
+// lengthened again.
+const DAYS = MAX_CYCLE_DAYS;
+
 /*
- * A calorie level's 30-day menu when the level is added or its calories or meals change (docs/plans/calorie-levels.md).
+ * A calorie level's menu (every cycle day it has rows on) when the level is added or its calories or meals change (docs/plans/calorie-levels.md).
  * Plain module without server or client imports: the level actions (levels.ts), the Programs page (the "filled from"
  * line) and the plain tests (e2e/admin-levels.spec.ts) all read it. Built on the menu board's rules (menu-board.ts):
  * the meals a level is served (servedSlots) and the grams of a day (fitDay), so a level filled here reads on the board
@@ -39,7 +44,7 @@ const key = (day: number, slot: Slot) => `${day}|${slot}`;
 function byDaySlot(rows: readonly LevelMenuRow[]): Map<string, LevelMenuRow> {
   const map = new Map<string, LevelMenuRow>();
   for (const row of rows) {
-    if (row.cycle_day >= 1 && row.cycle_day <= CYCLE_DAYS && (SLOTS as readonly string[]).includes(row.slot)) {
+    if (row.cycle_day >= 1 && row.cycle_day <= DAYS && (SLOTS as readonly string[]).includes(row.slot)) {
       map.set(key(row.cycle_day, row.slot), row);
     }
   }
@@ -78,7 +83,7 @@ export function fitLevelMenu(
   const mine = byDaySlot(own);
   const theirs = byDaySlot(source);
   const result: LevelMenuRow[] = [];
-  for (let day = 1; day <= CYCLE_DAYS; day++) {
+  for (let day = 1; day <= DAYS; day++) {
     const present = SLOTS.filter((slot) => mine.has(key(day, slot)));
     if (reslot && mine.size > 0 && present.length === 0) continue;
     const skips = SLOTS.filter((slot) => skipped.has(key(day, slot)));
@@ -105,7 +110,7 @@ export type LevelSkip = { cycle_day: number; slot: Slot };
 /** The skips of `skips` on meals a level of `meals` meals a day is served (the ones a meal count change keeps). */
 export function skipsWithin(skips: readonly LevelSkip[], meals: number): LevelSkip[] {
   const byCount = servedSlots(meals);
-  return skips.filter((skip) => skip.cycle_day >= 1 && skip.cycle_day <= CYCLE_DAYS && byCount.includes(skip.slot));
+  return skips.filter((skip) => skip.cycle_day >= 1 && skip.cycle_day <= DAYS && byCount.includes(skip.slot));
 }
 
 /**

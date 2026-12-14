@@ -54,6 +54,7 @@ const EditorContext = createContext<Editor>({ open: () => {}, status: null, busy
  */
 export function CycleEditor({
   locale,
+  cycleDays,
   program,
   rows,
   skips,
@@ -61,6 +62,8 @@ export function CycleEditor({
   children,
 }: {
   locale: Locale;
+  /** The menu cycle's length, for the picker's repeat rule. */
+  cycleDays: number;
   program: BoardProgram;
   /** The program's saved menu rows, every day. */
   rows: CycleRow[];
@@ -164,6 +167,7 @@ export function CycleEditor({
           returnFocus={pickerReturn}
           locale={locale}
           day={shown.day}
+          cycleDays={cycleDays}
           meal={m.slots[shown.slot]}
           program={`${program.name} · ${m.day(shown.day)}`}
           lead={c.pickerLead(shown.day)}

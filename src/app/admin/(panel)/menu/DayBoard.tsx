@@ -43,7 +43,7 @@ import {
   type BoardSkip,
 } from "@/lib/admin/menu-board";
 import { withinTarget } from "@/lib/admin/ration-print";
-import { CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
+import { SLOTS, nextCycleDay, prevCycleDay, type Slot } from "@/lib/data/types";
 import { Badge } from "../../kit/Badge";
 import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
@@ -61,12 +61,8 @@ const FORM_ID = "menu-board-form";
 const GRAMS_MIN = 1;
 const GRAMS_MAX = 2000;
 
-/** The day before and after, around the cycle (1 follows 30). */
-const prevDay = (day: number) => (day === 1 ? CYCLE_DAYS : day - 1);
-const nextDay = (day: number) => (day === CYCLE_DAYS ? 1 : day + 1);
-
 /**
- * One day of the 30-day menu for every program (docs/plans/menu-day-board.md, slice 1; layout:
+ * One day of the menu cycle for every program (docs/plans/menu-day-board.md, slice 1; layout:
  * docs/plans/menu-board-ux.md): a sticky day bar (previous / next day, the day's state, unsaved changes), then a card per
  * program: its levels' day against their targets at the top, then a row per meal with the program's dish and, per
  * calorie level, its grams and the portion's kcal, and a menu for a dish of its own and whether it gets the meal at all
@@ -79,6 +75,7 @@ const nextDay = (day: number) => (day === CYCLE_DAYS ? 1 : day + 1);
  */
 export function DayBoard({
   day,
+  cycleDays,
   locale,
   programs,
   dishes,
@@ -86,6 +83,8 @@ export function DayBoard({
   savedSkips: allSkips,
 }: {
   day: number;
+  /** The menu cycle's length (settings.cycle_days): the day bar wraps after it, the picker's repeat rule follows it. */
+  cycleDays: number;
   locale: Locale;
   programs: BoardProgram[];
   dishes: PickerDish[];
@@ -238,6 +237,7 @@ export function DayBoard({
 
         <DayBar
           day={day}
+          cycleDays={cycleDays}
           locale={locale}
           programs={programs}
           board={board}
@@ -298,6 +298,7 @@ export function DayBoard({
           returnFocus={pickerReturn}
           locale={locale}
           day={day}
+          cycleDays={cycleDays}
           meal={m.slots[shown.slot]}
           program={pickLevel ? `${pickProgram.name} ${pickLevel.kcal}` : pickProgram.name}
           lead={pickLevel ? m.levelPickerLead(day, pickLevel.kcal) : undefined}
@@ -337,6 +338,7 @@ export function DayBoard({
  */
 function DayBar({
   day,
+  cycleDays,
   locale,
   programs,
   board,
@@ -346,6 +348,7 @@ function DayBar({
   onShow,
 }: {
   day: number;
+  cycleDays: number;
   locale: Locale;
   programs: BoardProgram[];
   board: Board;
@@ -388,8 +391,9 @@ function DayBar({
     }
   }
   const state = needed > 0 && filled >= needed ? "complete" : filled > 0 ? "partial" : "empty";
-  const before = prevDay(day);
-  const after = nextDay(day);
+  // Around the cycle: its first day follows its last.
+  const before = prevCycleDay(day, cycleDays);
+  const after = nextCycleDay(day, cycleDays);
 
   return (
     <div className="sticky top-0 z-20 -mx-2 grid gap-2.5 border-b border-(--adm-hairline) bg-adm-page px-2 pt-1 pb-3">

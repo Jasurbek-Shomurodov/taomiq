@@ -344,6 +344,8 @@ export async function loadRationCosts(supabase: SupabaseClient): Promise<RationL
   if (error) throw new Error(`ration_costs: ${error.code} ${error.message}`);
   const raw = (data ?? {}) as Record<string, unknown>;
   return list(raw.levels).map((row) => ({
+    // Every day of the cycle is complete, not full or without a cost (0049's ration_costs counts over 1..cycle_days).
+    cycleDays: num(row.days_complete) + num(row.days_not_full) + num(row.days_no_cost),
     variantId: String(row.variant_id),
     programName: str(row.program_name),
     kcal: num(row.kcal),

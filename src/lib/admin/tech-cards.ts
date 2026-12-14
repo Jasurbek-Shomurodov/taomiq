@@ -349,6 +349,8 @@ export type RationLevel = {
   daysNotFull: number;
   /** Full days with a dish of unknown cost: not counted. */
   daysNoCost: number;
+  /** The days of the menu cycle the figures are over (settings.cycle_days): complete + not full + no cost. */
+  cycleDays: number;
   avgCost: number | null;
   avgMargin: number | null;
   avgMarginPct: number | null;

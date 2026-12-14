@@ -2,10 +2,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { htmlLang, type Locale } from "@/i18n/config";
 import { exclusionTagsOf, normalizeTags, type AllergenKey } from "@/lib/allergens";
-import { DEMO_ANCHOR } from "@/lib/data/demo";
 import { localized } from "@/lib/data/localized";
-import { SLOTS, cycleDayFor, type Dish, type MenuItem, type Program, type Slot } from "@/lib/data/types";
-import { listPrograms } from "./queries";
+import { SLOTS, type Dish, type MenuItem, type Program, type Slot } from "@/lib/data/types";
+import { cycleDayOn } from "./menu-cycle";
+import { listPrograms, readMenuCycle } from "./queries";
 import { addDays, tashkentDay } from "./stats";
 
 /*
@@ -61,11 +61,6 @@ export function sheetDate(param: string | undefined, now: Date): SheetDate {
     prev: day > min ? addDays(day, -1) : null,
     next: day < max ? addDays(day, 1) : null,
   };
-}
-
-/** Which day of the 30-day cycle a calendar day ("YYYY-MM-DD") is, counted from its start in Tashkent. */
-export function cycleDayOn(day: string, anchorIso: string): number {
-  return cycleDayFor(new Date(`${day}T00:00:00+05:00`), anchorIso);
 }
 
 // ---------- rows ----------
@@ -339,14 +334,12 @@ async function readOrders(supabase: SupabaseClient, day: string): Promise<Kitche
   }
 }
 
-async function readAnchor(supabase: SupabaseClient): Promise<string | null> {
+/** The menu cycle (anchor and length), with the public site's fallbacks, so the kitchen cooks the menu customers see. */
+async function readCycle(supabase: SupabaseClient) {
   try {
-    const { data, error } = await supabase.from("settings").select("value").eq("key", "cycle_anchor").maybeSingle();
-    if (error) throw new Error(error.message);
-    // Same fallback as the public site (lib/data/catalog.ts), so the kitchen cooks the menu customers see.
-    return typeof data?.value === "string" && isIsoDay(data.value) ? data.value : DEMO_ANCHOR;
+    return await readMenuCycle(supabase);
   } catch (error) {
-    logFailure("cycle anchor read", error);
+    logFailure("menu cycle read", error);
     return null;
   }
 }
@@ -397,9 +390,9 @@ async function readVariants(supabase: SupabaseClient): Promise<SheetVariant[] | 
  */
 export async function loadProductionDay(supabase: SupabaseClient, day: string): Promise<ProductionDay> {
   const menuPart = async () => {
-    const anchor = await readAnchor(supabase);
-    if (anchor === null) return { cycleDay: null, menu: null, dishes: null };
-    const cycleDay = cycleDayOn(day, anchor);
+    const cycle = await readCycle(supabase);
+    if (cycle === null) return { cycleDay: null, menu: null, dishes: null };
+    const cycleDay = cycleDayOn(day, cycle.anchor, cycle.days);
     return { cycleDay, ...(await readMenuDay(supabase, cycleDay)) };
   };
   const [orders, menuDay, variants] = await Promise.all([readOrders(supabase, day), menuPart(), readVariants(supabase)]);

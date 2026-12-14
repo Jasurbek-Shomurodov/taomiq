@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO_ANCHOR } from "@/lib/data/demo";
 import { dayComplete } from "@/lib/admin/menu-board";
+import { CYCLE_KEYS, menuCycleOf } from "@/lib/admin/menu-cycle";
 import { SLOTS, cycleDayFor, type Slot } from "@/lib/data/types";
 import { techCardBatchCost, type CostLine, type MenuDayInput, type MenuLevelCost } from "./menuCard";
 
@@ -134,20 +135,19 @@ async function readCosts(supabase: SupabaseClient, cycleDay: number, signal: Abo
 export async function loadMenuDay(supabase: SupabaseClient, day: string, signal: AbortSignal): Promise<MenuDayInput | null> {
   if (!ISO_DAY.test(day)) throw new Error("menu day: bad day");
 
-  const [anchorRead, programsRead] = await Promise.all([
-    supabase.from("settings").select("value").eq("key", "cycle_anchor").abortSignal(signal).maybeSingle(),
+  const [cycleRead, programsRead] = await Promise.all([
+    supabase.from("settings").select("key, value").in("key", [CYCLE_KEYS.anchor, CYCLE_KEYS.days]).abortSignal(signal),
     supabase
       .from("programs")
       .select("name, tag_color, sort, active, variants:program_variants(id, kcal, sort, active, price_per_day)")
       .order("sort")
       .abortSignal(signal),
   ]);
-  if (anchorRead.error) throw new Error(`menu day: anchor ${anchorRead.error.code}`);
+  if (cycleRead.error) throw new Error(`menu day: cycle ${cycleRead.error.code}`);
   if (programsRead.error) throw new Error(`menu day: programs ${programsRead.error.code}`);
-  // The site's fallback (src/lib/data/catalog.ts, private.cycle_anchor of 0023).
-  const anchor =
-    typeof anchorRead.data?.value === "string" && ISO_DAY.test(anchorRead.data.value) ? anchorRead.data.value : DEMO_ANCHOR;
-  const cycleDay = cycleDayFor(new Date(`${day}T00:00:00+05:00`), anchor);
+  // The site's fallbacks (src/lib/data/catalog.ts; private.cycle_anchor of 0023, private.cycle_days of 0049).
+  const cycle = menuCycleOf((cycleRead.data ?? []) as { key: string; value: unknown }[], DEMO_ANCHOR);
+  const cycleDay = cycleDayFor(new Date(`${day}T00:00:00+05:00`), cycle.anchor, cycle.days);
 
   const variants = ((programsRead.data ?? []) as unknown as ProgramRow[])
     .filter((program) => program.active)

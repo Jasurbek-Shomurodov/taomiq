@@ -748,7 +748,8 @@ const masculine = (noun: string) => ({
 const SETTING_NAMES: Record<string, string> = {
   order_cutoff_hour: "час, до которого принимаются заказы на завтра",
   delivery_windows: "окна доставки",
-  cycle_anchor: "начало 30-дневного цикла меню",
+  cycle_anchor: "начало цикла меню",
+  cycle_days: "дней в цикле меню",
   contact_phone: "телефон для связи",
   contact_telegram: "Telegram для связи",
   levels_managers: "менеджеры могут менять калорийности",

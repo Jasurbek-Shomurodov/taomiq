@@ -5,7 +5,36 @@
 export const SLOTS = ["breakfast", "breakfast2", "snack1", "lunch", "snack2", "lunch2", "dinner", "snack3"] as const;
 export type Slot = (typeof SLOTS)[number];
 
-export const CYCLE_DAYS = 30;
+/**
+ * The menu cycle's length (settings.cycle_days, migration 0049): the owner sets 1 to MAX_CYCLE_DAYS days on
+ * Kitchen → Menu; a missing or broken value is 30 days, as private.cycle_days() reads it. Days past the length keep
+ * their menu rows, out of the cycle, until it is lengthened again.
+ */
+export const DEFAULT_CYCLE_DAYS = 30;
+export const MIN_CYCLE_DAYS = 1;
+/**
+ * The longest cycle: the one cap the owner's control, the save's check, the menu editor's day check and the e2e mock
+ * use. 30 while the cycle_day checks are 1..30 (0049); 0052_menu_cycle_sixty.sql raises the database's cap to 60, and
+ * this goes to 60 with it.
+ */
+export const MAX_CYCLE_DAYS = 30;
+
+/** A stored cycle_days value: a whole number 1..MAX_CYCLE_DAYS, else DEFAULT_CYCLE_DAYS (private.cycle_days()). */
+export function readCycleDays(value: unknown): number {
+  return typeof value === "number" && Number.isInteger(value) && value >= MIN_CYCLE_DAYS && value <= MAX_CYCLE_DAYS
+    ? value
+    : DEFAULT_CYCLE_DAYS;
+}
+
+/** The menu cycle: its first day (settings.cycle_anchor, "YYYY-MM-DD") and its length (settings.cycle_days). */
+export type MenuCycle = { anchor: string; days: number };
+
+/** Whether `day` is a day of a cycle of `length` days (1..length). */
+export const isCycleDay = (day: number, length: number) => Number.isInteger(day) && day >= 1 && day <= length;
+
+/** The day before and after `day` in a cycle of `length` days: day 1 follows the last day. */
+export const prevCycleDay = (day: number, length: number) => (day <= 1 ? length : day - 1);
+export const nextCycleDay = (day: number, length: number) => (day >= length ? 1 : day + 1);
 
 export type Variant = {
   id: string;
@@ -147,9 +176,9 @@ export function lowestPricePerDay(programs: Pick<Program, "variants">[]): number
   return prices.length > 0 ? Math.min(...prices) : null;
 }
 
-/** Which day of the 30-day cycle a calendar date falls on (1…30). */
-export function cycleDayFor(date: Date, anchorIso: string): number {
+/** Which day of a cycle of `length` days a calendar date falls on (1…length; private.cycle_day of migration 0049). */
+export function cycleDayFor(date: Date, anchorIso: string, length: number): number {
   const anchor = new Date(`${anchorIso}T00:00:00+05:00`); // Tashkent time
   const days = Math.floor((date.getTime() - anchor.getTime()) / 86_400_000);
-  return (((days % CYCLE_DAYS) + CYCLE_DAYS) % CYCLE_DAYS) + 1;
+  return (((days % length) + length) % length) + 1;
 }

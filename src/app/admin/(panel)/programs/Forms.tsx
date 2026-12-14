@@ -125,10 +125,9 @@ export type LevelCost = {
   daysComplete: number;
   daysNotFull: number;
   daysNoCost: number;
+  /** The days of the menu cycle the average is taken over (settings.cycle_days). */
+  cycleDays: number;
 };
-
-/** The days of the menu cycle the average is taken over. */
-const CYCLE_DAYS = 30;
 
 /**
  * Under a level's price: what a day really costs in food and what is left of the price. Unknown stays unknown: a
@@ -160,7 +159,7 @@ function LevelCostLine({ cost, locale }: { cost: LevelCost | undefined; locale: 
         </dd>
       </div>
       <div className="adm-caption">
-        {c.days(cost.daysComplete, CYCLE_DAYS)}
+        {c.days(cost.daysComplete, cost.cycleDays)}
         {gaps && `; ${gaps}`}
       </div>
     </dl>

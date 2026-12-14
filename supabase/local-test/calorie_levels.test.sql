@@ -377,8 +377,8 @@ select t.check(
 );
 select t.check(
   t.error_of($$insert into public.menu_skips (variant_id, cycle_day, slot)
-    values ('00000000-0000-0000-0000-0000000046c2', 31, 'lunch')$$) like '%menu_skips_cycle_day_check%',
-  'a skip is on a cycle day'
+    values ('00000000-0000-0000-0000-0000000046c2', 61, 'lunch')$$) like '%menu_skips_cycle_day_check%',
+  'a skip is on a cycle day (1..60 since 0049)'
 );
 
 select t.as_user('00000000-0000-0000-0000-0000000046a1');

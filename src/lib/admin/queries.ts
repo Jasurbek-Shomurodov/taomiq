@@ -1,6 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Dish, Duration, MenuItem, Program, Variant } from "@/lib/data/types";
+import { DEMO_ANCHOR } from "@/lib/data/demo";
+import type { Dish, Duration, MenuCycle, MenuItem, Program, Variant } from "@/lib/data/types";
+import { CYCLE_KEYS, menuCycleOf } from "./menu-cycle";
 import { parseLocation } from "@/lib/order/location";
 import {
   ORDER_EVENT_KINDS,
@@ -52,13 +54,24 @@ export async function listMenu(supabase: SupabaseClient, variantId: string): Pro
   return data as MenuItem[];
 }
 
+/**
+ * The menu cycle (settings cycle_anchor and cycle_days, migration 0049), in one read; a missing or broken value is the
+ * database's own fallback (2026-12-01, 30 days). Throws when the read fails.
+ */
+export async function readMenuCycle(supabase: SupabaseClient): Promise<MenuCycle> {
+  const { data, error } = await supabase.from("settings").select("key, value").in("key", [CYCLE_KEYS.anchor, CYCLE_KEYS.days]);
+  if (error) throw new Error(error.message);
+  return menuCycleOf((data ?? []) as { key: string; value: unknown }[], DEMO_ANCHOR);
+}
+
 /** A menu entry without its row id: what the menu day board reads of the whole menu. */
 export type MenuCell = Omit<MenuItem, "id">;
 
 const MENU_PAGE = 1000;
 
 /**
- * The whole 30-day menu of every calorie level (870 rows on 13 December 2026), five small columns. Read in pages of
+ * The whole menu of every calorie level (870 rows on 13 December 2026), five small columns, days past the cycle's
+ * length included (kept from a longer cycle: callers keep the days 1..length they show). Read in pages of
  * 1000, the most PostgREST answers at once, so a larger menu is never cut short.
  */
 export async function listWholeMenu(supabase: SupabaseClient): Promise<MenuCell[]> {
@@ -99,14 +112,15 @@ export async function listMenuSkips(supabase: SupabaseClient): Promise<MenuSkip[
   }
 }
 
-/** How many menu entries each calorie level has, for the progress overview. */
-export async function menuCounts(supabase: SupabaseClient): Promise<Map<string, { items: number; days: number }>> {
+/** How many menu entries each calorie level has on the days of a cycle of `cycleDays` days, for the progress overview. */
+export async function menuCounts(supabase: SupabaseClient, cycleDays: number): Promise<Map<string, { items: number; days: number }>> {
   // Read in pages like listWholeMenu: PostgREST answers at most 1000 rows at once and the menu passes that.
   const rows: { variant_id: string; cycle_day: number }[] = [];
   for (let from = 0; ; from += MENU_PAGE) {
     const { data, error } = await supabase
       .from("menu_items")
       .select("variant_id, cycle_day")
+      .lte("cycle_day", cycleDays)
       .order("variant_id")
       .order("cycle_day")
       .order("slot")

@@ -16,6 +16,7 @@ import { formatSum, isLocale, plural } from "@/i18n/config";
 import {
   getActivePromotions,
   getDurations,
+  getMenuCycle,
   getMenuDay,
   getPrograms,
   getTodayCycleDay,
@@ -24,6 +25,7 @@ import {
 } from "@/lib/data/catalog";
 import { promotionCovers, promotionPct, promotionRule } from "@/lib/data/promotions";
 import { localized } from "@/lib/data/localized";
+import { withCycleDays } from "@/lib/data/cycle-copy";
 import { getMenuWeek } from "@/lib/data/menu-week";
 import { lowestPricePerDay, pricePerDay, sumNutrition, trialAtWeekPrice } from "@/lib/data/types";
 import { directAnswer } from "@/lib/direct-answer";
@@ -55,6 +57,9 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   const featured = programs.find((p) => p.slug === "balance") ?? programs[0];
   const featuredVariant = featured?.variants[0];
   const today = await getTodayCycleDay();
+  // The cycle's length in the chips and the pillars ("30-day menu"); settings.cycle_days, cached with the catalogue.
+  const { days: cycleDays } = await getMenuCycle();
+  const cycleCopy = (text: string) => withCycleDays(text, cycleDays, t.menu.dayForms, locale);
   const todayMenu = featuredVariant ? await getMenuDay(featuredVariant.id, today) : [];
   // While the cook is still filling the cycle, fall back to day 1. With no dishes on either day the section is left
   // out: an empty box where the proof should be says less than nothing.
@@ -159,9 +164,9 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
             </h1>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-ivory/80 sm:text-lg">{t.hero.subtitle}</p>
             {/* Proof next to the ask: only facts the site already states (halal in the FAQ, delivery in the price,
-                the open 30-day menu). */}
+                the open menu of the whole cycle). */}
             <ul className="mt-5 flex flex-wrap gap-2" data-hero-chips>
-              {t.hero.chips.map((chip) => (
+              {t.hero.chips.map(cycleCopy).map((chip) => (
                 <li
                   key={chip}
                   className="inline-flex items-center gap-1.5 rounded-full border border-ivory/20 px-3 py-1.5 text-sm text-ivory/90"
@@ -269,7 +274,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           {t.pillars.map((pillar) => (
             <li key={pillar.title} className="py-4 pr-4 sm:py-6 sm:pr-6">
               <p className="label text-ivory">{pillar.title}</p>
-              <p className="mt-1.5 text-sm leading-snug text-ivory/75 sm:mt-2 sm:leading-relaxed">{pillar.text}</p>
+              <p className="mt-1.5 text-sm leading-snug text-ivory/75 sm:mt-2 sm:leading-relaxed">{cycleCopy(pillar.text)}</p>
             </li>
           ))}
         </ul>
@@ -296,7 +301,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
               </p>
               <h2 className="reveal mt-2 display-lg text-foreground">{t.menu.today}</h2>
             </div>
-            <Link href={`/${locale}/menu`} className="btn btn-secondary">{t.menu.full}</Link>
+            <Link href={`/${locale}/menu`} className="btn btn-secondary">{cycleCopy(t.menu.full)}</Link>
           </div>
           <div className="mt-8">
             <MenuDay entries={preview} targetKcal={featuredVariant.kcal} locale={locale} t={t} />

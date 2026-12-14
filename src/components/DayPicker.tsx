@@ -5,7 +5,7 @@ import { useLayoutEffect, useRef, ViewTransition } from "react";
 import { DAY_CIRCLE, DAY_ROW } from "./menu-styles";
 
 /**
- * The 30 menu cycle days (not calendar dates) as real links. The ink indicator is one named view transition: on a day change
+ * The menu cycle's days (not calendar dates; settings.cycle_days) as real links. The ink indicator is one named view transition: on a day change
  * the old and new indicator pair up and the browser glides it across. The active day's number is a second named
  * transition, after the indicator in the DOM so it is drawn above it: the new day's white number rides along on the
  * disc, so it is never hidden under the disc or missing while it travels. Without view transitions the indicator

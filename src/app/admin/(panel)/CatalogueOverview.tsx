@@ -4,8 +4,7 @@ import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
 import { dishesHref, matchesDishStatus } from "@/lib/admin/dish-status";
-import { listDishes, listPrograms, menuCounts } from "@/lib/admin/queries";
-import { CYCLE_DAYS } from "@/lib/data/types";
+import { listDishes, listPrograms, menuCounts, readMenuCycle } from "@/lib/admin/queries";
 import { EmptyState } from "../kit/EmptyState";
 import { Notice } from "../kit/Notice";
 import { Panel } from "../kit/Panel";
@@ -25,16 +24,23 @@ async function settle<T>(what: string, read: Promise<T>): Promise<T | null> {
 
 /**
  * What every staff member sees: the dish tiles (each opens the dishes list with the matching ?status= filter, so the
- * tile's number is the list's length) and the 30-day menu readiness per calorie level. The two fail independently.
+ * tile's number is the list's length) and the menu readiness per calorie level over the cycle's days (settings.cycle_days).
+ * The two fail independently.
  */
 export async function CatalogueOverview({ locale }: { locale: Locale }) {
   const { supabase } = await requireStaff();
   const t = getAdminDictionary(locale);
-  const [dishes, programs, counts] = await Promise.all([
+  const [dishes, programs, menu] = await Promise.all([
     settle("dishes", listDishes(supabase)),
     settle("programs", listPrograms(supabase)),
-    settle("menu counts", menuCounts(supabase)),
+    // The days 1..length of the menu cycle: a day kept past it (a shortened cycle) is not counted.
+    settle(
+      "menu counts",
+      readMenuCycle(supabase).then(async ({ days }) => ({ days, counts: await menuCounts(supabase, days) })),
+    ),
   ]);
+  const counts = menu?.counts ?? null;
+  const cycleDays = menu?.days ?? 0;
 
   const count = (filter: Parameters<typeof matchesDishStatus>[1]) =>
     dishes ? dishes.filter((dish) => matchesDishStatus(dish, filter)).length : null;
@@ -79,7 +85,7 @@ export async function CatalogueOverview({ locale }: { locale: Locale }) {
         />
       </div>
 
-      <Panel flush title={t.home.menuTitle} description={t.home.menuLead(CYCLE_DAYS)}>
+      <Panel flush title={t.home.menuTitle} description={menu ? t.home.menuLead(cycleDays) : undefined}>
         {!programs || !counts ? (
           <div className="p-5">
             <Notice tone="negative" retry={retry}>
@@ -107,11 +113,11 @@ export async function CatalogueOverview({ locale }: { locale: Locale }) {
                 >
                   <span
                     className="adm-fill block h-full rounded-full bg-adm-accent"
-                    style={{ width: `${Math.min(done / CYCLE_DAYS, 1) * 100}%` }}
+                    style={{ width: `${Math.min(done / cycleDays, 1) * 100}%` }}
                   />
                 </span>
                 <span className="w-16 text-right text-sm tabular-nums text-adm-muted">
-                  {done} / {CYCLE_DAYS}
+                  {done} / {cycleDays}
                 </span>
               </Link>
             );

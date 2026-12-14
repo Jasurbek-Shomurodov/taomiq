@@ -17,7 +17,19 @@ import {
 import { groupProgramIngredients, type ProgramIngredients } from "./program-ingredients";
 import { PROMOTION_COLUMNS, activePromotions, parsePromotions, promotionsTurnSoon, type Promotion } from "./promotions";
 import { dayComplete } from "@/lib/admin/menu-board";
-import { SLOTS, cycleDayFor, type Dish, type Duration, type MenuEntry, type Program, type Slot, type Variant } from "./types";
+import {
+  DEFAULT_CYCLE_DAYS,
+  SLOTS,
+  cycleDayFor,
+  readCycleDays,
+  type Dish,
+  type Duration,
+  type MenuCycle,
+  type MenuEntry,
+  type Program,
+  type Slot,
+  type Variant,
+} from "./types";
 
 /** Cache tag for everything the back office can change. */
 export const CATALOG_TAG = "catalog";
@@ -132,21 +144,26 @@ export async function menuDayComplete(
 }
 
 /**
- * Whether a calorie level has at least one dish on any day of the cycle. The menu page shows its 30-day picker
+ * Whether a calorie level has at least one dish on any day of the cycle. The menu page shows its day picker
  * only then; before the cook publishes the menu it shows one calm "published before launch" block instead.
- * Rows whose dish the public cannot read (inactive, archived) do not count, as getMenuDay leaves them out too.
+ * Rows whose dish the public cannot read (inactive, archived) do not count, as getMenuDay leaves them out too; nor do
+ * days past the cycle's length (kept from a longer cycle, migration 0049).
  */
 export async function hasMenu(variantId: string): Promise<boolean> {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
 
-  if (!isSupabaseConfigured) return demoMenu.some((m) => m.variant_id === variantId);
+  const { cycle, ok } = await loadMenuCycle();
+  if (ok) cacheLife("hours");
+  else cacheLife("minutes");
+  const { days } = cycle;
+  if (!isSupabaseConfigured) return demoMenu.some((m) => m.variant_id === variantId && m.cycle_day <= days);
 
   const { data, error } = await createPublicClient()
     .from("menu_items")
     .select("id, dish:dishes!inner(id)")
     .eq("variant_id", variantId)
+    .lte("cycle_day", days)
     .limit(1);
   if (error) throw new Error(`menu check: ${error.message}`);
   return (data ?? []).length > 0;
@@ -316,36 +333,69 @@ export async function getActivePromotions(): Promise<Promotion[]> {
   return activePromotions(all, today);
 }
 
-/** The cycle's anchor date (settings.cycle_anchor; the demo's anchor without a database). */
-export async function getCycleAnchor(): Promise<string> {
+/**
+ * The menu cycle, read in one request: the anchor date and the length (the demo's anchor and 30 days without a
+ * database, and for a key that is missing or not a valid value, as private.cycle_anchor() and private.cycle_days()).
+ */
+export async function getMenuCycle(): Promise<MenuCycle> {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
 
-  if (!isSupabaseConfigured) return DEMO_ANCHOR;
-  const { data } = await createPublicClient().from("settings").select("value").eq("key", "cycle_anchor").maybeSingle();
-  return typeof data?.value === "string" ? data.value : DEMO_ANCHOR;
+  const { cycle, ok } = await loadMenuCycle();
+  // A failed read falls back for minutes, not hours: the site must not keep a day the kitchen is not cooking.
+  if (ok) cacheLife("hours");
+  else cacheLife("minutes");
+  return cycle;
 }
 
 /**
- * Today's position in the 30-day cycle (Tashkent time), cached with the anchor: up to an hour late after midnight.
+ * The cycle's settings rows, uncached: `ok` is false when the read failed and the fallback was used. Each cached
+ * reader that depends on the cycle sets its own lifetime from it, since an explicit outer cacheLife wins over an
+ * inner one (cacheLife.md, nested caching).
+ */
+async function loadMenuCycle(): Promise<{ cycle: MenuCycle; ok: boolean }> {
+  const fallback = { anchor: DEMO_ANCHOR, days: DEFAULT_CYCLE_DAYS };
+  if (!isSupabaseConfigured) return { cycle: fallback, ok: true };
+  const { data, error } = await createPublicClient()
+    .from("settings")
+    .select("key, value")
+    .in("key", ["cycle_anchor", "cycle_days"]);
+  if (error) {
+    console.error("menu cycle: read failed", error.code);
+    return { cycle: fallback, ok: false };
+  }
+  const rows = (data ?? []) as { key: string; value: unknown }[];
+  const anchor = rows.find((row) => row.key === "cycle_anchor")?.value;
+  return {
+    cycle: {
+      anchor: typeof anchor === "string" && /^\d{4}-\d{2}-\d{2}$/.test(anchor) ? anchor : DEMO_ANCHOR,
+      days: readCycleDays(rows.find((row) => row.key === "cycle_days")?.value),
+    },
+    ok: true,
+  };
+}
+
+/**
+ * Today's position in the menu cycle (Tashkent time), cached with the cycle: up to an hour late after midnight.
  * For static pages (the home preview). A page that renders per request uses currentCycleDay() instead.
  */
 export async function getTodayCycleDay(): Promise<number> {
   "use cache";
   cacheTag(CATALOG_TAG);
-  cacheLife("hours");
 
-  return cycleDayFor(new Date(), await getCycleAnchor());
+  const { cycle, ok } = await loadMenuCycle();
+  if (ok) cacheLife("hours");
+  else cacheLife("minutes");
+  return cycleDayFor(new Date(), cycle.anchor, cycle.days);
 }
 
 /**
- * Today's position in the 30-day cycle, computed on each request from the cached anchor, so it turns over at
+ * Today's position in the menu cycle, computed on each request from the cached cycle, so it turns over at
  * midnight in Tashkent. Only in per-request rendering, inside a Suspense boundary (the menu's day browser):
  * connection() tells the prerender to stop here, so the clock is read at request time and never while prerendering.
  */
 export async function currentCycleDay(): Promise<number> {
-  const anchor = await getCycleAnchor();
+  const { anchor, days } = await getMenuCycle();
   await connection();
-  return cycleDayFor(new Date(), anchor);
+  return cycleDayFor(new Date(), anchor, days);
 }

@@ -7,7 +7,7 @@ import { useRef, useState, type RefObject } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { foldSearchText } from "@/lib/admin/dish-status";
-import { servedNear } from "@/lib/admin/menu-board";
+import { repeatWindow, servedNear } from "@/lib/admin/menu-board";
 import { Badge } from "../../kit/Badge";
 import { CheckRow } from "../../kit/CheckRow";
 import { MacroLine } from "../../kit/MacroLine";
@@ -48,6 +48,7 @@ export function DishPicker({
   returnFocus,
   locale,
   day,
+  cycleDays,
   meal,
   program,
   lead,
@@ -65,6 +66,8 @@ export function DishPicker({
   returnFocus: RefObject<HTMLElement | null>;
   locale: Locale;
   day: number;
+  /** The menu cycle's length: "on the menu less than N days apart" follows its repeat rule (repeatWindow). */
+  cycleDays: number;
   meal: string;
   program: string;
   /** Under the title, instead of the day's line (one calorie level's own dish says so). */
@@ -169,7 +172,7 @@ export function DishPicker({
               <ul aria-label={m.pickerTitle(meal, program)}>
                 {shown.map((dish) => {
                   const chosen = dish.id === current;
-                  const recent = servedNear(dish.days, day);
+                  const recent = servedNear(dish.days, day, cycleDays);
                   return (
                     <li key={dish.id} className="border-b border-(--adm-hairline) last:border-b-0">
                       <button
@@ -198,7 +201,7 @@ export function DishPicker({
                             <MacroLine protein={dish.protein} fat={dish.fat} carbs={dish.carbs} labels={t.common} />
                           </span>
                           <span>{dish.days.length > 0 ? m.servedOn(dish.days.join(", ")) : m.notOnMenu}</span>
-                          {recent && <Badge tone="caution">{m.recent}</Badge>}
+                          {recent && <Badge tone="caution">{m.recent(repeatWindow(cycleDays))}</Badge>}
                           {chosen && <Badge tone="accent">{m.current}</Badge>}
                         </span>
                       </button>

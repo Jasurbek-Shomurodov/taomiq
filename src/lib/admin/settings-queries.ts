@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { authMethods } from "@/lib/account/methods";
 import { posthogKey } from "@/lib/analytics/config";
 import { DEMO_ANCHOR } from "@/lib/data/demo";
+import { DEFAULT_CYCLE_DAYS, readCycleDays } from "@/lib/data/types";
 import { DEFAULT_CUTOFF_HOUR, DEFAULT_DELIVERY_WINDOWS } from "@/lib/order/rules";
 import { isOrderAlertConfigured } from "@/lib/order/telegram";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -27,6 +28,7 @@ export function parseBusinessSettings(rows: readonly { key: unknown; value: unkn
     deliveryWindows: DEFAULT_DELIVERY_WINDOWS,
     cutoffHour: DEFAULT_CUTOFF_HOUR,
     cycleAnchor: DEMO_ANCHOR,
+    cycleDays: DEFAULT_CYCLE_DAYS,
     contactPhone: "",
     contactTelegram: "",
   };
@@ -40,6 +42,8 @@ export function parseBusinessSettings(rows: readonly { key: unknown; value: unkn
       if (Number.isInteger(hour) && hour >= 0 && hour <= 24) settings.cutoffHour = hour;
     } else if (key === SETTING_KEYS.cycleAnchor) {
       if (typeof value === "string" && isCalendarDay(value)) settings.cycleAnchor = value;
+    } else if (key === SETTING_KEYS.cycleDays) {
+      settings.cycleDays = readCycleDays(value);
     } else if (key === SETTING_KEYS.contactPhone) {
       if (typeof value === "string") settings.contactPhone = value;
     } else if (key === SETTING_KEYS.contactTelegram) {
@@ -49,7 +53,7 @@ export function parseBusinessSettings(rows: readonly { key: unknown; value: unkn
   return settings;
 }
 
-/** Delivery windows, cutoff hour, cycle start and contacts. Throws when the read fails. */
+/** Delivery windows, cutoff hour, cycle start and length, and contacts. Throws when the read fails. */
 export async function loadBusinessSettings(supabase: SupabaseClient): Promise<BusinessSettings> {
   const { data, error } = await supabase.from("settings").select("key, value").in("key", Object.values(SETTING_KEYS));
   if (error) throw new Error(`settings: ${error.code} ${error.message}`);

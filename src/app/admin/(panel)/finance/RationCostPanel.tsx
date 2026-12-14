@@ -106,7 +106,7 @@ export async function RationCostPanel({ locale }: { locale: Locale }) {
                 <span className="adm-caption block">{pct(level.avgMarginPct, locale)}</span>
               </td>
               <td data-label={tr.columns.days} className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
-                {tr.daysOf(level.daysComplete, 30)}
+                {tr.daysOf(level.daysComplete, level.cycleDays)}
                 {(level.daysNotFull > 0 || level.daysNoCost > 0) && (
                   <span className="adm-caption block whitespace-normal">
                     {tr.notCounted(level.daysNotFull, level.daysNoCost)}

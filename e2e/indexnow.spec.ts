@@ -1,7 +1,8 @@
 import { getDictionary } from "../src/i18n";
 import { formatSum, locales } from "../src/i18n/config";
 import { demoPrograms } from "../src/lib/data/demo";
-import { lowestPricePerDay } from "../src/lib/data/types";
+import { withCycleDays } from "../src/lib/data/cycle-copy";
+import { DEFAULT_CYCLE_DAYS, lowestPricePerDay } from "../src/lib/data/types";
 import { brandWith, directAnswer, joinWords } from "../src/lib/direct-answer";
 import { GOAL_PAGES, goalPrograms } from "../src/lib/goal-pages";
 import {
@@ -217,8 +218,8 @@ test("direct answers: each key page's lead says what, where, the 'from' price an
       ),
     ],
     ["/prices", directAnswer(a, a.prices, { brand: "TAOMIQ" }, lowest)],
-    // The demo catalogue has a menu, so the published wording.
-    ["/menu", directAnswer(a, a.menu, { brand: brandWith(a, names) }, lowest)],
+    // The demo catalogue has a menu, so the published wording, with the cycle's length (30 in the demo).
+    ["/menu", directAnswer(a, withCycleDays(a.menu, DEFAULT_CYCLE_DAYS, t.menu.dayForms, locale), { brand: brandWith(a, names) }, lowest)],
     ["/delivery", directAnswer(a, a.delivery, { brand: "TAOMIQ" }, lowest)],
     ["/calculator", directAnswer(a, a.calculator, { brand: "TAOMIQ" }, lowest)],
     ...GOAL_PAGES.map((goal): [string, string] => {
@@ -244,10 +245,13 @@ test("direct answers: each key page's lead says what, where, the 'from' price an
 
 test("direct answers: every language fills every placeholder", () => {
   for (const locale of locales) {
-    const a = getDictionary(locale).answer;
+    const t = getDictionary(locale);
+    const a = t.answer;
     const templates = [a.home, a.programs, a.program, a.prices, a.menu, a.menuSoon, a.delivery, a.calculator, ...Object.values(a.goals)];
     for (const template of templates) {
-      const filled = directAnswer(a, template, { brand: "TAOMIQ", kind: "k", levels: "1", kcal: "kcal" }, 215000);
+      // The menu's answers name the cycle's length; the page fills it first (withCycleDays).
+      const sized = withCycleDays(template, DEFAULT_CYCLE_DAYS, t.menu.dayForms, locale);
+      const filled = directAnswer(a, sized, { brand: "TAOMIQ", kind: "k", levels: "1", kcal: "kcal" }, 215000);
       expect(filled, `${locale}: ${template}`).not.toMatch(/[{}]/);
       expect(filled).toContain(formatSum(215000));
     }

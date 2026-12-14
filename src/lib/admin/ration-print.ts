@@ -1,5 +1,5 @@
 import { storedLocale, type Locale } from "@/i18n/config";
-import { CYCLE_DAYS, portionNutrition, SLOTS, type Dish, type MenuItem, type Nutrition, type Slot } from "@/lib/data/types";
+import { MAX_CYCLE_DAYS, portionNutrition, SLOTS, type Dish, type MenuItem, type Nutrition, type Slot } from "@/lib/data/types";
 import type { CardNutritionState, DishNutrition } from "./nutrition";
 import type { Names } from "./tech-cards";
 
@@ -34,15 +34,22 @@ export type PrintParams = { variantId: string | null; day: number; days: PrintRa
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-/** The address's choices, each with its default: day 1, one day, the day sheet, the panel's language for labels. */
-export function parsePrintParams(query: Record<string, string | string[] | undefined>, panelLocale: Locale): PrintParams {
+/**
+ * The address's choices, each with its default: day 1, one day, the day sheet, the panel's language for labels.
+ * `cycleDays`: the menu cycle's length (a day past it is day 1); MAX_CYCLE_DAYS when it is not known yet.
+ */
+export function parsePrintParams(
+  query: Record<string, string | string[] | undefined>,
+  panelLocale: Locale,
+  cycleDays: number = MAX_CYCLE_DAYS,
+): PrintParams {
   const day = Number(one(query.day));
   const days = Number(one(query.days));
   const view = one(query.view);
   const lang = one(query.lang);
   return {
     variantId: one(query.variant) ?? null,
-    day: Number.isInteger(day) && day >= 1 && day <= CYCLE_DAYS ? day : 1,
+    day: Number.isInteger(day) && day >= 1 && day <= cycleDays ? day : 1,
     days: days === 7 ? 7 : 1,
     view: view === "labels" ? "labels" : "sheet",
     lang: storedLocale(lang) ?? panelLocale,
@@ -59,9 +66,9 @@ export function printHref(params: PrintParams & { variantId: string }, change: P
   return `/menu/print?${search.toString()}`;
 }
 
-/** The cycle days printed: `count` days from `day`, round the 30-day cycle (28, 29, 30, 1, …). */
-export function cycleDays(day: number, count: number): number[] {
-  return Array.from({ length: count }, (_, i) => ((day - 1 + i) % CYCLE_DAYS) + 1);
+/** The cycle days printed: `count` days from `day`, round a cycle of `length` days (28, 29, 30, 1, … for 30). */
+export function cycleDays(day: number, count: number, length: number): number[] {
+  return Array.from({ length: count }, (_, i) => ((day - 1 + i) % length) + 1);
 }
 
 /** Why a meal has no numbers: the card's state and its counts, for nutritionReason. */

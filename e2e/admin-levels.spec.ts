@@ -237,8 +237,13 @@ async function signInAs(page: Page, adminURL: (path?: string) => string, session
 /** The sidebar's own nav: the rail on a desktop, the drawer (opened first) on a phone. */
 async function sidebarNav(page: Page, isMobile: boolean) {
   if (isMobile) {
-    await page.getByRole("button", { name: t.shell.openMenu }).click();
-    await expect(page.locator(".adm-drawer[data-open]")).toBeVisible();
+    // Under load the button can be on screen before it is hydrated, and a click then does nothing: click until the
+    // drawer is open (never again once it is, so a late first click cannot close it).
+    const open = page.locator(".adm-drawer[data-open]");
+    await expect(async () => {
+      if (!(await open.isVisible())) await page.getByRole("button", { name: t.shell.openMenu }).click();
+      await expect(open).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
   }
   return page.locator(isMobile ? ".adm-drawer" : ".adm-rail").getByRole("navigation", { name: t.shell.mainNav });
 }
@@ -259,7 +264,8 @@ test("with the switch on, a manager sees only the levels: no price, no cost, no 
   const response = await page.goto(adminURL("/programs"));
   expect(response?.status()).toBe(200);
   await expect(page.getByRole("button", { name: l.addAria("BALANCE") })).toBeVisible();
-  await expect(page.getByText(l.managerLead)).toBeVisible();
+  // While the page streams in, a hidden copy of the segment may still be in the document: only the visible one counts.
+  await expect(page.getByText(l.managerLead).filter({ visible: true })).toBeVisible();
   // Nothing scrolls sideways (a phone in the account-phone project).
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 

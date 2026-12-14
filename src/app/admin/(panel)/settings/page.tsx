@@ -115,7 +115,7 @@ export default async function SettingsPage() {
         </Section>
 
         <Section id="menu" title={s.sections.menu.title} lead={s.sections.menu.lead}>
-          {business ? <AnchorField initial={business.value.cycleAnchor} today={today} locale={locale} /> : failed}
+          {business ? <AnchorField initial={business.value.cycleAnchor} today={today} cycleDays={business.value.cycleDays} locale={locale} /> : failed}
         </Section>
 
         <Section id="levels" title={t.levels.settingsTitle} lead={t.levels.settingsLead}>

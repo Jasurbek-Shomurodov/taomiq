@@ -1,5 +1,6 @@
 import type { Dictionary } from "@/i18n";
-import { CYCLE_DAYS } from "@/lib/data/types";
+import type { Locale } from "@/i18n/config";
+import { withCycleDays } from "@/lib/data/cycle-copy";
 import { ALLERGEN_SUMMARY, CHIP, DAY_CIRCLE, DAY_ROW, DISH_BODY, DISH_CARD, DISH_IMAGE, DISH_LIST } from "./menu-styles";
 
 /**
@@ -8,8 +9,9 @@ import { ALLERGEN_SUMMARY, CHIP, DAY_CIRCLE, DAY_ROW, DISH_BODY, DISH_CARD, DISH
  * (they never change); everything else is a placeholder without words. It is the static shell of /menu, sent before
  * the URL's ?program=&kcal=&day= is read, so it names no program, level or day: a crawler, or a phone still waiting
  * for the stream, never sees a program other than the one asked for (docs/plans/customer-site-round-2.md, item 7).
+ * `days`: the menu cycle's length (getMenuCycle), one placeholder per day.
  */
-export function MenuSkeleton({ t }: { t: Dictionary }) {
+export function MenuSkeleton({ t, locale, days }: { t: Dictionary; locale: Locale; days: number }) {
   const block = "rounded-md bg-secondary";
   // Same height as a chip (padding + one line of text); the width stands in for the words.
   const chip = (width: string, key: number) => (
@@ -50,12 +52,12 @@ export function MenuSkeleton({ t }: { t: Dictionary }) {
       <p className="label mt-8 text-muted-foreground">{t.menu.cycleDay}</p>
       <div className="mt-2">
         <div className={`${DAY_ROW} overflow-hidden`}>
-          {Array.from({ length: CYCLE_DAYS }, (_, i) => (
+          {Array.from({ length: days }, (_, i) => (
             <span key={i} className={`${DAY_CIRCLE} animate-pulse border-border bg-secondary`} />
           ))}
         </div>
       </div>
-      <p className="mt-2 text-sm text-muted-foreground">{t.menu.cycleHint.replace("{total}", String(CYCLE_DAYS))}</p>
+      <p className="mt-2 text-sm text-muted-foreground">{withCycleDays(t.menu.cycleHint, days, t.menu.dayForms, locale)}</p>
 
       <div className="mt-8">
         <p className="label mb-4" aria-hidden>

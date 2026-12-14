@@ -9,7 +9,7 @@ import { allergenName } from "@/lib/allergens";
 import { requireStaff } from "@/lib/admin/auth";
 import type { DishNutrition } from "@/lib/admin/nutrition";
 import { formatDateTime } from "@/lib/admin/orders";
-import { listMenu, listPrograms } from "@/lib/admin/queries";
+import { listMenu, listPrograms, readMenuCycle } from "@/lib/admin/queries";
 import {
   buildPrintDays,
   cycleDays,
@@ -25,7 +25,7 @@ import {
 } from "@/lib/admin/ration-print";
 import { loadCompositions, loadDishNutrition } from "@/lib/admin/tech-card-queries";
 import { localized } from "@/lib/data/localized";
-import type { Dish, MenuItem, Program, Variant } from "@/lib/data/types";
+import { DEFAULT_CYCLE_DAYS, type Dish, type MenuItem, type Program, type Variant } from "@/lib/data/types";
 import { Badge } from "../../../kit/Badge";
 import { EmptyState } from "../../../kit/EmptyState";
 import { Notice } from "../../../kit/Notice";
@@ -62,7 +62,9 @@ export default async function RationPrintPage({ searchParams }: PageProps<"/admi
   const { locale } = staff;
   const t = getAdminDictionary(locale);
   const tr = t.rationPrint;
-  const params = parsePrintParams(await searchParams, locale);
+  const query = await searchParams;
+  // The day is checked against the cycle's length once it is read (beside the catalogue, below).
+  let params = parsePrintParams(query, locale);
   const now = new Date();
 
   const backHref = params.variantId
@@ -98,8 +100,18 @@ export default async function RationPrintPage({ searchParams }: PageProps<"/admi
   );
 
   let programs: Program[];
+  let cycleLength: number;
   try {
-    programs = await listPrograms(supabase);
+    [programs, cycleLength] = await Promise.all([
+      listPrograms(supabase),
+      readMenuCycle(supabase).then(
+        (cycle) => cycle.days,
+        (error: unknown) => {
+          console.error("ration print: cycle read failed", error instanceof Error ? error.message : error);
+          return DEFAULT_CYCLE_DAYS;
+        },
+      ),
+    ]);
   } catch (error) {
     console.error("ration print: programs failed", error instanceof Error ? error.message : error);
     return failed(params.variantId ? printHref({ ...params, variantId: params.variantId }) : "/menu");
@@ -127,8 +139,10 @@ export default async function RationPrintPage({ searchParams }: PageProps<"/admi
     );
   }
 
+  // A day past the cycle (an old link, a shortened cycle) prints day 1, as the menu board shows it.
+  if (params.day > cycleLength) params = parsePrintParams(query, locale, cycleLength);
   const current: PrintParams & { variantId: string } = { ...params, variantId: variant.id };
-  const dayList = cycleDays(params.day, params.days);
+  const dayList = cycleDays(params.day, params.days, cycleLength);
   let menu: MenuItem[];
   let dishes = new Map<string, Dish>();
   let nutrition = new Map<string, DishNutrition>();

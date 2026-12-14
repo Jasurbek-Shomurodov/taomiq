@@ -1,4 +1,3 @@
-import { CYCLE_DAYS } from "@/lib/data/types";
 import { PHONE_RE, phoneDigits } from "@/lib/order/rules";
 import { isCalendarDay } from "./finance/month";
 
@@ -13,6 +12,7 @@ import { isCalendarDay } from "./finance/month";
  *   delivery_windows   ["06:00–08:00", …]  strings, en dash
  *   order_cutoff_hour  14                  a JSON number
  *   cycle_anchor       "2026-12-01"        a JSON string
+ *   cycle_days         30                  a JSON number, 1..60 (migration 0049; set on Kitchen → Menu, menu-cycle.ts)
  *   contact_phone      "+998901234567"     or ""
  *   contact_telegram   "taomiq_uz"         a username without "@", or ""
  *
@@ -24,6 +24,7 @@ export const SETTING_KEYS = {
   deliveryWindows: "delivery_windows",
   cutoffHour: "order_cutoff_hour",
   cycleAnchor: "cycle_anchor",
+  cycleDays: "cycle_days",
   contactPhone: "contact_phone",
   contactTelegram: "contact_telegram",
 } as const;
@@ -43,6 +44,8 @@ export type BusinessSettings = {
   deliveryWindows: string[];
   cutoffHour: number;
   cycleAnchor: string;
+  /** The menu cycle's length (read only here: Kitchen → Menu sets it with public.set_menu_cycle). */
+  cycleDays: number;
   contactPhone: string;
   contactTelegram: string;
 };
@@ -97,12 +100,6 @@ export function readCutoffHour(raw: string): number | null {
 export function readCycleAnchor(raw: string): string | null {
   const text = raw.trim();
   return isCalendarDay(text) ? text : null;
-}
-
-/** The day of the 30-day cycle served on `day` ("YYYY-MM-DD", Tashkent) with the cycle starting on `anchor`. */
-export function cycleDayOn(day: string, anchor: string): number {
-  const days = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${anchor}T00:00:00Z`)) / 86_400_000);
-  return (((days % CYCLE_DAYS) + CYCLE_DAYS) % CYCLE_DAYS) + 1;
 }
 
 // ---------- contacts ----------

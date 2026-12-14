@@ -11,7 +11,8 @@ import {
 } from "../src/lib/body-goal";
 import { GOAL_PAGES, GOAL_PROGRAM } from "../src/lib/goal-pages";
 import { demoDurations, demoPrograms } from "../src/lib/data/demo";
-import { CYCLE_DAYS, pricePerDay, trialAtWeekPrice } from "../src/lib/data/types";
+import { withCycleDays } from "../src/lib/data/cycle-copy";
+import { DEFAULT_CYCLE_DAYS, pricePerDay, trialAtWeekPrice } from "../src/lib/data/types";
 import { defaultLocale, formatSum, htmlLang, localeLabel, localeName, locales, type Locale } from "../src/i18n/config";
 import { getDictionary } from "../src/i18n";
 import { ANALYTICS_PATH } from "../src/lib/analytics/config";
@@ -145,11 +146,12 @@ test("menu: choosing another day changes the dishes", async ({ page }) => {
   await expect(page).toHaveURL(/[?&]day=2(&|#|$)/);
   // The caption names the menu day, never a calendar date ("… · Menyuning 2-kuni, jami 30", plus "bugun
   // tayyorlanadi" on the day the kitchen cooks it).
-  const dayOf2 = uz.menu.dayOf.replace("{n}", "2").replace("{total}", String(CYCLE_DAYS));
+  // The demo build has no settings: the default 30-day cycle.
+  const dayOf2 = withCycleDays(uz.menu.dayOf.replace("{n}", "2"), DEFAULT_CYCLE_DAYS, uz.menu.dayForms, "uz");
   await expect(page.getByText(new RegExp(`· ${escapeRegExp(dayOf2)}( · ${uz.menu.todayMark})?$`))).toBeVisible();
   await expect(
     page.getByRole("navigation", { name: uz.menu.cycleDay, exact: true }),
-  ).toHaveAccessibleDescription(uz.menu.cycleHint.replace("{total}", String(CYCLE_DAYS)));
+  ).toHaveAccessibleDescription(withCycleDays(uz.menu.cycleHint, DEFAULT_CYCLE_DAYS, uz.menu.dayForms, "uz"));
   await expect.poll(() => dishes.allTextContents()).not.toEqual(firstDay);
   await expect(dishes.first()).toBeVisible();
 });
@@ -164,7 +166,7 @@ test("menu: the URL's program and level are in the server's HTML, and the loadin
   expect(response.status()).toBe(200);
   // React separates neighbouring text with empty comments.
   const html = (await response.text()).replace(/<!-- -->/g, "");
-  const dayOf3 = uz.menu.dayOf.replace("{n}", "3").replace("{total}", String(CYCLE_DAYS));
+  const dayOf3 = withCycleDays(uz.menu.dayOf.replace("{n}", "3"), DEFAULT_CYCLE_DAYS, uz.menu.dayForms, "uz");
   expect(html).toContain(`TAOMIQ ${program.name} / ${variant.kcal} · ${dayOf3}`);
   // Neither the streamed menu nor its loading shell (MenuSkeleton) names another program's caption.
   for (const other of demoPrograms.filter((p) => p.slug !== program.slug)) {

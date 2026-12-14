@@ -3,12 +3,13 @@
 import { updateTag } from "next/cache";
 import { getAdminDictionary } from "@/i18n/admin";
 import { CATALOG_TAG } from "@/lib/data/catalog";
-import { CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
+import { MAX_CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
 import { notifySiteChange } from "@/lib/indexnow/ping";
 import { scheduleTelegramDrain } from "@/lib/telegram/drain";
 import type { FormState } from "./actions";
 import { requireStaff } from "./auth";
 import { servedSlots, type BoardRow, type BoardSkip } from "./menu-board";
+import { readMenuCycle } from "./queries";
 
 /*
  * The menu day board's save (docs/plans/menu-day-board.md, slice 1). Every staff role may write the menu, as before
@@ -57,7 +58,8 @@ export async function saveMenuBoardDay(
   const { supabase, staff } = await requireStaff();
   const t = getAdminDictionary(staff.locale);
   const m = t.menu;
-  if (!Number.isInteger(day) || day < 1 || day > CYCLE_DAYS) return { error: m.invalidDay };
+  // 1..MAX_CYCLE_DAYS here; the cycle's own length (settings.cycle_days) is checked with the day's read below.
+  if (!Number.isInteger(day) || day < 1 || day > MAX_CYCLE_DAYS) return { error: m.invalidDay };
   if (!Array.isArray(levels) || levels.length === 0 || levels.length > LEVELS_MAX || !levels.every(isId)) {
     return { error: m.variantNotFound };
   }
@@ -116,7 +118,12 @@ export async function saveMenuBoardDay(
   const changedSkips = [...new Set([...beforeSkips, ...nextSkips])].filter((key) => beforeSkips.has(key) !== nextSkips.has(key));
   if (changedKeys.length === 0 && changedSkips.length === 0) return { ok: m.daySaved(day) };
 
-  const [variants, current, currentSkips] = await Promise.all([
+  const [cycle, variants, current, currentSkips] = await Promise.all([
+    // A day past the cycle's length (shortened since the board loaded) is kept, not edited: the board no longer shows it.
+    readMenuCycle(supabase).catch((error: unknown) => {
+      console.error("menu board: cycle read failed", error instanceof Error ? error.message : error);
+      return null;
+    }),
     // An archived level (migration 0046) is not on the board: a board loaded before it was archived cannot write it.
     supabase.from("program_variants").select("id, meals_per_day").in("id", levels).is("archived_at", null),
     supabase
@@ -126,6 +133,8 @@ export async function saveMenuBoardDay(
       .in("variant_id", levels),
     supabase.from("menu_skips").select("variant_id, slot").eq("cycle_day", day).in("variant_id", levels),
   ]);
+  if (!cycle) return { error: m.cycleReadFailed };
+  if (day > cycle.days) return { error: m.dayOutsideCycle(day, cycle.days) };
   if (variants.error) {
     console.error("menu board: levels read failed", variants.error.code);
     return { error: t.common.saveFailed(variants.error.message) };

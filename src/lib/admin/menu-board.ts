@@ -1,4 +1,4 @@
-import { CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
+import { DEFAULT_CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
 
 /*
  * The menu day board (docs/plans/menu-day-board.md, slice 1): one dish per program and meal, grams per calorie level.
@@ -187,11 +187,25 @@ export function fitDay(targetKcal: number, meals: FitMeal[], daySlots: Iterable<
 }
 
 /**
- * Whether a dish served on `days` of the cycle is on the menu less than `within` days from `day` (the cycle wraps).
- * A dish that returns exactly 10 days later is allowed: the menu's rule (docs/plans/dietitian-menu.md).
+ * How close two days serving the same dish may be before they count as a repeat, in a cycle of `length` days
+ * (docs/plans/menu-cycle-length.md): 10 days, or half the cycle when that is shorter (in a 10-day cycle a dish may come
+ * back 5 days later). A cycle of 3 days or fewer has no rule: 0, nothing is flagged.
  */
-export function servedNear(days: readonly number[], day: number, within = 10): boolean {
-  return days.some((other) => other !== day && cycleDistance(other, day) < within);
+export function repeatWindow(length: number): number {
+  return length <= 3 ? 0 : Math.min(10, Math.floor(length / 2));
+}
+
+/**
+ * Whether a dish served on `days` of the cycle is on the menu less than `within` days from `day` (the cycle of `length`
+ * days wraps). A dish that returns exactly `within` days later is allowed: the menu's rule (docs/plans/dietitian-menu.md).
+ */
+export function servedNear(
+  days: readonly number[],
+  day: number,
+  length: number = DEFAULT_CYCLE_DAYS,
+  within: number = repeatWindow(length),
+): boolean {
+  return days.some((other) => other !== day && cycleDistance(other, day, length) < within);
 }
 
 // ---------- the board's state ----------
@@ -629,31 +643,38 @@ export type CycleDay = {
 
 export type ProgramCycle = {
   days: CycleDay[];
-  /** The meals the 30 days show (shownSlots): the five, and each other meal a level's count serves or a day has a dish in. */
+  /** The meals the cycle's days show (shownSlots): the five, and each other meal a level's count serves or a day has a dish in. */
   slots: Slot[];
   /** Per dish id, the cycle days this program serves it on (any level, any meal), in order. */
   daysOfDish: Map<string, number[]>;
-  /** Distinct dishes on the program's 30 days. */
+  /** Distinct dishes on the program's days of the cycle. */
   dishes: number;
-  /** Pairs of days that serve the same dish less than 10 days apart (around the cycle's end too). */
+  /** Pairs of days that serve the same dish less than `window` days apart (around the cycle's end too). */
   repeats: number;
+  /** repeatWindow of the cycle's length: 0 when repeats are not counted. */
+  window: number;
 };
 
 /** The address of a program's 30 days: its slug, or its id when it has none. */
 export const cycleHref = (program: { id: string; slug?: string }) =>
   `/menu/cycle?program=${encodeURIComponent(program.slug || program.id)}`;
 
-/** The cycle distance of two days: 1 and 30 are one day apart. */
-export function cycleDistance(a: number, b: number): number {
-  const apart = Math.abs(a - b) % CYCLE_DAYS;
-  return Math.min(apart, CYCLE_DAYS - apart);
+/** The distance of two days in a cycle of `length` days: in a 30-day cycle, 1 and 30 are one day apart. */
+export function cycleDistance(a: number, b: number, length: number = DEFAULT_CYCLE_DAYS): number {
+  const apart = Math.abs(a - b) % length;
+  return Math.min(apart, length - apart);
 }
 
 /** The other days less than `within` days from `day` among `days` (not the day itself), nearest first. */
-export function nearDays(days: readonly number[], day: number, within = 10): number[] {
+export function nearDays(
+  days: readonly number[],
+  day: number,
+  length: number = DEFAULT_CYCLE_DAYS,
+  within: number = repeatWindow(length),
+): number[] {
   return days
-    .filter((other) => other !== day && cycleDistance(other, day) < within)
-    .sort((a, b) => cycleDistance(a, day) - cycleDistance(b, day) || a - b);
+    .filter((other) => other !== day && cycleDistance(other, day, length) < within)
+    .sort((a, b) => cycleDistance(a, day, length) - cycleDistance(b, day, length) || a - b);
 }
 
 /** A menu row with its cycle day. */
@@ -662,15 +683,23 @@ export type CycleRow = BoardRow & { cycle_day: number };
 /** A menu_skips row with its cycle day. */
 export type CycleSkip = BoardSkip & { cycle_day: number };
 
-/** A program's 30 days from the menu rows and skips (those of other programs are ignored). */
-export function buildCycle(program: BoardProgram, rows: readonly CycleRow[], skips: readonly CycleSkip[] = []): ProgramCycle {
+/**
+ * A program's days 1..`length` of the menu cycle from the menu rows and skips (those of other programs, and days kept
+ * past the cycle's length, are ignored).
+ */
+export function buildCycle(
+  program: BoardProgram,
+  rows: readonly CycleRow[],
+  skips: readonly CycleSkip[] = [],
+  length: number = DEFAULT_CYCLE_DAYS,
+): ProgramCycle {
   const skipped = new Set(skips.map((skip) => `${skip.variant_id}|${skip.cycle_day}|${skip.slot}`));
   const levelIds = new Set(program.levels.map((level) => level.id));
   const byPair = new Map<string, BoardRow>();
   const daysOfDish = new Map<string, Set<number>>();
   const withDish = new Set<Slot>();
   for (const row of rows) {
-    if (!levelIds.has(row.variant_id) || !(row.cycle_day >= 1 && row.cycle_day <= CYCLE_DAYS)) continue;
+    if (!levelIds.has(row.variant_id) || !(row.cycle_day >= 1 && row.cycle_day <= length)) continue;
     byPair.set(`${row.variant_id}|${row.cycle_day}|${row.slot}`, row);
     withDish.add(row.slot);
     const set = daysOfDish.get(row.dish_id) ?? new Set<number>();
@@ -678,7 +707,7 @@ export function buildCycle(program: BoardProgram, rows: readonly CycleRow[], ski
     daysOfDish.set(row.dish_id, set);
   }
   const days: CycleDay[] = [];
-  for (let day = 1; day <= CYCLE_DAYS; day++) {
+  for (let day = 1; day <= length; day++) {
     const meals = {} as Record<Slot, CycleMeal>;
     for (const slot of SLOTS) {
       const levels = program.levels.map((level) => ({ levelId: level.id, dish: byPair.get(`${level.id}|${day}|${slot}`)?.dish_id ?? null }));
@@ -697,9 +726,12 @@ export function buildCycle(program: BoardProgram, rows: readonly CycleRow[], ski
   }
 
   const sorted = new Map([...daysOfDish].map(([dish, set]) => [dish, [...set].sort((a, b) => a - b)]));
+  const window = repeatWindow(length);
   let repeats = 0;
   for (const list of sorted.values()) {
-    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (cycleDistance(list[i], list[j]) < 10) repeats++;
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) if (cycleDistance(list[i], list[j], length) < window) repeats++;
+    }
   }
-  return { days, slots: shownSlots(program.levels, withDish), daysOfDish: sorted, dishes: sorted.size, repeats };
+  return { days, slots: shownSlots(program.levels, withDish), daysOfDish: sorted, dishes: sorted.size, repeats, window };
 }

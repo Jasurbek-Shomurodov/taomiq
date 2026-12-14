@@ -80,6 +80,12 @@
 //    a manager while it is off (not_allowed, 42501), and a price from a manager, as private.can_edit_levels() does; and
 //    a manager's change, archive or delete of a level on the site (level_on_site). Its menu_skips are kept per session
 //    (none at first), go with a deleted level, and lose the meals a new meal count does not serve.
+//  - Menu cycle length (e2e/admin-menu-cycle.spec.ts, migration 0049): POST /rest/v1/rpc/set_menu_cycle with the
+//    database's rules (the owner only, else not_allowed 42501; 1..CYCLE_MAX days, else invalid_cycle 22023; today keeps its
+//    cycle day when it fits, else today becomes day 1 and the anchor moves), kept per staff session and read back as
+//    the settings rows cycle_days and cycle_anchor (GET /rest/v1/settings, with eq. and in. filters). The public site
+//    reads one shared cycle, changed only by sessions whose id contains "-cycle-"; every other session leaves it at the
+//    defaults (no rows: 30 days from 2026-12-01).
 // The customer is made up (e2e/account-fixture.json). Nothing here is a real key or a real person.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -136,6 +142,44 @@ const durations = [
 
 /** public.settings rows: the old trial deal on (20 %, no last day), which nothing reads since promotions (0045). */
 const SETTINGS = [{ key: "trial_deal", value: { enabled: true, percent_off: 20, ends_on: null } }];
+
+// ---------- the menu cycle's length (migration 0049) ----------
+
+/** The menu cycle each staff session set (absent: no rows, the defaults), and the public site's one. */
+const menuCycles = new Map();
+let publicCycle = null;
+const CYCLE_DEFAULT = { days: 30, anchor: "2026-12-01" };
+/** The longest cycle: MAX_CYCLE_DAYS of src/lib/data/types.ts, read from its source so there is one number (30 until
+ * 0052_menu_cycle_sixty.sql raises it to 60). */
+const CYCLE_MAX = Number(
+  /export const MAX_CYCLE_DAYS = (\d+);/.exec(readFileSync(new URL("../src/lib/data/types.ts", import.meta.url), "utf8"))?.[1],
+);
+if (!Number.isInteger(CYCLE_MAX)) throw new Error("e2e mock: MAX_CYCLE_DAYS not found in src/lib/data/types.ts");
+const cycleRows = (cycle) =>
+  cycle ? [{ key: "cycle_days", value: cycle.days }, { key: "cycle_anchor", value: cycle.anchor }] : [];
+const cycleDayIn = (day, anchor, days) => {
+  const apart = Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${anchor}T00:00:00Z`)) / 86_400_000);
+  return (((apart % days) + days) % days) + 1;
+};
+
+/** public.set_menu_cycle: the owner; 1..CYCLE_MAX; today keeps its day if it fits, else today is day 1 (the anchor moves). */
+async function setMenuCycleRpc(req, session, send) {
+  const body = await readBody(req);
+  const fail = (status, code, message) => send(status, { code, details: null, hint: null, message });
+  if (staffRowOf(session).role !== "owner") return fail(403, "42501", "not_allowed");
+  const days = body?.p_days;
+  if (!Number.isInteger(days) || days < 1 || days > CYCLE_MAX) return fail(400, "22023", "invalid_cycle");
+  const before = menuCycles.get(session) ?? CYCLE_DEFAULT;
+  const today = tashkentToday();
+  const oldDay = cycleDayIn(today, before.anchor, before.days);
+  const newDay = oldDay <= days ? oldDay : 1;
+  const anchor =
+    days === before.days ? before.anchor : new Date(Date.parse(`${today}T00:00:00Z`) - (newDay - 1) * 86_400_000).toISOString().slice(0, 10);
+  const after = { days, anchor };
+  menuCycles.set(session, after);
+  if (session.includes("-cycle-")) publicCycle = after;
+  return send(200, { days, anchor, today_day: newDay, previous_days: before.days, previous_today_day: oldDay });
+}
 
 /**
  * public.promotions rows (migration 0045), dated from today in Tashkent: the trial's 10 % for every program (the
@@ -1772,10 +1816,17 @@ export function startMockSupabase(port) {
               send(201);
             });
           }
-          const own = [...SETTINGS, { key: "levels_managers", value: levelsManagersOf(sessionOf(token)) }];
-          return rows(own.filter((row) => matches(row, url.searchParams)));
+          const own = [
+            ...SETTINGS,
+            { key: "levels_managers", value: levelsManagersOf(sessionOf(token)) },
+            ...cycleRows(menuCycles.get(sessionOf(token))),
+          ];
+          return rows(own.filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams)));
         }
-        return rows(SETTINGS.filter((row) => matches(row, url.searchParams)));
+        return rows([...SETTINGS, ...cycleRows(publicCycle)].filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams)));
+      case "/rest/v1/rpc/set_menu_cycle":
+        if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
+        return setMenuCycleRpc(req, sessionOf(token), send);
       case "/rest/v1/promotions": {
         // As the table's RLS: the public reads the automatic ones switched on; staff read every row.
         const staff = signedIn && isStaffSession(sessionOf(token));

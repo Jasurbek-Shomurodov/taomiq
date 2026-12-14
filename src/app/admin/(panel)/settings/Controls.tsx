@@ -34,7 +34,6 @@ import {
 import {
   SETTING_LIMITS,
   checkWindows,
-  cycleDayOn,
   joinWindow,
   readContactPhone,
   readContactTelegram,
@@ -43,6 +42,7 @@ import {
   splitWindow,
   type DeliveryWindow,
 } from "@/lib/admin/settings-rules";
+import { cycleDayOn } from "@/lib/admin/menu-cycle";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { setAdminTheme, useAdminTheme } from "../../shell/theme";
 import { FormMessage } from "../finance/payroll/FormMessage";
@@ -258,7 +258,8 @@ export function CutoffField({ initial, locale }: { initial: number; locale: Loca
   );
 }
 
-export function AnchorField({ initial, today, locale }: { initial: string; today: string; locale: Locale }) {
+/** `cycleDays`: the menu cycle's length (settings.cycle_days), for "day N of L" under the field. */
+export function AnchorField({ initial, today, cycleDays, locale }: { initial: string; today: string; cycleDays: number; locale: Locale }) {
   const s = getAdminDictionary(locale).settings;
   return (
     <SingleField
@@ -276,7 +277,7 @@ export function AnchorField({ initial, today, locale }: { initial: string; today
       after={(reading, changed) =>
         "value" in reading && (
           <>
-            <p className="adm-caption">{s.anchor.today(cycleDayOn(today, reading.value))}</p>
+            <p className="adm-caption">{s.anchor.today(cycleDayOn(today, reading.value, cycleDays), cycleDays)}</p>
             {changed && (
               <p role="note" className="adm-tone-caution flex items-start gap-2 rounded-adm-control px-3 py-2 text-[16px]">
                 <TriangleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0" />

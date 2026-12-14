@@ -4,9 +4,9 @@ import Link from "next/link";
 import { getAdminDictionary } from "@/i18n/admin";
 import { requireStaff } from "@/lib/admin/auth";
 import { buildCycle, cycleHref, nearDays, type BoardProgram, type CycleMeal } from "@/lib/admin/menu-board";
-import { listDishes, listMenuSkips, listPrograms, listWholeMenu, type MenuCell, type MenuSkip } from "@/lib/admin/queries";
+import { listDishes, listMenuSkips, listPrograms, listWholeMenu, readMenuCycle, type MenuCell, type MenuSkip } from "@/lib/admin/queries";
 import { localized } from "@/lib/data/localized";
-import { CYCLE_DAYS, type Dish, type Program, type Slot } from "@/lib/data/types";
+import type { Dish, Program, Slot } from "@/lib/data/types";
 import { Badge } from "../../../kit/Badge";
 import { EmptyState } from "../../../kit/EmptyState";
 import { Notice } from "../../../kit/Notice";
@@ -30,11 +30,13 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * A program's 30 days (`/menu/cycle?program=slug-or-id`; docs/plans/menu-day-board.md, slice 3), the "30 days" tab of
+ * A program's days of the menu cycle (`/menu/cycle?program=slug-or-id`; docs/plans/menu-day-board.md, slice 3; as many
+ * rows as the cycle has days, settings.cycle_days: docs/plans/menu-cycle-length.md), the "All days" tab of
  * Kitchen → Menu (docs/plans/menu-board-ux.md, item 9): one row per cycle day, one column per meal with the dish in the
  * reader's language. Each meal is a button: the dish picker, a choice saved for the day at once (CycleEditor.tsx). A meal whose calorie levels hold different
- * dishes carries the board's "different dishes" caution; a dish the program serves again within 10 days (around the
- * cycle's end too) is marked on both days with the other day. Each day opens the board (`/menu?day=N&program=…`). Without a
+ * dishes carries the board's "different dishes" caution; a dish the program serves again within the repeat rule's days
+ * (menu-board.ts repeatWindow: 10, or half a shorter cycle; around the cycle's end too) is marked on both days with
+ * the other day. Each day opens the board (`/menu?day=N&program=…`). Without a
  * program, or with an unknown one, the first program is shown. Every staff role may open it, as the board.
  *
  * On a narrow panel the table stacks into a block per day (admin.css, .adm-stack-lg; .adm-stack-xl when a level gets more
@@ -49,7 +51,7 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
   const query = await searchParams;
   const raw = Array.isArray(query.program) ? query.program[0] : query.program;
 
-  // The tabs: the day board with this program on a phone's screen, and these 30 days.
+  // The tabs: the day board with this program on a phone's screen, and these days of the cycle.
   const tabs = (slug: string | undefined, href: string) => (
     <TopBarTabs>
       <MenuTabs locale={locale} current="cycle" dayHref={slug ? `/menu?program=${encodeURIComponent(slug)}` : "/menu"} cycleHref={href} />
@@ -61,12 +63,14 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
   let dishes: Dish[];
   let menu: MenuCell[];
   let skips: MenuSkip[];
+  let cycleDays: number;
   try {
-    [programs, dishes, menu, skips] = await Promise.all([
+    [programs, dishes, menu, skips, { days: cycleDays }] = await Promise.all([
       listPrograms(supabase),
       listDishes(supabase),
       listWholeMenu(supabase),
       listMenuSkips(supabase),
+      readMenuCycle(supabase),
     ]);
   } catch (error) {
     console.error("menu cycle read failed", error instanceof Error ? error.message : error);
@@ -103,7 +107,7 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
     active: program.active,
     levels: program.variants.map((v) => ({ id: v.id, kcal: v.kcal, mealsPerDay: v.meals_per_day })),
   };
-  const cycle = buildCycle(board, menu, skips);
+  const cycle = buildCycle(board, menu, skips, cycleDays);
   const slug = program.slug || program.id;
   // For the editor: this program's rows and skips, and the picker's dishes with the days this program serves them.
   const levelIds = new Set(board.levels.map((level) => level.id));
@@ -119,9 +123,9 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
   // A dish the catalogue no longer has (the database's keys prevent it): its id, never a blank.
   const dishName = (id: string) => names.get(id) || id;
 
-  /** The mark of a dish the program serves again within 10 days: the other days. */
+  /** The mark of a dish the program serves again within the repeat rule's days: the other days. */
   const repeatMark = (id: string, day: number) => {
-    const again = nearDays(cycle.daysOfDish.get(id) ?? [], day);
+    const again = nearDays(cycle.daysOfDish.get(id) ?? [], day, cycleDays);
     return (
       again.length > 0 && (
           <Badge tone="caution" icon={<Repeat aria-hidden="true" className="size-3.5" />} className={`tabular-nums ${WRAP}`}>
@@ -193,22 +197,26 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
           <div className="adm-stat-grid">
             <StatTile
               label={c.complete}
-              value={<span className="tabular-nums">{c.completeValue(completeDays, CYCLE_DAYS)}</span>}
+              value={<span className="tabular-nums">{c.completeValue(completeDays, cycleDays)}</span>}
               icon={CalendarCheck}
-              tone={completeDays === CYCLE_DAYS ? "positive" : "caution"}
+              tone={completeDays === cycleDays ? "positive" : "caution"}
               footer={c.completeHint}
             />
             <StatTile label={c.dishes} value={<span className="tabular-nums">{cycle.dishes}</span>} icon={UtensilsCrossed} footer={c.dishesHint} />
-            <StatTile
-              label={c.repeats}
-              value={<span className="tabular-nums">{cycle.repeats}</span>}
-              icon={Repeat}
-              tone={cycle.repeats > 0 ? "caution" : "positive"}
-              footer={c.repeatsHint}
-            />
+            {cycle.window > 0 ? (
+              <StatTile
+                label={c.repeats(cycle.window)}
+                value={<span className="tabular-nums">{cycle.repeats}</span>}
+                icon={Repeat}
+                tone={cycle.repeats > 0 ? "caution" : "positive"}
+                footer={c.repeatsHint(cycle.window)}
+              />
+            ) : (
+              <StatTile label={c.repeatsOff} value={c.repeatsOffValue} icon={Repeat} footer={c.repeatsOffHint} />
+            )}
           </div>
 
-          <CycleEditor locale={locale} program={board} rows={programRows} skips={programSkips} dishes={pickerDishes}>
+          <CycleEditor locale={locale} cycleDays={cycleDays} program={board} rows={programRows} skips={programSkips} dishes={pickerDishes}>
           <Panel
             flush
             className="@container"

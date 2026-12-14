@@ -91,7 +91,7 @@ export async function saveCutoffHour(_prev: FormState, form: FormData): Promise<
   return write(session, "cutoffHour", hour, true);
 }
 
-/** The first day of the 30-day menu cycle: it decides which cycle day is served on any date. */
+/** The first day of the menu cycle: it decides which cycle day is served on any date. */
 export async function saveCycleAnchor(_prev: FormState, form: FormData): Promise<FormState> {
   const session = await requireOwner();
   const e = getAdminDictionary(session.staff.locale).settings.errors;
