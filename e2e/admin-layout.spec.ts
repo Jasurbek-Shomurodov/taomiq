@@ -818,14 +818,16 @@ test("customers: four headline counts roll into place over the search, which tak
   if (!isMobile) await page.setViewportSize(OWNER_WINDOW);
   await page.goto(adminURL("/customers"));
   const tiles = page.locator("main .adm-stat-grid").first().locator("> *");
+  // Each figure is a rolling number whose real text is the count (the mock has no customers: 0), read once. Wait for
+  // them before the entrance: the loading skeleton (customers/loading.tsx) is a row of four tiles too, and it does not
+  // rise, so settling on it would leave the real tiles mid-rise when they are measured below.
+  await expect(tiles.locator(".adm-stat [data-rolling-number]")).toHaveCount(4);
   await expect(tiles).toHaveCount(4);
   await entranceSettled(page);
   await expect(tiles.first()).toContainText(ru.nav.customers);
   for (const [i, words] of [ru.customers.filters.active, ru.customers.filters.ending, ru.customers.filters.new].entries()) {
     await expect(tiles.nth(i + 1)).toContainText(words);
   }
-  // Each figure is a rolling number whose real text is the count (the mock has no customers: 0), read once.
-  await expect(tiles.locator(".adm-stat [data-rolling-number]")).toHaveCount(4);
   for (const text of await tiles.locator(".adm-stat").allInnerTexts()) expect(text.trim()).toBe("0");
   // Plain figures, not a second filter: the bar's tabs are the filter.
   await expect(tiles.locator("a")).toHaveCount(0);

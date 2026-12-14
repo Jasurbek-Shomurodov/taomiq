@@ -3,7 +3,7 @@ import { getAdminDictionary } from "../src/i18n/admin";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { inspectFit, type FitReport } from "./admin-fit";
 import { expect, test } from "./fixtures";
-import { SCREEN, clippedItems, settle } from "./iphone-checks";
+import { SCREEN, clippedItems, entranceSettled, settle } from "./iphone-checks";
 
 /**
  * The back office on an iPhone (docs/plans/admin-ux-pass.md, slice 2): Safari's engine (WebKit) on the phone's visible
@@ -320,10 +320,12 @@ test("admin iphone: the orders' toolbar is one row, the customers' counts two to
 
   await open(page, adminURL, "/customers", info.title);
   const tiles = page.locator("main .adm-stat-grid").first().locator("> *");
+  await expect(tiles.locator("[data-rolling-number]")).toHaveCount(4);
   await expect(tiles).toHaveCount(4);
+  // The tiles rise in one after another: measure them once they have.
+  await entranceSettled(page);
   const boxes = await tiles.evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
   expect(new Set(boxes).size, "four counts in two rows").toBe(2);
-  await expect(tiles.locator("[data-rolling-number]")).toHaveCount(4);
 });
 
 /** P2: the day switcher has the strip under the bar to itself, and the page's button is its icon. */
