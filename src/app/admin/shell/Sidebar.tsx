@@ -85,7 +85,7 @@ export function Sidebar({
   /** The fold/close button, for the shell to move focus to. */
   hideButtonRef?: Ref<HTMLButtonElement>;
   items: NavItemView[];
-  /** A count pill after a row's label (the new orders), rendered by the server. */
+  /** A count pill after a row's label (the new requests), rendered by the server. */
   badges: Partial<Record<NavItemView["key"], ReactNode>>;
   account: ShellAccount;
   locale: Locale;

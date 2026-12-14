@@ -216,6 +216,23 @@
       display: none;
     }
   }
+  /* A window of about 720 px: the owner's rows (Requests among them since docs/plans/requests-and-save-state.md) still
+     fit without the rail scrolling, a step tighter. */
+  @media (min-width: 64rem) and (max-height: 760px) {
+    .adm-rail .adm-nav-row {
+      min-height: 36px;
+      padding-block: 3px;
+    }
+    .adm-rail .adm-nav-group {
+      margin-bottom: 4px;
+    }
+    .adm-rail .adm-nav-group:last-child {
+      margin-bottom: 0;
+    }
+    .adm-rail .adm-nav-group + .adm-nav-group {
+      padding-top: 4px;
+    }
+  }
 
   /* The counts on a row and on a tab: a circle, growing into a pill from two digits. The ones that ask for attention
      (new orders, people waiting for access: .adm-count-highlight) are warm solid circles with a dark figure; a tab's

@@ -32,9 +32,10 @@ async function Shell({ children }: { children: React.ReactNode }) {
         label: item.key === "programs" && levelsManager ? t.levels.navManager : t.nav[item.key],
       }))}
       badges={{
-        // Orders hold personal data: only the roles that handle orders (owner, manager) see the row and its count.
-        // Its own boundary, so a slow or failed count never holds up the frame.
-        orders: canHandleOrders(staff.role) ? (
+        // The requests waiting for a call, on the Requests row (docs/plans/requests-and-save-state.md, slice 2). They
+        // hold personal data: only the roles that handle orders (owner, manager) see the row and its count. Its own
+        // boundary, so a slow or failed count never holds up the frame.
+        requests: canHandleOrders(staff.role) ? (
           <Suspense fallback={null}>
             <NewOrdersBadge />
           </Suspense>

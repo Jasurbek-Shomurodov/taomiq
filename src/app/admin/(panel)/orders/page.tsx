@@ -1,11 +1,18 @@
 import { Inbox, Plus, SearchX } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import { requireOrdersAccess, requireStaff } from "@/lib/admin/auth";
 import { ORDER_SEARCH_MAX, cutCodePoints, orderSearchFilter } from "@/lib/admin/order-search";
-import { ORDER_STATUSES, isOrderStatus, type OrderRow, type OrderStatus } from "@/lib/admin/orders";
+import {
+  ORDER_LIST_STATUSES,
+  REQUEST_STATUS,
+  isOrderListStatus,
+  type OrderListStatus,
+  type OrderRow,
+} from "@/lib/admin/orders";
 import { ORDERS_PAGE_SIZE, listOrders, orderCounts } from "@/lib/admin/queries";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { EmptyState } from "../../kit/EmptyState";
@@ -26,7 +33,7 @@ function one(value: string | string[] | undefined): string {
 }
 
 /** The list's address: status, page and search together, so tabs and pages keep each other. */
-function href({ status, page = 1, q = "" }: { status: OrderStatus | null; page?: number; q?: string }): string {
+function href({ status, page = 1, q = "" }: { status: OrderListStatus | null; page?: number; q?: string }): string {
   const params = new URLSearchParams();
   if (status) params.set("status", status);
   if (q) params.set("q", q);
@@ -42,7 +49,13 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const t = getAdminDictionary(locale);
   const params = await searchParams;
   const statusParam = one(params.status);
-  const status = isOrderStatus(statusParam) ? statusParam : null;
+  // Requests have their own page (docs/plans/requests-and-save-state.md, slice 2): an old link to the requests tab
+  // (?status=new, or ?status=request) opens it, with the search it carried.
+  if (statusParam === REQUEST_STATUS || statusParam === "request") {
+    const q = cutCodePoints(one(params.q), 100).trim();
+    redirect(q ? `/requests?${new URLSearchParams({ q })}` : "/requests");
+  }
+  const status = isOrderListStatus(statusParam) ? statusParam : null;
   const pageParam = Number(one(params.page));
   const requestedPage = Number.isSafeInteger(pageParam) && pageParam > 1 ? pageParam : 1;
   // Links carry the term as typed (URLSearchParams encodes it), so the box keeps showing it; the query only ever
@@ -53,14 +66,14 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
 
   // The counts and the requested page are read together. The counts give the number of pages: a page past the end
   // shows the last one, read again only in that case. With a search on, they count the matching orders, so the tabs
-  // agree with the list.
-  let result: { counts: Record<OrderStatus, number>; orders: OrderRow[]; page: number; pages: number } | null = null;
+  // agree with the list. Requests are never part of them: not a tab, not in "All" (listOrders leaves them out too).
+  let result: { counts: Record<OrderListStatus, number>; orders: OrderRow[]; page: number; pages: number } | null = null;
   try {
     const [counts, requested] = await Promise.all([
-      orderCounts(supabase, search),
+      orderCounts(supabase, search, ORDER_LIST_STATUSES),
       listOrders(supabase, status, requestedPage, search),
     ]);
-    const total = status ? counts[status] : ORDER_STATUSES.reduce((sum, s) => sum + counts[s], 0);
+    const total = status ? counts[status] : ORDER_LIST_STATUSES.reduce((sum, s) => sum + counts[s], 0);
     const pages = Math.max(1, Math.ceil(total / ORDERS_PAGE_SIZE));
     const page = Math.min(requestedPage, pages);
     const orders = page === requestedPage ? requested : await listOrders(supabase, status, page, search);
@@ -69,7 +82,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
     console.error("orders list failed", error instanceof Error ? error.message : error);
   }
 
-  const all = result ? ORDER_STATUSES.reduce((sum, s) => sum + result.counts[s], 0) : 0;
+  const all = result ? ORDER_LIST_STATUSES.reduce((sum, s) => sum + result.counts[s], 0) : 0;
   const found = result ? (status ? result.counts[status] : all) : null;
 
   // The status tabs: counts when they loaded (with a search on, of the matching orders), none when they did not,
@@ -77,14 +90,13 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
   const tabs = (
     <nav aria-label={t.orders.statusesAria} className="adm-tabs">
       <Tab href={href({ status: null, q: typed })} active={!status} label={t.orders.all} count={result ? all : null} />
-      {ORDER_STATUSES.map((s) => (
+      {ORDER_LIST_STATUSES.map((s) => (
         <Tab
           key={s}
           href={href({ status: s, q: typed })}
           active={status === s}
           label={t.orders.tabs[s]}
           count={result ? result.counts[s] : null}
-          warm={s === "new"}
         />
       ))}
     </nav>
@@ -116,7 +128,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
           </Link>
         </div>
         <p className="adm-caption tabular-nums" aria-live="polite">
-          {found !== null && searching ? t.orders.found(found) : t.orders.lead}
+          {found !== null && searching ? t.orders.found(found) : t.requests.ordersLead}
         </p>
       </div>
 
@@ -152,7 +164,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/admin/ord
                 ? t.orders.pageEmpty
                 : status
                   ? t.orders.statusEmpty(t.orders.tabs[status])
-                  : t.orders.none}
+                  : t.requests.ordersNone}
             </EmptyState>
           )}
         </Panel>
@@ -188,20 +200,17 @@ function Tab({
   active,
   label,
   count,
-  warm = false,
 }: {
   href: string;
   active: boolean;
   label: string;
   /** null when the counts could not be read: no pill rather than a made-up 0. */
   count: number | null;
-  /** The new orders' tab: its count is in the warm tone while any are waiting. */
-  warm?: boolean;
 }) {
   return (
     <Link href={href} aria-current={active ? "page" : undefined} scroll={false}>
       {label}
-      {count !== null && <span className={`adm-count${warm && count > 0 ? " adm-tone-warm" : ""}`}>{count}</span>}
+      {count !== null && <span className="adm-count">{count}</span>}
     </Link>
   );
 }

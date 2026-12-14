@@ -36,6 +36,7 @@ import { SCREEN, clippedItems, entranceSettled, settle } from "./iphone-checks";
 const ru = getAdminDictionary("ru");
 const PAGES = [
   "/",
+  "/requests",
   "/orders",
   "/orders/new",
   "/deliveries",
@@ -576,6 +577,7 @@ const INGREDIENT = "e2e00000-0000-4000-8000-000000000001";
 /** The pages read again in Uzbek, whose words are longer than the Russian ones: lists, forms, tabs and reports. */
 const WORDY_PAGES = [
   "/",
+  "/requests",
   "/orders",
   "/orders/new",
   "/deliveries",

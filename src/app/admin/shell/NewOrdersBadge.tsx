@@ -4,7 +4,7 @@ import { canHandleOrders } from "@/lib/admin/roles";
 import { NewOrdersPill } from "./NewOrdersPill";
 
 /**
- * The new-orders pill on the Orders row, seeded on the server: orders waiting in status "new". Owners and managers
+ * The new-requests pill on the Requests row, seeded on the server: requests waiting in status "new". Owners and managers
  * only (the layout renders it only for them, and RLS returns nothing to anyone else). A failed read seeds null, never
  * 0; the shell's live updates (live.tsx) read it again on a timer and on each navigation.
  */

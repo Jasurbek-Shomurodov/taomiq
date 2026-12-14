@@ -114,6 +114,44 @@ const ru = {
     reports: "Отчёты",
     settings: "Настройки",
     signOut: "Выйти",
+    requests: "Заявки",
+  },
+  /**
+   * Site requests apart from the orders (docs/plans/requests-and-save-state.md, slice 2): the /requests list, the back
+   * link of a request's page, and the orders list's words now that requests are not on it.
+   */
+  requests: {
+    title: "Заявки",
+    lead: "Заявка — ещё не заказ: клиент оставил её на сайте. Позвоните ему, а когда придёт оплата, примите заказ на странице заявки.",
+    searchLabel: "Поиск заявок",
+    searchPlaceholder: "Номер, телефон или имя",
+    found: (count: number) => `Найдено: ${count} ${plural(count, ["заявка", "заявки", "заявок"])}`,
+    none: "Новых заявок нет. Они появятся здесь, как только клиент оставит заявку на сайте.",
+    searchEmpty: (term: string) => `По запросу «${term}» заявок нет.`,
+    pageEmpty: "На этой странице заявок нет.",
+    loadFailed: "Не удалось загрузить заявки. Обновите страницу через минуту.",
+    /** Column titles of the list. */
+    received: "Получена",
+    source: "Откуда",
+    /** How long ago the request came, from whole minutes. */
+    age: (minutes: number) => {
+      if (minutes < 1) return "только что";
+      if (minutes < 60) return `${minutes} мин назад`;
+      if (minutes < 1440) return `${Math.floor(minutes / 60)} ч назад`;
+      const days = Math.floor(minutes / 1440);
+      return `${days} ${plural(days, ["день", "дня", "дней"])} назад`;
+    },
+    /** The name of a row's call button. */
+    call: (phone: string) => `Позвонить: ${phone}`,
+    /** The back arrow's name in the top bar of a request's page. */
+    back: "Все заявки",
+    /** A request's own page (/requests/[id]): its <title> without a number, its heading before the number. */
+    detailTitle: "Заявка",
+    heading: "Заявка №",
+    detailLoadFailed: "Не удалось загрузить заявку. Обновите страницу через минуту.",
+    /** The orders list without the requests: its line under the search and its empty state. */
+    ordersLead: "Здесь — заказы после звонка клиенту. Новые заявки с сайта — в разделе «Заявки».",
+    ordersNone: "Заказов пока нет. Заказ появится здесь, когда заявку примут в работу или сотрудник добавит заказ вручную.",
   },
   roles: { owner: "Владелец", manager: "Менеджер", admin: "Администратор" },
   /** The panel frame: sidebar, drawer and top bar. */

@@ -15,6 +15,21 @@ export function isOrderStatus(value: string): value is OrderStatus {
 }
 
 /**
+ * A request is an order row still in status "new": left on the site and not an order yet. The call centre calls the
+ * customer and accepts it once the payment comes (docs/plans/requests-and-save-state.md, slice 2). Requests have their
+ * own page, /requests; the orders list (/orders) shows every other status.
+ */
+export const REQUEST_STATUS = "new" as const satisfies OrderStatus;
+export type OrderListStatus = Exclude<OrderStatus, typeof REQUEST_STATUS>;
+
+/** The statuses the orders list shows, in order: every one but a request's. */
+export const ORDER_LIST_STATUSES = ORDER_STATUSES.filter((status): status is OrderListStatus => status !== REQUEST_STATUS);
+
+export function isOrderListStatus(value: string): value is OrderListStatus {
+  return (ORDER_LIST_STATUSES as readonly string[]).includes(value);
+}
+
+/**
  * The one forward step from each open status. The button texts and status names live in the admin
  * dictionaries (src/i18n/admin), keyed by these statuses.
  */
@@ -172,6 +187,9 @@ export type OrderRow = Pick<
   | "created_by"
   | "created_at"
 >;
+
+/** A row of the requests list (/requests): an order row and where the customer came from. */
+export type RequestRow = OrderRow & Pick<Order, "source">;
 
 /** "+998901234567" → "+998 90 123-45-67". */
 export function formatPhone(phone: string): string {

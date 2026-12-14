@@ -40,6 +40,7 @@ const DISH = "e2e00000-0000-4000-8000-0000000000d1";
 /** The pages read for alignment: every list, form, table and report the made-up owner has. */
 const ALIGNED_PAGES = [
   "/",
+  "/requests",
   "/orders",
   "/orders/new",
   "/deliveries",
@@ -119,7 +120,7 @@ test.describe("wide windows", () => {
   test.skip(({ isMobile }) => isMobile, "desktop windows only");
 
   // Lists, tables and records: the page is the whole main column, and the content fills it between the gutters.
-  for (const path of ["/orders", "/ingredients", "/tech-cards", "/customers", "/purchases?tab=history"]) {
+  for (const path of ["/requests", "/orders", "/ingredients", "/tech-cards", "/customers", "/purchases?tab=history"]) {
     test(`${path} fills the main column on the owner's wide window and at 1440, and does not scroll sideways`, async ({ page, adminURL }, info) => {
       await signIn(page, adminURL, info.title, info.project.name);
       for (const [window, gutter] of [

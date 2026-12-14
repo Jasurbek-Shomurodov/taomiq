@@ -8,6 +8,7 @@ import {
   Contact,
   CookingPot,
   History,
+  Inbox,
   LayoutDashboard,
   Settings,
   ShoppingBag,
@@ -34,6 +35,9 @@ const OWNER = ["owner"] as const;
  */
 export const NAV = [
   { key: "overview", href: "/", icon: LayoutDashboard, group: "overview", roles: STAFF_ROLES },
+  // Requests left on the site (orders in status "new"), apart from the orders: the call centre calls and accepts them
+  // once paid (docs/plans/requests-and-save-state.md, slice 2). Same people as the orders: the rows hold personal data.
+  { key: "requests", href: "/requests", icon: Inbox, group: "sales", roles: ORDERS_ROLES },
   { key: "orders", href: "/orders", icon: ShoppingBag, group: "sales", roles: ORDERS_ROLES },
   { key: "deliveries", href: "/deliveries", icon: Truck, group: "sales", roles: ORDERS_ROLES },
   { key: "customers", href: "/customers", icon: Contact, group: "sales", roles: ORDERS_ROLES },

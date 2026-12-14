@@ -82,7 +82,7 @@ export function OrdersOverviewView({
           label={t.home.newOrders}
           numeric={{ value: stats.waiting }}
           icon={Inbox}
-          href="/orders?status=new"
+          href="/requests"
           tone={(stats.waiting ?? 0) > 0 ? "warm" : "accent"}
           footer={
             (stats.waiting ?? 0) > 0 ? (

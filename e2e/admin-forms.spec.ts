@@ -133,13 +133,16 @@ test("programs: descriptions show whole, language fields line up, and each level
   await expect(cost).toContainText(ru.programs.cost.days(28, 30));
 });
 
-test("orders: what comes from the site is a request until it is contacted and paid", async ({ page, adminURL }, info) => {
+test("orders: what comes from the site is a request, on its own page, until it is contacted and paid", async ({ page, adminURL }, info) => {
   await signIn(page, adminURL, info.title, info.project.name);
   await page.goto(adminURL("/orders"));
   const tabs = page.getByRole("navigation", { name: ru.orders.statusesAria });
-  await expect(tabs.getByRole("link", { name: ru.orders.tabs.new })).toBeVisible();
   await expect(tabs.getByRole("link", { name: ru.orders.tabs.confirmed })).toBeVisible();
-  expect(ru.orders.tabs.new).toBe("Заявки");
+  // Requests are not orders (docs/plans/requests-and-save-state.md, slice 2): no tab of their own here.
+  await expect(tabs.getByRole("link", { name: ru.orders.tabs.new })).toHaveCount(0);
+  expect(ru.nav.requests).toBe("Заявки");
   expect(ru.orders.statuses.new).toBe("Заявка");
-  await expect(page.locator("main")).toContainText(ru.orders.lead);
+  await expect(page.locator("main")).toContainText(ru.requests.ordersLead);
+  await page.goto(adminURL("/requests"));
+  await expect(page.locator("main")).toContainText(ru.requests.lead);
 });

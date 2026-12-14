@@ -6,11 +6,12 @@ import { CYCLE_KEYS, menuCycleOf } from "./menu-cycle";
 import { parseLocation } from "@/lib/order/location";
 import {
   ORDER_EVENT_KINDS,
-  ORDER_STATUSES,
+  REQUEST_STATUS,
   type Order,
   type OrderEvent,
   type OrderRow,
   type OrderStatus,
+  type RequestRow,
 } from "./orders";
 import { PAUSE_MAX_DAYS_KEY, parsePauseMax, type OrderPause } from "./pauses";
 
@@ -148,7 +149,8 @@ const ORDER_LIST_COLUMNS =
   "id, number, status, program_name, kcal, days, weekdays_only, start_date, total, customer_name, phone, payment_method, created_by, created_at";
 
 /**
- * One page of orders, newest first, optionally of one status and matching a search.
+ * One page of orders, newest first, of one status or (null) of every status but a request's, matching a search.
+ * Requests (status "new") are listed by listRequests on their own page, never in the orders' "All".
  * `search` is an or() filter from orderSearchFilter() (lib/admin/order-search.ts), never raw input.
  * No count here: the caller pages with orderCounts() (given the same search), and a range past the end simply
  * returns no rows (with count: "exact" PostgREST would answer 416 / PGRST103 instead).
@@ -159,38 +161,61 @@ export async function listOrders(
   page: number,
   search: string | null = null,
 ): Promise<OrderRow[]> {
+  return readOrderPage<OrderRow>(supabase, ORDER_LIST_COLUMNS, status, page, search);
+}
+
+/** What the requests list shows beside an order row's columns: where the customer came from (utm_source or ref). */
+const REQUEST_LIST_COLUMNS = `${ORDER_LIST_COLUMNS}, source`;
+
+/** One page of requests (status "new"), newest first, matching a search; paged with orderCounts() as listOrders. */
+export async function listRequests(
+  supabase: SupabaseClient,
+  page: number,
+  search: string | null = null,
+): Promise<RequestRow[]> {
+  return readOrderPage<RequestRow>(supabase, REQUEST_LIST_COLUMNS, REQUEST_STATUS, page, search);
+}
+
+async function readOrderPage<Row>(
+  supabase: SupabaseClient,
+  columns: string,
+  status: OrderStatus | null,
+  page: number,
+  search: string | null,
+): Promise<Row[]> {
   const from = (page - 1) * ORDERS_PAGE_SIZE;
   let query = supabase
     .from("orders")
-    .select(ORDER_LIST_COLUMNS)
+    .select(columns)
     .order("created_at", { ascending: false })
     .range(from, from + ORDERS_PAGE_SIZE - 1);
-  if (status) query = query.eq("status", status);
+  query = status ? query.eq("status", status) : query.neq("status", REQUEST_STATUS);
   if (search) query = query.or(search);
   const { data, error } = await query;
   if (error) {
     if (error.code === "PGRST103") return [];
     throw new Error(error.message);
   }
-  return (data ?? []) as unknown as OrderRow[];
+  return (data ?? []) as unknown as Row[];
 }
 
 /**
- * How many orders are in each status (head-only count queries, no rows transferred). With `search` (an
+ * How many orders are in each of `statuses` (head-only count queries, no rows transferred). With `search` (an
  * orderSearchFilter() result) the counts are of the matching orders, so the tabs agree with the list.
  */
-export async function orderCounts(
+export async function orderCounts<S extends OrderStatus>(
   supabase: SupabaseClient,
-  search: string | null = null,
-): Promise<Record<OrderStatus, number>> {
+  search: string | null,
+  statuses: readonly S[],
+): Promise<Record<S, number>> {
   const results = await Promise.all(
-    ORDER_STATUSES.map((status) => {
+    statuses.map((status) => {
       const query = supabase.from("orders").select("id", { count: "exact", head: true }).eq("status", status);
       return search ? query.or(search) : query;
     }),
   );
-  const counts = {} as Record<OrderStatus, number>;
-  ORDER_STATUSES.forEach((status, i) => {
+  const counts = {} as Record<S, number>;
+  statuses.forEach((status, i) => {
     const { error, count } = results[i];
     if (error) throw new Error(error.message);
     counts[status] = count ?? 0;
@@ -198,12 +223,12 @@ export async function orderCounts(
   return counts;
 }
 
-/** Orders waiting for a call, for the overview card. */
+/** Requests waiting for a call (status "new"): the count on the sidebar's Requests row and in the live updates. */
 export async function newOrderCount(supabase: SupabaseClient): Promise<number> {
   const { error, count } = await supabase
     .from("orders")
     .select("id", { count: "exact", head: true })
-    .eq("status", "new");
+    .eq("status", REQUEST_STATUS);
   if (error) throw new Error(error.message);
   return count ?? 0;
 }

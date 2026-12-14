@@ -23,6 +23,8 @@
 //    English, for the layout checks in the other languages (e2e/admin-layout.spec.ts).
 //    PATCH /rest/v1/staff with a locale (the panel's language switch) is kept for that session and read back
 //    (e2e/admin-layout.spec.ts).
+//    A staff session whose id contains "-orders-" has two site requests (status "new") and two orders (GET and HEAD
+//    /rest/v1/orders with eq. and neq. filters; e2e/admin-requests.spec.ts); every other session has no orders.
 //    A session whose id starts with "staff-requests-" is the owner with two access requests waiting (the count of
 //    GET /rest/v1/staff_requests): the pill on the sidebar's Settings row and on the Team tab.
 //  - Tech cards and dish nutrition (e2e/admin-nutrition.spec.ts, migrations 0023 and 0033): staff sessions also get three
@@ -432,6 +434,66 @@ const staffRowOf = (session) => {
         : staffRow;
   return staffLocales.has(session) ? { ...row, locale: staffLocales.get(session) } : row;
 };
+
+/**
+ * Orders for a staff session whose id contains "-orders-" (e2e/admin-requests.spec.ts, docs/plans/requests-and-save-state.md,
+ * slice 2): two requests from the site (status "new", 5 minutes and 3 hours old, one with a utm_source) and two orders
+ * (awaiting payment, delivering), dated from now. Owners and managers only, as RLS. Every other session has none.
+ * The customers are made up.
+ */
+const ORDERS_SESSION = "-orders-";
+function staffOrders(session) {
+  if (!session.includes(ORDERS_SESSION) || staffRowOf(session).role === "admin") return [];
+  const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+  const base = {
+    variant_id: "e2e-balance-1800",
+    program_name: "BALANCE",
+    kcal: 1800,
+    weekdays_only: false,
+    start_date: tashkentDay(2),
+    price_per_day: 255000,
+    address: "E2E street 1",
+    delivery_window: "07:00–09:00",
+    comment: "",
+    exclusions: "",
+    locale: "ru",
+    staff_note: "",
+    payment_method: null,
+    cancel_reason: null,
+    created_by: null,
+    user_id: null,
+    delivery_lat: null,
+    delivery_lng: null,
+  };
+  const order = (n, status, minutes, extra) => ({
+    ...base,
+    id: `e2e00000-0000-4000-8000-0000000003${String(n).padStart(2, "0")}`,
+    number: 1000 + n,
+    status,
+    days: 14,
+    total: 255000 * 14,
+    consent_at: ago(minutes),
+    created_at: ago(minutes),
+    updated_at: ago(minutes),
+    source: {},
+    ...extra,
+  });
+  return [
+    order(1, "new", 5, { customer_name: "E2E Request One", phone: "+998900000101", source: { utm_source: "instagram" } }),
+    order(2, "new", 180, { customer_name: "E2E Request Two", phone: "+998900000102", days: 7, total: 255000 * 7 }),
+    order(3, "confirmed", 60 * 24 * 2, { customer_name: "E2E Order Three", phone: "+998900000103" }),
+    order(4, "active", 60 * 24 * 5, { customer_name: "E2E Order Four", phone: "+998900000104", start_date: tashkentDay(-3), payment_method: "card" }),
+  ];
+}
+
+/** PostgREST "neq." filters from the query string, e.g. ?status=neq.new. */
+function matchesNeq(row, params) {
+  for (const [key, value] of params) {
+    if (!value.startsWith("neq.") || !(key in row)) continue;
+    if (String(row[key]) === value.slice(4)) return false;
+  }
+  return true;
+}
 
 /** Four ingredient categories with their icons (0034) and whether they are food (0035): packaging is not. */
 const ingredientCategories = [
@@ -1749,6 +1811,16 @@ export function startMockSupabase(port) {
           });
         }
         return rows(signedIn && isStaffSession(sessionOf(token)) ? [staffRowOf(sessionOf(token))] : []);
+      case "/rest/v1/orders": {
+        // An "-orders-" session's orders (staffOrders above), with eq. and neq. filters, the newest first, paged by
+        // offset and limit, and the exact count in Content-Range (head: true reads it alone). Every other session: none.
+        const list = (signedIn ? staffOrders(sessionOf(token)) : [])
+          .filter((row) => matches(row, url.searchParams) && matchesNeq(row, url.searchParams))
+          .sort((a, b) => b.created_at.localeCompare(a.created_at));
+        const page = paged(list, url.searchParams);
+        res.setHeader("content-range", `${page.length ? `0-${page.length - 1}` : "*"}/${list.length}`);
+        return rows(page);
+      }
       case "/rest/v1/staff_requests":
         // A "staff-requests-" session has two people waiting for access: the exact count PostgREST sends for a
         // head: true read (the pill on the Settings row and on the Team tab; e2e/admin-layout.spec.ts). No rows.

@@ -32,11 +32,12 @@ const MIN_GAP_MS = 5_000;
 const FETCH_TIMEOUT_MS = 8_000;
 /** The connection notice shows after this many failed reads in a row. */
 const FAILS_BEFORE_NOTICE = 2;
-/** The pages refreshed in place when the new-order count changes. Never the order form or the editors. */
-const REFRESHED_PATHS = new Set(["/", "/orders"]);
+/** The pages refreshed in place when the new-request count changes. Never the order form or the editors. */
+const REFRESHED_PATHS = new Set(["/", "/requests", "/orders"]);
 /** The "(3) " this module puts before the tab title. */
 const TITLE_PREFIX = /^\(\d+\+?\) /;
-const NEW_ORDERS_HREF = "/orders?status=new";
+/** The toast's link: the requests waiting for a call have their own page (docs/plans/requests-and-save-state.md). */
+const NEW_ORDERS_HREF = "/requests";
 
 export type LiveKey = "newOrders" | "pendingRequests";
 type Counts = Partial<Record<LiveKey, number | null>>;
@@ -103,7 +104,7 @@ async function fetchLiveCounts(): Promise<LiveCounts> {
  *  - a rise in new orders shows a toast with a link to the new orders. Never for the first reading after the page
  *    loads (that is the baseline); a rise seen in a background tab waits and shows once the tab is visible again;
  *  - "(N) " before the tab title while there are new orders;
- *  - on the dashboard and the orders list, a changed new-order count refreshes the page (router.refresh(), which
+ *  - on the dashboard, the requests and the orders list, a changed new-order count refreshes the page (router.refresh(), which
  *    keeps client state) once the tab is visible and nothing on it is being edited (page-busy.ts); until then it waits
  *    for the next read;
  *  - two failed reads in a row show the connection notice in the top bar; the next success clears it.
