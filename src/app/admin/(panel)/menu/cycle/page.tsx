@@ -13,7 +13,10 @@ import { Notice } from "../../../kit/Notice";
 import { PageIntro } from "../../../kit/PageIntro";
 import { Panel } from "../../../kit/Panel";
 import { StatTile } from "../../../kit/StatTile";
-import { TopBarBack, TopBarTitle } from "../../../shell/TopBarSlot";
+import { TopBarTabs } from "../../../shell/TopBarSlot";
+import { MenuTabs } from "../MenuTabs";
+import { pickerDishesOf } from "../picker-dishes";
+import { CycleCell, CycleDayStatus, CycleEditor } from "./CycleEditor";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { staff } = await requireStaff();
@@ -21,10 +24,11 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * A program's 30 days (`/menu/cycle?program=slug-or-id`; docs/plans/menu-day-board.md, slice 3). Read only: one row per
- * cycle day, one column per meal with the dish in the reader's language. A meal whose calorie levels hold different
+ * A program's 30 days (`/menu/cycle?program=slug-or-id`; docs/plans/menu-day-board.md, slice 3), the "30 days" tab of
+ * Kitchen → Menu (docs/plans/menu-board-ux.md, item 9): one row per cycle day, one column per meal with the dish in the
+ * reader's language. Each meal is a button: the dish picker, a choice saved for the day at once (CycleEditor.tsx). A meal whose calorie levels hold different
  * dishes carries the board's "different dishes" caution; a dish the program serves again within 10 days (around the
- * cycle's end too) is marked on both days with the other day. Each day opens the board (`/menu?day=N`). Without a
+ * cycle's end too) is marked on both days with the other day. Each day opens the board (`/menu?day=N&program=…`). Without a
  * program, or with an unknown one, the first program is shown. Every staff role may open it, as the board.
  *
  * On a narrow panel the table stacks into a block per day (admin.css, .adm-stack-lg): never a sideways scroller.
@@ -38,12 +42,13 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
   const query = await searchParams;
   const raw = Array.isArray(query.program) ? query.program[0] : query.program;
 
-  const head = (
-    <>
-      <TopBarBack href="/menu" label={c.back} />
-      <TopBarTitle>{c.title}</TopBarTitle>
-    </>
+  // The tabs: the day board with this program on a phone's screen, and these 30 days.
+  const tabs = (slug: string | undefined, href: string) => (
+    <TopBarTabs>
+      <MenuTabs locale={locale} current="cycle" dayHref={slug ? `/menu?program=${encodeURIComponent(slug)}` : "/menu"} cycleHref={href} />
+    </TopBarTabs>
   );
+  const head = tabs(raw, raw ? `/menu/cycle?program=${encodeURIComponent(raw)}` : "/menu/cycle");
 
   let programs: Program[];
   let dishes: Dish[];
@@ -85,12 +90,23 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
     programs[0];
   const board: BoardProgram = {
     id: program.id,
+    slug: program.slug,
     name: program.name,
     color: program.tag_color,
     active: program.active,
     levels: program.variants.map((v) => ({ id: v.id, kcal: v.kcal, mealsPerDay: v.meals_per_day })),
   };
   const cycle = buildCycle(board, menu, skips);
+  const slug = program.slug || program.id;
+  // For the editor: this program's rows and skips, and the picker's dishes with the days this program serves them.
+  const levelIds = new Set(board.levels.map((level) => level.id));
+  const programRows = menu
+    .filter((row) => levelIds.has(row.variant_id))
+    .map((row) => ({ variant_id: row.variant_id, cycle_day: row.cycle_day, slot: row.slot, dish_id: row.dish_id, weight_g: row.weight_g }));
+  const programSkips = skips
+    .filter((skip) => levelIds.has(skip.variant_id))
+    .map((skip) => ({ variant_id: skip.variant_id, cycle_day: skip.cycle_day, slot: skip.slot }));
+  const pickerDishes = pickerDishesOf(dishes, new Map([...cycle.daysOfDish].map(([id, days]) => [id, new Set(days)])), locale);
   const completeDays = cycle.days.filter((d) => d.needed > 0 && d.filled >= d.needed).length;
   const names = new Map(dishes.map((dish) => [dish.id, localized(dish, "name", locale)]));
   // A dish the catalogue no longer has (the database's keys prevent it): its id, never a blank.
@@ -107,6 +123,9 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
       )
     );
   };
+  /** A meal cell's accessible name: the program, day and meal, and its dish (none: choose one; mixed: change). */
+  const cellLabel = (meal: CycleMeal, day: number, slot: (typeof SLOTS)[number]) =>
+    c.cellAria(program.name, day, m.slots[slot], meal.kind === "dish" ? dishName(meal.dish) : meal.kind === "mixed" ? m.mixed : null);
   /** One column of a cell: its lines at the right while stacked (beside the meal's name), at the left in the table. */
   const column = "inline-flex flex-col items-end gap-1 @[66rem]:items-start";
   const mealCell = (meal: CycleMeal, day: number) => {
@@ -142,7 +161,7 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
 
   return (
     <div className="adm-page">
-      {head}
+      {tabs(slug, cycleHref(program))}
       <PageIntro>{c.lead}</PageIntro>
 
       {/* Every program, in its tag colour; the rows wrap instead of scrolling. */}
@@ -180,6 +199,7 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
             />
           </div>
 
+          <CycleEditor locale={locale} program={board} rows={programRows} skips={programSkips} dishes={pickerDishes}>
           <Panel
             flush
             className="@container"
@@ -212,17 +232,29 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
                     <tr key={d.day} className="adm-row align-top" data-testid={`cycle-day-${d.day}`}>
                       <th scope="row" data-cell="lead" className="px-4 py-3 font-normal">
                         <span className="flex flex-wrap items-center gap-2">
-                          <Link href={`/menu?day=${d.day}`} title={c.openDay(d.day)} className="adm-btn adm-btn-outline adm-btn-sm tabular-nums">
+                          <Link
+                            href={`/menu?day=${d.day}&program=${encodeURIComponent(slug)}`}
+                            title={c.openDay(d.day)}
+                            className="adm-btn adm-btn-outline adm-btn-sm tabular-nums"
+                          >
                             {m.day(d.day)}
                           </Link>
                           <Badge status tone={state === "complete" ? "positive" : state === "partial" ? "caution" : "neutral"}>
                             {m.legend[state]}
                           </Badge>
+                          <CycleDayStatus day={d.day} locale={locale} />
                         </span>
                       </th>
                       {SLOTS.map((slot) => (
-                        <td key={slot} data-label={m.slots[slot]} className="px-4 py-3">
-                          {mealCell(d.meals[slot], d.day)}
+                        <td
+                          key={slot}
+                          data-label={m.slots[slot]}
+                          // Stacked: the meal's name and its button side by side, the button as tall as the line.
+                          className="px-4 py-3 before:shrink-0 @max-[66rem]:flex!"
+                        >
+                          <CycleCell day={d.day} slot={slot} label={cellLabel(d.meals[slot], d.day, slot)}>
+                            {mealCell(d.meals[slot], d.day)}
+                          </CycleCell>
                         </td>
                       ))}
                     </tr>
@@ -231,6 +263,7 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
               </tbody>
             </table>
           </Panel>
+          </CycleEditor>
         </>
       )}
     </div>

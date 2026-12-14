@@ -1,7 +1,8 @@
 "use client";
 
 import { Dialog } from "@base-ui/react/dialog";
-import { Check, Search, Trash2 } from "lucide-react";
+import { CalendarDays, Check, Search, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useRef, useState, type RefObject } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
@@ -55,6 +56,7 @@ export function DishPicker({
   others,
   shareByDefault,
   canRemove,
+  dayLink,
   onChoose,
   onRemove,
 }: {
@@ -76,6 +78,8 @@ export function DishPicker({
   /** Whether the ticks start on (breakfast, lunch and dinner) or off (the snacks). */
   shareByDefault: boolean;
   canRemove: boolean;
+  /** A link into the day board beside Close (the 30 days: grams and per-level dishes are edited there). */
+  dayLink?: { href: string; label: string };
   onChoose: (dishId: string, alsoFor: string[]) => void;
   onRemove: () => void;
 }) {
@@ -214,7 +218,15 @@ export function DishPicker({
             ) : (
               <span />
             )}
-            <Dialog.Close className="adm-btn adm-btn-outline">{m.close}</Dialog.Close>
+            <span className="flex flex-wrap items-center gap-2">
+              {dayLink && (
+                <Link href={dayLink.href} className="adm-btn adm-btn-ghost">
+                  <CalendarDays aria-hidden="true" />
+                  {dayLink.label}
+                </Link>
+              )}
+              <Dialog.Close className="adm-btn adm-btn-outline">{m.close}</Dialog.Close>
+            </span>
           </div>
         </Dialog.Popup>
       </Dialog.Portal>

@@ -2,12 +2,9 @@ import { CalendarDays, UtensilsCrossed } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getAdminDictionary } from "@/i18n/admin";
-import { htmlLang } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
-import { foldSearchText } from "@/lib/admin/dish-status";
 import { daySlots, type BoardProgram, type BoardRow, type BoardSkip } from "@/lib/admin/menu-board";
 import { listDishes, listMenuSkips, listPrograms, listWholeMenu, type MenuCell, type MenuSkip } from "@/lib/admin/queries";
-import { localized } from "@/lib/data/localized";
 import { CYCLE_DAYS, SLOTS, type Dish, type Program, type Slot } from "@/lib/data/types";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
@@ -16,6 +13,7 @@ import { Panel } from "../../kit/Panel";
 import { DayBoard } from "./DayBoard";
 import type { PickerDish } from "./DishPicker";
 import { MenuWorkspace, type PickerProps } from "./MenuWorkspace";
+import { pickerDishesOf } from "./picker-dishes";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { staff } = await requireStaff();
@@ -25,7 +23,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * The menu day board (docs/plans/menu-day-board.md, slice 1): `/menu?day=5`, day 1 by default. The programs, the
  * dishes and the whole menu (every level, 30 days) are read once; the board gets the day's rows and, per dish, the
- * cycle days it is on. `?variant=` of older links is ignored.
+ * cycle days it is on. `?variant=` of older links is ignored; `?program=` picks the program a phone shows first.
  */
 export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/menu">) {
   const { supabase, staff } = await requireStaff();
@@ -55,6 +53,7 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
     .filter((program) => program.variants.length > 0)
     .map((program) => ({
       id: program.id,
+      slug: program.slug,
       name: program.name,
       color: program.tag_color,
       active: program.active,
@@ -105,32 +104,11 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
     neededByDay.push(needed);
   }
   const picker: PickerProps = { day, filledByDay, neededByDay, locale: staff.locale };
+  // `?program=` (slug or id; the 30 days' links carry it): the program a phone shows first.
+  const rawProgram = Array.isArray(query.program) ? query.program[0] : query.program;
+  const shownProgram = board.find((p) => rawProgram !== undefined && (p.slug === rawProgram || p.id === rawProgram))?.id ?? null;
 
-  // The picker's dishes in the reader's language, the second language under the name, every name searchable.
-  const second = staff.locale === "ru" ? "uz" : "ru";
-  const collator = new Intl.Collator(htmlLang[staff.locale]);
-  const pickerDishes: PickerDish[] = dishes
-    .map((d) => {
-      const name = localized(d, "name", staff.locale);
-      const alt = localized(d, "name", second);
-      const names = Object.entries(d)
-        .filter(([key, value]) => key.startsWith("name_") && typeof value === "string")
-        .map(([, value]) => value as string);
-      return {
-        id: d.id,
-        name,
-        alt: alt && foldSearchText(alt) !== foldSearchText(name) ? alt : "",
-        search: foldSearchText([name, ...names].join(" ")),
-        kcal: Number(d.kcal_100),
-        protein: Number(d.protein_100),
-        fat: Number(d.fat_100),
-        carbs: Number(d.carbs_100),
-        weight: d.default_weight_g,
-        active: d.active && !d.archived_at,
-        days: [...(daysOfDish.get(d.id) ?? [])].sort((a, b) => a - b),
-      };
-    })
-    .sort((a, b) => collator.compare(a.name, b.name));
+  const pickerDishes: PickerDish[] = pickerDishesOf(dishes, daysOfDish, staff.locale);
 
   const saved: BoardRow[] = menu
     .filter((item) => item.cycle_day === day && levelIds.has(item.variant_id))
@@ -144,7 +122,7 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
       <PageIntro>{t.menu.lead(CYCLE_DAYS)}</PageIntro>
 
       {/* The day grid lives in the workspace, outside the keyed board, so a day switch keeps it (and focus). */}
-      <MenuWorkspace picker={picker}>
+      <MenuWorkspace picker={picker} programs={board.map((p) => ({ id: p.id, slug: p.slug ?? "" }))} program={shownProgram}>
         {dishes.length === 0 ? (
           <Panel>
             <EmptyState icon={UtensilsCrossed}>

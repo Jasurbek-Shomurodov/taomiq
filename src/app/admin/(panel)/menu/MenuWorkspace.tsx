@@ -15,7 +15,10 @@ import {
 } from "@/components/ui/alert-dialog";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
+import { cycleHref } from "@/lib/admin/menu-board";
 import { CYCLE_DAYS } from "@/lib/data/types";
+import { TopBarTabs } from "../../shell/TopBarSlot";
+import { MenuTabs } from "./MenuTabs";
 
 /** A day of the board. `?variant=` of older links is ignored: the board shows every program. */
 export const menuHref = (day: number) => `/menu?day=${day}`;
@@ -28,6 +31,17 @@ export type PickerProps = {
   neededByDay: number[];
   locale: Locale;
 };
+
+/**
+ * The program a phone shows (docs/plans/menu-board-ux.md, item 7: one program at a time below lg). It lives here, outside
+ * the keyed board, so a day switch keeps it; null: the first program.
+ */
+const ShownProgramContext = createContext<readonly [string | null, (id: string) => void]>([null, () => {}]);
+
+/** For the day board: the program on a phone's screen, and the switch. */
+export function useShownProgram() {
+  return useContext(ShownProgramContext);
+}
 
 /** The day board tells the workspace whether it has unsaved changes. */
 const DirtyContext = createContext<(dirty: boolean) => void>(() => {});
@@ -48,10 +62,24 @@ export function useReportDirty(dirty: boolean) {
  * While the board has unsaved changes, every same-site link on the page (the picker, the sidebar, the top bar)
  * asks first, and closing or reloading the tab gets the browser's own question.
  */
-export function MenuWorkspace({ picker, children }: { picker: PickerProps; children: ReactNode }) {
+export function MenuWorkspace({
+  picker,
+  programs,
+  program,
+  children,
+}: {
+  picker: PickerProps;
+  /** The board's programs, for the 30 days tab's link. */
+  programs: { id: string; slug: string }[];
+  /** The program a phone shows first (`?program=`), or null for the first. */
+  program: string | null;
+  children: ReactNode;
+}) {
   const router = useRouter();
   const m = getAdminDictionary(picker.locale).menu;
   const [dirty, setDirty] = useState(false);
+  const [shown, setShown] = useState<string | null>(program);
+  const shownProgram = programs.find((p) => p.id === shown) ?? programs[0];
   const [target, setTarget] = useState<string | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
 
@@ -98,8 +126,18 @@ export function MenuWorkspace({ picker, children }: { picker: PickerProps; child
 
   return (
     <DirtyContext.Provider value={setDirty}>
-      <MenuPicker {...picker} />
-      {children}
+      <ShownProgramContext.Provider value={[shown, setShown] as const}>
+        <TopBarTabs>
+          <MenuTabs
+            locale={picker.locale}
+            current="day"
+            dayHref={menuHref(picker.day)}
+            cycleHref={shownProgram ? cycleHref(shownProgram) : "/menu/cycle"}
+          />
+        </TopBarTabs>
+        <MenuPicker {...picker} />
+        {children}
+      </ShownProgramContext.Provider>
 
       <AlertDialog
         open={target !== null}

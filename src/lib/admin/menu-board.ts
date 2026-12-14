@@ -139,8 +139,11 @@ export function servedNear(days: readonly number[], day: number, within = 10): b
 // ---------- the board's state ----------
 
 export type BoardLevel = { id: string; kcal: number; mealsPerDay: number };
-/** `active`: the program is sold; only active programs are ticked by default in the picker's "also put in". */
-export type BoardProgram = { id: string; name: string; color: string; active: boolean; levels: BoardLevel[] };
+/**
+ * `active`: the program is sold; only active programs are ticked by default in the picker's "also put in". `slug`: for
+ * its links (cycleHref), when known.
+ */
+export type BoardProgram = { id: string; slug?: string; name: string; color: string; active: boolean; levels: BoardLevel[] };
 
 /** A menu_items row of the day as the board reads and saves it. */
 export type BoardRow = { variant_id: string; slot: Slot; dish_id: string; weight_g: number };
@@ -452,6 +455,30 @@ export function fitProgram(board: Board, program: BoardProgram, dishes: Readonly
     }
   }
   return { ...board, [program.id]: next };
+}
+
+/** Whether a program's grams on this board are what fitProgram gives them, so nobody has tuned a portion by hand. */
+export function isFitted(board: Board, program: BoardProgram, dishes: ReadonlyMap<string, BoardDishFigures>): boolean {
+  const cells = programCells(board, program);
+  const fitted = programCells(fitProgram(board, program, dishes), program);
+  return SLOTS.every((slot) => program.levels.every((level) => (cells[slot].grams[level.id] ?? "") === (fitted[slot].grams[level.id] ?? "")));
+}
+
+/**
+ * A dish chosen for one meal of a program in the 30 days (docs/plans/menu-board-ux.md, item 9), where nobody sees the
+ * grams. A day whose grams are still fitProgram's own is fitted again whole with the new dish; a day with grams tuned by
+ * hand keeps them, and only the chosen meal gets grams (chooseDish: the meal's share of each level's calories).
+ */
+export function chooseCycleDish(
+  board: Board,
+  program: BoardProgram,
+  slot: Slot,
+  dishId: string,
+  dish: BoardDishFigures,
+  dishes: ReadonlyMap<string, BoardDishFigures>,
+): Board {
+  const chosen = chooseDish(board, [program], [program.id], slot, dishId, dish);
+  return isFitted(board, program, dishes) ? fitProgram(chosen, program, dishes) : chosen;
 }
 
 export type LevelTotals = { kcal: number; protein: number; fat: number; carbs: number; filled: number; meals: number };

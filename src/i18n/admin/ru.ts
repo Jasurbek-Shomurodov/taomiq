@@ -360,6 +360,8 @@ const ru = {
     fit: "Подобрать граммы",
     fitAria: (program: string) => `Подобрать граммы: ${program}`,
     meals: (filled: number, meals: number) => `${filled} из ${meals} приёмов пищи`,
+    /** The same, short: the phone's day totals (one line with the target's badge). */
+    mealsShort: (filled: number, meals: number) => `${filled} из ${meals} приёмов`,
     printLevel: (program: string, kcal: number) => `Печать: ${program} ${kcal}`,
     // The dish picker
     pickerTitle: (meal: string, program: string) => `${meal} · ${program}`,
@@ -384,10 +386,26 @@ const ru = {
     allDays: "Все 30 дней",
     allDaysAria: (program: string) => `Все 30 дней: ${program}`,
     /** A program's 30 days (/menu/cycle; docs/plans/menu-day-board.md, slice 3). Read only. */
+    // The board's layout (docs/plans/menu-board-ux.md).
+    sharePercent: (value: string) => `${value} %`,
+    levelKcal: (kcal: number) => `${kcal} ккал`,
+    levelActionsAria: (program: string, kcal: number, meal: string) => `${program} ${kcal}, ${meal}: действия`,
+    levelDishItem: (kcal: number) => `Другое блюдо для ${kcal}`,
+    serveItem: (kcal: number) => `Подавать ${kcal} в этот приём`,
+    notServed: "Не подаётся",
+    awaitingDish: "Ждёт блюдо",
+    ownDish: "своё блюдо",
+    prevDay: (day: number) => `Предыдущий день: ${day}`,
+    nextDay: (day: number) => `Следующий день: ${day}`,
+    dayKeys: "Стрелки ← → на клавиатуре листают дни",
+    dayStateAria: "Состояние дня",
+    programsSwitchAria: "Программа на экране",
+    tabsAria: "Вид меню",
+    tabs: { day: "День", cycle: "30 дней" },
     cycle: {
       title: "Меню программы на 30 дней",
       back: "К меню дня",
-      lead: "Все 30 дней одной программы: блюдо каждого приёма пищи. Откройте день, чтобы поменять блюда и граммы.",
+      lead: "Все 30 дней одной программы. Нажмите на приём пищи, чтобы выбрать, сменить или убрать блюдо: граммы каждой калорийности подберутся под её цель, и день сохранится сразу. Граммы вручную и свои блюда калорийностей — во вкладке «День».",
       programsAria: "Программы",
       hidden: "Не на сайте",
       complete: "Дней заполнено",
@@ -401,6 +419,14 @@ const ru = {
       dayColumn: "День",
       openDay: (day: number) => `Открыть день ${day}`,
       repeat: (days: number[]) => (days.length === 1 ? `Снова в день ${days[0]}` : `Снова в дни ${days.join(", ")}`),
+      // Editing in the 30 days (docs/plans/menu-board-ux.md, item 9): every choice saves its day at once.
+      cellAria: (program: string, day: number, meal: string, dish: string | null) =>
+        dish ? `${program}, день ${day}, ${meal}: ${dish}. Сменить блюдо` : `${program}, день ${day}, ${meal}: выбрать блюдо`,
+      pickerLead: (day: number) =>
+        `День ${day}. Блюдо получат все калорийности программы с этим приёмом; граммы подберутся под их цель, и день сохранится сразу.`,
+      openDayButton: "Открыть день",
+      saving: (day: number) => `День ${day}: сохраняем…`,
+      daySavedShort: "Сохранено",
       noLevels: "У этой программы нет калорийностей. Добавьте их в «Программах и ценах».",
     },
   },
