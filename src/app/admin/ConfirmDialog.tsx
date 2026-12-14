@@ -12,6 +12,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { expectAnswer } from "@/lib/feedback";
 
 /** The brand's pill buttons, reshaped to the panel kit's 8 px button with its 14 px label. */
 const KIT_BUTTON = "rounded-adm-btn px-4 py-0 text-sm";
@@ -24,6 +25,9 @@ const KIT_BUTTON = "rounded-adm-btn px-4 py-0 text-sm";
  *
  * The dialog stays open while `pending` is true, with the confirm button disabled and showing `pendingLabel`, then
  * closes on its own; errors are shown by the caller as before. A second click on confirm never runs the action twice.
+ * A refusal shakes: confirming tells the document's tap feedback (components/TapFeedback.tsx) to expect an answer, as
+ * a submit does, so the caller's error message (role="alert") or invalid field shakes once when it appears, also for
+ * an `onConfirm` that runs in a transition rather than a form.
  * Without `pending` (an instant, client-only `onConfirm`), it closes as soon as `onConfirm` returns.
  *
  * `shouldAsk`, checked when the trigger is pressed, skips the dialog and runs the action at once when it returns false
@@ -92,6 +96,7 @@ export function ConfirmDialog({
   const busy = pending || confirmed;
 
   function run() {
+    expectAnswer();
     if (onConfirm) onConfirm();
     else triggerRef.current?.form?.requestSubmit();
   }

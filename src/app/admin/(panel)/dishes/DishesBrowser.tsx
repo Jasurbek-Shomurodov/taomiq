@@ -249,7 +249,7 @@ export function DishesBrowser({
           </EmptyState>
         </Panel>
       ) : view === "cards" ? (
-        <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-4 sm:[grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))]">
+        <ul className="motion-stagger grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-4 sm:[grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))]">
           {shown.map((dish) => (
             <li key={dish.id} className="min-w-0">
               <Link href={`/dishes/${dish.id}`} className="adm-panel adm-panel-flush adm-card-link flex h-full flex-col">

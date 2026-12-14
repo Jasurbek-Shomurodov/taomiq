@@ -11,8 +11,6 @@ import { addDays, tashkentDay } from "@/lib/admin/stats";
 import { Notice } from "../kit/Notice";
 import { StatTile } from "../kit/StatTile";
 
-const DASH = "—";
-
 /**
  * The days ahead (docs/plans/kitchen-day-sheet.md, slice 3). Everyone: tomorrow's rations to cook, opening the
  * production sheet (tomorrow is its default day). Owners and managers also: customers whose current plan ends within
@@ -49,7 +47,7 @@ export async function DaysAheadOverview({ locale }: { locale: Locale }) {
       <div className="adm-stat-grid adm-stat-grid-fill">
         <StatTile
           label={t.home.tomorrowRations}
-          value={rations ? rations.firm : DASH}
+          numeric={{ value: rations ? rations.firm : null }}
           icon={ChefHat}
           href="/kitchen"
           footer={
@@ -59,7 +57,7 @@ export async function DaysAheadOverview({ locale }: { locale: Locale }) {
         {handlesOrders && (
           <StatTile
             label={t.home.endingSoon(ENDING_SOON_DAYS)}
-            value={ending ? ending.count : DASH}
+            numeric={{ value: ending ? ending.count : null }}
             icon={CalendarClock}
             href="/customers?filter=ending"
             tone={(ending?.count ?? 0) > 0 ? "caution" : "accent"}

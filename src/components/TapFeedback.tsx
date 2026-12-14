@@ -2,7 +2,7 @@
 
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef } from "react";
-import { haptic, invalidFeedback, lastInvalidFeedbackAt, type HapticKind } from "@/lib/feedback";
+import { ANSWER_EXPECTED_EVENT, haptic, invalidFeedback, lastInvalidFeedbackAt, type HapticKind } from "@/lib/feedback";
 
 /**
  * Tap feedback for the whole document (docs/plans/tap-feedback.md), mounted once in each root layout. It renders
@@ -17,7 +17,8 @@ import { haptic, invalidFeedback, lastInvalidFeedbackAt, type HapticKind } from 
  *     names the pulse; `data-haptic="off"` silences it.
  *  3. Shake on an invalid submit. After a submit, the first field that turns aria-invalid="true" (or, with none,
  *     the first role="alert" message that appears or changes) shakes once and the phone gives the error pulse. Typing or
- *     tapping again stands it down, so live validation never shakes.
+ *     tapping again stands it down, so live validation never shakes. A confirmed dialog whose action is not a submit
+ *     arms it the same way (expectAnswer in src/lib/feedback.ts), so a refusal shakes too.
  *  4. An empty touchstart listener, which is what makes iOS Safari apply :active to links and buttons.
  */
 
@@ -206,6 +207,7 @@ export function TapFeedback() {
 
     document.addEventListener("click", onClick);
     document.addEventListener("submit", arm, true);
+    document.addEventListener(ANSWER_EXPECTED_EVENT, arm);
     document.addEventListener("invalid", onInvalid, true);
     document.addEventListener("input", disarm, true);
     document.addEventListener("keydown", disarm, true);
@@ -216,6 +218,7 @@ export function TapFeedback() {
     return () => {
       document.removeEventListener("click", onClick);
       document.removeEventListener("submit", arm, true);
+      document.removeEventListener(ANSWER_EXPECTED_EVENT, arm);
       document.removeEventListener("invalid", onInvalid, true);
       document.removeEventListener("input", disarm, true);
       document.removeEventListener("keydown", disarm, true);

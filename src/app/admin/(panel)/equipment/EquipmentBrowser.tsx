@@ -161,7 +161,7 @@ export function EquipmentBrowser({
           </EmptyState>
         </Panel>
       ) : (
-        <ul className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))] sm:gap-4">
+        <ul className="motion-stagger grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))] sm:gap-4">
           {shown.map((item) => (
             <li key={item.id} className="adm-panel adm-panel-flush flex min-w-0 flex-col">
               <Link href={`/equipment/${item.id}`} tabIndex={-1} aria-hidden="true" className="block">

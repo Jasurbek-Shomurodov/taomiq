@@ -19,7 +19,7 @@ declare global {
   }
 }
 
-/** navigator.vibrate replaced by a recorder, and every element that gets the .shake class noted by its id. */
+/** navigator.vibrate replaced by a recorder, and every element that gets the .motion-shake class noted by its id. */
 async function record(page: Page) {
   await page.addInitScript(() => {
     window.__vibrations = [];
@@ -34,7 +34,7 @@ async function record(page: Page) {
     new MutationObserver((records) => {
       for (const record of records) {
         const element = record.target as HTMLElement;
-        if (element.classList.contains("shake") && !window.__shaken.includes(element.id)) window.__shaken.push(element.id);
+        if (element.classList.contains("motion-shake") && !window.__shaken.includes(element.id)) window.__shaken.push(element.id);
       }
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ["class"] });
   });
@@ -191,7 +191,7 @@ test("order: an empty submit shakes the first invalid field, and a phone gives t
   await submitEmptyOrder(page, isMobile);
 
   await expect.poll(() => page.evaluate(() => window.__shaken)).toEqual(["order-address"]);
-  // The class leaves when the 360 ms are over.
+  // The class leaves when the 320 ms are over.
   await expect(page.locator("#order-address")).not.toHaveClass(/shake/);
   if (isMobile) expect(await vibrations(page)).toContainEqual(HAPTIC_PATTERNS.error);
   // A mouse or trackpad: nothing vibrates.

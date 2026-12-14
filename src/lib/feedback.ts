@@ -1,3 +1,5 @@
+import { shakeElement } from "@/components/motion/shake";
+
 /**
  * Tap feedback helpers (docs/plans/tap-feedback.md): a short vibration and the invalid-submit shake. Browser only;
  * every function is a no-op on the server, under prefers-reduced-motion: reduce, and where the API is missing.
@@ -63,39 +65,14 @@ function shakeBox(element: Element): HTMLElement | null {
   return box instanceof HTMLElement ? box : null;
 }
 
-/** Boxes whose shake has been asked for and has not ended yet. */
-const shaking = new WeakSet<HTMLElement>();
-
 /**
- * One short sideways shake (.shake in globals.css: 5 px, three damped swings, 360 ms, once). Returns whether it
- * will play: not under reduced motion, not for an element that is not on screen, not while it is already shaking.
- * The class goes on in the next frame: a caller inside an event handler is often ahead of the render that marks the
- * field invalid, and React writes the whole class attribute when a class list changes, which would drop it.
+ * One short sideways shake of the field's box (.motion-shake in globals.css: 6 px, three damped swings, 320 ms, once;
+ * components/motion/shake.ts). Returns whether it will play: not under reduced motion, not for an element that is
+ * not on screen, not while it is already shaking.
  */
 export function shake(element: Element | null | undefined): boolean {
-  if (!element || typeof window === "undefined" || reducedMotion()) return false;
-  const box = shakeBox(element);
-  if (!box || box.getClientRects().length === 0 || shaking.has(box)) return false;
-  shaking.add(box);
-
-  let timer = 0;
-  const done = (event?: AnimationEvent) => {
-    // A child's own animation ending bubbles through here: only the box's shake ends it.
-    if (event && (event.target !== box || event.animationName !== "shake")) return;
-    box.classList.remove("shake");
-    box.removeEventListener("animationend", done);
-    box.removeEventListener("animationcancel", done);
-    window.clearTimeout(timer);
-    shaking.delete(box);
-  };
-  window.requestAnimationFrame(() => {
-    box.addEventListener("animationend", done);
-    box.addEventListener("animationcancel", done);
-    box.classList.add("shake");
-    // Without the keyframes (an old stylesheet in a kept tab) no event comes: the class still leaves.
-    timer = window.setTimeout(() => done(), 800);
-  });
-  return true;
+  if (!element || typeof window === "undefined") return false;
+  return shakeElement(shakeBox(element));
 }
 
 /**
@@ -115,4 +92,16 @@ export function invalidFeedback(element: Element | null | undefined): boolean {
 /** When invalidFeedback last fired (performance.now()), for the document observer to stand down after a form's own call. */
 export function lastInvalidFeedbackAt(): number {
   return lastInvalidAt;
+}
+
+/** The event components/TapFeedback.tsx listens for, as it does for a submit. */
+export const ANSWER_EXPECTED_EVENT = "taomiq:answer-expected";
+
+/**
+ * Something was sent that is not a form submit (a confirmed dialog whose action runs in a transition): an error that
+ * appears next (a field turning aria-invalid, a role="alert" message) shakes, as after a submit.
+ */
+export function expectAnswer(): void {
+  if (typeof document === "undefined") return;
+  document.dispatchEvent(new Event(ANSWER_EXPECTED_EVENT));
 }

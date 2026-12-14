@@ -486,8 +486,8 @@
 
 /* The one reduced-motion switch: every animation and transition ends at once, and nothing gives under a press
    (--press, --press-wide: the press rules below scale by them; the press's tone step stays, it is not movement).
-   Hover lifts, the CTA arrow's nudge, the invalid-submit shake and the travelling entrances only exist under
-   no-preference, so nothing travels or scales here. */
+   Hover lifts, the CTA arrow's nudge, the error shake (.motion-shake), the stagger, the rolling digits and the travelling
+   entrances only exist under no-preference, so nothing travels or scales here. */
 @media (prefers-reduced-motion: reduce) {
   :root {
     --press: 1;
@@ -1102,26 +1102,115 @@ a.btn[data-nav-pending] {
   animation: none;
 }
 
-/* Shake (src/lib/feedback.ts): the first invalid field of a submit, or the message when there is no field. 5 px,
-   three damped swings, 360 ms, once, translate only. The class leaves on animationend. Not defined under reduced
-   motion: there the red border and the message say it. */
-@keyframes shake {
-  20% {
-    translate: -5px 0;
+/* Shake (components/motion/shake.ts; docs/plans/warm-wide-motion.md, slice 3): an error says no with one short
+   sideways shake. The first invalid field of a submit (src/lib/feedback.ts), or the message when there is no field, a
+   refused confirm, the sign-in error, an error toast. 6 px, three damped swings, 320 ms, once, translate only. The
+   class leaves on animationend. Not defined under reduced motion: there the red border and the message say it. */
+@keyframes motion-shake {
+  16% {
+    translate: -6px 0;
   }
-  45% {
-    translate: 3.5px 0;
+  40% {
+    translate: 5px 0;
   }
-  70% {
-    translate: -2px 0;
+  62% {
+    translate: -3px 0;
   }
-  88% {
-    translate: 0.75px 0;
+  82% {
+    translate: 1.5px 0;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .shake {
-    animation: shake 360ms var(--ease-out) 1;
+  .motion-shake {
+    animation: motion-shake 320ms var(--ease-out) 1;
+  }
+}
+
+/* Stagger (docs/plans/warm-wide-motion.md, slice 3): the items of a card grid or a row of stat tiles fade up 8 px one
+   after another, 30 ms apart, the twelfth and every later one together (360 ms), each in 240 ms. An entrance only: it
+   plays when the item is first painted (a page, a streamed part, a grid that mounts) and never on an update, and the
+   fill is `backwards`, so after it nothing holds the item (the hover lift and the press keep working). Opt in with
+   .motion-stagger; the back office's stat rows (.adm-stat-grid) have it. Motion allowed only, never in print. */
+@keyframes motion-stagger-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(2) { --i: 1; }
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(3) { --i: 2; }
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(4) { --i: 3; }
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(5) { --i: 4; }
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(6) { --i: 5; }
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(7) { --i: 6; }
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(8) { --i: 7; }
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(9) { --i: 8; }
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(10) { --i: 9; }
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(11) { --i: 10; }
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(12) { --i: 11; }
+:is(.motion-stagger, .adm-stat-grid) > :nth-child(n + 13) { --i: 12; }
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* Not a loading placeholder: the figures fade up when they come, once. */
+  :is(.motion-stagger, .adm-stat-grid) > :not(:has(.adm-skeleton)) {
+    animation: motion-stagger-in 240ms var(--ease-out-calm) calc(var(--i, 0) * 30ms) backwards;
+  }
+}
+
+/* Rolling numbers (components/motion/RollingNumber.tsx; docs/plans/warm-wide-motion.md, slice 3, "Why Zar Kebab's
+   roll misaligns"). Every box is one em: the root's line-height is 1em and the masks and strips repeat it, so no part
+   takes another line-height; masks and static characters sit at the top of that one line, so all share one baseline,
+   and the root's baseline is its line's (a real line, never the bottom edge of a clipped box). A strip is eleven
+   one-em lines (blank, 0–9) and moves by --rn-p whole lines: translateY(calc(-1em * p)), never a percentage. Digits
+   are tabular. The unit after the figure (generated, like the static characters) sits on the same baseline in its own
+   size. */
+.rn {
+  display: inline-block;
+  position: relative;
+  line-height: 1em;
+  white-space: pre;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+.rn-figure {
+  display: inline;
+}
+.rn-mask {
+  display: inline-block;
+  height: 1em;
+  line-height: 1em;
+  overflow: hidden;
+  vertical-align: top;
+}
+.rn-strip {
+  display: block;
+  line-height: 1em;
+  transform: translateY(calc(-1em * var(--rn-p, 0)));
+}
+.rn-strip::before {
+  /* Blank (a no-break space keeps the line), then 0 to 9, one per line. "\A " is a line break. */
+  content: "\a0\A 0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9";
+  display: block;
+  line-height: 1em;
+  white-space: pre;
+}
+.rn-char {
+  vertical-align: top;
+}
+.rn-char::before,
+.rn-unit::before {
+  content: attr(data-ch);
+}
+/* First paint: each strip rolls up from its blank line; a new value: it moves from wherever it is (a transition, so a
+   change mid-roll carries on and never jumps). A digit that is new on the left mounts and rolls in the same way. */
+@keyframes rn-roll-in {
+  from {
+    transform: translateY(0);
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .rn-strip {
+    animation: rn-roll-in 700ms var(--ease-out-calm) backwards;
+    transition: transform 600ms var(--ease-out-calm);
   }
 }
 
@@ -1489,6 +1578,47 @@ details.faq > summary::-webkit-details-marker {
 ::view-transition-new(site-header),
 ::view-transition-new(cta-bar) {
   animation: none;
+}
+
+/* Back-office page entry (admin/shell/AdminShell.tsx, admin/shell/page-transition.ts; docs/plans/warm-wide-motion.md,
+   slice 3). <main> is the boundary and only typed navigations animate it: from a sidebar row the old page fades out
+   (120 ms) while the new one fades in and rises 6 px (180 ms); a section tab crossfades the two (180 ms). The top bar
+   and the rail are named so they stay live above it: the new snapshot of each is the element itself, so the tab
+   marker's slide (shell/MarkerMotion.tsx) and the current row's tint show as they happen, not as a crossfade. */
+.admin .adm-topbar {
+  view-transition-name: adm-topbar;
+}
+.admin .adm-rail {
+  view-transition-name: adm-rail;
+}
+::view-transition-group(adm-topbar),
+::view-transition-group(adm-rail),
+::view-transition-new(adm-topbar),
+::view-transition-new(adm-rail) {
+  animation: none;
+}
+::view-transition-old(adm-topbar),
+::view-transition-old(adm-rail) {
+  display: none;
+}
+::view-transition-group(.adm-page-in),
+::view-transition-group(.adm-tab-in) {
+  animation-duration: 180ms;
+}
+::view-transition-old(.adm-page-in) {
+  animation: 120ms var(--ease-exit) both fade reverse;
+}
+::view-transition-new(.adm-page-in) {
+  --rise-distance: 6px;
+  animation:
+    180ms var(--ease-out-calm) both fade,
+    180ms var(--ease-out-calm) both lift;
+}
+::view-transition-old(.adm-tab-in) {
+  animation: 180ms var(--ease-out) both fade reverse;
+}
+::view-transition-new(.adm-tab-in) {
+  animation: 180ms var(--ease-out) both fade;
 }
 
 /* The program name on a home card grows into the program page's h1 (and back): 400 ms. */

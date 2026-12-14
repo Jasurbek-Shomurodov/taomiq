@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useActionState, useEffect, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { GoogleIcon } from "@/components/GoogleIcon";
+import { useShake } from "@/components/motion/shake";
 import { Turnstile } from "@/components/Turnstile";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
@@ -143,11 +144,17 @@ function RedirectNotice({ t }: { t: T }) {
   return null;
 }
 
-/** An error (red, announced at once) or, with tone "info", a neutral note such as "request sent". */
+/**
+ * An error (red, announced at once) or, with tone "info", a neutral note such as "request sent". An error shakes once
+ * when it appears or its words change (components/motion/shake.ts), also one that arrives in the address on load
+ * (a refused Google sign-in), where no submit came first.
+ */
 function Notice({ text, tone = "error" }: { text: string; tone?: "error" | "info" }) {
   const info = tone === "info";
+  const ref = useShake<HTMLParagraphElement>(info ? null : text);
   return (
     <p
+      ref={ref}
       role={info ? "status" : "alert"}
       className={`flex items-start gap-2.5 rounded-adm-control p-3 text-sm ${info ? "bg-adm-accent/8 text-adm-accent-ink" : "bg-adm-negative/10 text-adm-negative"}`}
     >

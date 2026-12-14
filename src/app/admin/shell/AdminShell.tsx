@@ -1,22 +1,35 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ViewTransition, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Locale } from "@/i18n/config";
 import { ConnectionNotice, LiveToast, LiveUpdates } from "./live";
 import { MarkerMotion } from "./MarkerMotion";
 import { MobileDrawer } from "./MobileDrawer";
 import type { NavItemView } from "./nav";
+import { ADMIN_PAGE_TRANSITION, ADMIN_TAB_TRANSITION } from "./page-transition";
 import { setRailCollapsed, syncRailFromStorage, useRailCollapsed } from "./rail";
 import { ShellLocaleContext } from "./ShellLocale";
 import { Sidebar, type ShellAccount, type ShellLabels } from "./Sidebar";
 import { TopBar } from "./TopBar";
+
+/** Which navigations animate <main>, and with which classes (globals.css, "Back-office page entry"). */
+const MAIN_UPDATE = {
+  [ADMIN_PAGE_TRANSITION]: "adm-page-in",
+  [ADMIN_TAB_TRANSITION]: "adm-tab-in",
+  default: "none",
+};
 
 /**
  * The back-office frame: grouped sidebar on the left (a 272 px rail from lg, folded away and remembered per
  * device; a drawer below lg), the top bar (with a section's pages as tabs), and <main>, the only part that scrolls. Live updates (live.tsx) keep
  * the sidebar counts current for the roles that see them, with a toast for new orders and a connection notice.
  * MarkerMotion slides the marker of every segmented switch and tab row when the pressed option changes.
+ *
+ * <main> is one view transition boundary (./page-transition.ts): a navigation from a sidebar row fades the new page in
+ * with a 6 px rise, a section tab crossfades, and everything else (server actions, refreshes, Suspense reveals, Back)
+ * swaps at once. The boundary is <main> itself, the scroll area, so the snapshots are what was on screen and never
+ * spill over the top bar.
  */
 export function AdminShell({
   lang,
@@ -108,9 +121,11 @@ export function AdminShell({
             status={<ConnectionNotice locale={locale} />}
           />
           {/* relative: absolutely placed children (visually hidden text) stay inside this scroll area. */}
-          <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-            <ShellLocaleContext value={locale}>{children}</ShellLocaleContext>
-          </main>
+          <ViewTransition update={MAIN_UPDATE} default="none">
+            <main className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
+              <ShellLocaleContext value={locale}>{children}</ShellLocaleContext>
+            </main>
+          </ViewTransition>
         </div>
 
         <LiveToast locale={locale} />

@@ -3,6 +3,7 @@ import { getAdminDictionary } from "../src/i18n/admin";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { inspectFit } from "./admin-fit";
 import { expect, test } from "./fixtures";
+import { entranceSettled } from "./iphone-checks";
 
 /**
  * The back office on wide windows (docs/plans/admin-ux-pass.md, slice 1; widths since docs/plans/warm-wide-motion.md,
@@ -86,6 +87,8 @@ async function signIn(page: Page, adminURL: (path?: string) => string, title: st
 async function measure(page: Page) {
   // The streamed parts are in: no skeleton is left on the page.
   await expect(page.locator(".adm-page [aria-busy=true], .adm-page .adm-skeleton")).toHaveCount(0);
+  // The tiles' entrance (a stagger that rises 8 px) is over: their boxes are where they stay.
+  await entranceSettled(page);
   return page.evaluate(() => {
     const column = document.querySelector<HTMLElement>("main .adm-page")!;
     const main = document.querySelector<HTMLElement>("main")!;

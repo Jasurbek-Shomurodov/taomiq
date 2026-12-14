@@ -1,8 +1,9 @@
 "use client";
 
-import { BellRing, X } from "lucide-react";
+import { BellRing, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type FocusEvent } from "react";
+import { useShake } from "@/components/motion/shake";
 import { modalIsOpen } from "../shell/page-busy";
 
 export type ToastMessage = {
@@ -11,6 +12,8 @@ export type ToastMessage = {
   text: string;
   /** One link, for example to the list the message is about. */
   action?: { href: string; label: string };
+  /** "error": something in the background failed. The message takes the negative tone and shakes once as it arrives. */
+  tone?: "info" | "error";
 };
 
 function subscribeVisibility(onChange: () => void) {
@@ -28,7 +31,8 @@ const tabIsHidden = () => document.visibilityState !== "visible";
  * Only the text is a live region (role="status", always in the page, empty while nothing is shown), so screen readers
  * announce the message and not its buttons. The timer pauses while the pointer or focus is on the message and while
  * the tab is hidden. Escape dismisses it from anywhere unless a dialog is open (the dialog's Escape wins), and so do
- * the close button and following its link. No sound. It slides in only for people who allow motion.
+ * the close button and following its link. No sound. It slides in only for people who allow motion; an error
+ * (tone "error") then shakes once (components/motion/shake.ts), never under reduced motion.
  */
 export function Toast({
   message,
@@ -53,6 +57,9 @@ export function Toast({
   }, [id, paused, hidden, duration, onDismiss]);
 
   const shown = id !== undefined;
+  const error = message?.tone === "error";
+  // The region shakes, not the message: the message's own entrance animation would restart after the shake.
+  const regionRef = useShake<HTMLDivElement>(error ? `error-${id}` : null);
   useEffect(() => {
     if (!shown) return;
     const onKeyDown = (event: KeyboardEvent) => {
@@ -75,16 +82,17 @@ export function Toast({
   }
 
   return (
-    <div className="adm-toast-region">
+    <div ref={regionRef} className="adm-toast-region">
       <div
         className="adm-toast"
         data-open={shown || undefined}
+        data-tone={error ? "error" : undefined}
         onMouseEnter={() => setPaused(true)}
         onMouseLeave={() => setPaused(false)}
         onFocus={() => setPaused(true)}
         onBlur={onBlur}
       >
-        {message && <BellRing aria-hidden="true" />}
+        {message && (error ? <TriangleAlert aria-hidden="true" /> : <BellRing aria-hidden="true" />)}
         <p role="status" className="min-w-0 flex-1 text-sm font-semibold">
           {message?.text ?? ""}
         </p>

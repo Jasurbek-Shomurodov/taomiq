@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { RollingNumber } from "@/components/motion/RollingNumber";
 import type { Tone } from "./Badge";
 
 /**
@@ -12,17 +13,24 @@ import type { Tone } from "./Badge";
  * A row of tiles is a .adm-stat-grid (admin.css): on phones two tiles share a row and the tile tightens (smaller
  * padding, chip and figure). A footer's text is shown whole and wraps; the tiles of a row are equally tall
  * (docs/plans/admin-ux-pass.md, A4). A footer that is plain text is wrapped in a span.
+ *
+ * `numeric` (docs/plans/warm-wide-motion.md, slice 3) shows a number as a rolling figure (components/motion/
+ * RollingNumber.tsx) instead of `value`: the digits roll up on first paint and to a new value when it changes, the
+ * unit ("сум") stays put beside them. `format` is the repo's own formatter (formatSum by default); null prints "—".
  */
 export function StatTile({
   label,
   value,
+  numeric,
   icon: Icon,
   href,
   tone = "accent",
   footer,
 }: {
   label: ReactNode;
-  value: ReactNode;
+  /** The figure as markup. Ignored when `numeric` is set. */
+  value?: ReactNode;
+  numeric?: { value: number | null; format?: (value: number) => string; unit?: string };
   icon?: LucideIcon;
   href?: string;
   tone?: Tone;
@@ -38,7 +46,18 @@ export function StatTile({
           </span>
         )}
       </div>
-      <p className="adm-stat mt-2">{value ?? "—"}</p>
+      <p className="adm-stat mt-2">
+        {numeric ? (
+          <RollingNumber
+            value={numeric.value}
+            format={numeric.format}
+            unit={numeric.unit}
+            unitClassName="ml-1.5 text-base font-medium text-adm-muted"
+          />
+        ) : (
+          (value ?? "—")
+        )}
+      </p>
       {footer && (
         <div className="adm-stat-foot adm-caption">
           {typeof footer === "string" ? <span>{footer}</span> : footer}

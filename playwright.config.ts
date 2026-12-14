@@ -7,6 +7,7 @@ import { defineConfig, devices } from "@playwright/test";
  *
  * The `account` project is the signed-in suite (e2e/account-signout.spec.ts, account-orders.spec.ts, account-pauses.spec.ts,
  * account-delivery.spec.ts), the back office (e2e/admin-prices.spec.ts, admin-nutrition.spec.ts, admin-ration-print.spec.ts, admin-cost-history.spec.ts, admin-food-cost.spec.ts, admin-layout.spec.ts, admin-forms.spec.ts, admin-menu-board.spec.ts, admin-promotions.spec.ts: a made-up owner or admin on admin.localhost)
+ * the motion primitives (e2e/motion.spec.ts: rolling figures on the overview, reduced motion, the error shake),
  * the program page without ingredient data (e2e/program-ingredients-empty.spec.ts) and promotions on the site
  * (e2e/promotions-on.spec.ts; the mock holds them, the demo build has none: e2e/promotions-off.spec.ts):
  * a second build, served by `scripts/e2e-server.mjs --account` against a local mock of Supabase with a made-up customer.
@@ -29,6 +30,8 @@ const port = Number(process.env.E2E_PORT ?? 5599);
 const baseURL = `http://localhost:${port}`;
 const accountPort = Number(process.env.E2E_ACCOUNT_PORT ?? 5598);
 const accountURL = `http://localhost:${accountPort}`;
+// The motion primitives (e2e/motion.spec.ts: rolling figures, reduced motion, the error shake) on the back office.
+const MOTION_SPEC = /(^|[\\/])motion\.spec\.ts$/;
 // The public site's iPhone pass only: e2e/admin-iphone.spec.ts ends in the same words and is the back office's.
 const IPHONE_SPEC = /(^|[\\/])iphone\.spec\.ts$/;
 const ADMIN_IPHONE_SPEC = /admin-iphone\.spec\.ts$/;
@@ -48,8 +51,8 @@ export default defineConfig({
   projects: [
     { name: "demo-mode", testMatch: /demo-mode\.setup\.ts$/, use: { ...devices["Desktop Chrome"] } },
     // Phones are the main audience. Pixel 7 is a Chromium device profile (mobile viewport, touch).
-    { name: "phone", dependencies: ["demo-mode"], testIgnore: [ACCOUNT_SPEC, IPHONE_SPEC, ADMIN_IPHONE_SPEC], use: { ...devices["Pixel 7"] } },
-    { name: "desktop", dependencies: ["demo-mode"], testIgnore: [ACCOUNT_SPEC, IPHONE_SPEC, ADMIN_IPHONE_SPEC], use: { ...devices["Desktop Chrome"] } },
+    { name: "phone", dependencies: ["demo-mode"], testIgnore: [ACCOUNT_SPEC, MOTION_SPEC, IPHONE_SPEC, ADMIN_IPHONE_SPEC], use: { ...devices["Pixel 7"] } },
+    { name: "desktop", dependencies: ["demo-mode"], testIgnore: [ACCOUNT_SPEC, MOTION_SPEC, IPHONE_SPEC, ADMIN_IPHONE_SPEC], use: { ...devices["Desktop Chrome"] } },
     // iPhone Safari: WebKit, an iPhone 15 Pro (393 px wide, touch, 3× pixels) with Safari's bars taking the screen to 660 px.
     {
       name: "iphone",
@@ -57,8 +60,8 @@ export default defineConfig({
       testMatch: IPHONE_SPEC,
       use: { ...devices["iPhone 15 Pro"], browserName: "webkit", viewport: { width: 393, height: 660 } },
     },
-    { name: "account", testMatch: ACCOUNT_SPEC, use: { ...devices["Desktop Chrome"], baseURL: accountURL } },
-    { name: "account-phone", testMatch: ACCOUNT_SPEC, use: { ...devices["Pixel 7"], baseURL: accountURL } },
+    { name: "account", testMatch: [ACCOUNT_SPEC, MOTION_SPEC], use: { ...devices["Desktop Chrome"], baseURL: accountURL } },
+    { name: "account-phone", testMatch: [ACCOUNT_SPEC, MOTION_SPEC], use: { ...devices["Pixel 7"], baseURL: accountURL } },
     // The back office in iPhone Safari: the `iphone` project's device and visible area, on the account build.
     {
       name: "account-iphone",

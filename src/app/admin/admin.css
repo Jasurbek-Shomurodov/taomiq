@@ -1347,6 +1347,23 @@
     width: 18px;
     height: 18px;
   }
+  /* Under the pointer an icon button's icon grows a little and turns a few degrees (docs/plans/warm-wide-motion.md,
+     slice 3), back on leaving; motion allowed only. The theme button has its own turn (above). */
+  @media (prefers-reduced-motion: no-preference) {
+    .adm-btn-icon > svg {
+      transition:
+        scale var(--motion-fast) var(--ease-out),
+        rotate var(--motion-fast) var(--ease-out);
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .adm-btn-icon:hover:not(:disabled, [aria-disabled="true"]) > svg {
+        scale: 1.1;
+        rotate: -8deg;
+        transition-duration: var(--motion-base);
+        transition-timing-function: var(--ease-spring);
+      }
+    }
+  }
   .adm-btn-primary {
     background: var(--adm-accent);
     color: var(--adm-on-accent);
@@ -1830,6 +1847,13 @@
     width: 18px;
     height: 18px;
     color: var(--adm-accent-ink);
+  }
+  /* An error (kit/Toast.tsx, tone "error"): the negative icon and a negative hairline; it shakes once as it arrives. */
+  .adm-toast[data-tone="error"] {
+    border-color: color-mix(in srgb, var(--adm-negative) 45%, var(--adm-border));
+  }
+  .adm-toast[data-tone="error"] > svg {
+    color: var(--adm-negative);
   }
   /* It arrives on the settling curve: up 8 px from 0.97, in --motion-base. */
   @media (prefers-reduced-motion: no-preference) {

@@ -48,12 +48,6 @@ export function OrdersOverviewView({ stats, locale, chart }: { stats: OrderStats
   const t = getAdminDictionary(locale);
   const { summary } = stats;
   const sum = (value: number) => `${formatSum(value)} ${t.common.currency}`;
-  const money = (value: number) => (
-    <>
-      {formatSum(value)}
-      <span className="ml-1.5 text-base font-medium text-adm-muted">{t.common.currency}</span>
-    </>
-  );
   // Today so far is compared with yesterday up to the same time of day, never with the whole of yesterday.
   const yesterday = (text: string) => <span>{t.home.yesterdaySoFar(text)}</span>;
   const selfHref = chart === "value" ? "/?chart=value" : "/";
@@ -70,7 +64,7 @@ export function OrdersOverviewView({ stats, locale, chart }: { stats: OrderStats
       <div className="adm-stat-grid">
         <StatTile
           label={t.home.newOrders}
-          value={stats.waiting ?? DASH}
+          numeric={{ value: stats.waiting }}
           icon={Inbox}
           href="/orders?status=new"
           tone={(stats.waiting ?? 0) > 0 ? "warm" : "accent"}
@@ -82,7 +76,7 @@ export function OrdersOverviewView({ stats, locale, chart }: { stats: OrderStats
         />
         <StatTile
           label={t.home.ordersToday}
-          value={summary ? summary.today.orders : DASH}
+          numeric={{ value: summary ? summary.today.orders : null }}
           icon={ShoppingBag}
           footer={
             <>
@@ -95,7 +89,7 @@ export function OrdersOverviewView({ stats, locale, chart }: { stats: OrderStats
         />
         <StatTile
           label={t.home.valueToday}
-          value={summary ? money(summary.today.value) : DASH}
+          numeric={{ value: summary ? summary.today.value : null, unit: t.common.currency }}
           icon={Wallet}
           footer={
             <>
@@ -108,7 +102,7 @@ export function OrdersOverviewView({ stats, locale, chart }: { stats: OrderStats
         />
         <StatTile
           label={t.home.activeSubscriptions}
-          value={stats.active ?? DASH}
+          numeric={{ value: stats.active }}
           icon={CalendarCheck}
           href="/orders?status=active"
           footer={<span>{t.home.paidWaiting(stats.paid === null ? DASH : String(stats.paid))}</span>}

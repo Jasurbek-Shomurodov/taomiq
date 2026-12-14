@@ -13,6 +13,29 @@ export const SCREEN = { width: 393, height: 660 };
 export async function settle(page: Page) {
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready);
+  await entranceSettled(page);
+}
+
+/**
+ * The entrances are over (docs/plans/warm-wide-motion.md, slice 3): the stagger that fades a row of tiles or cards up
+ * 8 px (.motion-stagger, .adm-stat-grid) and the rolling figures' strips. Positions read during them are off by the
+ * travel, so tops of one row would differ.
+ */
+export async function entranceSettled(page: Page) {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => {
+          const target = (animation.effect as KeyframeEffect | null)?.target;
+          return (
+            target instanceof Element &&
+            (target.classList.contains("rn-strip") || target.parentElement?.matches(".motion-stagger, .adm-stat-grid") === true)
+          );
+        })
+        .map((animation) => animation.finished.catch(() => undefined)),
+    ).then(() => undefined),
+  );
 }
 
 /**

@@ -8,6 +8,7 @@ import { Lockup } from "@/components/Logo";
 import type { Locale } from "@/i18n/config";
 import { signOut } from "@/lib/admin/actions";
 import { LanguageSegmented } from "../LanguageSwitch";
+import { ADMIN_PAGE_TRANSITION } from "./page-transition";
 import {
   NAV,
   NAV_GROUPS,
@@ -38,6 +39,9 @@ export type ShellLabels = {
 };
 
 export type ShellAccount = { name: string; email: string; role: string };
+
+/** A row or the logo opens its page with the page entry (./page-transition.ts). */
+const PAGE_TYPES = [ADMIN_PAGE_TRANSITION];
 
 /** What a group shows, in order: plain rows, and one row per section with the children this role may open (two or more). */
 type GroupEntry = { kind: "row"; row: NavRow } | { kind: "section"; section: NavSection; children: NavRow[] };
@@ -101,6 +105,7 @@ export function Sidebar({
         <Link
           href="/"
           onNavigate={onNavigate}
+          transitionTypes={PAGE_TYPES}
           aria-label={`${labels.home} (${account.role})`}
           className="flex min-h-11 min-w-0 flex-wrap content-center items-center gap-x-2.5 gap-y-0.5 rounded-adm-control"
         >
@@ -142,6 +147,7 @@ export function Sidebar({
                       <Link
                         href={view.href}
                         onNavigate={onNavigate}
+                        transitionTypes={PAGE_TYPES}
                         aria-current={current !== null && view.keys.includes(current) ? "page" : undefined}
                         className="adm-nav-row"
                       >

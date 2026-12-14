@@ -5,8 +5,12 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, type ReactNode, type Ref } from "react";
 import { ScrollFade } from "../kit/ScrollFade";
 import { activeNavKey, isNavListPath, sectionViewOf, type NavKey, type NavSectionKey } from "./nav";
+import { ADMIN_TAB_TRANSITION } from "./page-transition";
 import { ThemeToggle, type ThemeLabels } from "./ThemeToggle";
 import { attachActionsSlot, attachBackSlot, attachTabsSlot, attachTitleSlot, useSlotFilled } from "./TopBarSlot";
+
+/** A section tab crossfades its page (./page-transition.ts): the same place, other content. */
+const TAB_TYPES = [ADMIN_TAB_TRANSITION];
 
 /** Two staggered bars, the long one over the short: the drawer's menu mark. */
 function DrawerIcon() {
@@ -128,7 +132,12 @@ export function TopBar({
           <ScrollFade key={view.section.key}>
             <nav aria-label={sections[view.section.key]} className="adm-tabs">
               {view.children.map((child) => (
-                <Link key={child.key} href={child.href} aria-current={child.key === current ? "page" : undefined}>
+                <Link
+                  key={child.key}
+                  href={child.href}
+                  transitionTypes={TAB_TYPES}
+                  aria-current={child.key === current ? "page" : undefined}
+                >
                   {titles[child.key]}
                   {badges[child.key]}
                 </Link>
