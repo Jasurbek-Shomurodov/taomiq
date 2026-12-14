@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState } from "react";
+import { useActionState, useId, useRef, useState } from "react";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { saveOrderNote, setOrderStatus, type FormState } from "@/lib/admin/actions";
@@ -19,6 +19,8 @@ import {
 } from "@/lib/admin/orders";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
+import { SaveButton } from "@/app/admin/kit/SaveButton";
+import { useDirtyForm } from "@/app/admin/kit/useDirtyForm";
 
 function Result({ state }: { state: FormState }) {
   if (state.ok) return <p role="status" className="text-sm text-adm-positive">{state.ok}</p>;
@@ -248,9 +250,12 @@ export function NoteForm({ id, note, locale }: { id: string; note: string; local
   const t = getAdminDictionary(locale);
   // Controlled, so the text survives React's form reset when saving fails.
   const [value, setValue] = useState(note);
+  // Save only when the note differs from the saved one; the form stays after a save, so it is read again then.
+  const formRef = useRef<HTMLFormElement>(null);
+  const { dirty } = useDirtyForm(formRef, { saved: state.ok ? state : null });
 
   return (
-    <form action={action} className="adm-panel">
+    <form ref={formRef} action={action} className="adm-panel">
       <input type="hidden" name="id" value={id} />
       <label htmlFor="staff_note" className="adm-heading block">
         {t.order.note}
@@ -267,9 +272,7 @@ export function NoteForm({ id, note, locale }: { id: string; note: string; local
       />
       <p className="adm-caption mt-1">{t.order.noteHidden}</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={pending} aria-busy={pending || undefined} className="adm-btn adm-btn-primary">
-          {pending ? t.common.saving : t.common.save}
-        </button>
+        <SaveButton dirty={dirty} pending={pending} label={t.common.save} pendingLabel={t.common.saving} />
         <Result state={state} />
       </div>
     </form>

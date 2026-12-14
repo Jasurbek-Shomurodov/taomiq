@@ -12,14 +12,15 @@ import { ALLERGEN_KEYS, allergenName, isAllergenKey } from "@/lib/allergens";
 import { localized } from "@/lib/data/localized";
 import type { Dish } from "@/lib/data/types";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
-import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { CheckRow } from "../../kit/CheckRow";
 import { MacroLine } from "../../kit/MacroLine";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { PhotoField } from "../../kit/PhotoField";
+import { SaveButton } from "../../kit/SaveButton";
 import { SwitchRow } from "../../kit/SwitchRow";
+import { useDirtyForm } from "../../kit/useDirtyForm";
 import { TopBarActions } from "../../shell/TopBarSlot";
 import { EnglishField } from "../EnglishField";
 import { macrosText, nutritionReason } from "../tech-cards/NutritionFigures";
@@ -129,17 +130,20 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
     if (state.error) errorRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [state]);
 
+  // An existing dish saves only when something changed; a new one is always sent (its checks say what is missing).
+  // A save leaves for the list, so the fields are read once.
+  const formRef = useRef<HTMLFormElement>(null);
+  const { dirty } = useDirtyForm(formRef);
   const saveButton = (
-    <button
-      type="submit"
+    <SaveButton
       form={FORM_ID}
-      disabled={pending || uploading}
-      aria-busy={pending || undefined}
-      title={t.common.save}
-      className="adm-btn adm-btn-primary"
-    >
-      <BarLabel label={t.common.save} pending={pending} pendingLabel={t.common.saving} />
-    </button>
+      look="bar"
+      dirty={dish === null || dirty}
+      pending={pending}
+      blocked={uploading}
+      label={t.common.save}
+      pendingLabel={t.common.saving}
+    />
   );
 
   return (
@@ -147,7 +151,7 @@ export function DishForm({ dish, card, locale }: { dish: Dish | null; card: Dish
       {/* Save in the top bar submits the form by its id (form=), so Enter in a field submits it too. */}
       <TopBarActions>{saveButton}</TopBarActions>
 
-      <form id={FORM_ID} action={action} className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
+      <form id={FORM_ID} ref={formRef} action={action} className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start">
         {dish && <input type="hidden" name="id" value={dish.id} />}
 
         <div ref={errorRef} className="empty:hidden xl:col-span-2">

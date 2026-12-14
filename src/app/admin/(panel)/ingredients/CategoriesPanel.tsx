@@ -1,7 +1,7 @@
 "use client";
 
 import { Pencil, Plus } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import type { FormState } from "@/lib/admin/actions";
@@ -11,7 +11,9 @@ import { localized } from "@/lib/data/localized";
 import { DEFAULT_CATEGORY_ICON, ingredientIconTone } from "@/lib/ingredient-icons";
 import { IconPicker, IngredientIconChip } from "../../kit/IconPicker";
 import { Panel } from "../../kit/Panel";
+import { SaveButton } from "../../kit/SaveButton";
 import { SwitchRow } from "../../kit/SwitchRow";
+import { useDirtyForm } from "../../kit/useDirtyForm";
 import { EnglishField } from "../EnglishField";
 
 export type CategoryRow = IngredientCategory & { used: number };
@@ -106,9 +108,12 @@ function CategoryForm({
     if (result.ok) onDone();
     return result;
   }, {});
+  // A rename saves only when something changed; a new category is always sent. A save closes the form.
+  const formRef = useRef<HTMLFormElement>(null);
+  const { dirty } = useDirtyForm(formRef);
 
   return (
-    <form action={action} className="grid gap-3">
+    <form ref={formRef} action={action} className="grid gap-3">
       {category && <input type="hidden" name="id" value={category.id} />}
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="adm-label">
@@ -136,9 +141,13 @@ function CategoryForm({
         className="font-semibold sm:max-w-xl"
       />
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" disabled={pending} aria-busy={pending || undefined} className="adm-btn adm-btn-outline adm-btn-sm">
-          {pending ? t.common.saving : t.common.save}
-        </button>
+        <SaveButton
+          dirty={category === null || dirty}
+          pending={pending}
+          label={t.common.save}
+          pendingLabel={t.common.saving}
+          className="adm-btn adm-btn-outline adm-btn-sm"
+        />
         <button type="button" onClick={onDone} disabled={pending} className="adm-btn adm-btn-ghost adm-btn-sm">
           {t.common.cancel}
         </button>

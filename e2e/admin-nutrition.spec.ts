@@ -156,7 +156,9 @@ test("a form left open does not turn back the switch someone else changed", asyn
   await expect(other).toHaveURL(/\/dishes$/);
   await other.close();
 
-  // The first tab still shows the switch off; saving it without touching the switch keeps the dish on the card.
+  // The first tab still shows the switch off; saving another change without touching the switch keeps the dish on
+  // the card. (Save stays off until something changed: docs/plans/requests-and-save-state.md.)
+  await page.locator("#dish-form textarea[name=ingredients_ru]").fill("Морковь, вода");
   await page.getByRole("button", { name: t.common.save, exact: true }).filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/\/dishes$/);
   await page.goto(adminURL(`/dishes/${DISH.steamed}`));
