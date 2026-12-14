@@ -1,8 +1,8 @@
 "use client";
 
-import { CalendarRange, CircleCheck, LoaderCircle, TriangleAlert } from "lucide-react";
+import { CalendarRange, CircleCheck, TriangleAlert } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useId, useState, type ReactNode } from "react";
+import { useActionState, useId, useRef, useState, type ReactNode } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { saveDurations, saveProgram, type FormState } from "@/lib/admin/actions";
@@ -12,11 +12,13 @@ import type { AdminProgram } from "@/lib/admin/queries";
 import type { Duration } from "@/lib/data/types";
 import { Panel } from "../../kit/Panel";
 import { PhotoField } from "../../kit/PhotoField";
+import { SaveButton } from "../../kit/SaveButton";
 import { SwitchRow } from "../../kit/SwitchRow";
+import { useDirtyForm } from "../../kit/useDirtyForm";
 import { EnglishField } from "../EnglishField";
 import { pct, resultClass, sumText } from "../finance/figures";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
-import { AddLevel, ArchivedLevels, LevelActions, Said, type LevelView } from "./Levels";
+import { AddLevel, ArchivedLevels, LevelCard, Said, type LevelView } from "./Levels";
 
 /**
  * One settings row: the label (and a hint) on the left, the control on the right. On phones the control drops
@@ -26,14 +28,11 @@ import { AddLevel, ArchivedLevels, LevelActions, Said, type LevelView } from "./
 function Row({
   label,
   hint,
-  under,
   htmlFor,
   children,
 }: {
   label: ReactNode;
   hint?: ReactNode;
-  /** Below the label and hint, in the label's column: a calorie level's meals and its own actions. */
-  under?: ReactNode;
   htmlFor?: string;
   children: ReactNode;
 }) {
@@ -52,7 +51,6 @@ function Row({
           </p>
         )}
         {hint && <p className="adm-caption mt-0.5">{hint}</p>}
-        {under}
       </div>
       <div className="min-w-0 flex-1 basis-full sm:basis-0">{children}</div>
     </div>
@@ -61,13 +59,15 @@ function Row({
 
 /**
  * The foot of a panel: what the last save did (saved / failed, in words with an icon) and the panel's Save, which
- * shows the busy state while the write runs. "Saved" goes away as soon as a field changes again. `blocked` keeps
- * Save off while something the form needs is not ready yet (a photo still uploading).
+ * shows the busy state while the write runs. "Saved" goes away as soon as a field changes again. Save is off while
+ * nothing differs from what is saved (`dirty`, kit/useDirtyForm.ts) and while `blocked`: something the form needs is
+ * not ready yet (a photo still uploading).
  */
 function SaveFoot({
   state,
   pending,
   changed,
+  dirty,
   blocked = false,
   label,
   savingLabel,
@@ -75,6 +75,7 @@ function SaveFoot({
   state: FormState;
   pending: boolean;
   changed: boolean;
+  dirty: boolean;
   blocked?: boolean;
   label: string;
   savingLabel: string;
@@ -93,10 +94,7 @@ function SaveFoot({
           {state.ok}
         </span>
       )}
-      <button type="submit" disabled={pending || blocked} aria-busy={pending || undefined} className="adm-btn adm-btn-primary">
-        {pending && <LoaderCircle aria-hidden="true" className="animate-spin" />}
-        {pending ? savingLabel : label}
-      </button>
+      <SaveButton dirty={dirty} pending={pending} blocked={blocked} label={label} pendingLabel={savingLabel} />
     </div>
   );
 }
@@ -195,13 +193,20 @@ export function ProgramForm({
   }, {});
   const { changed, markEdited, markSubmitted } = useChangedSinceSubmit();
   const [uploading, setUploading] = useState(false);
+  const levels = program.variants.filter((variant) => !variant.archived_at);
+  // Save only with something to save. The form stays after a save, so it is read again then; a level added, archived
+  // or restored (its own action) adds or takes away its price fields, which are no edit of the program.
+  const formRef = useRef<HTMLFormElement>(null);
+  const { dirty } = useDirtyForm(formRef, {
+    saved: state.ok ? state : null,
+    rebase: levels.map((variant) => variant.id).join(","),
+  });
   const t = getAdminDictionary(locale);
   const p = t.programs;
   const lang = t.common.fieldLang;
   const id = program.id;
   // The answer of the last Archive, Restore or Delete of a level: its row moves or goes, so the program shows it.
   const [levelNote, setLevelNote] = useState<LevelState>({});
-  const levels = program.variants.filter((variant) => !variant.archived_at);
   const view = (variant: AdminProgram["variants"][number]): LevelView => ({
     id: variant.id,
     kcal: variant.kcal,
@@ -228,7 +233,7 @@ export function ProgramForm({
         </Link>
       }
     >
-      <form action={action} onChange={markEdited} onSubmit={markSubmitted}>
+      <form ref={formRef} action={action} onChange={markEdited} onSubmit={markSubmitted}>
         <input type="hidden" name="id" value={program.id} />
         <div>
           {/* A row like the others, but all of it is the switch's label: on phones the switch sits at the end of the
@@ -298,20 +303,13 @@ export function ProgramForm({
           </Row>
         </div>
 
-        {/* Calorie levels: one row each, price per day and whether the site shows it; under the calories, the level's
-            meals and its own actions (Levels.tsx: edit calories and meals, archive, delete), then Add and the archive. */}
+        {/* Calorie levels: one card each (Levels.tsx LevelCard: a tap opens its calories and meals in a dialog, the × in
+            its corner archives or deletes it), with its price per day, whether the site shows it and its cost; then Add
+            and the archive. */}
         <h3 className="adm-table-head border-t border-adm-border px-4 py-2.5 sm:px-5">{p.variantsTitle}</h3>
         <div>
           {levels.map((variant) => (
-            <Row
-              key={variant.id}
-              label={
-                <span className="tabular-nums">
-                  {variant.kcal} {t.common.kcal}
-                </span>
-              }
-              under={<p className="adm-caption mt-0.5 tabular-nums">{t.levels.mealsCount(variant.meals_per_day)}</p>}
-            >
+            <LevelCard key={variant.id} programName={program.name} level={view(variant)} locale={locale} onResult={setLevelNote}>
               <input type="hidden" name="variant_id" value={variant.id} />
               <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
                 <label className="adm-label w-40">
@@ -332,8 +330,7 @@ export function ProgramForm({
               </div>
               {!variant.active && variant.price_per_day <= 0 && <p className="adm-caption mt-2">{t.levels.needsPrice}</p>}
               {costs && <LevelCostLine cost={costs[variant.id]} locale={locale} />}
-              <LevelActions programName={program.name} level={view(variant)} locale={locale} onResult={setLevelNote} />
-            </Row>
+            </LevelCard>
           ))}
           <AddLevel
             programId={program.id}
@@ -356,7 +353,7 @@ export function ProgramForm({
         )}
 
         <SaveFoot
-          state={state} pending={pending} changed={changed} blocked={uploading}
+          state={state} pending={pending} changed={changed} dirty={dirty} blocked={uploading}
           label={p.saveProgram} savingLabel={t.common.saving}
         />
       </form>
@@ -367,13 +364,15 @@ export function ProgramForm({
 export function DurationsForm({ durations, locale }: { durations: Duration[]; locale: Locale }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveDurations, {});
   const { changed, markEdited, markSubmitted } = useChangedSinceSubmit();
+  const formRef = useRef<HTMLFormElement>(null);
+  const { dirty } = useDirtyForm(formRef, { saved: state.ok ? state : null });
   const t = getAdminDictionary(locale);
   const p = t.programs;
 
   return (
     <Panel flush title={p.durations} description={p.durationsHint}>
 
-      <form action={action} onChange={markEdited} onSubmit={markSubmitted}>
+      <form ref={formRef} action={action} onChange={markEdited} onSubmit={markSubmitted}>
         <div>
           {durations.map((d) => {
             const period = `${p.days(d.days)}${d.is_trial ? p.trial : ""}`;
@@ -394,7 +393,7 @@ export function DurationsForm({ durations, locale }: { durations: Duration[]; lo
           })}
         </div>
 
-        <SaveFoot state={state} pending={pending} changed={changed} label={p.saveDurations} savingLabel={t.common.saving} />
+        <SaveFoot state={state} pending={pending} changed={changed} dirty={dirty} label={p.saveDurations} savingLabel={t.common.saving} />
       </form>
     </Panel>
   );

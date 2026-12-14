@@ -73,33 +73,6 @@ const uz: AdminDictionary = {
     reports: "Hisobotlar",
     settings: "Sozlamalar",
     signOut: "Chiqish",
-    requests: "Arizalar",
-  },
-  requests: {
-    title: "Arizalar",
-    lead: "Ariza hali buyurtma emas: mijoz uni saytda qoldirgan. Unga qoʻngʻiroq qiling, toʻlov kelgach ariza sahifasida buyurtmani qabul qiling.",
-    searchLabel: "Arizalarni qidirish",
-    searchPlaceholder: "Raqam, telefon yoki ism",
-    found: (count) => `Topildi: ${count} ta ariza`,
-    none: "Yangi arizalar yoʻq. Mijoz saytda ariza qoldirishi bilan ular shu yerda paydo boʻladi.",
-    searchEmpty: (term) => `«${term}» soʻrovi boʻyicha arizalar yoʻq.`,
-    pageEmpty: "Bu sahifada arizalar yoʻq.",
-    loadFailed: "Arizalarni yuklab boʻlmadi. Bir daqiqadan keyin sahifani yangilang.",
-    received: "Kelgan vaqti",
-    source: "Manba",
-    age: (minutes) => {
-      if (minutes < 1) return "hozirgina";
-      if (minutes < 60) return `${minutes} daqiqa oldin`;
-      if (minutes < 1440) return `${Math.floor(minutes / 60)} soat oldin`;
-      return `${Math.floor(minutes / 1440)} kun oldin`;
-    },
-    call: (phone) => `Qoʻngʻiroq qilish: ${phone}`,
-    back: "Barcha arizalar",
-    detailTitle: "Ariza",
-    heading: "Ariza №",
-    detailLoadFailed: "Arizani yuklab boʻlmadi. Bir daqiqadan keyin sahifani yangilang.",
-    ordersLead: "Bu yerda mijozga qoʻngʻiroqdan keyingi buyurtmalar. Saytdan kelgan yangi arizalar — «Arizalar» boʻlimida.",
-    ordersNone: "Hozircha buyurtmalar yoʻq. Ariza qabul qilinganda yoki xodim buyurtmani qoʻlda qoʻshganda u shu yerda paydo boʻladi.",
   },
   roles: { owner: "Egasi", manager: "Menejer", admin: "Administrator" },
   shell: {
@@ -3433,6 +3406,9 @@ const uz: AdminDictionary = {
     restore: "Qaytarish",
     restoring: "Qaytarilmoqda…",
     restoreAria: (kcal) => `Arxivdan qaytarish: ${kcal} kkal`,
+    deleteAria: (kcal) => `Oʻchirish: ${kcal} kkal`,
+    archiveAria: (kcal) => `Arxivga olish: ${kcal} kkal`,
+    openHint: "Oʻzgartirish uchun bosing",
     archiveList: (n) => `Arxiv (${n})`,
     archiveListHint: "Arxivdagi darajalar saytda, menyuda va yangi buyurtmada koʻrinmaydi. Qaytarilgan daraja siz yoqmaguningizcha saytda yashirin turadi.",
     archivedOn: (day) => `${day} dan arxivda`,

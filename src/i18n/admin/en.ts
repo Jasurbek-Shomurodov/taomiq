@@ -78,34 +78,6 @@ const en: AdminDictionary = {
     reports: "Reports",
     settings: "Settings",
     signOut: "Sign out",
-    requests: "Requests",
-  },
-  requests: {
-    title: "Requests",
-    lead: "A request is not an order yet: the customer left it on the site. Call them, and once the payment comes, accept the order on the request's page.",
-    searchLabel: "Search requests",
-    searchPlaceholder: "Number, phone or name",
-    found: (count) => `Found: ${count} ${pl(count, "request", "requests")}`,
-    none: "No new requests. They will appear here as soon as a customer leaves a request on the site.",
-    searchEmpty: (term) => `No requests match “${term}”.`,
-    pageEmpty: "No requests on this page.",
-    loadFailed: "Could not load the requests. Refresh the page in a minute.",
-    received: "Received",
-    source: "Source",
-    age: (minutes) => {
-      if (minutes < 1) return "just now";
-      if (minutes < 60) return `${minutes} min ago`;
-      if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
-      const days = Math.floor(minutes / 1440);
-      return `${days} ${pl(days, "day", "days")} ago`;
-    },
-    call: (phone) => `Call ${phone}`,
-    back: "All requests",
-    detailTitle: "Request",
-    heading: "Request No.",
-    detailLoadFailed: "Could not load the request. Refresh the page in a minute.",
-    ordersLead: "Orders after the call to the customer. New requests from the site are under “Requests”.",
-    ordersNone: "No orders yet. An order appears here once a request is taken on or a team member adds one by hand.",
   },
   roles: { owner: "Owner", manager: "Manager", admin: "Administrator" },
   shell: {
@@ -3442,6 +3414,9 @@ const en: AdminDictionary = {
     restore: "Restore",
     restoring: "Restoring…",
     restoreAria: (kcal) => `Restore ${kcal} kcal from the archive`,
+    deleteAria: (kcal) => `Delete ${kcal} kcal`,
+    archiveAria: (kcal) => `Archive ${kcal} kcal`,
+    openHint: "Tap to edit",
     archiveList: (n) => `Archive (${n})`,
     archiveListHint: "Archived levels are not on the site, the menu or new orders. A restored level stays hidden from the site until you turn it on.",
     archivedOn: (day) => `archived on ${day}`,

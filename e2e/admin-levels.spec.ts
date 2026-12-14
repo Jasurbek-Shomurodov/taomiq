@@ -14,7 +14,8 @@ import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { expect, test } from "./fixtures";
 
 /**
- * Calorie levels on the Programs page (docs/plans/calorie-levels.md, slice 1).
+ * Calorie levels on the Programs page (docs/plans/calorie-levels.md, slice 1), each a card: a tap opens its edit dialog,
+ * the × in its corner deletes or archives it.
  *
  * First the menu rules of a new or changed level (lib/admin/level-menu.ts) as plain checks. Then the owner's add →
  * archive → restore on admin.localhost against the local Supabase mock, whose "-levels-" staff sessions see
@@ -156,18 +157,19 @@ async function openPrograms(page: Page, adminURL: (path?: string) => string, tit
 
 const level = (page: Page, kcal: number) => page.getByRole("group", { name: `${kcal} ${t.common.kcal}`, exact: true });
 
-test("the owner adds a level, archives it and restores it; a level with a live order cannot be archived", async ({ page, adminURL }, info) => {
+test("the owner adds a level, archives one and restores it; a level with a live order cannot be archived", async ({ page, adminURL }, info) => {
   await openPrograms(page, adminURL, info.title, info.project.name);
 
-  // BALANCE 1800 has a live order: Archive waits, and says why. It has orders, so no Delete either.
+  // Each card's corner × removes it: Delete when nothing refers to the level, Archive otherwise. BALANCE 1800 has a live
+  // order: Archive waits, and says why. It has orders, so it is never Delete.
   const busy = level(page, 1800);
-  await expect(busy.getByRole("button", { name: l.archive })).toBeDisabled();
+  await expect(busy.getByRole("button", { name: l.archiveAria(1800) })).toBeDisabled();
   await expect(busy.getByText(l.archiveBlocked(1))).toBeVisible();
-  await expect(busy.getByRole("button", { name: l.delete })).toHaveCount(0);
-  // LIGHT 1200 has never been ordered: Delete is offered. LIGHT 1500 has a finished order: Archive only.
-  await expect(level(page, 1200).getByRole("button", { name: l.delete })).toBeVisible();
-  await expect(level(page, 1500).getByRole("button", { name: l.delete })).toHaveCount(0);
-  await expect(level(page, 1500).getByRole("button", { name: l.archive })).toBeEnabled();
+  await expect(busy.getByRole("button", { name: l.deleteAria(1800) })).toHaveCount(0);
+  // LIGHT 1200 has never been ordered: the × deletes. LIGHT 1500 has a finished order: the × archives.
+  await expect(level(page, 1200).getByRole("button", { name: l.deleteAria(1200) })).toBeEnabled();
+  await expect(level(page, 1500).getByRole("button", { name: l.deleteAria(1500) })).toHaveCount(0);
+  await expect(level(page, 1500).getByRole("button", { name: l.archiveAria(1500) })).toBeEnabled();
 
   // Add 2000 kcal to BALANCE: it says it fills from 1800 (the tie with 2200 goes to the lower one).
   await page.getByRole("button", { name: l.addAria("BALANCE") }).click();
@@ -188,36 +190,98 @@ test("the owner adds a level, archives it and restores it; a level with a live o
   const kcals = order.map((text) => Number(text.match(/^(\d+) ккал/)?.[1]));
   expect(kcals.slice(0, 3)).toEqual([1800, 2000, 2200]);
 
-  // Archive it: it leaves the list and goes to "Archive (1)".
-  await added.getByRole("button", { name: l.archive }).click();
+  // Archive LIGHT 1500 with its ×: it leaves the list and goes to "Archive (1)".
+  await level(page, 1500).getByRole("button", { name: l.archiveAria(1500) }).click();
   const confirm = page.getByRole("alertdialog");
-  await expect(confirm).toContainText(l.archiveTitle(`BALANCE 2000 ${t.common.kcal}`));
+  await expect(confirm).toContainText(l.archiveTitle(`LIGHT 1500 ${t.common.kcal}`));
   await confirm.getByRole("button", { name: l.archive }).click();
   await expect(page.getByText(l.archived)).toBeVisible();
-  await expect(level(page, 2000)).toHaveCount(0);
+  await expect(level(page, 1500)).toHaveCount(0);
   const archive = page.getByText(l.archiveList(1), { exact: true });
   await expect(archive).toBeVisible();
 
-  // Restore it: back in the list, still hidden from the site.
+  // Restore it: back in the list, hidden from the site.
   await archive.click();
-  await page.getByRole("button", { name: l.restoreAria(2000) }).click();
+  await page.getByRole("button", { name: l.restoreAria(1500) }).click();
   await expect(page.getByText(l.restored)).toBeVisible();
-  await expect(level(page, 2000)).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: t.programs.showAria(2000) })).not.toBeChecked();
+  await expect(level(page, 1500)).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: t.programs.showAria(1500) })).not.toBeChecked();
   await expect(page.getByText(l.archiveList(1), { exact: true })).toHaveCount(0);
+
+  // The new 2000 has nothing referring to it: its × deletes it, after the confirm.
+  const remove = level(page, 2000).getByRole("button", { name: l.deleteAria(2000) });
+  await expect(remove).toHaveClass(/\badm-wiggle\b/);
+  await remove.click();
+  const sure = page.getByRole("alertdialog");
+  await expect(sure).toContainText(l.deleteTitle(`BALANCE 2000 ${t.common.kcal}`));
+  await sure.getByRole("button", { name: l.delete }).click();
+  await expect(page.getByText(l.deleted)).toBeVisible();
+  await expect(level(page, 2000)).toHaveCount(0);
+});
+
+test("a tap anywhere on a level's card opens its calories and meals in a dialog; Escape closes it; its own fields do not", async ({ page, adminURL, isMobile }, info) => {
+  await openPrograms(page, adminURL, info.title, info.project.name);
+  const card = level(page, 2200);
+  const dialog = page.getByRole("dialog", { name: `BALANCE 2200 ${t.common.kcal}` });
+
+  // The price field and the "On the site" switch are the card's own: a press there opens nothing. (Through the card:
+  // while the page streams in, a hidden copy of the segment may still be in the document.)
+  await card.getByLabel(t.programs.priceAria(2200)).click();
+  await card.getByText(t.programs.onSite, { exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // A tap on the card's calories opens the dialog with the level's values; Escape closes it, back on the card.
+  await card.getByText(`2200 ${t.common.kcal}`, { exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel(l.kcal)).toHaveValue("2200");
+  await expect(dialog.getByLabel(l.meals)).toHaveValue("5");
+  await expect(dialog.getByText(l.editHint)).toBeVisible();
+  // Save waits for a change, and waits again once the values are back to the saved ones.
+  const save = dialog.getByRole("button", { name: t.common.save });
+  await expect(save).toBeDisabled();
+  await expect(save).toHaveAttribute("aria-disabled", "true");
+  await dialog.getByLabel(l.meals).fill("4");
+  await expect(save).toBeEnabled();
+  await dialog.getByLabel(l.meals).fill("5");
+  await expect(save).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+
+  // From the keyboard: the card takes focus and Enter opens it; a new value and Enter in a field save and close.
+  await card.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel(l.kcal).fill("2300");
+  await dialog.getByLabel(l.kcal).press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(level(page, 2300)).toBeVisible();
+  await expect(level(page, 2200)).toHaveCount(0);
+
+  // The × wiggles under the pointer (a short rotate), unless motion is reduced.
+  const remove = level(page, 1500).getByRole("button", { name: l.archiveAria(1500) });
+  await expect(remove).toHaveClass(/\badm-wiggle\b/);
+  if (!isMobile) {
+    await remove.hover();
+    await expect.poll(() => remove.evaluate((el) => getComputedStyle(el).animationName)).toBe("adm-wiggle");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.mouse.move(0, 0);
+    await remove.hover();
+    expect(await remove.evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+  }
 });
 
 test("a level's calories and meals stay while it has a live order, and a duplicate is refused in words", async ({ page, adminURL }, info) => {
   await openPrograms(page, adminURL, info.title, info.project.name);
 
-  // BALANCE 1800: Edit opens with the calories locked and the reason said.
+  // BALANCE 1800: Edit opens the dialog with the calories locked and the reason said.
   await page.getByRole("button", { name: l.editAria(1800) }).click();
-  const edit = page.getByRole("group", { name: l.editAria(1800) });
+  const edit = page.getByRole("dialog", { name: `BALANCE 1800 ${t.common.kcal}` });
   await expect(edit.getByLabel(l.kcal)).toBeDisabled();
   await expect(edit.getByLabel(l.meals)).toBeDisabled();
   await expect(edit.getByRole("button", { name: t.common.save })).toHaveCount(0);
   await expect(edit.getByText(l.kcalLocked(1))).toBeVisible();
   await edit.getByRole("button", { name: t.common.cancel }).click();
+  await expect(edit).toHaveCount(0);
 
   // Adding a level BALANCE already has: refused, nothing added.
   await page.getByRole("button", { name: l.addAria("BALANCE") }).click();
@@ -259,7 +323,7 @@ test("a manager without the owner's switch has no Programs row and is sent away 
   await expect(nav.getByRole("link", { name: t.nav.programs })).toHaveCount(0);
 });
 
-test("with the switch on, a manager sees only the levels: no price, no cost, no site switch, and adds a level without a price", async ({ page, adminURL, isMobile }, info) => {
+test("with the switch on, a manager sees only the levels: no price, no cost, no site switch, adds a level without a price and deletes it", async ({ page, adminURL, isMobile }, info) => {
   await signInAs(page, adminURL, `staff-manager-${info.project.name}-levels-lvon-${Date.now()}`);
   const response = await page.goto(adminURL("/programs"));
   expect(response?.status()).toBe(200);
@@ -271,12 +335,14 @@ test("with the switch on, a manager sees only the levels: no price, no cost, no 
 
   // The levels with their meals and actions; nothing about money or the site.
   await expect(level(page, 1800)).toContainText(l.mealsCount(5));
-  await expect(level(page, 1800).getByRole("button", { name: l.archive })).toBeDisabled();
-  await expect(level(page, 1200).getByRole("button", { name: l.delete })).toBeVisible();
-  // A level on the site is the owner's: Edit, Archive and Delete wait, and say why.
+  await expect(level(page, 1800).getByRole("button", { name: l.archiveAria(1800) })).toBeDisabled();
+  await expect(level(page, 1200).getByRole("button", { name: l.deleteAria(1200) })).toBeVisible();
+  // A level on the site is the owner's: Edit and the × wait, say why, and a tap on the card opens nothing.
   await expect(level(page, 1200).getByRole("button", { name: l.editAria(1200) })).toBeDisabled();
-  await expect(level(page, 1200).getByRole("button", { name: l.delete })).toBeDisabled();
+  await expect(level(page, 1200).getByRole("button", { name: l.deleteAria(1200) })).toBeDisabled();
   await expect(level(page, 1200).getByText(l.onSite)).toBeVisible();
+  await level(page, 1200).getByText(`1200 ${t.common.kcal}`, { exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByLabel(t.programs.priceAria(1800))).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: t.programs.showAria(1800) })).toHaveCount(0);
   await expect(page.getByTestId("level-cost")).toHaveCount(0);
@@ -293,17 +359,21 @@ test("with the switch on, a manager sees only the levels: no price, no cost, no 
   await add.getByRole("button", { name: l.addButton }).click();
   await expect(page.getByText(l.added)).toBeVisible();
   await expect(level(page, 2000)).toBeVisible();
-  // Hidden from the site: the manager's to change.
+  // Hidden from the site: the manager's to change. A tap on its card opens the same dialog, with no price in it.
   await expect(level(page, 2000).getByRole("button", { name: l.editAria(2000) })).toBeEnabled();
   await expect(level(page, 2000).getByText(l.onSite)).toHaveCount(0);
+  await level(page, 2000).getByText(`2000 ${t.common.kcal}`, { exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: `BALANCE 2000 ${t.common.kcal}` });
+  await expect(dialog.getByLabel(l.kcal)).toHaveValue("2000");
+  await expect(dialog.getByLabel(l.price)).toHaveCount(0);
+  await dialog.getByRole("button", { name: t.common.close }).click();
+  await expect(dialog).toHaveCount(0);
 
-  // Archive and restore it: the answer says the owner turns it on.
-  await level(page, 2000).getByRole("button", { name: l.archive }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: l.archive }).click();
-  await expect(page.getByText(l.archived)).toBeVisible();
-  await page.getByText(l.archiveList(1), { exact: true }).click();
-  await page.getByRole("button", { name: l.restoreAria(2000) }).click();
-  await expect(page.getByText(l.restoredManager)).toBeVisible();
+  // Its × deletes it (nothing refers to it yet).
+  await level(page, 2000).getByRole("button", { name: l.deleteAria(2000) }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: l.delete }).click();
+  await expect(page.getByText(l.deleted)).toBeVisible();
+  await expect(level(page, 2000)).toHaveCount(0);
 
   // The sidebar's row is named for what the manager does there.
   const nav = await sidebarNav(page, isMobile);

@@ -1,8 +1,9 @@
 "use client";
 
-import { Archive, CalendarRange, CircleCheck, LoaderCircle, Pencil, Plus, RotateCcw, Trash2, TriangleAlert } from "lucide-react";
+import { Dialog } from "@base-ui/react/dialog";
+import { CalendarRange, CircleCheck, LoaderCircle, Pencil, Plus, RotateCcw, Trash2, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
-import { useId, useState, useTransition, type KeyboardEvent, type ReactNode } from "react";
+import { useId, useRef, useState, useTransition, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { formatDate } from "@/lib/dates";
@@ -10,6 +11,7 @@ import { nearestLevel } from "@/lib/admin/level-menu";
 import { cycleHref } from "@/lib/admin/menu-board";
 import { addLevel, archiveLevel, deleteLevel, restoreLevel, updateLevel, type LevelState } from "@/lib/admin/levels";
 import { ConfirmDialog } from "../../ConfirmDialog";
+import { SaveButton } from "../../kit/SaveButton";
 import { Panel } from "../../kit/Panel";
 
 /*
@@ -137,16 +139,46 @@ function Busy({ pending, label, busyLabel, icon }: { pending: boolean; label: st
   );
 }
 
+/** Links, buttons and fields inside a level's card: a press on one of them is theirs, not the card's. */
+const CARD_CONTROLS = "a, button, input, select, textarea, label, summary, [role='switch'], [role='checkbox']";
+
 /**
- * Under a level's price: Edit, Archive and (when nothing refers to it) Delete. Edit opens the calories and meals in
- * place. Archive waits, with its reason in words, while the level has a live order.
+ * The level's edit dialog: on phones a sheet that rises from the bottom edge (up to 92 % of the screen, clear of the
+ * home indicator); from sm a centred dialog that fades in and rises 12 px, as the kit's route dialog (kit/Dialog.tsx)
+ * does. Under reduced motion it simply appears and goes.
  */
-export function LevelActions({
+const SHEET = [
+  "fixed z-50 flex flex-col overflow-hidden border border-adm-border bg-adm-surface text-adm-text shadow-(--adm-shadow-pop) outline-none",
+  "inset-x-0 bottom-0 max-h-[92dvh] w-full rounded-t-adm-dialog border-b-0",
+  "max-sm:data-starting-style:translate-y-full max-sm:data-ending-style:translate-y-full",
+  "sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[min(88dvh,64rem)] sm:w-[calc(100%-3rem)] sm:max-w-[36rem] sm:rounded-adm-dialog sm:border-b",
+  "sm:data-starting-style:translate-y-3 sm:data-starting-style:opacity-0 sm:data-ending-style:translate-y-3 sm:data-ending-style:opacity-0",
+  "transition-[translate,opacity] duration-(--motion-slow) ease-out-calm data-ending-style:duration-(--motion-exit) data-ending-style:ease-exit",
+  "motion-reduce:transition-none",
+].join(" ");
+
+const SCRIM =
+  "fixed inset-0 isolate z-50 bg-adm-scrim transition-opacity duration-(--motion-base) ease-out-calm data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-(--motion-exit) motion-reduce:transition-none";
+
+/**
+ * One calorie level as a card, on the owner's page and the manager's: its calories and meals on the left; beside them
+ * `children` (the owner's price, "On the site" and cost line), then Edit and what holds it.
+ *
+ * - A tap or click anywhere on the card outside its own controls (the price, the switch, the buttons), or Enter / Space
+ *   on the focused card, opens the level's calories and meals in a dialog (a bottom sheet on phones), as Edit does.
+ * - The × in the top-right corner removes the level: Delete when nothing refers to it, Archive otherwise, each behind
+ *   its confirm. Archive waits, with its reason in words, while the level has a live order, and both wait while what
+ *   refers to the level could not be read. Under the pointer or keyboard focus it wiggles once (admin.css,
+ *   .adm-wiggle; not under reduced motion).
+ * - `heldReason` (a manager on a level on the site) holds all of it and says why: the card does not open.
+ */
+export function LevelCard({
   programName,
   level,
   locale,
   onResult,
   heldReason,
+  children,
 }: {
   programName: string;
   level: LevelView;
@@ -154,30 +186,41 @@ export function LevelActions({
   onResult: (state: LevelState) => void;
   /** Edit, Archive and Delete are held, and this says why (a manager on a level on the site). */
   heldReason?: string;
+  /** The owner's price, "On the site" and cost line, beside the calories. */
+  children?: ReactNode;
 }) {
   const t = getAdminDictionary(locale);
   const l = t.levels;
   const idPrefix = useId();
+  const labelId = useId();
+  const hintId = useId();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const held = heldReason !== undefined;
   const [editing, setEditing] = useState(false);
   const [kcal, setKcal] = useState(String(level.kcal));
   const [meals, setMeals] = useState(String(level.meals));
   const [state, setState] = useState<LevelState>({});
   const [pending, start] = useTransition();
-  const [archiving, startArchive] = useTransition();
-  const [deleting, startDelete] = useTransition();
+  const [removing, startRemove] = useTransition();
   const name = `${programName} ${level.kcal} ${t.common.kcal}`;
   const live = level.usage?.live ?? 0;
   const unused = level.usage !== null && level.usage.orders === 0 && level.usage.costDays === 0;
-  const busy = pending || archiving || deleting;
+  const busy = pending || removing;
+  const removeLabel = unused ? l.deleteAria(level.kcal) : l.archiveAria(level.kcal);
+  // The dialog's Save waits for a change (the kit's SaveButton rule): the same calories and meals are nothing to save.
+  const unchanged = whole(kcal) === level.kcal && whole(meals) === level.meals;
 
-  /** Archive and Delete: a refusal stays here, beside the buttons; a success goes to the program (the row moves). */
+  /** Archive and Delete: a refusal stays on the card; a success goes to the program (the card moves or goes). */
   function report(result: LevelState) {
     setState(result.error ? result : {});
     onResult(result.error ? {} : result);
   }
 
   function open() {
+    if (held || busy) return;
+    const active = document.activeElement;
+    opener.current = active instanceof HTMLElement && cardRef.current?.contains(active) ? active : cardRef.current;
     onResult({});
     setKcal(String(level.kcal));
     setMeals(String(level.meals));
@@ -186,7 +229,7 @@ export function LevelActions({
   }
 
   function save() {
-    if (busy) return;
+    if (busy || unchanged) return;
     const k = whole(kcal);
     const m = whole(meals);
     if (!(k >= 500 && k <= 6000) || !(m >= 3 && m <= 8)) {
@@ -200,83 +243,153 @@ export function LevelActions({
     });
   }
 
+  function cardClick(event: MouseEvent<HTMLDivElement>) {
+    const card = event.currentTarget;
+    const target = event.target;
+    // A press inside the dialogs (elsewhere in the document, but this card's children in React) is theirs.
+    if (!(target instanceof Element) || !card.contains(target)) return;
+    const control = target.closest(CARD_CONTROLS);
+    if (control && card.contains(control)) return;
+    // A drag that selected text (a figure copied) is not a tap.
+    if (window.getSelection()?.toString()) return;
+    open();
+  }
+
+  function cardKey(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.target !== event.currentTarget) return;
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      open();
+    }
+  }
+
   return (
-    <Isolated onEnter={editing && live === 0 ? save : undefined} className="mt-3 grid justify-items-start gap-2">
-      {editing ? (
-        <div role="group" aria-label={l.editAria(level.kcal)} className="grid gap-3">
-          <div className="flex flex-wrap items-end gap-3">
-            <LevelFields
-              kcal={kcal} meals={meals} onKcal={setKcal} onMeals={setMeals} locked={live > 0} locale={locale} idPrefix={idPrefix}
-            />
-          </div>
-          <p className="adm-caption max-w-md">{live > 0 ? l.kcalLocked(live) : l.editHint}</p>
-          <div className="flex flex-wrap gap-2">
-            {live === 0 && (
-              <button type="button" onClick={save} disabled={busy} aria-busy={pending || undefined} className="adm-btn adm-btn-primary adm-btn-sm">
-                <Busy pending={pending} label={t.common.save} busyLabel={t.common.saving} icon={null} />
-              </button>
-            )}
-            <button type="button" onClick={() => setEditing(false)} disabled={pending} className="adm-btn adm-btn-ghost adm-btn-sm">
-              {t.common.cancel}
+    <div
+      ref={cardRef}
+      role="group"
+      aria-labelledby={labelId}
+      aria-describedby={held ? undefined : hintId}
+      tabIndex={held ? undefined : 0}
+      onClick={held ? undefined : cardClick}
+      onKeyDown={held ? undefined : cardKey}
+      data-level-card=""
+      className={`adm-row relative flex flex-wrap items-start gap-x-6 ${children ? "gap-y-3" : "gap-y-1"} py-4 pr-14 pl-4 sm:pl-5 ${
+        held ? "" : "cursor-pointer focus-visible:-outline-offset-2"
+      }`}
+    >
+      <div className="min-w-0 basis-full sm:basis-48 sm:shrink-0 sm:pt-2.5">
+        <p id={labelId} className="text-sm font-semibold tabular-nums text-adm-text">
+          {level.kcal} {t.common.kcal}
+        </p>
+        <p className="adm-caption mt-0.5 tabular-nums">{l.mealsCount(level.meals)}</p>
+        {!held && (
+          <span id={hintId} className="sr-only">
+            {l.openHint}
+          </span>
+        )}
+      </div>
+      <div className="min-w-0 flex-1 basis-full sm:basis-0">
+        {children}
+        <div className={`grid justify-items-start gap-2 ${children ? "mt-3" : "sm:mt-1"}`}>
+          <div className="-ml-3 flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              onClick={open}
+              disabled={busy || held}
+              aria-label={l.editAria(level.kcal)}
+              title={heldReason}
+              className="adm-btn adm-btn-ghost adm-btn-sm"
+            >
+              <Pencil aria-hidden="true" />
+              {l.edit}
             </button>
           </div>
+          {held && <p className="adm-caption max-w-md">{heldReason}</p>}
+          {!held && live > 0 && <p className="adm-caption max-w-md">{l.archiveBlocked(live)}</p>}
+          {!busy && !editing && <Said state={state} />}
         </div>
-      ) : (
-        <div className="-ml-3 flex flex-wrap items-center gap-1">
-          <button
-            type="button"
-            onClick={open}
-            disabled={busy || held}
-            aria-label={l.editAria(level.kcal)}
-            title={heldReason}
-            className="adm-btn adm-btn-ghost adm-btn-sm"
+      </div>
+
+      {/* The tooltip says what the × does (it has no words of its own). */}
+      <div title={removeLabel} className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3">
+        <ConfirmDialog
+          trigger={
+            <>
+              <X aria-hidden="true" />
+              <span className="sr-only">{removeLabel}</span>
+            </>
+          }
+          triggerClassName={`adm-btn adm-btn-ghost adm-btn-sm adm-btn-icon adm-wiggle${unused ? " adm-btn-danger" : ""}`}
+          disabled={busy || held || level.usage === null || live > 0}
+          title={unused ? l.deleteTitle(name) : l.archiveTitle(name)}
+          description={unused ? l.deleteText : l.archiveText}
+          confirmLabel={unused ? l.delete : l.archive}
+          pendingLabel={unused ? l.deleting : l.archiving}
+          cancelLabel={t.common.cancel}
+          destructive={unused}
+          pending={removing}
+          onConfirm={() => startRemove(async () => report(await (unused ? deleteLevel : archiveLevel)(level.id)))}
+        />
+      </div>
+
+      <Dialog.Root
+        open={editing}
+        onOpenChange={(next) => {
+          // A save in flight finishes first.
+          if (!next && !pending) setEditing(false);
+        }}
+      >
+        <Dialog.Portal>
+          <Dialog.Backdrop className={SCRIM} />
+          <Dialog.Popup
+            finalFocus={() => {
+              const el = opener.current;
+              return el && el.isConnected && el.getClientRects().length > 0 ? el : true;
+            }}
+            className={SHEET}
           >
-            <Pencil aria-hidden="true" />
-            {l.edit}
-          </button>
-          <ConfirmDialog
-            trigger={
-              <>
-                <Archive aria-hidden="true" />
-                {l.archive}
-              </>
-            }
-            triggerClassName="adm-btn adm-btn-ghost adm-btn-sm"
-            disabled={busy || held || level.usage === null || live > 0}
-            title={l.archiveTitle(name)}
-            description={l.archiveText}
-            confirmLabel={l.archive}
-            pendingLabel={l.archiving}
-            cancelLabel={t.common.cancel}
-            pending={archiving}
-            onConfirm={() => startArchive(async () => report(await archiveLevel(level.id)))}
-          />
-          {unused && (
-            <ConfirmDialog
-              trigger={
-                <>
-                  <Trash2 aria-hidden="true" />
-                  {l.delete}
-                </>
-              }
-              triggerClassName="adm-btn adm-btn-ghost adm-btn-danger adm-btn-sm"
-              disabled={busy || held}
-              title={l.deleteTitle(name)}
-              description={l.deleteText}
-              confirmLabel={l.delete}
-              pendingLabel={l.deleting}
-              cancelLabel={t.common.cancel}
-              destructive
-              pending={deleting}
-              onConfirm={() => startDelete(async () => report(await deleteLevel(level.id)))}
-            />
-          )}
-        </div>
-      )}
-      {!editing && held && <p className="adm-caption max-w-md">{heldReason}</p>}
-      {!editing && !held && live > 0 && <p className="adm-caption max-w-md">{l.archiveBlocked(live)}</p>}
-      {!busy && <Said state={state} />}
-    </Isolated>
+            {/* Rendered outside the program's form, but its typing still bubbles to it in React: Isolated keeps it out. */}
+            <Isolated onEnter={live === 0 ? save : undefined} className="flex min-h-0 flex-1 flex-col">
+              {/* Its own form, for the kit's submit Save. Rendered outside the program's form in the document, but a
+                  submit still bubbles to it in React: stopped here. */}
+              <form
+                className="flex min-h-0 flex-1 flex-col"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  save();
+                }}
+              >
+                <header className="flex flex-none items-center justify-between gap-3 border-b border-adm-border py-2 pr-2 pl-4 sm:py-3 sm:pr-3 sm:pl-6">
+                  <Dialog.Title className="adm-heading min-w-0 truncate tabular-nums">{name}</Dialog.Title>
+                  <Dialog.Close aria-label={t.common.close} title={t.common.close} className="adm-btn adm-btn-ghost adm-btn-icon flex-none">
+                    <X aria-hidden="true" />
+                  </Dialog.Close>
+                </header>
+                <div className="grid min-h-0 flex-1 content-start gap-3 overflow-y-auto overscroll-contain bg-adm-page px-4 py-4 sm:px-6 sm:py-5">
+                  {/* The two fields share the dialog's width (LevelFields' own widths are for a row of fields). */}
+                  <div className="grid grid-cols-2 items-end gap-3 *:w-auto">
+                    <LevelFields
+                      kcal={kcal} meals={meals} onKcal={setKcal} onMeals={setMeals} locked={live > 0} locale={locale} idPrefix={idPrefix}
+                    />
+                  </div>
+                  <Dialog.Description className="adm-caption max-w-md">{live > 0 ? l.kcalLocked(live) : l.editHint}</Dialog.Description>
+                  {!pending && <Said state={state} />}
+                </div>
+                <div className="flex flex-none flex-wrap items-center justify-end gap-2 border-t border-adm-border bg-adm-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+                  <Dialog.Close disabled={pending} className="adm-btn adm-btn-outline">
+                    {t.common.cancel}
+                  </Dialog.Close>
+                  {live === 0 && (
+                    <SaveButton dirty={!unchanged} pending={pending} blocked={removing} label={t.common.save} pendingLabel={t.common.saving} />
+                  )}
+                </div>
+              </form>
+            </Isolated>
+          </Dialog.Popup>
+        </Dialog.Portal>
+      </Dialog.Root>
+    </div>
   );
 }
 
@@ -509,7 +622,7 @@ export function ArchivedLevels({
 
 /**
  * A program's calorie levels for a manager (slice 2): the program's name and its 30-day menu, then each level with its
- * meals and actions, Add (no price) and the archive. Nothing about prices, costs, "On the site" or the program's texts.
+ * meals and actions (LevelCard), Add (no price) and the archive. Nothing about prices, costs, "On the site" or the program's texts.
  * Each level is a group named by its calories, as on the owner's page.
  */
 export function ProgramLevels({
@@ -542,15 +655,14 @@ export function ProgramLevels({
       <h3 className="adm-table-head px-4 py-2.5 sm:px-5">{t.programs.variantsTitle}</h3>
       <div>
         {levels.map((level) => (
-          <LevelRow key={level.id} level={level} locale={locale}>
-            <LevelActions
-              programName={program.name}
-              level={level}
-              locale={locale}
-              onResult={setNote}
-              heldReason={level.onSite ? t.levels.onSite : undefined}
-            />
-          </LevelRow>
+          <LevelCard
+            key={level.id}
+            programName={program.name}
+            level={level}
+            locale={locale}
+            onResult={setNote}
+            heldReason={level.onSite ? t.levels.onSite : undefined}
+          />
         ))}
         <AddLevel
           programId={program.id}
@@ -572,23 +684,5 @@ export function ProgramLevels({
         </div>
       )}
     </Panel>
-  );
-}
-
-/** One level's row on the manager's page: its calories and meals on the left, its actions beside them. */
-function LevelRow({ level, locale, children }: { level: LevelView; locale: Locale; children: ReactNode }) {
-  const t = getAdminDictionary(locale);
-  const labelId = useId();
-  return (
-    <div role="group" aria-labelledby={labelId} className="adm-row flex flex-wrap items-start gap-x-6 gap-y-1 px-4 py-4 sm:px-5">
-      <div className="min-w-0 basis-full sm:basis-48 sm:shrink-0 sm:pt-2.5">
-        <p id={labelId} className="text-sm font-semibold tabular-nums text-adm-text">
-          {level.kcal} {t.common.kcal}
-        </p>
-        <p className="adm-caption mt-0.5 tabular-nums">{t.levels.mealsCount(level.meals)}</p>
-      </div>
-      {/* LevelActions starts with its own top margin (it sits under the price on the owner's page). */}
-      <div className="min-w-0 flex-1 basis-full sm:basis-0 [&>*:first-child]:mt-0 sm:[&>*:first-child]:mt-1">{children}</div>
-    </div>
   );
 }
