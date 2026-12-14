@@ -1,6 +1,18 @@
 "use client";
 
-import { Filter, ImageOff, LayoutGrid, List, Plus, UtensilsCrossed, X } from "lucide-react";
+import {
+  Archive,
+  ClipboardList,
+  ClipboardX,
+  Eye,
+  EyeOff,
+  Filter,
+  ImageOff,
+  Plus,
+  UtensilsCrossed,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -16,12 +28,13 @@ import {
   type DishStatusFilter,
   type DishView,
 } from "@/lib/admin/dish-status";
-import { BeforeHydration } from "../../kit/BeforeHydration";
 import { Badge } from "../../kit/Badge";
+import { ChipFilter } from "../../kit/ChipFilter";
 import { EmptyState } from "../../kit/EmptyState";
 import { MacroLine } from "../../kit/MacroLine";
 import { Panel } from "../../kit/Panel";
 import { SearchInput } from "../../kit/SearchField";
+import { ViewSwitch, rememberView } from "../../kit/ViewSwitch";
 
 /** One dish as the list needs it; the server page builds these from the dishes table. */
 export type DishListItem = {
@@ -44,8 +57,14 @@ export type DishListItem = {
   archived_at: string | null;
 };
 
-/** A year: the view is a convenience, nothing breaks when it expires. */
-const VIEW_COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
+/** Each status chip's icon; "all" is the plate. */
+const STATUS_ICONS: Record<DishStatusFilter, LucideIcon> = {
+  visible: Eye,
+  hidden: EyeOff,
+  "no-card": ClipboardX,
+  "no-photo": ImageOff,
+  archived: Archive,
+};
 
 /** Puts the filters in the browser address (history.replaceState: Next.js updates useSearchParams, no fetch). */
 function writeAddress({ q, status }: { q: string; status: DishStatusFilter | null }) {
@@ -59,10 +78,16 @@ function writeAddress({ q, status }: { q: string; status: DishStatusFilter | nul
 }
 
 /**
- * The dishes list: toolbar (search over the names in any language, the status filter, cards/table), a count line
- * and the dishes. The catalogue is small, so it is loaded whole and filtered here; ?q= and ?status= follow the
- * filters (the overview's dish tiles link to ?status=), so a reload or a shared link shows the same list.
- * Uses useSearchParams: the page renders it inside <Suspense>.
+ * The dishes list: toolbar (search over the names in any language, cards/table, "Add dish"), the status chips with
+ * their counts, a count line and the dishes. The catalogue is small, so it is loaded whole and filtered here; ?q= and
+ * ?status= follow the filters (the overview's dish tiles link to ?status=), so a reload or a shared link shows the
+ * same list. Uses useSearchParams: the page renders it inside <Suspense>.
+ *
+ * Laid out as Zar Kebab's menu (docs/plans/warm-wide-motion.md, slice 5): the search takes the toolbar's row with the
+ * switch and the add button at its right end; each status is a chip with its icon and how many dishes it would show
+ * for the search as typed; the cards are photo cards (a warm placeholder with the plate where there is no photo) in
+ * 18 rem columns, which lift under the pointer and rise in one after another. The cards/table choice is remembered in
+ * its cookie, so the server renders it next time.
  */
 export function DishesBrowser({
   dishes,
@@ -120,18 +145,15 @@ export function DishesBrowser({
   const [view, setView] = useState<DishView>(initialView);
 
   const words = foldSearchText(query).split(" ").filter(Boolean);
-  const shown = dishes.filter(
-    (dish) =>
-      matchesDishStatus(dish, status) &&
-      words.every((word) => dish.search.includes(word)),
-  );
+  const found = dishes.filter((dish) => words.every((word) => dish.search.includes(word)));
+  const shown = found.filter((dish) => matchesDishStatus(dish, status));
   const filtering = status !== null || words.length > 0;
   // "All" means the dishes in use: archived ones only show under their own filter.
   const inUse = dishes.filter((dish) => !dish.archived_at).length;
 
   function changeView(next: DishView) {
     setView(next);
-    document.cookie = `${DISH_VIEW_COOKIE}=${next}; Path=/; Max-Age=${VIEW_COOKIE_MAX_AGE}; SameSite=Lax`;
+    rememberView(DISH_VIEW_COOKIE, next);
   }
 
   function clearFilters() {
@@ -143,82 +165,74 @@ export function DishesBrowser({
 
   return (
     <>
-      <Panel as="div" className="flex flex-wrap items-center gap-3">
-        <SearchInput
-          label={t.dishes.searchLabel}
-          placeholder={t.dishes.searchPlaceholder}
-          value={query}
-          onChange={(event) => changeQuery(event.target.value)}
-          maxLength={80}
-          enterKeyHint="search"
-          className="w-full sm:w-auto sm:min-w-56 sm:flex-1"
-        />
-        <label className="flex min-w-0 items-center gap-2 max-sm:flex-1">
-          <span className="sr-only">{t.dishes.statusLabel}</span>
-          <Filter aria-hidden="true" className="size-4 shrink-0 text-adm-muted" />
-          <select
-            value={status ?? ""}
-            onChange={(event) => changeStatus(isDishStatusFilter(event.target.value) ? event.target.value : null)}
-            className="adm-input w-full sm:w-auto"
-          >
-            <option value="">{t.dishes.allStatuses}</option>
-            {DISH_STATUS_FILTERS.map((key) => (
-              <option key={key} value={key}>
-                {t.dishes.filters[key]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <div role="group" aria-label={t.dishes.viewLabel} className="adm-segmented">
-          <button
-            type="button"
-            aria-pressed={view === "cards"}
-            onClick={() => changeView("cards")}
-            title={t.dishes.viewCards}
-          >
-            <LayoutGrid aria-hidden="true" className="size-4" />
-            <span className="max-sm:sr-only">{t.dishes.viewCards}</span>
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === "list"}
-            onClick={() => changeView("list")}
-            title={t.dishes.viewList}
-          >
-            <List aria-hidden="true" className="size-4" />
-            <span className="max-sm:sr-only">{t.dishes.viewList}</span>
-          </button>
-        </div>
-      </Panel>
-
+      {/* An empty catalogue has nothing to search, switch or filter: its empty state below carries "Add dish". */}
       {dishes.length > 0 && (
-        <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="adm-caption tabular-nums" aria-live="polite">
-            {filtering ? t.dishes.countOf(shown.length, inUse) : t.dishes.count(inUse)}
-          </p>
-          {filtering && shown.length > 0 && (
-            // (With nothing shown, the empty state below carries this button.) A link before the scripts run (a load of the unfiltered list); after, it clears in place (Link skips
-            // its navigation when the click handler prevents the default).
-            <Link
-              href="/dishes"
-              onClick={(event) => {
-                event.preventDefault();
-                clearFilters();
-              }}
-              className="adm-btn adm-btn-ghost adm-btn-sm"
-            >
-              <X aria-hidden="true" />
-              {t.dishes.clearFilters}
-            </Link>
-          )}
-          <BeforeHydration>
-            {/* "Add dish" lives in the top bar, which fills only once the scripts run. */}
-            <Link href="/dishes/new" className="adm-btn adm-btn-outline adm-btn-sm ml-auto">
+        <>
+          <div className="adm-list-toolbar">
+            <SearchInput
+              label={t.dishes.searchLabel}
+              placeholder={t.dishes.searchPlaceholder}
+              value={query}
+              onChange={(event) => changeQuery(event.target.value)}
+              maxLength={80}
+              enterKeyHint="search"
+              className="w-full sm:w-auto sm:min-w-[22rem] sm:flex-1"
+            />
+            <ViewSwitch
+              value={view}
+              onChange={changeView}
+              label={t.dishes.viewLabel}
+              cards={t.dishes.viewCards}
+              list={t.dishes.viewList}
+            />
+            <Link href="/dishes/new" title={t.dishes.add} className="adm-btn adm-btn-primary ml-auto">
               <Plus aria-hidden="true" />
-              {t.dishes.add}
+              <span className="max-sm:sr-only">{t.dishes.add}</span>
             </Link>
-          </BeforeHydration>
-        </div>
+          </div>
+
+          <ChipFilter
+            label={t.dishes.statusLabel}
+            value={status}
+            onChange={changeStatus}
+            chips={[
+              {
+                key: null,
+                label: t.dishes.allStatuses,
+                icon: UtensilsCrossed,
+                count: found.filter((dish) => matchesDishStatus(dish, null)).length,
+              },
+              ...DISH_STATUS_FILTERS.map((key) => ({
+                key,
+                label: t.dishes.filters[key],
+                icon: STATUS_ICONS[key],
+                count: found.filter((dish) => matchesDishStatus(dish, key)).length,
+              })),
+            ]}
+          />
+
+          <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
+            <p className="adm-caption tabular-nums" aria-live="polite">
+              {filtering ? t.dishes.countOf(shown.length, inUse) : t.dishes.count(inUse)}
+            </p>
+            {filtering && shown.length > 0 && (
+              // (With nothing shown, the empty state below carries this button.) A link before the scripts run (a
+              // load of the unfiltered list); after, it clears in place (Link skips its navigation when the click
+              // handler prevents the default).
+              <Link
+                href="/dishes"
+                onClick={(event) => {
+                  event.preventDefault();
+                  clearFilters();
+                }}
+                className="adm-btn adm-btn-ghost adm-btn-sm"
+              >
+                <X aria-hidden="true" />
+                {t.dishes.clearFilters}
+              </Link>
+            )}
+          </div>
+        </>
       )}
 
       {dishes.length === 0 ? (
@@ -249,39 +263,61 @@ export function DishesBrowser({
           </EmptyState>
         </Panel>
       ) : view === "cards" ? (
-        <ul className="motion-stagger grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(9.5rem,1fr))] sm:gap-4 sm:[grid-template-columns:repeat(auto-fill,minmax(13rem,1fr))]">
+        <ul className="adm-card-grid motion-stagger">
           {shown.map((dish) => (
             <li key={dish.id} className="min-w-0">
-              <Link href={`/dishes/${dish.id}`} className="adm-panel adm-panel-flush adm-card-link flex h-full flex-col">
-                <span className="relative block aspect-[4/3] bg-adm-surface-muted">
-                  {dish.photo_url ? (
-                    <Image
-                      src={dish.photo_url}
-                      alt=""
-                      fill
-                      sizes="(min-width: 40rem) 16rem, 50vw"
-                      className="object-cover"
-                    />
-                  ) : (
-                    <ImageOff aria-hidden="true" className="absolute inset-0 m-auto size-6 text-adm-muted" />
-                  )}
-                </span>
-                <span className="grid flex-1 content-start gap-1 p-3 sm:p-4">
-                  {/* Both names whole, wrapping (docs/plans/admin-ux-pass.md, A2): cards of a row are equally tall. */}
-                  <span className="font-semibold leading-snug text-adm-text [overflow-wrap:anywhere]">{dish.title}</span>
-                  <span className="text-[16px] leading-snug text-adm-muted [overflow-wrap:anywhere]">{dish.subtitle}</span>
-                  <span className="mt-1 text-[16px] tabular-nums text-adm-text">
-                    <b className="font-semibold">
-                      {dish.kcal} {t.common.kcal}
-                    </b>{" "}
-                    <span className="text-adm-muted">{t.dishes.per100}</span>
-                    <span className="block text-adm-muted">
-                      <MacroLine protein={dish.protein} fat={dish.fat} carbs={dish.carbs} labels={t.common} />
-                    </span>
+              <article className="adm-panel adm-panel-flush adm-card-link adm-photo-card">
+                {/* The photo and the words are one link, named by the title alone. */}
+                <Link href={`/dishes/${dish.id}`} className="adm-photo-card-main" aria-labelledby={`dish-${dish.id}`}>
+                  <span className="adm-photo">
+                    {dish.photo_url ? (
+                      <Image
+                        src={dish.photo_url}
+                        alt=""
+                        fill
+                        sizes="(min-width: 120rem) 20vw, (min-width: 64rem) 25vw, (min-width: 40rem) 50vw, 100vw"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <span className="adm-photo-empty" aria-hidden="true">
+                        <span>
+                          <UtensilsCrossed />
+                        </span>
+                      </span>
+                    )}
                   </span>
-                  <DishBadges dish={dish} locale={locale} className="mt-2" />
-                </span>
-              </Link>
+                  <div className="adm-photo-card-body">
+                    {/* Both names whole, wrapping (docs/plans/admin-ux-pass.md, A2); the energy at the right, as a
+                        price on a menu card. */}
+                    <div className="flex items-start justify-between gap-3">
+                      <h3
+                        id={`dish-${dish.id}`}
+                        className="min-w-0 font-semibold leading-snug text-adm-text [overflow-wrap:anywhere]"
+                      >
+                        {dish.title}
+                      </h3>
+                      <p className="shrink-0 text-right leading-snug tabular-nums">
+                        <b className="font-semibold text-adm-text">
+                          {dish.kcal} {t.common.kcal}
+                        </b>
+                        <span className="block text-[14px] text-adm-muted">{t.dishes.per100}</span>
+                      </p>
+                    </div>
+                    <p className="text-[16px] leading-snug text-adm-muted [overflow-wrap:anywhere]">{dish.subtitle}</p>
+                    <p className="text-[15px] tabular-nums text-adm-muted">
+                      {dish.weight} {t.common.g} ·{" "}
+                      <MacroLine protein={dish.protein} fat={dish.fat} carbs={dish.carbs} labels={t.common} />
+                    </p>
+                    <DishBadges dish={dish} locale={locale} className="mt-1" />
+                  </div>
+                </Link>
+                <div className="adm-photo-card-foot">
+                  <Link href={`/tech-cards/${dish.id}`} className="adm-btn adm-btn-ghost adm-btn-sm">
+                    <ClipboardList aria-hidden="true" />
+                    {t.nav.techCards}
+                  </Link>
+                </div>
+              </article>
             </li>
           ))}
         </ul>

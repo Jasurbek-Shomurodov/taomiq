@@ -76,9 +76,9 @@ export default async function DishesPage() {
     }))
     .sort((a, b) => collator.compare(a.title, b.title));
 
+  // "Add dish" is at the right end of the list's toolbar, beside the search (docs/plans/warm-wide-motion.md, slice 5).
   return (
     <div className="adm-page">
-      <TopBarActions>{addDish}</TopBarActions>
       <Suspense fallback={<DishesSkeleton view={view} />}>
         <DishesBrowser dishes={items} locale={staff.locale} initialView={view} />
       </Suspense>

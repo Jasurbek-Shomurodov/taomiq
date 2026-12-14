@@ -1,10 +1,11 @@
 import { CircleCheck, ClipboardList, Coins, Flame, TriangleAlert } from "lucide-react";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import { formatSum, htmlLang, locales } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
-import { foldSearchText } from "@/lib/admin/dish-status";
+import { TECH_CARD_VIEW_COOKIE, foldSearchText, parseTechCardView } from "@/lib/admin/dish-status";
 import { listDishes } from "@/lib/admin/queries";
 import { canHandleStock } from "@/lib/admin/roles";
 import type { DishNutrition } from "@/lib/admin/nutrition";
@@ -83,6 +84,7 @@ export default async function TechCardsPage() {
         title: localized(dish, "name", locale),
         subtitle: locale === "ru" ? dish.name_uz : dish.name_ru,
         search: foldSearchText(locales.map((l) => localized(dish, "name", l)).join(" ")),
+        photo_url: dish.photo_url || null,
         state,
         recipeReady: recipe?.state === "ready",
         lines: recipe?.lines ?? 0,
@@ -104,6 +106,8 @@ export default async function TechCardsPage() {
   const avg100 = known.length > 0 ? Math.round(known.reduce((sum, value) => sum + value, 0) / known.length) : null;
   const sum = (value: number) => `${formatSum(value)} ${t.common.currency}`;
   const foodReady = items.filter((item) => item.nutrition?.state === "ok").length;
+  // The photo cards or the table, as chosen last time (docs/plans/warm-wide-motion.md, slice 5).
+  const view = parseTechCardView((await cookies()).get(TECH_CARD_VIEW_COOKIE)?.value);
 
   return (
     <div className="adm-page">
@@ -150,7 +154,7 @@ export default async function TechCardsPage() {
       </div>
 
       <Suspense fallback={<PageSkeleton layout="table" />}>
-        <TechCardsBrowser items={items} stock={stock && costs !== null} locale={locale} />
+        <TechCardsBrowser items={items} stock={stock && costs !== null} locale={locale} initialView={view} />
       </Suspense>
     </div>
   );

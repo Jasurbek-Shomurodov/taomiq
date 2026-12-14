@@ -57,6 +57,17 @@ export function parseDishView(value: string | undefined): DishView {
 }
 
 /**
+ * The tech cards list's view, in its own cookie (docs/plans/warm-wide-motion.md, slice 5): the same photo cards or
+ * table as the dishes, remembered apart from them. Anything but "cards" (no cookie, an old value) is the table, the
+ * list's working view with the print ticks and the costs in columns.
+ */
+export const TECH_CARD_VIEW_COOKIE = "admin_tech_cards_view";
+
+export function parseTechCardView(value: string | undefined): DishView {
+  return value === "cards" ? "cards" : "list";
+}
+
+/**
  * Text folded for the dishes search: lower case, ё as е, and no apostrophes of any kind, so "oʻrik", "o'rik",
  * "o‘rik" and "orik" all find the same dish. Runs of spaces become one.
  */
