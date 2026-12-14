@@ -21,6 +21,7 @@ import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 import { SaveButton } from "@/app/admin/kit/SaveButton";
 import { useDirtyForm } from "@/app/admin/kit/useDirtyForm";
+import { orderWords, type OrderView } from "@/lib/admin/order-words";
 
 function Result({ state }: { state: FormState }) {
   if (state.ok) return <p role="status" className="text-sm text-adm-positive">{state.ok}</p>;
@@ -69,22 +70,26 @@ function MethodChoice({
 
 /**
  * The status column: the one forward step and Cancel. Marking an order paid asks how it was paid; cancelling asks for
- * the reason, and its confirm button names the action. Other steps go at once.
+ * the reason, and its confirm button names the action. Other steps go at once. On a request's page the words name the
+ * request ("Cancel request").
  */
 export function StatusControls({
   id,
   status,
   total,
+  view,
   locale,
 }: {
   id: string;
   status: OrderStatus;
   /** The order's total, formatted, for the mark-paid question. */
   total: string;
+  view: OrderView;
   locale: Locale;
 }) {
   const [state, action, pending] = useActionState<FormState, FormData>(setOrderStatus, {});
-  const t = getAdminDictionary(locale);
+  const dictionary = getAdminDictionary(locale);
+  const t: AdminDictionary = { ...dictionary, order: orderWords(dictionary, view).order };
   const next = hasNextStatus(status) ? { to: NEXT_STATUS[status], action: t.orders.nextAction[status] } : null;
   const cancellable = canCancel(status);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
@@ -245,7 +250,7 @@ export function PaymentMethodControl({
   );
 }
 
-export function NoteForm({ id, note, locale }: { id: string; note: string; locale: Locale }) {
+export function NoteForm({ id, note, view, locale }: { id: string; note: string; view: OrderView; locale: Locale }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveOrderNote, {});
   const t = getAdminDictionary(locale);
   // Controlled, so the text survives React's form reset when saving fails.
@@ -257,6 +262,8 @@ export function NoteForm({ id, note, locale }: { id: string; note: string; local
   return (
     <form ref={formRef} action={action} className="adm-panel">
       <input type="hidden" name="id" value={id} />
+      {/* Which page sent it: a request's answers name the request. */}
+      <input type="hidden" name="view" value={view} />
       <label htmlFor="staff_note" className="adm-heading block">
         {t.order.note}
       </label>

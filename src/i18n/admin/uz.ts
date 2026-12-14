@@ -100,6 +100,43 @@ const uz: AdminDictionary = {
     detailLoadFailed: "Arizani yuklab boʻlmadi. Bir daqiqadan keyin sahifani yangilang.",
     ordersLead: "Bu yerda mijozga qoʻngʻiroqdan keyingi buyurtmalar. Saytdan kelgan yangi arizalar — «Arizalar» boʻlimida.",
     ordersNone: "Hozircha buyurtmalar yoʻq. Ariza qabul qilinganda yoki xodim buyurtmani qoʻlda qoʻshganda u shu yerda paydo boʻladi.",
+    editTitle: "Arizani oʻzgartirish",
+    words: {
+      order: {
+        createdAt: (date) => `Kelgan: ${date}`,
+        updatedAt: (date) => `oʻzgartirilgan: ${date}`,
+        priceFixed: "Narx ariza berilgan paytdagidek qayd etilgan.",
+        locationHint: "Mijoz arizada yuborgan. Asosiysi — manzil.",
+        closed: "Ariza yopilgan, holati endi oʻzgarmaydi.",
+        cancel: "Arizani bekor qilish",
+        cancelTitle: "Ariza bekor qilinsinmi?",
+        cancelText: "Uni qayta ishga qaytarib boʻlmaydi.",
+        cancelReasonHint: (min) => `Kamida ${min} belgi. Ariza tarixida koʻrinadi.`,
+        statusChanged: "Ariza holati allaqachon oʻzgargan — sahifa yangilandi.",
+        notFound: "Ariza topilmadi.",
+        historyFailed: "Ariza tarixini yuklab boʻlmadi.",
+        events: {
+          edited: "Ariza maʼlumotlari oʻzgartirildi",
+          accountUnlinked: "Ariza mijoz akkauntidan ajratildi (telefon oʻzgardi)",
+        },
+      },
+      orderForm: {
+        editTitle: (number) => `${number}-arizani oʻzgartirish`,
+        backToOrder: "Arizaga qaytish",
+        editLead: "Oʻzgarishlar ariza tarixiga yoziladi.",
+        fixed: "Dastur, muddat va narxni oʻzgartirib boʻlmaydi: arizani bekor qiling va yangisini qoʻshing.",
+        startHint: "Bugundan boshlab 60 kun oldinga. Saytdagi ariza qabul qilish vaqti bu yerda amal qilmaydi.",
+        linkedPhone:
+          "Ariza mijoz akkauntiga bogʻlangan. Telefon oʻzgartirilsa, u ajratiladi; raqam egasi kirgach arizani koʻradi.",
+        errors: {
+          failed: "Arizani saqlab boʻlmadi. Qayta urinib koʻring.",
+          notAllowed: "Arizalarga ruxsat yoʻq.",
+          notFound: "Ariza topilmadi.",
+          stale: "Shakl ochiq turganda ariza oʻzgardi. Uni qayta oching va tahrirni takrorlang.",
+          notEditable: "Ariza yopilgan, uni oʻzgartirib boʻlmaydi.",
+        },
+      },
+    },
   },
   roles: { owner: "Egasi", manager: "Menejer", admin: "Administrator" },
   shell: {

@@ -181,3 +181,35 @@ test("requests: managers have the row and the list, the kitchen's admins neither
   const nav = await sidebarNav(page, isMobile);
   await expect(nav.getByRole("link", { name: new RegExp(`^${ru.nav.requests}`) })).toHaveCount(0);
 });
+
+test("requests: a request's page and its edit say request, an order's keep the order's words", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  const main = page.locator("main");
+  const bar = page.locator(".adm-topbar");
+  const words = ru.requests.words;
+
+  await page.goto(adminURL(`/requests/${REQUEST_ONE}`));
+  await expect(main.getByRole("button", { name: words.order.cancel })).toBeVisible();
+  await expect(main).toContainText(words.order.priceFixed);
+  // No word on the request's page names an order (the request is not an order until it is accepted).
+  await expect(main).not.toContainText(/заказ/i);
+  await expect(page.locator(`a[href="/requests/${REQUEST_ONE}/edit"]`).first()).toBeAttached();
+
+  // Its edit, opened at the orders' address, goes to the request's own and says request.
+  await page.goto(adminURL(`/orders/${REQUEST_ONE}/edit`));
+  await expect(page).toHaveURL(new RegExp(`/requests/${REQUEST_ONE}/edit$`));
+  await expect(bar.getByRole("heading", { level: 1 })).toHaveText(words.orderForm.editTitle(1001));
+  await expect(bar.getByRole("link", { name: words.orderForm.backToOrder })).toHaveAttribute("href", `/requests/${REQUEST_ONE}`);
+  await expect(page).toHaveTitle(new RegExp(ru.requests.editTitle));
+  await expect(main).toContainText(words.orderForm.editLead);
+  await expect(main).not.toContainText(/заказ/i);
+
+  // An order keeps the order's words, and its edit stays under the orders.
+  await page.goto(adminURL(`/orders/${ORDER_THREE}`));
+  await expect(main.getByRole("button", { name: ru.order.cancel })).toBeVisible();
+  await expect(main).toContainText(ru.order.priceFixed);
+  await page.goto(adminURL(`/requests/${ORDER_THREE}/edit`));
+  await expect(page).toHaveURL(new RegExp(`/orders/${ORDER_THREE}/edit$`));
+  await expect(bar.getByRole("heading", { level: 1 })).toHaveText(ru.orderForm.editTitle(1003));
+  await expect(bar.getByRole("link", { name: ru.orderForm.backToOrder })).toHaveAttribute("href", `/orders/${ORDER_THREE}`);
+});

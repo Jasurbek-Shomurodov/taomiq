@@ -106,6 +106,43 @@ const en: AdminDictionary = {
     detailLoadFailed: "Could not load the request. Refresh the page in a minute.",
     ordersLead: "Orders after the call to the customer. New requests from the site are under “Requests”.",
     ordersNone: "No orders yet. An order appears here once a request is taken on or a team member adds one by hand.",
+    editTitle: "Edit request",
+    words: {
+      order: {
+        createdAt: (date) => `Received ${date}`,
+        updatedAt: (date) => `changed ${date}`,
+        priceFixed: "The price is fixed at the time of the request.",
+        locationHint: "Sent by the customer with the request. The address is what counts.",
+        closed: "The request is closed; its status no longer changes.",
+        cancel: "Cancel request",
+        cancelTitle: "Cancel the request?",
+        cancelText: "It cannot be brought back into work.",
+        cancelReasonHint: (min) => `At least ${min} characters. Shown in the request history.`,
+        statusChanged: "The request status has already changed: the page has been refreshed.",
+        notFound: "Request not found.",
+        historyFailed: "Could not load the request history.",
+        events: {
+          edited: "Request details changed",
+          accountUnlinked: "Request unlinked from the customer's account (phone changed)",
+        },
+      },
+      orderForm: {
+        editTitle: (number) => `Edit request No. ${number}`,
+        backToOrder: "To the request",
+        editLead: "Changes go into the request history.",
+        fixed: "The program, term and price cannot be changed: cancel the request and add a new one.",
+        startHint: "From today up to 60 days ahead. The site's request cut-off time does not apply here.",
+        linkedPhone:
+          "The request is linked to the customer's account. Changing the phone unlinks it; the number's owner will see the request after signing in.",
+        errors: {
+          failed: "Could not save the request. Try again.",
+          notAllowed: "No access to requests.",
+          notFound: "Request not found.",
+          stale: "The request changed while the form was open. Open it again and repeat the edit.",
+          notEditable: "The request is closed and cannot be changed.",
+        },
+      },
+    },
   },
   roles: { owner: "Owner", manager: "Manager", admin: "Administrator" },
   shell: {

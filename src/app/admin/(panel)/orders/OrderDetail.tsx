@@ -29,6 +29,7 @@ import { NoteForm, PaymentMethodControl, StatusControls } from "./OrderControls"
 import { OrderHistory } from "./OrderHistory";
 import { OrderPauses } from "./OrderPauses";
 import { StatusBadge } from "./StatusBadge";
+import { orderWords, type OrderView } from "@/lib/admin/order-words";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -37,7 +38,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * (docs/plans/requests-and-save-state.md, slice 2). A row opened at the other address is sent to its own: after a
  * request is accepted, its page becomes the order's.
  */
-export type OrderDetailView = "order" | "request";
+export type OrderDetailView = OrderView;
 
 const BASE: Record<OrderDetailView, string> = { order: "/orders", request: "/requests" };
 
@@ -66,6 +67,8 @@ export async function OrderDetail({ id, view }: { id: string; view: OrderDetailV
   const { supabase, staff } = await requireOrdersAccess();
   const { locale } = staff;
   const t = getAdminDictionary(locale);
+  // A request's page says "request" wherever the order's says "order".
+  const o = orderWords(t, view).order;
   if (!UUID_RE.test(id)) notFound();
   const base = BASE[view];
   const back = view === "request" ? { href: "/requests", label: t.requests.back } : { href: "/orders", label: t.order.back };
@@ -125,7 +128,7 @@ export async function OrderDetail({ id, view }: { id: string; view: OrderDetailV
     : null;
 
   const edit = canEdit(order.status) ? (
-    <Link href={`/orders/${order.id}/edit`} title={t.order.edit} className="adm-btn adm-btn-outline">
+    <Link href={`${base}/${order.id}/edit`} title={t.order.edit} className="adm-btn adm-btn-outline">
       <Pencil aria-hidden="true" />
       <span className="adm-bar-label">{t.order.edit}</span>
     </Link>
@@ -150,8 +153,8 @@ export async function OrderDetail({ id, view }: { id: string; view: OrderDetailV
         <StatusBadge status={order.status} locale={locale} />
       </TopBarTitle>
       <p className="adm-muted tabular-nums">
-        {t.order.createdAt(formatDateTime(order.created_at, locale))} · {t.order.siteLanguage(siteLanguage)}
-        {order.updated_at !== order.created_at && <> · {t.order.updatedAt(formatDateTime(order.updated_at, locale))}</>}
+        {o.createdAt(formatDateTime(order.created_at, locale))} · {t.order.siteLanguage(siteLanguage)}
+        {order.updated_at !== order.created_at && <> · {o.updatedAt(formatDateTime(order.updated_at, locale))}</>}
         {addedBy && <> · {addedBy}</>}
       </p>
 
@@ -173,8 +176,8 @@ export async function OrderDetail({ id, view }: { id: string; view: OrderDetailV
           aria-label={t.order.status}
           className="grid min-w-0 content-start gap-5 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:self-start"
         >
-          <StatusControls id={order.id} status={order.status} total={sum(order.total)} locale={locale} />
-          <NoteForm id={order.id} note={order.staff_note} locale={locale} />
+          <StatusControls id={order.id} status={order.status} total={sum(order.total)} view={view} locale={locale} />
+          <NoteForm id={order.id} note={order.staff_note} view={view} locale={locale} />
         </aside>
 
         <div className="grid min-w-0 content-start gap-5 xl:col-start-1 xl:row-start-2">
@@ -208,10 +211,11 @@ export async function OrderDetail({ id, view }: { id: string; view: OrderDetailV
                 <dd className="whitespace-pre-line break-words text-adm-text">{order.cancel_reason}</dd>
               </dl>
             )}
-            <p className="adm-caption mt-3">{t.order.priceFixed}</p>
+            <p className="adm-caption mt-3">{o.priceFixed}</p>
           </Card>
 
-          {pauses === null ? (
+          {/* A request has no pauses: they start once it is an order (awaiting payment or later). */}
+          {view === "request" ? null : pauses === null ? (
             <Panel title={t.order.pauses.title}>
               <Notice tone="negative" retry={{ href: `${base}/${order.id}`, label: t.common.retry }}>
                 {t.order.pauses.loadFailed}
@@ -249,7 +253,7 @@ export async function OrderDetail({ id, view }: { id: string; view: OrderDetailV
                 <dd className="min-w-0">
                   <MapLinks location={location} yandex={t.order.openYandex} google={t.order.openGoogle} />
                   <span className="adm-caption block tabular-nums" data-ph-mask>
-                    {formatLocation(location)} · {t.order.locationHint}
+                    {formatLocation(location)} · {o.locationHint}
                   </span>
                 </dd>
               </dl>
@@ -272,7 +276,7 @@ export async function OrderDetail({ id, view }: { id: string; view: OrderDetailV
             </p>
           </Card>
 
-          <OrderHistory events={events} locale={locale} retryHref={`${base}/${order.id}`} />
+          <OrderHistory events={events} view={view} locale={locale} retryHref={`${base}/${order.id}`} />
         </div>
       </div>
     </div>

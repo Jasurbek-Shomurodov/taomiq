@@ -17,6 +17,7 @@ import {
   type StaffOrderErrors,
   type StaffOrderField,
 } from "@/lib/admin/order-form";
+import { orderWords, type OrderView } from "@/lib/admin/order-words";
 import { STAFF_NOTE_MAX, formatDay, formatPhone } from "@/lib/admin/orders";
 import { bestPromotion, type Promotion } from "@/lib/data/promotions";
 import { pricePerDay } from "@/lib/data/types";
@@ -703,6 +704,7 @@ export function EditOrderForm({
   windows,
   today,
   scheduleEditable,
+  view,
   locale,
 }: {
   order: EditableOrder;
@@ -710,10 +712,13 @@ export function EditOrderForm({
   today: string;
   /** canEditSchedule(order, today): the order has not started. */
   scheduleEditable: boolean;
+  /** A request's edit (/requests/[id]/edit) names the request and goes back to it after saving. */
+  view: OrderView;
   locale: Locale;
 }) {
   const [state, action, pending] = useActionState<StaffOrderState, FormData>(editOrder, {});
-  const t = getAdminDictionary(locale);
+  const dictionary = getAdminDictionary(locale);
+  const t: AdminDictionary = { ...dictionary, ...orderWords(dictionary, view) };
   const f = t.orderForm;
 
   // The order as this form loaded it, for the life of the form: the stale-write guard (loaded_at and the loaded
@@ -783,6 +788,7 @@ export function EditOrderForm({
         className="grid gap-5"
       >
         <input type="hidden" name="id" value={order.id} />
+        <input type="hidden" name="view" value={view} />
         <input type="hidden" name="loaded_at" value={order.updated_at} />
         <input type="hidden" name="loaded_start_date" value={order.start_date} />
         <input type="hidden" name="loaded_schedule" value={initialSchedule} />

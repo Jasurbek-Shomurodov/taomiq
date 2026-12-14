@@ -23,9 +23,11 @@ import {
   isCancelReason,
   isOrderStatus,
   isPaymentMethod,
+  REQUEST_STATUS,
   type OrderStatus,
   type PaymentMethod,
 } from "./orders";
+import { isOrderView, orderWords } from "./order-words";
 import { isGrantableRole } from "./roles";
 
 export type FormState = { error?: string; ok?: string };
@@ -356,6 +358,8 @@ export async function setOrderStatus(_prev: FormState, form: FormData): Promise<
   if (!UUID_RE.test(id) || !isOrderStatus(from) || !isOrderStatus(to) || !canMove(from, to)) {
     return { error: t.order.badTransition };
   }
+  // A request (status "new") is moved on its own page, whose answers name the request.
+  const words = orderWords(t, from === REQUEST_STATUS ? "request" : "order").order;
 
   const update: { status: OrderStatus; payment_method?: PaymentMethod; cancel_reason?: string } = { status: to };
   if (to === "paid") {
@@ -389,7 +393,7 @@ export async function setOrderStatus(_prev: FormState, form: FormData): Promise<
   // A move to paid or cancelled queues an owner-group message (migration 0026): delivered after the response.
   scheduleTelegramDrain();
   refresh();
-  if (!data?.length) return { error: t.order.statusChanged };
+  if (!data?.length) return { error: words.statusChanged };
   return { ok: t.order.statusSet(t.orders.statuses[to]) };
 }
 
@@ -398,12 +402,15 @@ export async function saveOrderNote(_prev: FormState, form: FormData): Promise<F
   const t = getAdminDictionary(staff.locale);
   const id = text(form, "id");
   const note = text(form, "staff_note");
-  if (!UUID_RE.test(id)) return { error: t.order.notFound };
+  // The page that sent it (a request's or an order's), for the not-found answer's word.
+  const view = text(form, "view");
+  const words = orderWords(t, isOrderView(view) ? view : "order").order;
+  if (!UUID_RE.test(id)) return { error: words.notFound };
   if (note.length > STAFF_NOTE_MAX) return { error: t.order.noteTooLong(STAFF_NOTE_MAX) };
 
   const { data, error } = await supabase.from("orders").update({ staff_note: note }).eq("id", id).select("id");
   if (error) return { error: t.common.saveFailed(error.message) };
-  if (!data?.length) return { error: t.order.notFound };
+  if (!data?.length) return { error: words.notFound };
 
   refresh();
   return { ok: t.order.noteSaved };

@@ -152,6 +152,48 @@ const ru = {
     /** The orders list without the requests: its line under the search and its empty state. */
     ordersLead: "Здесь — заказы после звонка клиенту. Новые заявки с сайта — в разделе «Заявки».",
     ordersNone: "Заказов пока нет. Заказ появится здесь, когда заявку примут в работу или сотрудник добавит заказ вручную.",
+    /** The <title> of a request's edit page (/requests/[id]/edit). */
+    editTitle: "Изменить заявку",
+    /**
+     * A request's pages (/requests/[id] and its edit) share the order page's panels and form: these are the words of
+     * `order` and `orderForm` that name the order, said of a request (orders/words.ts puts them over the order's).
+     */
+    words: {
+      order: {
+        createdAt: (date: string) => `Получена ${date}`,
+        updatedAt: (date: string) => `изменена ${date}`,
+        priceFixed: "Цена зафиксирована на момент заявки.",
+        locationHint: "Отправлена клиентом в заявке. Главное — адрес.",
+        closed: "Заявка закрыта, статус больше не меняется.",
+        cancel: "Отменить заявку",
+        cancelTitle: "Отменить заявку?",
+        cancelText: "Вернуть её в работу будет нельзя.",
+        cancelReasonHint: (min: number) => `Не меньше ${min} символов. Видна в истории заявки.`,
+        statusChanged: "Статус заявки уже изменился — страница обновлена.",
+        notFound: "Заявка не найдена.",
+        historyFailed: "Не удалось загрузить историю заявки.",
+        events: {
+          edited: "Изменены данные заявки",
+          accountUnlinked: "Заявка отвязана от аккаунта клиента (сменился телефон)",
+        },
+      },
+      orderForm: {
+        editTitle: (number: number) => `Изменить заявку № ${number}`,
+        backToOrder: "К заявке",
+        editLead: "Изменения попадут в историю заявки.",
+        fixed: "Программу, срок и цену изменить нельзя: отмените заявку и добавьте новую.",
+        startHint: "С сегодняшнего дня и до 60 дней вперёд. Время приёма заявок на сайте здесь не действует.",
+        linkedPhone:
+          "Заявка привязана к аккаунту клиента. Если сменить телефон, она отвяжется; владелец номера увидит заявку после входа.",
+        errors: {
+          failed: "Не удалось сохранить заявку. Попробуйте ещё раз.",
+          notAllowed: "Нет доступа к заявкам.",
+          notFound: "Заявка не найдена.",
+          stale: "Заявка изменилась, пока форма была открыта. Откройте её заново и повторите правку.",
+          notEditable: "Заявка закрыта, изменить её нельзя.",
+        },
+      },
+    },
   },
   roles: { owner: "Владелец", manager: "Менеджер", admin: "Администратор" },
   /** The panel frame: sidebar, drawer and top bar. */

@@ -19,6 +19,7 @@ import {
   type StaffOrderSchedule,
 } from "./order-form";
 import { isCalendarDay } from "./finance/month";
+import { isOrderView, orderWords } from "./order-words";
 import { ORDER_STATUSES, canChangePaymentMethod, formatDay, isPaymentMethod } from "./orders";
 import { pauseErrorOf } from "./pauses";
 import { tashkentDay } from "./stats";
@@ -124,7 +125,10 @@ export async function createOrder(_prev: StaffOrderState, form: FormData): Promi
  */
 export async function editOrder(_prev: StaffOrderState, form: FormData): Promise<StaffOrderState> {
   const { supabase, staff } = await requireOrdersAccess();
-  const t = getAdminDictionary(staff.locale).orderForm;
+  // The page the form is on: a request's edit answers and returns to the request (docs/plans/requests-and-save-state.md).
+  const viewField = text(form, "view");
+  const view = isOrderView(viewField) ? viewField : "order";
+  const t = orderWords(getAdminDictionary(staff.locale), view).orderForm;
   const today = tashkentDay(new Date())!;
 
   const id = text(form, "id");
@@ -171,7 +175,8 @@ export async function editOrder(_prev: StaffOrderState, form: FormData): Promise
 
   // An edit queues an owner-group message (migration 0026): delivered after the response.
   scheduleTelegramDrain();
-  redirect(`/orders/${id}`);
+  // Back to the page the edit came from; a request accepted meanwhile is sent on to its order's page from there.
+  redirect(`${view === "request" ? "/requests" : "/orders"}/${id}`);
 }
 
 /**

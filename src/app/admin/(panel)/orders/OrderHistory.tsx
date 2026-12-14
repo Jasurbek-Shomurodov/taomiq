@@ -12,6 +12,7 @@ import {
 } from "@/lib/admin/orders";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
+import { orderWords, type OrderView } from "@/lib/admin/order-words";
 
 /**
  * The order's history (public.order_events, written by the database on every change): who, when and what, newest
@@ -20,14 +21,18 @@ import { Panel } from "../../kit/Panel";
  */
 export function OrderHistory({
   events,
+  view = "order",
   locale,
   retryHref,
 }: {
   events: OrderEvent[] | null;
+  /** A request's page names the request where the order's names the order. */
+  view?: OrderView;
   locale: Locale;
   retryHref: string;
 }) {
-  const t = getAdminDictionary(locale);
+  const dictionary = getAdminDictionary(locale);
+  const t: AdminDictionary = { ...dictionary, order: orderWords(dictionary, view).order };
   return (
     <Panel title={t.order.history} description={t.order.historyBefore}>
       {events === null ? (
