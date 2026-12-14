@@ -76,12 +76,13 @@
   /* Desktop rail: stays mounted and folds its width (--motion-base) so collapsing animates. The sidebar inside keeps its
      own width, so nothing reflows while it folds. Collapsed is set on <html> by an inline script before the first
      paint (shell/rail.ts), so a folded rail never flashes open. Hidden, it is out of the tab order at once on
-     expand and after the fold on collapse. */
+     expand and after the fold on collapse. 17 rem wide (docs/plans/warm-wide-motion.md, slice 2: the Zar Kebab
+     sidebar), so the rows carry 20 px icons and labels at the body size. */
   .adm-rail {
     display: none;
     flex-shrink: 0;
     height: 100%;
-    width: 16rem;
+    width: 17rem;
     overflow: hidden;
     border-right: 1px solid var(--adm-hairline);
     transition:
@@ -115,28 +116,30 @@
   }
   @media (min-width: 64rem) {
     .adm-rail .adm-sidebar {
-      width: 16rem;
+      width: 17rem;
     }
   }
 
-  /* A sidebar row. The current page is a white marker with a hairline and a small shadow, the same look as the
-     pressed segment of a segmented switch; under the pointer a neutral tint; pressed, it gives a little. */
+  /* A sidebar row (the Zar Kebab look): 44 px tall, a 20 px icon in the muted ink and the label at the body size.
+     Under the pointer the warm hover tint; the current page sits on the pale warm tint with its icon and label in the
+     warm ink; pressed, it gives a little. A label too long for the row wraps onto a second line, never "…". */
   .adm-nav-row {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
-    min-height: 32px;
-    padding: 0 10px;
+    min-height: 44px;
+    padding: 6px 12px;
     border-radius: var(--adm-radius-btn);
     color: var(--adm-text);
-    font-size: calc(16px + var(--adm-type-step));
+    font-size: calc(17px + var(--adm-type-step));
     font-weight: 500;
+    line-height: 1.25;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
     transition:
       background-color var(--motion-fast) var(--ease-out),
-      box-shadow var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out),
       scale var(--press-out) var(--ease-out);
   }
   .adm-nav-row:hover {
@@ -152,40 +155,53 @@
     background: var(--adm-hover);
   }
   .adm-nav-row[aria-current="page"] {
-    background: var(--adm-surface);
+    background: var(--adm-accent-tint);
     color: var(--adm-accent-ink);
     font-weight: 600;
-    box-shadow:
-      inset 0 0 0 1px var(--adm-border),
-      var(--adm-shadow-pill);
   }
   .adm-nav-row > svg {
     flex-shrink: 0;
-    width: 18px;
-    height: 18px;
-    opacity: 0.7;
+    width: 20px;
+    height: 20px;
+    color: var(--adm-text-muted);
+    transition: color var(--motion-fast) var(--ease-out);
+  }
+  .adm-nav-row:hover > svg {
+    color: var(--adm-text);
   }
   .adm-nav-row[aria-current="page"] > svg {
-    opacity: 1;
+    color: var(--adm-accent-ink);
+  }
+  .adm-nav-label {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
   .adm-nav-row:focus-visible {
     outline-offset: -2px;
   }
 
-  /* Sidebar groups: 8 px apart, each under a micro-label heading. On the desktop rail in a short window (up to
-     800 px) the headings give way to a hairline between groups (6 px either side), so the owner's rows fit 720 px
-     without the nav scrolling. The group keeps its aria-label, so its name is still read. The phone drawer and taller
-     windows keep the headings. */
+  /* Sidebar groups, each under a small sentence-case heading in the muted ink. On the desktop rail in a short window
+     (up to 860 px) the headings give way to a hairline between groups and the rows are 38 px, so the owner's rows fit
+     720 px without the nav scrolling. The group keeps its aria-label, so its name is still read. The phone drawer and
+     taller windows keep the headings and the 44 px rows (and a finger always gets 44 px: Touch, below). */
   .adm-nav-group {
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
   .adm-nav-group:last-child {
     margin-bottom: 0;
   }
   .adm-nav-heading {
-    padding: 0 10px 4px;
+    padding: 6px 12px 4px;
+    color: var(--adm-text-muted);
+    font-size: calc(14px + var(--adm-type-step));
+    font-weight: 500;
+    line-height: 1.4;
   }
-  @media (min-width: 64rem) and (max-height: 800px) {
+  @media (min-width: 64rem) and (max-height: 860px) {
+    .adm-rail .adm-nav-row {
+      min-height: 38px;
+      padding-block: 4px;
+    }
     .adm-rail .adm-nav-group {
       margin-bottom: 6px;
     }
@@ -199,6 +215,20 @@
     .adm-rail .adm-nav-heading {
       display: none;
     }
+  }
+
+  /* The counts on a row and on a tab: a circle, growing into a pill from two digits. The ones that ask for attention
+     (new orders, people waiting for access: .adm-count-highlight) are warm solid circles with a dark figure; a tab's
+     plain tally (the orders' statuses) keeps the quiet tint. */
+  .adm-nav-row .adm-count,
+  .adm-tabs .adm-count {
+    display: inline-grid;
+    place-items: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 7px;
+    font-size: calc(13px + var(--adm-type-step));
+    line-height: 1;
   }
 
   /* Top bar: 60 px, translucent page colour with a blur. Grid areas so the page tabs sit beside the title from md
@@ -266,7 +296,7 @@
   }
   /* A section's tabs (shell/TopBar.tsx, data-section) are its navigation, so they are never squeezed into a short
      scrolling window beside the page's buttons: while the bar is under 60 rem wide they keep the strip under the bar,
-     as on a phone. That is a window under 64 rem (no rail), or under 76 rem with the rail open (the rail takes 16).
+     as on a phone. That is a window under 64 rem (no rail), or under 77 rem with the rail open (the rail takes 17).
      The widest bar, the ingredients' three tabs and two buttons in Russian, needs 58.5 rem, and 62 with the drawer
      button of a folded rail, when the bar has 64. A page's own tabs (orders, reports) stay beside the title from
      48 rem, as before. */
@@ -284,7 +314,7 @@
       grid-column: 2;
     }
   }
-  @media (min-width: 64rem) and (max-width: 75.999rem) {
+  @media (min-width: 64rem) and (max-width: 76.999rem) {
     html:not([data-adm-rail="collapsed"]) .adm-topbar[data-section] {
       grid-template-columns: minmax(0, 1fr) auto;
       grid-template-rows: 60px minmax(44px, auto);
@@ -310,6 +340,12 @@
   }
   .adm-topbar-title > * {
     min-width: 0;
+  }
+  /* The page title a step larger beside the tabs (the Zar Kebab bar); phones keep the size that fits their bar. */
+  @media (min-width: 48rem) {
+    .adm-topbar-title {
+      font-size: calc(20px + var(--adm-type-step));
+    }
   }
   .adm-truncate {
     overflow: hidden;
@@ -370,14 +406,56 @@
     }
   }
 
-  /* The theme toggle (shell/ThemeToggle.tsx) shows the icon for the theme on <html>: a moon on light, a sun on dark,
-     right from the first paint. */
+  /* The theme toggle (shell/ThemeToggle.tsx): a square 44 px button at the bar's right end (the Zar Kebab look). It
+     shows the icon for the theme on <html>, a moon on light and a sun on dark, right from the first paint. Both icons
+     share one cell; on a switch the old one turns away and shrinks while the new one turns in (--motion-base on the
+     spring), with motion allowed only. */
+  /* Doubled class: .adm-btn's own display comes later in this file. */
+  .adm-btn.adm-theme-btn {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  .adm-theme-btn > svg {
+    grid-area: 1 / 1;
+    width: 20px;
+    height: 20px;
+  }
   .adm-theme-sun,
   html[data-theme="dark"] .adm-theme-moon {
-    display: none;
+    opacity: 0;
+    rotate: -90deg;
+    scale: 0.5;
   }
   html[data-theme="dark"] .adm-theme-sun {
-    display: block;
+    opacity: 1;
+    rotate: 0deg;
+    scale: 1;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .adm-theme-btn > svg {
+      transition:
+        opacity var(--motion-fast) var(--ease-out),
+        rotate var(--motion-base) var(--ease-spring),
+        scale var(--motion-base) var(--ease-spring);
+    }
+    /* Under the pointer the icon turns a little, as a hint of what a press does. */
+    @media (hover: hover) {
+      .adm-theme-btn:hover > svg {
+        rotate: 15deg;
+      }
+      html[data-theme="dark"] .adm-theme-btn:hover > .adm-theme-sun {
+        rotate: 45deg;
+      }
+      .adm-theme-btn:hover > .adm-theme-sun,
+      html[data-theme="dark"] .adm-theme-btn:hover > .adm-theme-moon {
+        rotate: -90deg;
+      }
+    }
   }
 
   /* The drawer button: phones and tablets, and on desktop only while the rail is folded. Scoped to the bar so it
@@ -442,13 +520,16 @@
 
   /* ---------- Page and surfaces ---------- */
 
-  /* One content column under the top bar. */
+  /* One content column under the top bar, as wide as the main column (docs/plans/warm-wide-motion.md, slice 2): the
+     owner's 2494 px window uses it all, with 32 px gutters, 40 from 100 rem and 48 from 140 rem (24 on a tablet, 16 on
+     a phone). Lists, tables, dashboards and records take the width; 160 rem (2560 px) is only a guard for windows wider
+     than any in use, centred beyond it. */
   .adm-page {
     display: flex;
     flex-direction: column;
     gap: 20px;
     width: 100%;
-    max-width: 72rem;
+    max-width: 160rem;
     margin-inline: auto;
     padding: 28px 32px 56px;
   }
@@ -467,15 +548,31 @@
       padding: 20px max(16px, env(safe-area-inset-right)) 40px max(16px, env(safe-area-inset-left));
     }
   }
-  /* Wide windows: from 100 rem (1600 px) the column is 90 rem (1440 px) on every page, whatever its kind: a list,
-     a dashboard, a form and a record all start and end on the same two lines, so nothing jumps sideways when moving
-     between pages. (Before, lists took 120 rem, records 88 and forms 72, and some forms a narrower column inside.)
-     .adm-page-form and .adm-page-detail still name the kind of page but no longer change its width. Screen only:
-     printed sheets keep their own page. */
+  /* A small laptop with the rail open (a window under 66 rem): the main column beside the 17 rem rail is narrower than
+     a tablet's (752 px at 1024), so the gutters are a phone's 16 px and the page keeps the 720 px its tables were laid
+     out for (the ingredients' table, Finance's ration cost). */
+  @media screen and (min-width: 64rem) and (max-width: 65.999rem) {
+    html:not([data-adm-rail="collapsed"]) .adm-page {
+      padding-inline: 16px;
+    }
+  }
   @media screen and (min-width: 100rem) {
     .adm-page {
-      max-width: 90rem;
       padding-inline: 40px;
+    }
+  }
+  @media screen and (min-width: 140rem) {
+    .adm-page {
+      padding-inline: 48px;
+    }
+  }
+  /* A form keeps a readable column: everything in a form page (its intro, notices, panels and the form itself) is at
+     most 72 rem (1152 px) wide, from the page's left gutter, however wide the window. The page itself, and the top
+     bar with its title and tabs, keep the full width. .adm-page-detail (a record) takes the width like a list. */
+  @media screen {
+    .adm-page-form > *,
+    .adm-page-form > .adm-intro > * {
+      max-width: 72rem;
     }
   }
 
@@ -1452,7 +1549,7 @@
     inset: auto 0 0;
     height: 2px;
     border-radius: 2px;
-    background: var(--adm-accent);
+    background: var(--adm-accent-ink);
     opacity: 0;
     transform-origin: 0 0;
     pointer-events: none;
@@ -1509,10 +1606,12 @@
     text-align: center;
     font-variant-numeric: tabular-nums;
   }
-  /* The new-orders count: gold with forest figures. It pops in with the spring when it appears. */
+  /* The counts that ask for attention, on the sidebar rows and the top bar's tabs (new orders, people waiting for
+     access): a warm solid circle (the apricot fill under its dark label, 7.65:1; docs/plans/warm-wide-motion.md,
+     slice 2). It pops in with the spring when it appears. */
   .adm-count-highlight {
-    background: var(--adm-highlight);
-    color: var(--adm-on-highlight);
+    background: var(--adm-warm);
+    color: var(--on-warm);
   }
   @media (prefers-reduced-motion: no-preference) {
     .adm-count-highlight {

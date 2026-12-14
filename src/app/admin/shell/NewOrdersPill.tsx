@@ -5,7 +5,7 @@ import type { Locale } from "@/i18n/config";
 import { useLiveCount, type ServerCount } from "./live";
 
 /**
- * The gold pill on the Orders row. Starts from the count the layout read on the server; the shell's live updates
+ * The warm count on the Orders row. Starts from the count the layout read on the server; the shell's live updates
  * (live.tsx: every 30 s while visible and after each client navigation, owners and managers only) replace it, and a
  * fresh server count (after an order action refreshes the page) wins again. No pill at 0, none when unknown: never
  * a made-up 0.

@@ -340,7 +340,8 @@
   --adm-accent-ink: #a63c0b;
   --adm-accent-tint: #fbe9dc;
   --adm-on-accent: #f6f1e8;
-  /* Gold: the new-orders count. Too light for small text on white, so text on gold is forest. */
+  /* Gold: the menu board's highlight and the sign-in focus ring. Too light for small text on white, so text on gold
+     is forest. */
   --adm-highlight: var(--color-gold);
   --adm-on-highlight: var(--color-forest);
   --adm-ring: #a63c0b;
@@ -351,8 +352,8 @@
   --adm-info: var(--info);
   /* Warm accent: "new" and "needs action" counts and the chart's current bar (docs/plans/color-palette-theming.md,
      slice 4). The shared --warm tokens, so the dark values come from :root too. --adm-warm is a fill under a dark
-     label only (2.3:1 on white); text, icons and marks on a surface use --adm-warm-ink. Gold stays the new-orders
-     count in the sidebar. */
+     label only (2.3:1 on white); text, icons and marks on a surface use --adm-warm-ink. The sidebar's and the top bar's
+     attention counts are warm solid circles too (admin.css, .adm-count-highlight; warm-wide-motion.md, slice 2). */
   --adm-warm: var(--warm);
   --adm-warm-ink: var(--warm-ink);
   --adm-warm-tint: var(--warm-tint);

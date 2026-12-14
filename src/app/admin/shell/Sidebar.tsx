@@ -58,8 +58,9 @@ function groupEntries(rows: NavRow[], allowed: (key: NavKey) => boolean): GroupE
 }
 
 /**
- * The sidebar: TAOMIQ lockup with the role, grouped rows and, at the foot, the language switch and the account with
- * sign-out. The rows are flat: a section (nav.ts NAV_SECTIONS) is one row, and its pages are tabs in the top bar
+ * The sidebar: TAOMIQ lockup with the role, grouped rows (44 px, a 20 px icon and the label at the body size, the
+ * current one on the warm tint; docs/plans/warm-wide-motion.md, slice 2) under small sentence-case group headings and,
+ * at the foot, the language switch and the account with sign-out. The rows are flat: a section (nav.ts NAV_SECTIONS) is one row, and its pages are tabs in the top bar
  * (TopBar.tsx). Rendered twice by the shell: in the desktop rail (its button folds the rail) and in the phone
  * drawer (its button closes the drawer, and so does following a link).
  */
@@ -95,7 +96,7 @@ export function Sidebar({
   return (
     <aside className="adm-sidebar">
       {/* Lockup and role on one side, the sidebar's own fold/close button on the other. The role is never cut: a word
-          that does not fit beside the lockup (most do not in the 16 rem rail) sits on its own line under it. */}
+          that does not fit beside the lockup (most do not in the 17 rem rail) sits on its own line under it. */}
       <div className="flex shrink-0 items-center justify-between gap-2 pb-1.5 pl-4 pr-2.5 pt-2">
         <Link
           href="/"
@@ -112,14 +113,14 @@ export function Sidebar({
       </div>
 
       {/* Rows scroll inside the sidebar when the window is short. */}
-      <nav aria-label={labels.mainNav} className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
+      <nav aria-label={labels.mainNav} className="min-h-0 flex-1 overflow-y-auto px-3 pb-2">
         {NAV_GROUPS.map((group) => {
           const rows = NAV.filter((entry) => entry.group === group && allowed.has(entry.key));
           if (rows.length === 0) return null;
           const heading = group === "overview" ? null : labels.groups[group];
           return (
             <div key={group} role="group" aria-label={heading ?? undefined} className="adm-nav-group">
-              {heading && <p className="adm-micro adm-nav-heading">{heading}</p>}
+              {heading && <p className="adm-nav-heading">{heading}</p>}
               <ul className="flex flex-col gap-0.5">
                 {groupEntries(rows, (key) => allowed.has(key)).map((entry) => {
                   // A section's row opens its first page, is the current row on any of its pages and carries their
@@ -145,9 +146,9 @@ export function Sidebar({
                         className="adm-nav-row"
                       >
                         <Icon aria-hidden="true" strokeWidth={2} />
-                        <span className="truncate">{view.label}</span>
+                        <span className="adm-nav-label">{view.label}</span>
                         {counts.length > 0 && (
-                          <span className="ml-auto flex items-center gap-1.5">
+                          <span className="ml-auto flex shrink-0 items-center gap-1.5">
                             {counts.map((key) => (
                               <span key={key} className="flex">
                                 {badges[key]}

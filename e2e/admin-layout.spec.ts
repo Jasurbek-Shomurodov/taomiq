@@ -5,9 +5,10 @@ import { inspectFit } from "./admin-fit";
 import { expect, test } from "./fixtures";
 
 /**
- * The back office on wide windows (docs/plans/admin-ux-pass.md, slice 1). The owner's own window is 2494 × 1289: there
- * every page, list or form, has the same 90 rem column, and nothing scrolls sideways. At 1440 the column is the
- * 72 rem it always was, the five tech-card tiles share one row and the dish names have room. The role beside the
+ * The back office on wide windows (docs/plans/admin-ux-pass.md, slice 1; widths since docs/plans/warm-wide-motion.md,
+ * slice 2). The owner's own window is 2494 × 1289: there every page is as wide as the main column beside the 17 rem
+ * rail, with 48 px gutters (32 at 1440), and a form keeps its content to a readable 72 rem column from the left gutter;
+ * nothing scrolls sideways. At 1440 the five tech-card tiles share one row and the dish names have room. The role beside the
  * sidebar's lockup is the whole word for every role in the three languages, on the desktop rail and in the phone
  * drawer. Runs only in the `account` projects, on admin.localhost against the local Supabase mock, whose "staff-"
  * sessions are the owner (scripts/e2e-mock-supabase.mjs).
@@ -77,42 +78,84 @@ async function signIn(page: Page, adminURL: (path?: string) => string, title: st
   await page.context().addCookies([{ name: SESSION_COOKIE, value: sessionCookie(session), url: adminURL("/") }]);
 }
 
-/** Widths of the page column and of the widest panel in it, and how far the page or <main> scrolls sideways. */
+/**
+ * Widths of the page column, of <main> beside the rail, of the room inside the page's gutters and of the widest panel
+ * in it; how far the widest child of the page reaches past the left gutter; and how far the page or <main> scrolls
+ * sideways.
+ */
 async function measure(page: Page) {
   // The streamed parts are in: no skeleton is left on the page.
   await expect(page.locator(".adm-page [aria-busy=true], .adm-page .adm-skeleton")).toHaveCount(0);
   return page.evaluate(() => {
     const column = document.querySelector<HTMLElement>("main .adm-page")!;
     const main = document.querySelector<HTMLElement>("main")!;
+    const style = getComputedStyle(column);
+    const box = column.getBoundingClientRect();
+    const left = box.left + parseFloat(style.paddingLeft);
     const panels = [...column.querySelectorAll<HTMLElement>(".adm-panel")].map((panel) => panel.getBoundingClientRect().width);
+    const children = [...column.querySelectorAll<HTMLElement>(":scope > *")].filter((child) => getComputedStyle(child).display !== "contents");
     return {
-      column: Math.round(column.getBoundingClientRect().width),
+      column: Math.round(box.width),
+      main: main.clientWidth,
+      gutter: parseFloat(style.paddingLeft),
+      content: Math.round(box.width - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)),
       widestPanel: Math.round(Math.max(0, ...panels)),
+      reach: Math.round(Math.max(0, ...children.map((child) => child.getBoundingClientRect().right - left))),
       sideways: Math.max(main.scrollWidth - main.clientWidth, document.documentElement.scrollWidth - window.innerWidth),
     };
   });
 }
 
+/** The rail beside the page: 17 rem. */
+const RAIL = 272;
+/** A form's readable column: 72 rem. */
+const FORM_COLUMN = 1152;
+
 test.describe("wide windows", () => {
   // A phone is never this wide; the phone project checks the drawer below.
   test.skip(({ isMobile }) => isMobile, "desktop windows only");
 
-  // One width for every kind of page: a list, a table, a form and a settings page share the same column.
-  for (const path of ["/orders", "/ingredients", "/tech-cards", "/settings", "/programs", "/purchases"]) {
-    test(`${path} has the shared 90 rem column on the owner's wide window and does not scroll sideways`, async ({ page, adminURL }, info) => {
+  // Lists, tables and records: the page is the whole main column, and the content fills it between the gutters.
+  for (const path of ["/orders", "/ingredients", "/tech-cards", "/customers", "/purchases?tab=history"]) {
+    test(`${path} fills the main column on the owner's wide window and at 1440, and does not scroll sideways`, async ({ page, adminURL }, info) => {
+      await signIn(page, adminURL, info.title, info.project.name);
+      for (const [window, gutter] of [
+        [OWNER_WINDOW, 48],
+        [LAPTOP_WINDOW, 32],
+      ] as const) {
+        await page.setViewportSize(window);
+        if (window === OWNER_WINDOW) await page.goto(adminURL(path));
+        const size = await measure(page);
+        expect(size.column, `${window.width}: the page is the main column`).toBe(size.main);
+        // The main column is the window less the rail (and a classic scrollbar, where the engine draws one).
+        expect(size.main, `${window.width}: the main column is the window beside the rail`).toBeGreaterThanOrEqual(window.width - RAIL - 16);
+        expect(size.main).toBeLessThanOrEqual(window.width - RAIL);
+        expect(size.gutter, `${window.width}: the gutters`).toBe(gutter);
+        expect(size.widestPanel, `${window.width}: the content takes the column`).toBeGreaterThanOrEqual(size.content - 1);
+        expect(size.sideways, `${window.width}: no sideways scroll`).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
+  // Forms: the page is still the main column, but what is in it stays a readable 72 rem from the left gutter.
+  for (const path of ["/settings", "/programs", "/purchases", "/promotions/new"]) {
+    test(`${path} keeps its form to a 72 rem column on the owner's wide window and fills the room at 1440`, async ({ page, adminURL }, info) => {
       await signIn(page, adminURL, info.title, info.project.name);
       await page.setViewportSize(OWNER_WINDOW);
       await page.goto(adminURL(path));
       const wide = await measure(page);
-      expect(wide.column, "the same column on every page").toBe(1440);
-      expect(wide.widestPanel, "the content takes the column").toBeGreaterThan(1300);
-      expect(wide.sideways, "no sideways scroll").toBeLessThanOrEqual(0);
+      expect(wide.column, "the page is the main column").toBe(wide.main);
+      expect(wide.gutter).toBe(48);
+      expect(wide.reach, "nothing in the form reaches past 72 rem").toBeLessThanOrEqual(FORM_COLUMN + 1);
+      expect(wide.reach, "the form takes its 72 rem").toBeGreaterThanOrEqual(FORM_COLUMN - 1);
+      expect(wide.sideways).toBeLessThanOrEqual(0);
 
-      // At 1440 the column is the 72 rem it always was.
+      // At 1440 the room inside the gutters (1104 px) is under 72 rem: the form takes all of it.
       await page.setViewportSize(LAPTOP_WINDOW);
       const laptop = await measure(page);
-      expect(laptop.column).toBe(1152);
-      expect(laptop.widestPanel, "the content takes the column").toBeGreaterThan(1000);
+      expect(laptop.content).toBeLessThan(FORM_COLUMN);
+      expect(laptop.reach, "the form fills the room").toBeGreaterThanOrEqual(laptop.content - 1);
+      expect(laptop.reach).toBeLessThanOrEqual(laptop.content + 1);
       expect(laptop.sideways).toBeLessThanOrEqual(0);
     });
   }
@@ -282,6 +325,64 @@ test.describe("wide windows", () => {
       expect.soft(row.besideWords, `"${row.text}": the badge is beside the words, not under them`).toBe(true);
     }
   });
+});
+
+// ---------- warm-wide-motion slice 2: the Zar Kebab sidebar and top bar ----------
+
+test("the sidebar has 44 px rows with 20 px icons under sentence-case headings, and the bar ends in a 44 px theme button", async ({ page, adminURL, isMobile }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  if (!isMobile) await page.setViewportSize(LAPTOP_WINDOW);
+  await page.goto(adminURL("/orders"));
+  const nav = await sidebarNav(page, isMobile);
+  if (!isMobile) expect(Math.round((await page.locator(".adm-rail").boundingBox())!.width), "a 17 rem rail").toBe(RAIL);
+
+  const read = await nav.evaluate((node) => {
+    const rows = [...node.querySelectorAll<HTMLElement>(".adm-nav-row")].map((row) => {
+      const icon = row.querySelector("svg")!.getBoundingClientRect();
+      const style = getComputedStyle(row);
+      return {
+        text: row.innerText.trim(),
+        height: Math.round(row.getBoundingClientRect().height),
+        icon: [Math.round(icon.width), Math.round(icon.height)],
+        current: row.getAttribute("aria-current") === "page",
+        background: style.backgroundColor,
+        color: style.color,
+        fontSize: style.fontSize,
+      };
+    });
+    const headings = [...node.querySelectorAll<HTMLElement>(".adm-nav-heading")].map((heading) => ({
+      text: heading.innerText,
+      transform: getComputedStyle(heading).textTransform,
+    }));
+    const probe = document.createElement("span");
+    probe.style.cssText = "background: var(--adm-accent-tint); color: var(--adm-accent-ink)";
+    node.appendChild(probe);
+    const tokens = { tint: getComputedStyle(probe).backgroundColor, ink: getComputedStyle(probe).color };
+    probe.remove();
+    return { rows, headings, tokens, body: getComputedStyle(document.querySelector(".adm-shell")!).fontSize };
+  });
+  for (const row of read.rows) {
+    expect.soft(row.height, `"${row.text}": 44 px`).toBe(44);
+    expect.soft(row.icon, `"${row.text}": a 20 px icon`).toEqual([20, 20]);
+    expect.soft(row.fontSize, `"${row.text}": the body size`).toBe(read.body);
+  }
+  const current = read.rows.filter((row) => row.current);
+  expect(current.map((row) => row.text)).toEqual([ru.nav.orders]);
+  expect(current[0].background, "the current row is on the warm tint").toBe(read.tokens.tint);
+  expect(current[0].color, "in the warm ink").toBe(read.tokens.ink);
+  expect(read.headings.map((heading) => heading.text)).toEqual(Object.values(ru.shell.groups));
+  for (const heading of read.headings) expect(heading.transform, `"${heading.text}": sentence case, not capitals`).toBe("none");
+  if (isMobile) await page.keyboard.press("Escape");
+
+  // The theme button: a 44 px square at the right end of the bar.
+  const bar = (await page.locator(".adm-topbar").boundingBox())!;
+  const toggle = page.locator(".adm-topbar").getByRole("button", { name: ru.shell.theme.dark });
+  const theme = (await toggle.boundingBox())!;
+  expect([Math.round(theme.width), Math.round(theme.height)]).toEqual([44, 44]);
+  // Its icon is in the middle (both icons share one cell; the hidden one has turned away).
+  const icon = (await toggle.locator("svg").first().boundingBox())!;
+  expect(Math.abs(icon.x + icon.width / 2 - (theme.x + theme.width / 2)), "the icon is centred").toBeLessThanOrEqual(1);
+  expect(bar.x + bar.width - (theme.x + theme.width), "the last thing in the bar").toBeLessThanOrEqual(24);
 });
 
 /** Every role word in the pill: not cut, inside the sidebar's header and clear of the button beside it. */
