@@ -70,3 +70,29 @@ test("week carousel: under reduced motion it does not move and offers no pause b
   expect(await position(page)).toBe(before);
   await expect(page.getByRole("button", { name: tw.pause })).toBeHidden();
 });
+
+test("week carousel: a mouse pulls the row, and a pull does not open a card", async ({ page, isMobile }) => {
+  test.skip(Boolean(isMobile), "a finger scrolls the row natively");
+  await open(page);
+  const row = page.locator("[data-week-carousel] [role=region]");
+  const box = (await row.boundingBox())!;
+  const y = box.y + box.height / 3;
+  const startX = box.x + box.width / 2;
+  await page.mouse.move(startX, y);
+  await page.waitForTimeout(300); // the hover holds the drift
+  const before = await position(page);
+  await page.mouse.down();
+  await page.mouse.move(startX - 60, y, { steps: 4 });
+  await page.mouse.move(startX - 220, y, { steps: 8 });
+  await expect(page.locator("[data-week-carousel]")).toHaveAttribute("data-dragging", "");
+  await page.mouse.up();
+  await expect(page.locator("[data-week-carousel]")).not.toHaveAttribute("data-dragging", "");
+  // The row went with the pointer (one loop's jump aside), and the page did not leave for the menu.
+  expect(Math.abs((await position(page)) - before)).toBeGreaterThan(150);
+  await page.waitForTimeout(300);
+  expect(new URL(page.url()).pathname).not.toContain("/menu");
+
+  // A plain click on a card still opens that day.
+  await page.mouse.click(startX - 220, y);
+  await expect(page).toHaveURL(/\/menu\?/);
+});

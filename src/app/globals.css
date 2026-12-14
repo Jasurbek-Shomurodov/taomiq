@@ -2352,6 +2352,18 @@ body {
   scale: none;
   opacity: 1;
 }
+/* A mouse can pull the row: an open hand over it, a closed one while it is held (the component sets data-dragging);
+   no text is selected by the pull. */
+@media (hover: hover) and (pointer: fine) {
+  .week[data-ready] .week-scroller {
+    cursor: grab;
+  }
+  .week[data-dragging] .week-scroller,
+  .week[data-dragging] .week-card {
+    cursor: grabbing;
+    user-select: none;
+  }
+}
 /* Pause / play: shown once the script runs, and never under reduced motion (nothing moves by itself there). */
 .week-toggle {
   display: none;

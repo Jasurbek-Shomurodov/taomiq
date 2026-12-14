@@ -142,6 +142,48 @@ export function WeekCarousel({
     const onLeave = () => {
       hover = false;
     };
+    // A mouse can take the row and pull it: press, hold and drag (a finger and a trackpad scroll it natively). The row
+    // follows the pointer one to one; the drift is already held by the hover. A press that travelled is a drag, not a
+    // click: the click that follows it on a card is swallowed, so the card does not open.
+    let drag: { id: number; x: number; from: number; moved: boolean } | null = null;
+    let swallowClick = false;
+    const onDown = (event: PointerEvent) => {
+      if (event.pointerType !== "mouse" || event.button !== 0) return;
+      drag = { id: event.pointerId, x: event.clientX, from: el.scrollLeft, moved: false };
+      swallowClick = false;
+    };
+    const onMove = (event: PointerEvent) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      const dx = event.clientX - drag.x;
+      if (!drag.moved) {
+        if (Math.abs(dx) < 6) return;
+        drag.moved = true;
+        box.toggleAttribute("data-dragging", true);
+        el.setPointerCapture(drag.id);
+      }
+      event.preventDefault();
+      el.scrollLeft = drag.from - dx; // the scroll handler paints the arch and wraps the loop
+      // After a wrap the row has jumped by one loop: take the new position as the drag's start.
+      if (Math.abs(el.scrollLeft - (drag.from - dx)) > 1.5) {
+        drag.from = el.scrollLeft;
+        drag.x = event.clientX;
+      }
+    };
+    const onUp = (event: PointerEvent) => {
+      if (!drag || event.pointerId !== drag.id) return;
+      swallowClick = drag.moved;
+      if (drag.moved && el.hasPointerCapture(drag.id)) el.releasePointerCapture(drag.id);
+      drag = null;
+      box.removeAttribute("data-dragging");
+    };
+    const onClickCapture = (event: MouseEvent) => {
+      if (!swallowClick) return;
+      swallowClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    // The browser's own drag of a link (its ghost image) would take the gesture away.
+    const onDragStart = (event: DragEvent) => event.preventDefault();
     const onTouch = () => {
       touchUntil = performance.now() + TOUCH_HOLD_MS;
     };
@@ -172,6 +214,12 @@ export function WeekCarousel({
     el.addEventListener("scroll", onScroll, { passive: true });
     el.addEventListener("pointerenter", onEnter);
     el.addEventListener("pointerleave", onLeave);
+    el.addEventListener("pointerdown", onDown);
+    el.addEventListener("pointermove", onMove);
+    el.addEventListener("pointerup", onUp);
+    el.addEventListener("pointercancel", onUp);
+    el.addEventListener("click", onClickCapture, true);
+    el.addEventListener("dragstart", onDragStart);
     el.addEventListener("touchstart", onTouch, { passive: true });
     el.addEventListener("touchmove", onTouch, { passive: true });
     el.addEventListener("touchend", onTouch, { passive: true });
@@ -197,6 +245,13 @@ export function WeekCarousel({
       el.removeEventListener("scroll", onScroll);
       el.removeEventListener("pointerenter", onEnter);
       el.removeEventListener("pointerleave", onLeave);
+      el.removeEventListener("pointerdown", onDown);
+      el.removeEventListener("pointermove", onMove);
+      el.removeEventListener("pointerup", onUp);
+      el.removeEventListener("pointercancel", onUp);
+      el.removeEventListener("click", onClickCapture, true);
+      el.removeEventListener("dragstart", onDragStart);
+      box.removeAttribute("data-dragging");
       el.removeEventListener("touchstart", onTouch);
       el.removeEventListener("touchmove", onTouch);
       el.removeEventListener("touchend", onTouch);
