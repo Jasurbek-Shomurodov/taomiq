@@ -2335,6 +2335,8 @@ const uz: AdminDictionary = {
     },
     switchedOn: "Aksiya yoqildi.",
     switchedOff: "Aksiya oʻchirildi.",
+    filterAria: "Aksiyalar holati boʻyicha",
+    filterAll: "Barcha aksiyalar",
   },
   audit: {
     lead: "Pul, maoshlar, jamoa, sozlamalar, narxlar va buyurtmalarni kim va qachon oʻzgartirgani. Yozuvlarni baza yuritadi, ularni oʻzgartirib ham, oʻchirib ham boʻlmaydi.",

@@ -2345,6 +2345,8 @@ const en: AdminDictionary = {
     },
     switchedOn: "Promotion switched on.",
     switchedOff: "Promotion switched off.",
+    filterAria: "Promotions by state",
+    filterAll: "All promotions",
   },
   audit: {
     lead: "Who changed money, payroll, the team, settings, prices and orders, and when. The database keeps these records; they cannot be changed or deleted.",

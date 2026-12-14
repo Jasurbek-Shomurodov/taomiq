@@ -1,6 +1,6 @@
-import { PageSkeleton } from "../../kit/Skeleton";
+import { ToolbarListSkeleton } from "../../kit/Skeleton";
 
-/** Ingredients: the toolbar over the catalogue table. */
+/** Ingredients: the intro, the tiles, the toolbar with its two buttons at the right end, the category chips, then rows. */
 export default function Loading() {
-  return <PageSkeleton layout="table" />;
+  return <ToolbarListSkeleton tiles={3} action chips />;
 }

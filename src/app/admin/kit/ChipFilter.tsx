@@ -2,6 +2,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import Image from "next/image";
+import type { ReactNode } from "react";
 import { ScrollFade } from "./ScrollFade";
 
 export type Chip<K extends string> = {
@@ -11,6 +12,8 @@ export type Chip<K extends string> = {
   icon: LucideIcon;
   /** A picture of the group, when it has one: drawn in the icon's round place. */
   photo?: string | null;
+  /** A drawn mark of the group's own (an ingredient category's icon chip), in place of the round icon. */
+  glyph?: ReactNode;
   /** How many rows the chip shows; left out when it is not known. */
   count?: number;
 };
@@ -27,17 +30,25 @@ export function ChipFilter<K extends string>({
   chips,
   value,
   onChange,
+  wrap = false,
 }: {
   /** The group's accessible name. */
   label: string;
   chips: Chip<K>[];
   value: K | null;
   onChange: (next: K | null) => void;
+  /** Wrap onto more rows on a phone too, instead of scrolling sideways (a filter whose every option should show). */
+  wrap?: boolean;
 }) {
   return (
     <ScrollFade className="adm-chip-frame">
-      <div role="group" aria-label={label} className="adm-chips" data-scroll-x="">
-        {chips.map(({ key, label: words, icon: Icon, photo, count }) => (
+      <div
+        role="group"
+        aria-label={label}
+        className={wrap ? "adm-chips adm-chips-wrap" : "adm-chips"}
+        data-scroll-x={wrap ? undefined : ""}
+      >
+        {chips.map(({ key, label: words, icon: Icon, photo, glyph, count }) => (
           <button
             key={key ?? ""}
             type="button"
@@ -45,9 +56,11 @@ export function ChipFilter<K extends string>({
             onClick={() => onChange(key)}
             className="adm-chip"
           >
-            <span className="adm-chip-icon">
-              {photo ? <Image src={photo} alt="" fill sizes="28px" className="object-cover" /> : <Icon aria-hidden="true" />}
-            </span>
+            {glyph ?? (
+              <span className="adm-chip-icon">
+                {photo ? <Image src={photo} alt="" fill sizes="28px" className="object-cover" /> : <Icon aria-hidden="true" />}
+              </span>
+            )}
             <span>{words}</span>
             {count !== undefined && <span className="adm-chip-count">{count}</span>}
           </button>

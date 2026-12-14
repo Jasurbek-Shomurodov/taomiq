@@ -61,7 +61,7 @@ export async function OverviewTab({ period, locale }: TabProps) {
         />
         <StatTile
           label={o.orders}
-          value={now.orders}
+          numeric={{ value: now.orders }}
           icon={ShoppingBag}
           footer={
             <>
@@ -89,7 +89,7 @@ export async function OverviewTab({ period, locale }: TabProps) {
         />
         <StatTile
           label={<ReportLabeled topic="customers" locale={locale}>{o.customers}</ReportLabeled>}
-          value={now.customers}
+          numeric={{ value: now.customers }}
           icon={UsersRound}
           footer={
             <>
@@ -100,7 +100,7 @@ export async function OverviewTab({ period, locale }: TabProps) {
         />
         <StatTile
           label={<ReportLabeled topic="cancelled" locale={locale}>{o.cancelled}</ReportLabeled>}
-          value={now.cancelled}
+          numeric={{ value: now.cancelled }}
           icon={Ban}
           tone={now.cancelled > 0 ? "caution" : "accent"}
           footer={

@@ -770,7 +770,8 @@ test("admin iphone: wide tables are stacked rows, each figure after its label", 
 test("admin iphone: a long filter wraps instead of scrolling", async ({ page, adminURL }, info) => {
   for (const path of ["/audit", "/finance/records"]) {
     await open(page, adminURL, path, info.title, "uz");
-    const switches = page.locator(".adm-page .adm-segmented").filter({ visible: true });
+    // The audit log's areas are chips that wrap (kit/ChipLinks.tsx, wrap); the records' filters are switches.
+    const switches = page.locator(".adm-page :is(.adm-segmented, .adm-chips)").filter({ visible: true });
     expect(await switches.count(), `${path}: its filters`).toBeGreaterThan(0);
     const read = await switches.evaluateAll((nodes) =>
       nodes.map((node) => {

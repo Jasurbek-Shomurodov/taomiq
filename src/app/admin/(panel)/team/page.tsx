@@ -77,7 +77,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/admin/team"
             {t.team.waitingEmptyText}
           </EmptyState>
         ) : (
-          <ul>
+          <ul className="motion-stagger">
             {waiting.map((request) => (
               <RequestRow key={request.user_id} request={request} locale={locale} t={t} />
             ))}
@@ -86,7 +86,7 @@ export default async function TeamPage({ searchParams }: PageProps<"/admin/team"
       </Panel>
 
       <Panel flush title={t.team.members}>
-        <ul>
+        <ul className="motion-stagger">
           {data.team.map((member) => (
             <li
               key={member.user_id}

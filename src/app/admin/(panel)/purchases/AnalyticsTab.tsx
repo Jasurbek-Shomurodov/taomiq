@@ -71,15 +71,15 @@ export async function AnalyticsTab({ period, locale }: { period: ReportPeriod; l
   return (
     <>
       <div className="adm-stat-grid adm-stat-grid-wrap">
-        <StatTile label={ta.total} value={sum(data.total)} icon={Wallet} />
+        <StatTile label={ta.total} numeric={{ value: data.total, unit: t.common.currency }} icon={Wallet} />
         <StatTile
           label={ta.perDay}
-          value={perDay === null ? "—" : sum(perDay)}
+          numeric={{ value: perDay, unit: t.common.currency }}
           icon={CalendarCheck}
           footer={ta.perDayOf(data.days)}
         />
-        <StatTile label={ta.receipts} value={formatSum(data.receipts)} icon={ReceiptText} />
-        <StatTile label={ta.ingredients} value={formatSum(data.ingredients)} icon={Carrot} />
+        <StatTile label={ta.receipts} numeric={{ value: data.receipts }} icon={ReceiptText} />
+        <StatTile label={ta.ingredients} numeric={{ value: data.ingredients }} icon={Carrot} />
         <StatTile
           label={ta.daysWith}
           value={ta.daysWithOf(data.daysWithPurchases, data.days)}

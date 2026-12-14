@@ -56,14 +56,14 @@ export async function UsageTab({ period, locale }: { period: ReportPeriod; local
       </Notice>
 
       <div className="adm-stat-grid">
-        <StatTile label={tu.rations} value={formatSum(data.rations)} icon={ChefHat} footer={tu.rationsHint} />
+        <StatTile label={tu.rations} numeric={{ value: data.rations }} icon={ChefHat} footer={tu.rationsHint} />
         <StatTile
           label={tu.dishesCounted}
           value={tu.ofTotal(data.countedDishes, data.dishes)}
           icon={ClipboardList}
           tone={data.countedDishes < data.dishes ? "caution" : "accent"}
         />
-        <StatTile label={tu.ingredients} value={formatSum(data.rows.length)} icon={Scale} />
+        <StatTile label={tu.ingredients} numeric={{ value: data.rows.length }} icon={Scale} />
       </div>
 
       {data.noMenuRations > 0 && <Notice tone="caution">{t.shopping.noMenu(data.noMenuRations)}</Notice>}

@@ -102,6 +102,30 @@ test("a new promotion is checked before it is sent", async ({ page, adminURL }, 
   await expect(form.getByText(tp.fieldErrors.percent, { exact: true })).toHaveCount(0);
 });
 
+test("the promotions are cards under state chips that filter them, with New promotion at the chips' right end", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL("/promotions"));
+  const chips = page.getByRole("group", { name: tp.filterAria });
+  const chip = (words: string) => chips.getByRole("button", { name: new RegExp(`^${words} \\d+$`) });
+  const rows = page.locator("[data-promotion-row]");
+  await expect(rows).toHaveCount(7);
+  await expect(chip(tp.filterAll)).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(tp.filterAll)).toContainText("7");
+
+  await chip(tp.states.running).click();
+  await expect(chip(tp.states.running)).toHaveAttribute("aria-pressed", "true");
+  await expect(rows).toHaveCount(4);
+  await chip(tp.states.ended).click();
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute("data-promotion-row", "ended");
+  await chip(tp.filterAll).click();
+  await expect(rows).toHaveCount(7);
+
+  // "New promotion" is the toolbar's, not the top bar's.
+  await expect(page.locator(".adm-list-toolbar").getByRole("link", { name: tp.add })).toHaveAttribute("href", "/promotions/new");
+  await expect(page.locator(".adm-topbar").getByRole("link", { name: tp.add })).toHaveCount(0);
+});
+
 test("New promotion opens the form in a dialog over the list, and Escape closes it back to the list", async ({ page, adminURL }, info) => {
   await signIn(page, adminURL, info.title, info.project.name);
   await page.goto(adminURL("/promotions"));
@@ -109,7 +133,7 @@ test("New promotion opens the form in a dialog over the list, and Escape closes 
   const rows = page.locator("[data-promotion-row]");
   await expect(rows).toHaveCount(7);
 
-  await bar.getByRole("link", { name: tp.add }).click();
+  await page.locator(".adm-list-toolbar").getByRole("link", { name: tp.add }).click();
   const dialog = page.getByRole("dialog", { name: tp.newTitle });
   await expect(dialog).toBeVisible();
   await expect(page).toHaveURL(/\/promotions\/new$/);
@@ -129,7 +153,7 @@ test("New promotion opens the form in a dialog over the list, and Escape closes 
   await expect(rows).toHaveCount(7);
 
   // Opened again, the form starts empty: what was typed before was dropped with the dialog.
-  await bar.getByRole("link", { name: tp.add }).click();
+  await page.locator(".adm-list-toolbar").getByRole("link", { name: tp.add }).click();
   await expect(dialog).toBeVisible();
   await expect(dialog.locator("input[name=name]")).toHaveValue("");
   await page.keyboard.press("Escape");
@@ -168,7 +192,7 @@ test("a promotion's row opens its form in the dialog; the close button, Cancel a
 test("saving in the dialog closes it on the list", async ({ page, adminURL }, info) => {
   await signIn(page, adminURL, info.title, info.project.name);
   await page.goto(adminURL("/promotions"));
-  await page.locator(".adm-topbar").getByRole("link", { name: tp.add }).click();
+  await page.locator(".adm-list-toolbar").getByRole("link", { name: tp.add }).click();
   const dialog = page.getByRole("dialog", { name: tp.newTitle });
   await expect(dialog.locator("[data-promotion-form]")).toHaveCount(1);
   // Every length and program (none ticked), from today. The mock answers the insert with its rows, as a saved one.
@@ -194,7 +218,7 @@ test("a direct load of /promotions/new is the full page, not a dialog", async ({
 test("the dialog is a bottom sheet on a phone and centred on a wide screen", async ({ page, adminURL }, info) => {
   await signIn(page, adminURL, info.title, info.project.name);
   await page.goto(adminURL("/promotions"));
-  await page.locator(".adm-topbar").getByRole("link", { name: tp.add }).click();
+  await page.locator(".adm-list-toolbar").getByRole("link", { name: tp.add }).click();
   const dialog = page.getByRole("dialog", { name: tp.newTitle });
   await expect(dialog.locator("[data-promotion-form]")).toHaveCount(1);
   const viewport = page.viewportSize()!;

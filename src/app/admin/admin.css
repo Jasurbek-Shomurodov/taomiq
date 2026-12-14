@@ -1277,6 +1277,46 @@
       text-underline-offset: 4px;
     }
   }
+  /* Chips that are links (kit/ChipLinks.tsx, docs/plans/warm-wide-motion.md, slice 7): the current one is the chosen
+     chip. .adm-chips-wrap keeps a long row wrapping on a phone too, so every option is on the screen (the audit log's
+     areas, as its switch did: docs/plans/admin-ux-pass.md, A8). */
+  .adm-chip[aria-current="true"] {
+    border-color: var(--adm-accent);
+    background: var(--adm-accent);
+    color: var(--adm-on-accent);
+  }
+  .adm-chip[aria-current="true"] :is(.adm-chip-icon, .adm-chip-count) {
+    background: color-mix(in srgb, var(--adm-on-accent) 16%, transparent);
+    color: var(--adm-on-accent);
+  }
+  .adm-chip[aria-current="true"]:hover {
+    border-color: var(--adm-accent-hover);
+    background: var(--adm-accent-hover);
+  }
+  .adm-chip[data-nav-pending] {
+    scale: var(--press);
+  }
+  @media (max-width: 47.999rem) {
+    .adm-chips.adm-chips-wrap {
+      flex-wrap: wrap;
+      overflow-x: visible;
+    }
+  }
+  @media (forced-colors: active) {
+    .adm-chip[aria-current="true"] {
+      text-decoration: underline 2px;
+      text-underline-offset: 4px;
+    }
+  }
+  /* A promotion's card (promotions/page.tsx): the percent large at the top left, as a price on a menu card. */
+  .adm-promo-figure {
+    color: var(--adm-text);
+    font-size: calc(28px + var(--adm-type-step));
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+  }
 
   .adm-table-head {
     border-bottom: 1px solid var(--adm-border);

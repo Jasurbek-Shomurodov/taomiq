@@ -1,6 +1,6 @@
-import { PageSkeleton } from "../../kit/Skeleton";
+import { ToolbarListSkeleton } from "../../kit/Skeleton";
 
-/** Audit: the search and area chips over day groups of rows. */
+/** Audit: the intro, the search on its own row, the area chips, then the day groups of rows. */
 export default function Loading() {
-  return <PageSkeleton layout="table" />;
+  return <ToolbarListSkeleton chips />;
 }

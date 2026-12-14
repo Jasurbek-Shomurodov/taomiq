@@ -42,7 +42,7 @@ export async function RenewalsTab({ period, locale }: TabProps) {
   return (
     <>
       <div className="adm-stat-grid">
-        <StatTile label={r.ended} value={report.ended} icon={CalendarX2} footer={<span>{r.endedHint}</span>} />
+        <StatTile label={r.ended} numeric={{ value: report.ended }} icon={CalendarX2} footer={<span>{r.endedHint}</span>} />
         <StatTile
           label={<ReportLabeled topic="renewalRate" locale={locale}>{r.rate}</ReportLabeled>}
           value={rate === null ? DASH : formatPercent(rate, locale)}
@@ -55,7 +55,7 @@ export async function RenewalsTab({ period, locale }: TabProps) {
           icon={Timer}
           footer={<span>{r.early(report.early)}</span>}
         />
-        <StatTile label={r.waiting} value={report.waiting} icon={Hourglass} footer={<span>{r.waitingHint}</span>} />
+        <StatTile label={r.waiting} numeric={{ value: report.waiting }} icon={Hourglass} footer={<span>{r.waitingHint}</span>} />
       </div>
       <p className="adm-caption">{r.note}</p>
     </>

@@ -2555,6 +2555,9 @@ const ru = {
     },
     switchedOn: "Акция включена.",
     switchedOff: "Акция выключена.",
+    /** The list's filter chips (docs/plans/warm-wide-motion.md, slice 7). */
+    filterAria: "Акции по состоянию",
+    filterAll: "Все акции",
   },
   /** Audit (owner only): who changed money, payroll, the team, settings, prices and orders, and when. */
   audit: {

@@ -140,9 +140,9 @@ export default async function IngredientsPage({ searchParams }: PageProps<"/admi
   const missing: MissingFilter =
     one(params.nutrition) === "missing" ? "nutrition" : one(params.price) === "missing" ? "price" : "";
 
+  // "Enter prices" and "Add ingredient" are the toolbar's, at its right end (IngredientsBrowser).
   return (
     <div className="adm-page">
-      <TopBarActions>{addLink}</TopBarActions>
       <PageIntro>{ti.lead}</PageIntro>
       <IngredientsBrowser
         items={items}

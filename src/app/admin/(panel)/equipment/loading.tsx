@@ -1,6 +1,6 @@
-import { PageSkeleton } from "../../kit/Skeleton";
+import { ToolbarListSkeleton } from "../../kit/Skeleton";
 
-/** Equipment: the toolbar over the cards. */
+/** Equipment: the intro, the toolbar (the search, In use / Archive, "Add" at its right end), then the photo cards. */
 export default function Loading() {
-  return <PageSkeleton layout="cards" />;
+  return <ToolbarListSkeleton action cards />;
 }

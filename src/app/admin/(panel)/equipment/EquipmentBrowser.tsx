@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, CookingPot, Filter, ImageOff, Plus, X } from "lucide-react";
+import { Archive, CookingPot, Filter, Plus, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
@@ -40,8 +40,11 @@ function writeAddress({ q, status }: Filters) {
 }
 
 /**
- * The register: search over names and notes, In use / Archive, then cards with the photo, the name, the note, who
- * counted last and the quick count control. Filtered here; the whole register comes from the server.
+ * The register: the toolbar (docs/plans/warm-wide-motion.md, slice 7) with search over names and notes taking the
+ * row, In use / Archive and "Add" at its right end, then photo cards (as the dishes': 16:10, a warm placeholder
+ * without a photo) with the name, the note and who counted last, the quick count control at the card's foot. A card
+ * opens its item and lifts under the pointer; the cards rise in one after another. Filtered here; the whole register
+ * comes from the server.
  */
 export function EquipmentBrowser({
   items,
@@ -83,7 +86,7 @@ export function EquipmentBrowser({
 
   return (
     <>
-      <Panel as="div" className="flex flex-wrap items-center gap-3">
+      <div className="adm-list-toolbar">
         <SearchInput
           label={te.searchLabel}
           placeholder={te.searchPlaceholder}
@@ -94,7 +97,7 @@ export function EquipmentBrowser({
           }}
           maxLength={80}
           enterKeyHint="search"
-          className="w-full sm:w-auto sm:min-w-56 sm:flex-1"
+          className="w-full sm:w-auto sm:min-w-[22rem] sm:flex-1"
         />
         <div role="group" aria-label={te.statusAria} className="adm-segmented">
           {EQUIPMENT_STATUSES.map((key) => (
@@ -113,7 +116,11 @@ export function EquipmentBrowser({
             </button>
           ))}
         </div>
-      </Panel>
+        <Link href="/equipment/new" title={te.add} className="adm-btn adm-btn-primary ml-auto">
+          <Plus aria-hidden="true" />
+          <span className="max-sm:sr-only">{te.add}</span>
+        </Link>
+      </div>
 
       {ofStatus.length > 0 && (
         <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
@@ -161,37 +168,50 @@ export function EquipmentBrowser({
           </EmptyState>
         </Panel>
       ) : (
-        <ul className="motion-stagger grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(16rem,1fr))] sm:gap-4">
+        <ul className="adm-card-grid motion-stagger">
           {shown.map((item) => (
-            <li key={item.id} className="adm-panel adm-panel-flush flex min-w-0 flex-col">
-              <Link href={`/equipment/${item.id}`} tabIndex={-1} aria-hidden="true" className="block">
-                <span className="relative block aspect-[4/3] bg-adm-surface-muted">
-                  {item.photo ? (
-                    <Image src={item.photo} alt="" fill sizes="(min-width: 40rem) 20rem, 100vw" className="object-cover" />
-                  ) : (
-                    <ImageOff aria-hidden="true" className="absolute inset-0 m-auto size-6 text-adm-muted" />
-                  )}
-                </span>
-              </Link>
-              <div className="grid flex-1 content-start gap-1 p-3 sm:p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <Link
-                    href={`/equipment/${item.id}`}
-                    className="min-w-0 font-semibold leading-snug text-adm-text [overflow-wrap:anywhere] hover:underline"
-                  >
-                    {item.name}
-                  </Link>
-                  {item.archived && (
-                    <Badge tone="neutral" className="shrink-0">
-                      {te.archivedBadge}
-                    </Badge>
-                  )}
-                </div>
-                {item.note && <p className="text-[16px] text-adm-muted [overflow-wrap:anywhere]">{item.note}</p>}
-                <p className="adm-caption tabular-nums">{item.counted}</p>
-                <div className="mt-2">
+            <li key={item.id} className="min-w-0">
+              <article className="adm-panel adm-panel-flush adm-card-link adm-photo-card">
+                {/* The photo and the words are one link, named by the name alone. */}
+                <Link href={`/equipment/${item.id}`} className="adm-photo-card-main" aria-labelledby={`equipment-${item.id}`}>
+                  <span className="adm-photo">
+                    {item.photo ? (
+                      <Image
+                        src={item.photo}
+                        alt=""
+                        fill
+                        sizes="(min-width: 120rem) 20vw, (min-width: 64rem) 25vw, (min-width: 40rem) 50vw, 100vw"
+                        className="object-cover"
+                      />
+                    ) : (
+                      <span className="adm-photo-empty" aria-hidden="true">
+                        <span>
+                          <CookingPot />
+                        </span>
+                      </span>
+                    )}
+                  </span>
+                  <div className="adm-photo-card-body">
+                    <div className="flex items-start justify-between gap-3">
+                      <h3
+                        id={`equipment-${item.id}`}
+                        className="min-w-0 font-semibold leading-snug text-adm-text [overflow-wrap:anywhere]"
+                      >
+                        {item.name}
+                      </h3>
+                      {item.archived && (
+                        <Badge tone="neutral" className="shrink-0">
+                          {te.archivedBadge}
+                        </Badge>
+                      )}
+                    </div>
+                    {item.note && <p className="text-[16px] text-adm-muted [overflow-wrap:anywhere]">{item.note}</p>}
+                    <p className="adm-caption tabular-nums">{item.counted}</p>
+                  </div>
+                </Link>
+                <div className="adm-photo-card-foot">
                   {item.archived ? (
-                    <p className="text-sm tabular-nums text-adm-text">
+                    <p className="px-1 text-sm tabular-nums text-adm-text">
                       <span className="text-adm-muted">{te.countLabel}: </span>
                       <b className="font-semibold">{item.count}</b>
                     </p>
@@ -199,7 +219,7 @@ export function EquipmentBrowser({
                     <CountControl id={item.id} name={item.name} count={item.count} locale={locale} />
                   )}
                 </div>
-              </div>
+              </article>
             </li>
           ))}
         </ul>

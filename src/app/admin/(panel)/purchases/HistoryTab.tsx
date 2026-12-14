@@ -62,13 +62,14 @@ export async function HistoryTab({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-3">
-        <Suspense fallback={<Skeleton className="h-11 w-full rounded-adm-control sm:max-w-sm" />}>
+      {/* The search takes the row (docs/plans/warm-wide-motion.md, slice 7); the category and the method follow it. */}
+      <div className="adm-list-toolbar">
+        <Suspense fallback={<Skeleton className="h-11 min-w-0 flex-1 rounded-adm-control max-sm:w-full sm:min-w-[22rem]" />}>
           <SearchField
             label={th.searchLabel}
             placeholder={th.searchPlaceholder}
             maxLength={PURCHASE_SEARCH_MAX}
-            className="w-full sm:max-w-sm"
+            className="w-full sm:w-auto sm:min-w-[22rem] sm:flex-1"
           />
         </Suspense>
         {categories.length > 0 && (
@@ -138,7 +139,7 @@ export async function HistoryTab({
                   <th className="px-4 py-2.5 text-right font-medium">{th.columns.total}</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="motion-stagger">
                 {result.rows.map((row) => {
                   const names = row.items.map((item) => localized(item, "name", locale));
                   const items =

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { RollingNumber } from "@/components/motion/RollingNumber";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
 import { formatSum, htmlLang, type Locale } from "@/i18n/config";
 import type { Tone } from "../../kit/Badge";
@@ -23,13 +24,19 @@ export function sumText(value: number, t: AdminDictionary): string {
   return `${signed(value)} ${t.common.currency}`;
 }
 
-/** A tile's figure: the amount, the currency smaller and muted. */
+/**
+ * A tile's figure: the amount, the currency smaller and muted. The digits roll into place (components/motion/
+ * RollingNumber.tsx; docs/plans/warm-wide-motion.md, slice 7); the text is still "−1 250 000 сум", once.
+ */
 export function Money({ value, t, className = "" }: { value: number; t: AdminDictionary; className?: string }) {
   return (
-    <span className={className}>
-      {signed(value)}
-      <span className="ml-1.5 text-base font-medium text-adm-muted">{t.common.currency}</span>
-    </span>
+    <RollingNumber
+      value={value}
+      format={signed}
+      unit={t.common.currency}
+      unitClassName="ml-1.5 text-base font-medium text-adm-muted"
+      className={className}
+    />
   );
 }
 

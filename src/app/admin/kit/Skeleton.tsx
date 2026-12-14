@@ -348,3 +348,81 @@ export function ListSkeleton({ tiles = 0, action = false }: { tiles?: number; ac
     </div>
   );
 }
+
+/** A row of filter chips (kit/ChipFilter.tsx, ChipLinks.tsx) as it lands: rounded pills of a few widths. */
+function ChipRow({ count = 5 }: { count?: number }) {
+  return (
+    <div className="flex min-w-0 flex-1 gap-2 overflow-hidden">
+      {[28, 36, 24, 44, 40, 32, 30, 38].slice(0, count).map((width, i) => (
+        <Skeleton key={i} className="h-11 shrink-0 rounded-full" style={{ width: `${width / 4}rem` }} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Cards without photos under a row of chips with the add button at its right end (docs/plans/warm-wide-motion.md,
+ * slice 7: the promotions): the intro line, the toolbar, then the grid of cards with a big figure, words and a foot.
+ */
+export function ChipCardsSkeleton() {
+  return (
+    <div className="adm-page" aria-busy="true">
+      <LoadingStatus />
+      <Skeleton className="h-4 w-[40rem] max-w-full" />
+      <div className="adm-list-toolbar max-sm:flex-nowrap">
+        <ChipRow />
+        <Skeleton className="ml-auto h-11 w-40 shrink-0 rounded-adm-btn max-sm:w-11" />
+      </div>
+      <div className="adm-card-grid">
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="adm-panel adm-panel-flush">
+            <div className="grid gap-2 p-4">
+              <div className="flex justify-between gap-3">
+                <Skeleton className="h-8 w-20" />
+                <Skeleton className="h-6 w-24 rounded-full" />
+              </div>
+              <Skeleton className="h-4 w-1/2" />
+              <Skeleton className="h-3 w-2/3" />
+              <Skeleton className="h-3 w-1/2" />
+            </div>
+            <div className="flex items-center justify-between border-t border-adm-border px-3 py-2.5">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-7 w-12 rounded-full" />
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * A list screen of the stock and business sections as it lands (docs/plans/warm-wide-motion.md, slice 7): the intro
+ * line, an optional row of headline figures, the toolbar (the search taking the row, the add button at its right end
+ * when `action`), an optional row of filter chips, then the rows or photo cards.
+ */
+export function ToolbarListSkeleton({
+  tiles = 0,
+  action = false,
+  chips = false,
+  cards = false,
+}: {
+  tiles?: number;
+  action?: boolean;
+  chips?: boolean;
+  cards?: boolean;
+}) {
+  return (
+    <div className="adm-page" aria-busy="true">
+      <LoadingStatus />
+      <Skeleton className="h-4 w-[40rem] max-w-full" />
+      {tiles > 0 && <TileRow count={tiles} />}
+      <div className="adm-list-toolbar max-sm:flex-nowrap">
+        <Skeleton className="h-11 min-w-0 flex-1 rounded-adm-control sm:min-w-[22rem]" />
+        {action && <Skeleton className="ml-auto h-11 w-40 shrink-0 rounded-adm-btn max-sm:w-11" />}
+      </div>
+      {chips && <ChipRow />}
+      {cards ? <CardGrid /> : <Rows count={8} />}
+    </div>
+  );
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, Banknote, Carrot, CircleCheck, Filter, Globe, Plus, TriangleAlert, X } from "lucide-react";
+import { Archive, Banknote, Carrot, CircleCheck, Filter, Globe, LayoutGrid, Plus, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
@@ -9,6 +9,7 @@ import { foldSearchText } from "@/lib/admin/dish-status";
 import { INGREDIENT_STATUSES, type IngredientStatus } from "@/lib/admin/ingredients";
 import type { IngredientIconKey, IngredientIconTone } from "@/lib/ingredient-icons";
 import { Badge } from "../../kit/Badge";
+import { ChipFilter } from "../../kit/ChipFilter";
 import { EmptyState } from "../../kit/EmptyState";
 import { IngredientIconChip } from "../../kit/IconPicker";
 import { Panel } from "../../kit/Panel";
@@ -71,11 +72,13 @@ const lacks = (item: IngredientListItem, missing: MissingFilter) =>
 
 /**
  * The catalogue: tiles for how many ingredients in use have their nutrition and how many have no price yet (each with
- * a one-tap filter), search over the names in any language, a category filter, In use / Archive and All / Without
- * nutrition / Without price, then the ingredients grouped by category (in the categories' order), each group a card
- * with the category's icon, name and count. A category with nothing in it stays as its heading alone while no filter
- * is on. Each row: the ingredient's icon, names, an "on the site" mark, unit, nutrition and price. Filtered here; the
- * whole catalogue comes from the server.
+ * a one-tap filter; the figures roll into place), then the toolbar (docs/plans/warm-wide-motion.md, slice 7): search
+ * over the names in any language taking the row, "Enter prices" and "Add ingredient" at its right end; under it In use
+ * / Archive and All / Without nutrition / Without price, then the categories as chips with their icons and counts.
+ * Then the ingredients grouped by category (in the categories' order), each group a card with the category's icon,
+ * name and count, rising in one after another. A category with nothing in it stays as its heading alone while no
+ * filter is on. Each row: the ingredient's icon, names, an "on the site" mark, unit, nutrition and price. Filtered
+ * here; the whole catalogue comes from the server.
  */
 export function IngredientsBrowser({
   items,
@@ -108,12 +111,9 @@ export function IngredientsBrowser({
 
   const words = foldSearchText(query).split(" ").filter(Boolean);
   const ofStatus = items.filter((item) => item.archived === (status === "archived"));
-  const shown = ofStatus.filter(
-    (item) =>
-      (!category || item.categoryId === category) &&
-      lacks(item, missing) &&
-      words.every((word) => item.search.includes(word)),
-  );
+  // Every filter but the category: what the category chips count.
+  const found = ofStatus.filter((item) => lacks(item, missing) && words.every((word) => item.search.includes(word)));
+  const shown = found.filter((item) => !category || item.categoryId === category);
   const filtering = category !== "" || words.length > 0 || missing !== "";
   const counts = {
     active: items.filter((item) => !item.archived).length,
@@ -173,14 +173,14 @@ export function IngredientsBrowser({
         <div className="adm-stat-grid sm:grid-cols-2 lg:grid-cols-3">
           <StatTile
             label={ti.nutrition.tiles.ready}
-            value={counts.active - activeMissing}
+            numeric={{ value: counts.active - activeMissing }}
             icon={CircleCheck}
             tone="positive"
             footer={ti.nutrition.tiles.readyOf(counts.active)}
           />
           <StatTile
             label={ti.nutrition.tiles.missing}
-            value={activeMissing}
+            numeric={{ value: activeMissing }}
             icon={TriangleAlert}
             tone={activeMissing > 0 ? "caution" : "accent"}
             footer={
@@ -200,7 +200,7 @@ export function IngredientsBrowser({
           <div className="grid sm:col-span-2 lg:col-span-1">
             <StatTile
               label={ti.priceTiles.missing}
-              value={activeNoPrice}
+              numeric={{ value: activeNoPrice }}
               icon={Banknote}
               tone={activeNoPrice > 0 ? "caution" : "accent"}
               footer={
@@ -223,7 +223,8 @@ export function IngredientsBrowser({
         </div>
       )}
 
-      <Panel as="div" className="flex flex-wrap items-center gap-3">
+      {/* On a phone the search has the first row to itself and the two buttons the second, at its right end. */}
+      <div className="adm-list-toolbar">
         <SearchInput
           label={ti.searchLabel}
           placeholder={ti.searchPlaceholder}
@@ -234,29 +235,23 @@ export function IngredientsBrowser({
           }}
           maxLength={80}
           enterKeyHint="search"
-          className="w-full sm:w-auto sm:min-w-72 sm:flex-1"
+          className="w-full sm:w-auto sm:min-w-[22rem] sm:flex-1"
         />
-        {/* On phones the category takes the whole row under the search (it used to share one with the status switch
-            and collapse to a 30 px box). */}
-        <label className="flex min-w-0 items-center gap-2 max-sm:w-full">
-          <span className="sr-only">{ti.categoryLabel}</span>
-          <Filter aria-hidden="true" className="size-4 shrink-0 text-adm-muted" />
-          <select
-            value={category}
-            onChange={(event) => {
-              setCategory(event.target.value);
-              update({ category: event.target.value });
-            }}
-            className="adm-input w-full sm:w-auto"
-          >
-            <option value="">{ti.allCategories}</option>
-            {groups.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* The page's two buttons at the row's right end, their words hidden on a phone (the names stay). */}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <Link href="/ingredients/prices" title={ti.enterPrices} className="adm-btn adm-btn-outline">
+            <Banknote aria-hidden="true" />
+            <span className="max-sm:sr-only">{ti.enterPrices}</span>
+          </Link>
+          <Link href="/ingredients/new" title={ti.add} className="adm-btn adm-btn-primary">
+            <Plus aria-hidden="true" />
+            <span className="max-sm:sr-only">{ti.add}</span>
+          </Link>
+        </div>
+      </div>
+
+      {/* In use / Archive, and what is missing. */}
+      <div className="flex flex-wrap items-center gap-3">
         <div role="group" aria-label={ti.statusAria} className="adm-segmented">
           {INGREDIENT_STATUSES.map((key) => (
             <button
@@ -290,7 +285,29 @@ export function IngredientsBrowser({
             </button>
           ))}
         </div>
-      </Panel>
+      </div>
+
+      {/* The categories as chips with their own icons and how many of what the other filters leave each holds. */}
+      {groups.length > 0 && (
+        <ChipFilter
+          label={ti.categoryLabel}
+          value={category || null}
+          onChange={(next) => {
+            setCategory(next ?? "");
+            update({ category: next ?? "" });
+          }}
+          chips={[
+            { key: null, label: ti.allCategories, icon: LayoutGrid, count: found.length },
+            ...groups.map((group) => ({
+              key: group.id,
+              label: group.name,
+              icon: LayoutGrid,
+              glyph: <IngredientIconChip icon={group.icon} tone={group.iconTone} size="sm" />,
+              count: found.filter((item) => item.categoryId === group.id).length,
+            })),
+          ]}
+        />
+      )}
 
       {ofStatus.length > 0 && (
         <div className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-2">
@@ -352,22 +369,24 @@ export function IngredientsBrowser({
           </EmptyState>
         </Panel>
       ) : (
-        visibleGroups.map((group) => (
-          <Panel
-            key={group.id || "none"}
-            flush
-            title={
-              <span className="flex items-center gap-2.5">
-                <IngredientIconChip icon={group.icon} tone={group.iconTone} />
-                <span className="min-w-0">{group.name}</span>
-                <span className="adm-count tabular-nums">{group.items.length}</span>
-              </span>
-            }
-            description={group.items.length === 0 ? ti.emptyGroup : undefined}
-          >
-            {group.items.length > 0 && <GroupTable items={group.items} locale={locale} />}
-          </Panel>
-        ))
+        <div className="motion-stagger grid gap-5 max-sm:gap-4">
+          {visibleGroups.map((group) => (
+            <Panel
+              key={group.id || "none"}
+              flush
+              title={
+                <span className="flex items-center gap-2.5">
+                  <IngredientIconChip icon={group.icon} tone={group.iconTone} />
+                  <span className="min-w-0">{group.name}</span>
+                  <span className="adm-count tabular-nums">{group.items.length}</span>
+                </span>
+              }
+              description={group.items.length === 0 ? ti.emptyGroup : undefined}
+            >
+              {group.items.length > 0 && <GroupTable items={group.items} locale={locale} />}
+            </Panel>
+          ))}
+        </div>
       )}
     </>
   );

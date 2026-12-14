@@ -1,6 +1,6 @@
-import { PageSkeleton } from "../../kit/Skeleton";
+import { ChipCardsSkeleton } from "../../kit/Skeleton";
 
-/** Promotions: the list. */
+/** Promotions: the intro, the state chips with "New promotion" at their right end, then the cards. */
 export default function Loading() {
-  return <PageSkeleton layout="cards" />;
+  return <ChipCardsSkeleton />;
 }

@@ -74,9 +74,9 @@ export default async function EquipmentPage({ searchParams }: PageProps<"/admin/
     }))
     .sort((a, b) => collator.compare(a.name, b.name));
 
+  // "Add" is the toolbar's, at its right end (EquipmentBrowser).
   return (
     <div className="adm-page">
-      <TopBarActions>{addLink}</TopBarActions>
       <PageIntro>{te.lead}</PageIntro>
       <EquipmentBrowser
         items={items}

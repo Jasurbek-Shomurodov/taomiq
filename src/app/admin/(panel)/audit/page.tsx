@@ -35,12 +35,12 @@ import { loadAuditFeed } from "@/lib/admin/audit-queries";
 import { requireOwner } from "@/lib/admin/auth";
 import { formatDay } from "@/lib/admin/orders";
 import { addDays, tashkentDay } from "@/lib/admin/stats";
+import { ChipLinks } from "../../kit/ChipLinks";
 import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
 import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
 import { SearchField } from "../../kit/SearchField";
-import { Segmented } from "../../kit/Segmented";
 import { Skeleton } from "../../kit/Skeleton";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -103,7 +103,9 @@ function groupByDay(items: readonly AuditItem[]): Day[] {
  * payroll, the team, settings, catalogue prices and orders, read from public.audit_feed (migration 0019), which
  * refuses anyone but the owner. `?area=` filters by area, `?q=` searches (actor, subject, amounts, order numbers),
  * `?before=&bk=` is the cursor of an older page (100 rows a page). Each row: time, who, what in the reader's
- * language, and a link to the record while it exists.
+ * language, and a link to the record while it exists. The search takes its own row and the areas are chips with their
+ * icons that wrap on a phone, every area on the screen; the day groups rise in one after another
+ * (docs/plans/warm-wide-motion.md, slice 7).
  */
 export default async function AuditPage({ searchParams }: PageProps<"/admin/audit">) {
   const { supabase, staff } = await requireOwner();
@@ -140,26 +142,26 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
         <p className="adm-caption">{a.since}</p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Suspense fallback={<Skeleton className="h-11 w-full rounded-adm-control sm:max-w-sm" />}>
+      <div className="adm-list-toolbar">
+        <Suspense fallback={<Skeleton className="h-11 min-w-0 flex-1 rounded-adm-control" />}>
           <SearchField
             label={a.searchLabel}
             placeholder={a.searchPlaceholder}
             maxLength={AUDIT_SEARCH_MAX}
             reset={CURSOR_PARAMS}
-            className="w-full sm:max-w-sm"
+            className="min-w-0 flex-1"
           />
         </Suspense>
-        <Segmented
-          label={a.areasAria}
-          value={area ?? "all"}
-          items={[
-            { key: "all", label: a.areas.all, href: href({ area: null, q }) },
-            ...AUDIT_AREAS.map((key) => ({ key, label: a.areas[key], href: href({ area: key, q }) })),
-          ]}
-          className="max-w-full"
-        />
       </div>
+      <ChipLinks
+        label={a.areasAria}
+        value={area ?? "all"}
+        wrap
+        chips={[
+          { key: "all", label: a.areas.all, icon: History, href: href({ area: null, q }) },
+          ...AUDIT_AREAS.map((key) => ({ key, label: a.areas[key], icon: AREA_ICONS[key], href: href({ area: key, q }) })),
+        ]}
+      />
 
       {!result ? (
         <Notice tone="negative" retry={{ href: href({ area, q, cursor }), label: t.common.retry }}>
@@ -209,15 +211,17 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/audi
           <p className="adm-caption tabular-nums" aria-live="polite">
             {a.shown(result.items.length)}
           </p>
-          {groupByDay(result.items).map((day) => (
-            <Panel key={day.day} flush title={dayTitle(day.day)}>
-              <ul>
-                {day.items.map((item) => (
-                  <AuditRow key={item.key} item={item} locale={locale} t={t} />
-                ))}
-              </ul>
-            </Panel>
-          ))}
+          <div className="motion-stagger grid gap-5 max-sm:gap-4">
+            {groupByDay(result.items).map((day) => (
+              <Panel key={day.day} flush title={dayTitle(day.day)}>
+                <ul>
+                  {day.items.map((item) => (
+                    <AuditRow key={item.key} item={item} locale={locale} t={t} />
+                  ))}
+                </ul>
+              </Panel>
+            ))}
+          </div>
         </>
       )}
 
