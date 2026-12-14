@@ -22,9 +22,20 @@ export function orderedMethodRows(report: PaymentMethodsReport): PaymentMethodRo
 
 /**
  * The split itself, a stacked bar and a row per method: shared by the Payments tab and the overview's owner block.
- * Shares are of revenue. The "not recorded" row carries its "?".
+ * Shares are of revenue. The "not recorded" row carries its "?". `bar={false}` leaves the stacked bar out, for a
+ * place that draws the shares another way (the overview's ring, docs/plans/warm-wide-motion.md, slice 4).
  */
-export function PaymentSplit({ report, locale, t }: { report: PaymentMethodsReport; locale: Locale; t: AdminDictionary }) {
+export function PaymentSplit({
+  report,
+  locale,
+  t,
+  bar = true,
+}: {
+  report: PaymentMethodsReport;
+  locale: Locale;
+  t: AdminDictionary;
+  bar?: boolean;
+}) {
   const p = t.reports.payments;
   const rows = orderedMethodRows(report);
   const percent = (part: number) => {
@@ -33,18 +44,20 @@ export function PaymentSplit({ report, locale, t }: { report: PaymentMethodsRepo
   };
   return (
     <>
-      <div aria-hidden="true" className="flex h-3 gap-[2px] overflow-hidden rounded-full bg-adm-surface-muted">
-        {rows
-          .filter((row) => row.revenue > 0)
-          .map((row) => (
-            <span
-              key={row.method ?? "none"}
-              className={TONE_FILL[toneOf(row)]}
-              style={{ width: `${(shareOf(row.revenue, report.revenue) ?? 0) * 100}%` }}
-            />
-          ))}
-      </div>
-      <div className="mt-4 grid gap-4">
+      {bar && (
+        <div aria-hidden="true" className="flex h-3 gap-[2px] overflow-hidden rounded-full bg-adm-surface-muted">
+          {rows
+            .filter((row) => row.revenue > 0)
+            .map((row) => (
+              <span
+                key={row.method ?? "none"}
+                className={TONE_FILL[toneOf(row)]}
+                style={{ width: `${(shareOf(row.revenue, report.revenue) ?? 0) * 100}%` }}
+              />
+            ))}
+        </div>
+      )}
+      <div className={`grid gap-4 ${bar ? "mt-4" : ""}`}>
         {rows.map((row) => (
           <ProgressRow
             key={row.method ?? "none"}

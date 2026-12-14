@@ -43,8 +43,9 @@ export async function DaysAheadOverview({ locale }: { locale: Locale }) {
           {t.home.endingFailed}
         </Notice>
       )}
-      {/* The fill variant: one or two tiles stay as wide as the tiles of the full rows around them (admin.css). */}
-      <div className="adm-stat-grid adm-stat-grid-fill">
+      {/* The fill variant: one or two tiles stay as wide as the tiles of the full rows around them, and on the KPI
+          row's tracks (two, four from an 80 rem window: admin.css, .adm-kpi-grid), each under a KPI tile. */}
+      <div className="adm-stat-grid adm-stat-grid-fill adm-kpi-grid">
         <StatTile
           label={t.home.tomorrowRations}
           numeric={{ value: rations ? rations.firm : null }}

@@ -611,3 +611,163 @@ test("the sidebar's language switch changes the page in place and saves the choi
   await page.reload();
   await expect(heading).toHaveText(uz.nav.settings);
 });
+
+// ---------- docs/plans/warm-wide-motion.md, slice 4: the overview laid out as Zar Kebab's dashboard ----------
+
+/** The tops and lefts of a set of boxes, rounded, once their entrance is over. */
+async function boxes(page: Page, selector: string) {
+  await entranceSettled(page);
+  return page.locator(selector).evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const box = node.getBoundingClientRect();
+      return { top: Math.round(box.top), left: Math.round(box.left), width: Math.round(box.width) };
+    }),
+  );
+}
+
+test("the overview's KPI row is four across from an 80 rem window and two below it, and the chart has its side panel beside it", async ({ page, adminURL, isMobile }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  if (!isMobile) await page.setViewportSize(LAPTOP_WINDOW);
+  await page.goto(adminURL("/"));
+  await expect(page.locator(".adm-page [aria-busy=true], .adm-page .adm-skeleton")).toHaveCount(0);
+
+  const kpis = ".adm-kpi-grid:not(.adm-stat-grid-fill) > *";
+  await expect(page.locator(kpis)).toHaveCount(4);
+  const split = page.locator(".adm-overview-split");
+  await expect(split.locator("> *"), "the chart panel and the payment methods").toHaveCount(2);
+  await expect(split.locator("> *").nth(1).getByRole("heading", { level: 2 })).toHaveText(ru.home.paymentsTitle);
+
+  if (isMobile) {
+    // A phone: two tiles to a row, and the side panel under the chart.
+    const tiles = await boxes(page, kpis);
+    expect(new Set(tiles.map((tile) => tile.top)).size, "two rows of two").toBe(2);
+    const panels = await boxes(page, ".adm-overview-split > *");
+    expect(panels[1].top, "the side panel is under the chart").toBeGreaterThan(panels[0].top);
+    return;
+  }
+
+  const wide = await boxes(page, kpis);
+  expect(new Set(wide.map((tile) => tile.top)).size, "1440: the four tiles share one row").toBe(1);
+  const side = await boxes(page, ".adm-overview-split > *");
+  expect(side[1].top, "1440: the side panel is beside the chart").toBe(side[0].top);
+  expect(side[0].width, "1440: the chart takes two thirds").toBeGreaterThan(side[1].width * 1.5);
+  // The days ahead sit on the KPI row's tracks: the first under the first tile.
+  const days = await boxes(page, ".adm-stat-grid-fill > *");
+  expect(days[0].left).toBe(wide[0].left);
+  expect(days[0].width).toBe(wide[0].width);
+
+  await page.setViewportSize(SMALL_LAPTOP);
+  const narrow = await boxes(page, kpis);
+  expect(new Set(narrow.map((tile) => tile.top)).size, "1024: two rows of two, never three over one").toBe(2);
+  const stacked = await boxes(page, ".adm-overview-split > *");
+  expect(stacked[1].top, "1024: the side panel is under the chart").toBeGreaterThan(stacked[0].top);
+});
+
+// ---------- slice 5: dishes and tech cards as photo cards, with chip filters and a remembered view ----------
+
+test("the dishes' and the tech cards' cards / table choice is remembered for each page on its own", async ({ page, adminURL, context }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  const views = (name: string) => page.getByRole("group", { name: ru.dishes.viewLabel }).getByRole("button", { name, exact: true });
+
+  // Dishes: photo cards by default, each a link to its dish with its tech card in the foot.
+  await page.goto(adminURL("/dishes"));
+  const cards = page.locator("main .adm-card-grid > li");
+  await expect(cards).toHaveCount(3);
+  await expect(views(ru.dishes.viewCards)).toHaveAttribute("aria-pressed", "true");
+  await expect(cards.first().getByRole("link", { name: ru.nav.techCards })).toHaveAttribute("href", /^\/tech-cards\/e2e/);
+  // No photo in the mock: the warm placeholder with the plate.
+  await expect(cards.first().locator(".adm-photo-empty svg")).toBeVisible();
+  // "Add dish" is at the right end of the toolbar.
+  await expect(page.locator(".adm-list-toolbar").getByRole("link", { name: ru.dishes.add })).toHaveAttribute("href", "/dishes/new");
+
+  await views(ru.dishes.viewList).click();
+  await expect(page.locator("main table")).toBeVisible();
+  await expect(cards).toHaveCount(0);
+  await page.reload();
+  await expect(views(ru.dishes.viewList), "the table again after a reload").toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("main table")).toBeVisible();
+
+  // Tech cards: their own choice, the table by default, whatever the dishes show.
+  await page.goto(adminURL("/tech-cards"));
+  await expect(views(ru.dishes.viewList)).toHaveAttribute("aria-pressed", "true");
+  await views(ru.dishes.viewCards).click();
+  const techCards = page.locator("main .adm-card-grid > li");
+  await expect(techCards).toHaveCount(3);
+  // A card's tick still picks it for printing.
+  await techCards.first().getByRole("checkbox").check();
+  await expect(page.getByRole("button", { name: ru.techCards.printSelected(1) })).toBeEnabled();
+  await page.reload();
+  await expect(views(ru.dishes.viewCards), "the cards again after a reload").toHaveAttribute("aria-pressed", "true");
+  await expect(techCards).toHaveCount(3);
+
+  // Back on the dishes: still their table.
+  await page.goto(adminURL("/dishes"));
+  await expect(views(ru.dishes.viewList)).toHaveAttribute("aria-pressed", "true");
+  const saved = Object.fromEntries((await context.cookies(adminURL("/"))).map((cookie) => [cookie.name, cookie.value]));
+  expect(saved.admin_dishes_view).toBe("list");
+  expect(saved.admin_tech_cards_view).toBe("cards");
+});
+
+test("the status chips filter the dishes and the tech cards, with their counts for the search as typed", async ({ page, adminURL, isMobile }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL("/dishes"));
+  const chips = page.getByRole("group", { name: ru.dishes.statusLabel });
+  const chip = (words: string) => chips.getByRole("button", { name: new RegExp(`^${words}`) });
+  const cards = page.locator("main .adm-card-grid > li");
+
+  // The mock's three dishes: none hidden, two without a verified card, none with a photo.
+  await expect(chip(ru.dishes.allStatuses)).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(ru.dishes.allStatuses).locator(".adm-chip-count")).toHaveText("3");
+  await expect(chip(ru.dishes.filters["no-card"]).locator(".adm-chip-count")).toHaveText("2");
+  await expect(chip(ru.dishes.filters.hidden).locator(".adm-chip-count")).toHaveText("0");
+
+  await chip(ru.dishes.filters["no-card"]).click();
+  await expect(chip(ru.dishes.filters["no-card"])).toHaveAttribute("aria-pressed", "true");
+  await expect(chip(ru.dishes.allStatuses)).toHaveAttribute("aria-pressed", "false");
+  await expect(cards).toHaveCount(2);
+  await expect(page).toHaveURL(/\?status=no-card$/);
+  await expect(page.getByText(ru.dishes.countOf(2, 3))).toBeVisible();
+
+  // The search narrows the counts too.
+  await page.getByRole("searchbox", { name: ru.dishes.searchLabel }).fill("омлет");
+  await expect(chip(ru.dishes.allStatuses).locator(".adm-chip-count")).toHaveText("1");
+  await expect(chip(ru.dishes.filters["no-card"]).locator(".adm-chip-count")).toHaveText("1");
+  await expect(cards).toHaveCount(1);
+
+  // A reload keeps the chip (the address carries it).
+  await page.reload();
+  await expect(chip(ru.dishes.filters["no-card"])).toHaveAttribute("aria-pressed", "true");
+
+  // The chosen chip is the filled control (forest): its background is the accent's.
+  const filled = await chip(ru.dishes.filters["no-card"]).evaluate((node) => {
+    const probe = document.createElement("span");
+    probe.style.color = "var(--adm-accent)";
+    node.closest(".admin, body")!.append(probe);
+    const accent = getComputedStyle(probe).color;
+    probe.remove();
+    return { background: getComputedStyle(node).backgroundColor, accent };
+  });
+  expect(filled.background).toBe(filled.accent);
+
+  // On a phone the chips are one row that scrolls sideways in its fading frame, declared as a scroller.
+  if (isMobile) {
+    const row = page.locator(".adm-chips");
+    await expect(row).toHaveAttribute("data-scroll-x", "");
+    expect(await row.evaluate((node) => getComputedStyle(node).overflowX)).toBe("auto");
+    const tops = await row.locator("> button").evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
+    expect(new Set(tops).size, "one row of chips").toBe(1);
+  }
+
+  // Tech cards: All / Ready / Not ready chips; the shown rows follow the chosen one.
+  await page.goto(adminURL("/tech-cards"));
+  const tc = ru.techCards;
+  const cardChips = page.getByRole("group", { name: tc.filterLabel });
+  const count = async (words: string) =>
+    Number(await cardChips.getByRole("button", { name: new RegExp(`^${words}`) }).locator(".adm-chip-count").textContent());
+  expect(await count(tc.filters.all)).toBe(3);
+  const ready = await count(tc.filters.ready);
+  expect(ready + (await count(tc.filters.incomplete))).toBe(3);
+  await cardChips.getByRole("button", { name: new RegExp(`^${tc.filters.ready}`) }).click();
+  await expect(page).toHaveURL(/\?status=ready$/);
+  await expect(page.locator('tbody input[type="checkbox"][name="id"]')).toHaveCount(ready);
+});

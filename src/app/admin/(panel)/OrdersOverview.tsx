@@ -1,4 +1,6 @@
 import { CalendarCheck, ChartColumn, Inbox, ShoppingBag, Wallet } from "lucide-react";
+import type { ReactNode } from "react";
+import { RollingNumber } from "@/components/motion/RollingNumber";
 import { getAdminDictionary } from "@/i18n/admin";
 import { formatSum, htmlLang, type Locale } from "@/i18n/config";
 import { ORDER_STATUSES } from "@/lib/admin/orders";
@@ -36,15 +38,29 @@ function dayDate(day: string): Date {
  * The owner's order figures: KPI tiles, the 30-day chart, status, program and source breakdowns. Rendered for owners
  * only (the loader returns null for anyone else). A failed count prints "—" in its tile; a failed row read replaces
  * the chart and breakdowns with one notice and leaves the rest of the overview alone.
+ *
+ * Laid out as Zar Kebab's dashboard (docs/plans/warm-wide-motion.md, slice 4): a row of four KPI tiles from an 80 rem
+ * window (two on a phone or a tablet), then the chart panel with its figures of the 30 days beside `side` (the payment
+ * methods, streamed on their own), then the breakdowns. Rows rise in one after another on first paint.
  */
-export async function OrdersOverview({ locale, chart }: { locale: Locale; chart: ChartMode }) {
+export async function OrdersOverview({ locale, chart, side }: { locale: Locale; chart: ChartMode; side?: ReactNode }) {
   const stats = await loadOrderStats();
   if (!stats) return null;
-  return <OrdersOverviewView stats={stats} locale={locale} chart={chart} />;
+  return <OrdersOverviewView stats={stats} locale={locale} chart={chart} side={side} />;
 }
 
 /** The figures as markup, from already-loaded stats (no data access). */
-export function OrdersOverviewView({ stats, locale, chart }: { stats: OrderStats; locale: Locale; chart: ChartMode }) {
+export function OrdersOverviewView({
+  stats,
+  locale,
+  chart,
+  side,
+}: {
+  stats: OrderStats;
+  locale: Locale;
+  chart: ChartMode;
+  side?: ReactNode;
+}) {
   const t = getAdminDictionary(locale);
   const { summary } = stats;
   const sum = (value: number) => `${formatSum(value)} ${t.common.currency}`;
@@ -61,7 +77,7 @@ export function OrdersOverviewView({ stats, locale, chart }: { stats: OrderStats
       )}
       {stats.partial && <Notice tone="caution">{t.home.partial(formatSum(STATS_ROW_CAP))}</Notice>}
 
-      <div className="adm-stat-grid">
+      <div className="adm-stat-grid adm-kpi-grid">
         <StatTile
           label={t.home.newOrders}
           numeric={{ value: stats.waiting }}
@@ -109,10 +125,46 @@ export function OrdersOverviewView({ stats, locale, chart }: { stats: OrderStats
         />
       </div>
 
-      {summary && (
-        <OrderBreakdowns summary={summary} partial={stats.partial} chart={chart} locale={locale} sum={sum} />
+      {summary ? (
+        <OrderBreakdowns summary={summary} partial={stats.partial} chart={chart} locale={locale} sum={sum} side={side} />
+      ) : (
+        side
       )}
     </>
+  );
+}
+
+/**
+ * One figure of the 30 days inside the chart panel (Zar Kebab's "today at a glance" tiles): a label, the figure
+ * rolling in, and its change against the previous 30 days when there is one to show.
+ */
+function MiniStat({
+  label,
+  value,
+  unit,
+  change,
+  locale,
+}: {
+  label: ReactNode;
+  value: number | null;
+  unit?: string;
+  change?: number | null;
+  locale: Locale;
+}) {
+  const t = getAdminDictionary(locale);
+  return (
+    <div className="adm-mini-stat">
+      <p className="adm-caption">{label}</p>
+      <p className="adm-mini-figure">
+        <RollingNumber value={value} unit={unit} unitClassName="ml-1 text-[0.6em] font-medium text-adm-muted" />
+      </p>
+      {change !== undefined && change !== null && (
+        <p className="adm-caption flex flex-wrap items-center gap-x-2 gap-y-1">
+          <ChangeBadge change={change} locale={locale} />
+          <span>{t.home.vsPrevious}</span>
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -122,12 +174,14 @@ function OrderBreakdowns({
   chart,
   locale,
   sum,
+  side,
 }: {
   summary: OrdersSummary;
   partial: boolean;
   chart: ChartMode;
   locale: Locale;
   sum: (value: number) => string;
+  side?: ReactNode;
 }) {
   const t = getAdminDictionary(locale);
   const lang = htmlLang[locale];
@@ -148,24 +202,15 @@ function OrderBreakdowns({
   const top = Math.max(0, ...bars.map((bar) => bar.value));
   // Like for like: the period so far against the same stretch 30 days earlier (stats.summarizeOrders). A cut at the
   // row cap drops the oldest days first, which are the comparison period: no change then.
-  const periodChange = partial ? null : percentChange(pick(summary.period), pick(summary.previous));
+  const change = (key: keyof Tally) => (partial ? null : percentChange(summary.period[key], summary.previous[key]));
+  // A count is every order placed, a value leaves cancelled orders out: the average is over the orders it counts.
+  const counted = summary.period.orders - summary.byStatus.cancelled;
+  const average = counted > 0 ? Math.round(summary.period.value / counted) : null;
 
   const chartPanel = (
     <Panel
       title={t.home.chartTitle}
-      description={
-        <>
-          <span className="tabular-nums">
-            {t.home.ordersCount(summary.period.orders)} · {sum(summary.period.value)}
-          </span>
-          {periodChange !== null && (
-            <>
-              {" "}
-              <ChangeBadge change={periodChange} locale={locale} /> {t.home.vsPrevious}
-            </>
-          )}
-        </>
-      }
+      className="adm-overview-main"
       actions={
         <Segmented
           label={t.home.chartModes}
@@ -180,29 +225,50 @@ function OrderBreakdowns({
       {summary.period.orders === 0 ? (
         <EmptyState icon={ChartColumn}>{t.home.noOrders}</EmptyState>
       ) : (
-        <BarChart
-          bars={bars}
-          caption={t.home.chartCaption}
-          headers={[t.home.chartDay, chart === "value" ? t.home.chartValue : t.home.chartOrders]}
-          maxLabel={t.home.chartMax(chart === "value" ? sum(top) : String(top))}
-        />
+        <>
+          <div className="adm-mini-stats motion-stagger">
+            <MiniStat label={t.home.chartOrders} value={summary.period.orders} change={change("orders")} locale={locale} />
+            <MiniStat
+              label={t.home.chartValue}
+              value={summary.period.value}
+              unit={t.common.currency}
+              change={change("value")}
+              locale={locale}
+            />
+            <MiniStat label={t.reports.overview.avgOrder} value={average} unit={t.common.currency} locale={locale} />
+          </div>
+          <BarChart
+            bars={bars}
+            caption={t.home.chartCaption}
+            headers={[t.home.chartDay, chart === "value" ? t.home.chartValue : t.home.chartOrders]}
+            maxLabel={t.home.chartMax(chart === "value" ? sum(top) : String(top))}
+          />
+        </>
       )}
     </Panel>
   );
 
+  // The chart and the side panel (payment methods) share a row from an 80 rem window, the chart two thirds of it.
+  const chartRow = (
+    <div className="adm-overview-split motion-stagger">
+      {chartPanel}
+      {side}
+    </div>
+  );
+
   // No orders in the period: the chart panel says so once, without three more empty panels under it.
-  if (summary.period.orders === 0) return chartPanel;
+  if (summary.period.orders === 0) return chartRow;
 
   const total = summary.period.orders;
   const statuses = ORDER_STATUSES.map((status) => ({ status, count: summary.byStatus[status] }));
 
   return (
     <>
-      {chartPanel}
+      {chartRow}
 
       {/* From a 100 rem window the three breakdowns share one row (docs/plans/admin-ux-pass.md, W1); under it this
           wrapper is not a box at all, so the status panel and the two-column grid sit on the page as before. */}
-      <div className="contents min-[100rem]:grid min-[100rem]:grid-cols-3 min-[100rem]:gap-5">
+      <div className="motion-stagger contents min-[100rem]:grid min-[100rem]:grid-cols-3 min-[100rem]:gap-5">
         <Panel className="shrink-0" title={t.home.byStatus} description={t.home.byStatusLead}>
           <div aria-hidden="true" className="adm-fill flex h-3 gap-[2px] overflow-hidden rounded-full bg-adm-surface-muted">
             {statuses

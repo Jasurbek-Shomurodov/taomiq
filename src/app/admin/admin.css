@@ -752,6 +752,132 @@
       font-size: calc(20px + var(--adm-type-step));
     }
   }
+
+  /* ---------- The overview (docs/plans/warm-wide-motion.md, slice 4: Zar Kebab's dashboard) ---------- */
+
+  /* The KPI rows: two tiles across a tablet or a small laptop (never three over one), four from an 80 rem window.
+     A column is never narrower than its figure (which does not wrap), as in the shared five- and six-tile rows. On a
+     phone the .adm-stat-grid rule above stays: two to a row, a long sum on a row of its own. With .adm-stat-grid-fill
+     (the days-ahead row) one or two tiles sit on the same tracks, each under a KPI tile. */
+  @media screen and (min-width: 40.0625rem) {
+    .adm-kpi-grid {
+      grid-template-columns: repeat(2, minmax(min-content, 1fr));
+    }
+  }
+  @media screen and (min-width: 80rem) {
+    .adm-kpi-grid {
+      grid-template-columns: repeat(4, minmax(min-content, 1fr));
+    }
+  }
+
+  /* The order chart and the side panel (payment methods): one over the other, side by side from an 80 rem window,
+     the chart two thirds of the row. The side panel's own width never drops under 22 rem, so its ring and rows keep
+     their room on a 1440 px window. One panel alone (the orders failed, the side panel is still there) takes the row. */
+  .adm-overview-split {
+    display: grid;
+    gap: 20px;
+    align-items: start;
+  }
+  @media screen and (min-width: 80rem) {
+    .adm-overview-split:has(> :nth-child(2)) {
+      grid-template-columns: minmax(0, 2fr) minmax(22rem, 1fr);
+    }
+  }
+  @media (max-width: 40rem) {
+    .adm-overview-split {
+      gap: 16px;
+    }
+  }
+
+  /* The figures of the 30 days inside the chart panel (Zar Kebab's "today at a glance"): small warm tiles in a row,
+     as many as fit, each at least 11 rem; a phone has one or two to a row. */
+  .adm-mini-stats {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    margin-bottom: 20px;
+  }
+  .adm-mini-stat {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+    min-width: 0;
+    padding: 12px 16px;
+    border-radius: var(--adm-radius-control);
+    background: var(--adm-surface-muted);
+  }
+  .adm-mini-figure {
+    color: var(--adm-text);
+    font-size: calc(22px + var(--adm-type-step));
+    font-weight: var(--weight-display);
+    letter-spacing: var(--tracking-display);
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  @media (max-width: 40rem) {
+    .adm-mini-stats {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .adm-mini-stat {
+      padding: 10px 12px;
+    }
+    .adm-mini-figure {
+      font-size: calc(19px + var(--adm-type-step));
+    }
+  }
+
+  /* A ring of shares (kit/Donut.tsx): 12 rem across, the track a warm hairline, a total in its hole. Each segment
+     draws in from the top, one after another, on first paint; never under reduced motion or on paper. */
+  .adm-donut {
+    position: relative;
+    flex-shrink: 0;
+    width: 12rem;
+    aspect-ratio: 1;
+  }
+  .adm-donut > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .adm-donut circle {
+    fill: none;
+    stroke-width: 4.5;
+  }
+  .adm-donut-track {
+    stroke: var(--adm-surface-muted);
+  }
+  .adm-donut-hole {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 2px;
+    padding: 1.5rem;
+    text-align: center;
+  }
+  .adm-donut-figure {
+    color: var(--adm-text);
+    font-size: calc(15px + var(--adm-type-step));
+    font-weight: var(--weight-display);
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  @keyframes adm-donut-draw {
+    from {
+      stroke-dasharray: 0 100;
+    }
+  }
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .adm-donut-slice {
+      animation: adm-donut-draw 640ms var(--ease-out-calm) calc(120ms + var(--i, 0) * 90ms) backwards;
+    }
+  }
   /* A page's intro paragraph (kit/PageIntro.tsx; docs/plans/admin-ux-pass.md, P5). From md up it is the paragraph it
      always was: the wrapper has no box and the toggle is not shown. On phones it shows two lines and a toggle at the
      end of the second ("Ещё"), which opens the rest; the clamp only hides the text from sight, so a screen reader
@@ -899,6 +1025,233 @@
   .adm-card-link:is([data-nav-pending], :has(a[data-nav-pending])) {
     scale: var(--press-wide);
     border-color: color-mix(in srgb, var(--adm-border) 60%, var(--adm-text-muted));
+  }
+
+  /* ---------- Photo cards and chip filters (docs/plans/warm-wide-motion.md, slice 5: Zar Kebab's menu) ---------- */
+
+  /* A grid of photo cards (the dishes, the tech cards): as many 18 rem columns as fit, one on a phone. */
+  .adm-card-grid {
+    display: grid;
+    gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+  }
+  @media (max-width: 40rem) {
+    .adm-card-grid {
+      gap: 12px;
+    }
+  }
+  /* A photo card: the photo on top, then the words, then a foot of actions. The photo and the words are one link
+     (.adm-photo-card-main, named by the card's title alone), so the whole card is a big target that opens the record;
+     a tick or a button of its own sits outside that link. The card lifts under the pointer and gives under a press of
+     its link, and the focused link rings the whole card. */
+  .adm-photo-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .adm-photo-card-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    color: inherit;
+    border-radius: inherit;
+  }
+  .adm-photo-card-main:focus-visible {
+    outline: none;
+  }
+  .adm-photo-card:has(.adm-photo-card-main:focus-visible) {
+    outline: 2px solid var(--adm-ring);
+    outline-offset: 2px;
+  }
+  .adm-photo-card:active:has(.adm-photo-card-main:active) {
+    scale: var(--press-wide);
+    transition-duration: var(--press-in);
+  }
+  /* The photo: 16:10, cropped to fill. Without one, a warm placeholder with the card's icon in the middle. */
+  .adm-photo {
+    position: relative;
+    display: block;
+    aspect-ratio: 16 / 10;
+    overflow: hidden;
+    border-bottom: 1px solid var(--adm-hairline);
+    background: var(--adm-surface-muted);
+  }
+  .adm-photo > img {
+    transition: scale var(--motion-base) var(--ease-out);
+  }
+  .adm-photo-empty {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(circle at 30% 20%, color-mix(in srgb, var(--adm-warm-tint) 90%, transparent), transparent 60%),
+      linear-gradient(160deg, var(--adm-warm-tint), var(--adm-surface-muted));
+    color: var(--adm-warm-ink);
+  }
+  .adm-photo-empty > span {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--adm-surface) 70%, transparent);
+    box-shadow: var(--adm-shadow-pill);
+  }
+  .adm-photo-empty svg {
+    width: 26px;
+    height: 26px;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    @media (hover: hover) and (pointer: fine) {
+      .adm-photo-card:hover .adm-photo > img {
+        scale: 1.04;
+      }
+    }
+  }
+  .adm-photo-card-body {
+    display: grid;
+    flex: 1;
+    align-content: start;
+    gap: 6px;
+    padding: 14px 16px 16px;
+  }
+  .adm-photo-card-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--adm-hairline);
+  }
+  /* The print tick on a tech card's photo: its 44 px square on a light disc, so it reads on any picture. */
+  .adm-photo-tick {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    z-index: 2;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--adm-surface) 88%, transparent);
+    box-shadow: var(--adm-shadow-pill);
+  }
+
+  /* A list page's toolbar: the search takes the row, the view switch and the add button sit at its right end. On a
+     phone the search has the first row to itself and the switch and the button share the second, the button at the
+     right. */
+  .adm-list-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+
+  /* Filter chips (kit/ChipFilter.tsx): rounded pills with an icon in a round (or the group's photo), the words and a
+     count. The chosen one is the filled control: forest under ivory words, ivory under forest in the dark theme. From
+     a tablet up they wrap; on a phone the row scrolls sideways in its fading frame (kit/ScrollFade.tsx). */
+  .adm-chip-frame {
+    width: 100%;
+  }
+  .adm-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .adm-chip {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 14px 0 6px;
+    border: 1px solid var(--adm-border);
+    border-radius: 999px;
+    background: var(--adm-surface);
+    color: var(--adm-text);
+    font-size: calc(15px + var(--adm-type-step));
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      background-color var(--motion-fast) var(--ease-out),
+      border-color var(--motion-fast) var(--ease-out),
+      color var(--motion-fast) var(--ease-out),
+      scale var(--press-out) var(--ease-out);
+  }
+  .adm-chip:hover {
+    border-color: color-mix(in srgb, var(--adm-border) 60%, var(--adm-text-muted));
+    background: var(--adm-hover);
+  }
+  .adm-chip:active {
+    scale: var(--press);
+    transition-duration: var(--press-in);
+  }
+  .adm-chip:focus-visible {
+    outline-offset: 2px;
+  }
+  .adm-chip-icon {
+    position: relative;
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--adm-surface-muted);
+    color: var(--adm-text-muted);
+  }
+  .adm-chip-icon > svg {
+    width: 16px;
+    height: 16px;
+  }
+  .adm-chip-count {
+    min-width: 1.5em;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--adm-surface-muted);
+    color: var(--adm-text-muted);
+    font-size: calc(13px + var(--adm-type-step));
+    font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .adm-chip[aria-pressed="true"] {
+    border-color: var(--adm-accent);
+    background: var(--adm-accent);
+    color: var(--adm-on-accent);
+  }
+  .adm-chip[aria-pressed="true"] :is(.adm-chip-icon, .adm-chip-count) {
+    background: color-mix(in srgb, var(--adm-on-accent) 16%, transparent);
+    color: var(--adm-on-accent);
+  }
+  .adm-chip[aria-pressed="true"]:hover {
+    border-color: var(--adm-accent-hover);
+    background: var(--adm-accent-hover);
+  }
+  @media (max-width: 47.999rem) {
+    .adm-chips {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      /* Room for the focus ring, which the scroller would clip. */
+      padding: 3px;
+      margin: -3px;
+    }
+    .adm-chips::-webkit-scrollbar {
+      display: none;
+    }
+  }
+  @media (forced-colors: active) {
+    .adm-chip[aria-pressed="true"] {
+      text-decoration: underline 2px;
+      text-underline-offset: 4px;
+    }
   }
 
   .adm-table-head {
