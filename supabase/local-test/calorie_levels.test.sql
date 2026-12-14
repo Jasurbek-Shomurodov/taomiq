@@ -155,8 +155,8 @@ select t.check(
   'too few calories'
 );
 select t.check(
-  t.error_of($$select public.add_program_level('00000000-0000-0000-0000-0000000046b1', 1600, 6)$$) like 'invalid_level|%',
-  'more than five meals'
+  t.error_of($$select public.add_program_level('00000000-0000-0000-0000-0000000046b1', 1600, 9)$$) like 'invalid_level|%',
+  'more than eight meals (0048; five before it)'
 );
 select t.check(
   t.error_of($$select public.add_program_level('00000000-0000-0000-0000-0000000046b1', 1600, 2)$$) like 'invalid_level|%',

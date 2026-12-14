@@ -17,7 +17,7 @@ import {
 import { groupProgramIngredients, type ProgramIngredients } from "./program-ingredients";
 import { PROMOTION_COLUMNS, activePromotions, parsePromotions, promotionsTurnSoon, type Promotion } from "./promotions";
 import { dayComplete } from "@/lib/admin/menu-board";
-import { cycleDayFor, type Dish, type Duration, type MenuEntry, type Program, type Slot, type Variant } from "./types";
+import { SLOTS, cycleDayFor, type Dish, type Duration, type MenuEntry, type Program, type Slot, type Variant } from "./types";
 
 /** Cache tag for everything the back office can change. */
 export const CATALOG_TAG = "catalog";
@@ -62,7 +62,8 @@ export async function getMenuDay(variantId: string, cycleDay: number): Promise<M
   cacheTag(CATALOG_TAG);
   cacheLife("hours");
 
-  const order = ["breakfast", "snack1", "lunch", "snack2", "dinner"];
+  // The day's meals in time order (breakfast … the evening snack).
+  const order: readonly string[] = SLOTS;
   let entries: MenuEntry[];
 
   if (!isSupabaseConfigured) {

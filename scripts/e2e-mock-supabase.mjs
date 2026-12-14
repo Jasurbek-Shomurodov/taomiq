@@ -13,7 +13,7 @@
 //    pauses: a session whose id starts with "saved-" starts with the fixture's savedDelivery, every other one with none.
 //    POST /rest/v1/rpc/my_order_for_repeat answers the fixture's orders and its retiredLevelOrder (e2e/account-delivery.spec.ts).
 //  - Catalogue (read by the build too, e.g. generateStaticParams of /[locale]/programs/[slug]): one program with one
-//    calorie level, the durations and a small 30-day menu. Every other table is empty.
+//    calorie level, the durations and a small 30-day menu (day 30 with all eight meals). Every other table is empty.
 //  - Back office (e2e/admin-prices.spec.ts, migration 0034): a session whose id starts with "staff-" is also a staff
 //    member, the owner (GET /rest/v1/staff); every other session is not. GET /rest/v1/ingredient_categories and
 //    /rest/v1/ingredients answer a small catalogue, kept per staff session like the pauses, and
@@ -66,7 +66,8 @@
 //    kept per session: GET, POST (upsert on variant_id, cycle_day, slot) and DELETE (id=in.) of /rest/v1/menu_items,
 //    with eq. and in. filters, and GET /rest/v1/program_variants. Its menu_skips (migration 0046, the per-level ticks)
 //    start empty and are kept per session too (GET, POST, DELETE with eq. and in. filters). Every other session sees what
-//    it saw before, and no skips.
+//    it saw before, and no skips. A board session whose id also holds "-m6-", "-m7-" or "-m8-" has a BALANCE 3500 with
+//    six, seven or eight meals as well (docs/plans/eight-meals.md, e2e/admin-eight-meals.spec.ts; boardPrograms).
 //  - Calorie levels (e2e/admin-levels.spec.ts, migration 0046): a staff session whose id contains "-levels-" sees
 //    BALANCE 1800 / 2200 and LIGHT 1200 / 1500 with ids shaped like the database's (the level actions check them),
 //    kept per session with their own menu (the board's day 1): GET /rest/v1/programs and /rest/v1/program_variants,
@@ -203,6 +204,15 @@ for (let day = 1; day <= 30; day++) {
   for (const [slot, d] of SLOT_DISHES) {
     menu.push({ id: `e2e-${day}-${slot}`, variant_id: program.variants[0].id, cycle_day: day, slot, dish_id: d.id, weight_g: d.default_weight_g, dish: d });
   }
+}
+// Cycle day 30 also has the three meals of six to eight a day (0047, docs/plans/eight-meals.md), stored out of time order:
+// the site lists all eight in time order with their names (e2e/admin-eight-meals.spec.ts).
+for (const [slot, d] of [
+  ["snack3", SLOT_DISHES[3][1]],
+  ["lunch2", SLOT_DISHES[2][1]],
+  ["breakfast2", SLOT_DISHES[1][1]],
+]) {
+  menu.push({ id: `e2e-30-${slot}`, variant_id: program.variants[0].id, cycle_day: 30, slot, dish_id: d.id, weight_g: d.default_weight_g, dish: d });
 }
 
 /** The fixture's orders as my_orders() returns them: progressOrders get a start date relative to today (Tashkent). */
@@ -834,6 +844,9 @@ const STAFF_MENU = [
 
 const isBoardSession = (session) => isStaffSession(session) && session.includes("-board-");
 
+/** public.meal_slot in time order (0001, 0047). */
+const MEAL_ORDER = ["breakfast", "breakfast2", "snack1", "lunch", "snack2", "lunch2", "dinner", "snack3"];
+
 /** The board's two programs: the catalogue's BALANCE with a second level, and LIGHT with a four-meal level. */
 const BOARD_PROGRAMS = [
   {
@@ -858,6 +871,19 @@ const BOARD_PROGRAMS = [
 ];
 
 /**
+ * The board's programs for a session. A session whose id holds "-m6-", "-m7-" or "-m8-" (docs/plans/eight-meals.md)
+ * also has BALANCE 3500 with six, seven or eight meals (e2e/admin-eight-meals.spec.ts); every other board session sees
+ * BOARD_PROGRAMS as before.
+ */
+function boardPrograms(session) {
+  const meals = Number(/-m([678])-/.exec(session)?.[1] ?? 0);
+  if (!meals) return BOARD_PROGRAMS;
+  const [balance, ...rest] = BOARD_PROGRAMS;
+  const extra = { id: "e2e-balance-3500", program_id: "e2e-balance", kcal: 3500, meals_per_day: meals, price_per_day: 420000, sort: 3, active: true };
+  return [{ ...balance, variants: [...balance.variants, extra] }, ...rest];
+}
+
+/**
  * A board session's menu, fresh per session. Day 1: the omelette, the steamed fillet and the chicken with carrots for
  * every level, grams per level. Day 2: BALANCE's lunch differs per level (old data: the "mixed" cell). Other days empty.
  */
@@ -880,11 +906,50 @@ function freshBoardMenu() {
   return rows;
 }
 
+/**
+ * BALANCE 3500's rows in a "-m6-" / "-m7-" / "-m8-" session (boardPrograms): day 1 the same breakfast, lunch and dinner
+ * as the other levels, and day 3 a dish in every meal its count serves, with BALANCE 1800 and 2200 given the same
+ * dishes in their five meals (a full day for the program). Grams by the meal's share of the level's calories
+ * (menu-board.ts, docs/plans/eight-meals.md), in 5 g steps and inside the meal's limits.
+ */
+function eightMealRows(meals) {
+  const SHARES = {
+    5: { breakfast: 25, snack1: 10, lunch: 30, snack2: 12, dinner: 23 },
+    6: { breakfast: 20, snack1: 10, lunch: 25, snack2: 12, dinner: 20, snack3: 13 },
+    7: { breakfast: 17, breakfast2: 10, snack1: 9, lunch: 23, snack2: 11, dinner: 18, snack3: 12 },
+    8: { breakfast: 15, breakfast2: 9, snack1: 8, lunch: 19, snack2: 9, lunch2: 15, dinner: 15, snack3: 10 },
+  };
+  const LIMITS = { breakfast: [150, 450], lunch: [200, 650], lunch2: [200, 650], dinner: [200, 650] };
+  const KCAL = { 1: 150, 2: 120, 3: 150 };
+  const grams = (slot, n, kcal = 3500, shares = SHARES[meals]) => {
+    const [low, high] = LIMITS[slot] ?? [120, 450];
+    return Math.min(high, Math.max(low, Math.round((kcal * shares[slot]) / KCAL[n] / 5) * 5));
+  };
+  const DISH = { breakfast: 3, breakfast2: 2, snack1: 2, lunch: 2, snack2: 3, lunch2: 1, dinner: 1, snack3: 2 };
+  const row = (cycle_day, slot, n, kcal = 3500) => ({
+    id: `e2e-board-e2e-balance-${kcal}-${cycle_day}-${slot}`,
+    variant_id: `e2e-balance-${kcal}`,
+    cycle_day,
+    slot,
+    dish_id: adminDishId(n),
+    weight_g: kcal === 3500 ? grams(slot, n) : grams(slot, n, kcal, SHARES[5]),
+  });
+  return [
+    row(1, "breakfast", 3),
+    row(1, "lunch", 2),
+    row(1, "dinner", 1),
+    ...Object.keys(SHARES[meals]).map((slot) => row(3, slot, DISH[slot])),
+    ...[1800, 2200].flatMap((kcal) => Object.keys(SHARES[5]).map((slot) => row(3, slot, DISH[slot], kcal))),
+  ];
+}
+
 const boardMenus = new Map();
 function boardMenu(session) {
   let list = boardMenus.get(session);
   if (!list) {
     list = freshBoardMenu();
+    const meals = Number(/-m([678])-/.exec(session)?.[1] ?? 0);
+    if (meals) list.push(...eightMealRows(meals));
     boardMenus.set(session, list);
   }
   return list;
@@ -1027,12 +1092,15 @@ async function levelsRpc(req, name, session, send) {
       .forEach((v, i) => {
         v.sort = i + 1;
       });
-  const valid = (kcal, meals) => Number.isInteger(kcal) && kcal >= 500 && kcal <= 6000 && Number.isInteger(meals) && meals >= 3 && meals <= 5;
+  const valid = (kcal, meals) => Number.isInteger(kcal) && kcal >= 500 && kcal <= 6000 && Number.isInteger(meals) && meals >= 3 && meals <= 8;
   const level = state.variants.find((v) => v.id === body.p_id);
   // A level on the site is the owner's (level_on_site, 0046): a manager may not change, archive or delete it.
   const ownerOnly = (v) => role !== "owner" && v.active && !v.archived_at;
-  const served = (meals) =>
-    meals >= 5 ? ["breakfast", "snack1", "lunch", "snack2", "dinner"] : meals === 4 ? ["breakfast", "snack1", "lunch", "dinner"] : ["breakfast", "lunch", "dinner"];
+  // private.served_slots (0048): 3 → breakfast, lunch, dinner; then + snack1, snack2, snack3, breakfast2, lunch2.
+  const served = (meals) => {
+    const added = ["snack1", "snack2", "snack3", "breakfast2", "lunch2"].slice(0, Math.max(0, Math.min(5, meals - 3)));
+    return MEAL_ORDER.filter((slot) => ["breakfast", "lunch", "dinner", ...added].includes(slot));
+  };
 
   switch (name) {
     case "program_level_usage":
@@ -1718,7 +1786,7 @@ export function startMockSupabase(port) {
         if (signedIn && isLevelsSession(sessionOf(token))) {
           return rows(levelPrograms(levelState(sessionOf(token))).filter((row) => matches(row, url.searchParams)));
         }
-        if (signedIn && isBoardSession(sessionOf(token))) return rows(BOARD_PROGRAMS);
+        if (signedIn && isBoardSession(sessionOf(token))) return rows(boardPrograms(sessionOf(token)));
         return rows([program]);
       case "/rest/v1/program_variants":
         if (signedIn && isLevelsSession(sessionOf(token))) {
@@ -1726,7 +1794,11 @@ export function startMockSupabase(port) {
         }
         // Board sessions only; every other read falls through to the empty answer, as before.
         if (!signedIn || !isBoardSession(sessionOf(token))) return rows([]);
-        return rows(BOARD_PROGRAMS.flatMap((p) => p.variants).filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams)));
+        return rows(
+          boardPrograms(sessionOf(token))
+            .flatMap((p) => p.variants)
+            .filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams)),
+        );
       case "/rest/v1/rpc/program_level_usage":
       case "/rest/v1/rpc/add_program_level":
       case "/rest/v1/rpc/update_program_level":

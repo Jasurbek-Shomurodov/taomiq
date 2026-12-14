@@ -168,10 +168,13 @@ const uz: Dictionary = {
   },
   slots: {
     breakfast: "Nonushta",
+    breakfast2: "Ikkinchi nonushta",
     snack1: "Yengil tamaddi",
     lunch: "Tushlik",
     snack2: "Ikkinchi tamaddi",
+    lunch2: "Ikkinchi tushlik",
     dinner: "Kechki ovqat",
+    snack3: "Kechki yengil taom",
   },
   included: {
     title: "Narxga kiritilgan",

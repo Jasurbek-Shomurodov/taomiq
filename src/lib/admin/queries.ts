@@ -101,10 +101,23 @@ export async function listMenuSkips(supabase: SupabaseClient): Promise<MenuSkip[
 
 /** How many menu entries each calorie level has, for the progress overview. */
 export async function menuCounts(supabase: SupabaseClient): Promise<Map<string, { items: number; days: number }>> {
-  const { data, error } = await supabase.from("menu_items").select("variant_id, cycle_day");
-  if (error) throw new Error(error.message);
+  // Read in pages like listWholeMenu: PostgREST answers at most 1000 rows at once and the menu passes that.
+  const rows: { variant_id: string; cycle_day: number }[] = [];
+  for (let from = 0; ; from += MENU_PAGE) {
+    const { data, error } = await supabase
+      .from("menu_items")
+      .select("variant_id, cycle_day")
+      .order("variant_id")
+      .order("cycle_day")
+      .order("slot")
+      .range(from, from + MENU_PAGE - 1);
+    if (error) throw new Error(error.message);
+    const page = (data ?? []) as { variant_id: string; cycle_day: number }[];
+    rows.push(...page);
+    if (page.length < MENU_PAGE) break;
+  }
   const result = new Map<string, { items: number; days: Set<number> }>();
-  for (const row of data as { variant_id: string; cycle_day: number }[]) {
+  for (const row of rows) {
     const entry = result.get(row.variant_id) ?? { items: 0, days: new Set<number>() };
     entry.items += 1;
     entry.days.add(row.cycle_day);

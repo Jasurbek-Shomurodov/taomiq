@@ -165,10 +165,13 @@ const en: Dictionary = {
   },
   slots: {
     breakfast: "Breakfast",
+    breakfast2: "Second breakfast",
     snack1: "Snack",
     lunch: "Lunch",
     snack2: "Afternoon snack",
+    lunch2: "Second lunch",
     dinner: "Dinner",
+    snack3: "Evening snack",
   },
   included: {
     title: "Already in the price",

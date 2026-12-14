@@ -41,9 +41,10 @@ export type LevelState = FormState & { id?: string };
 
 const KCAL_MIN = 500;
 const KCAL_MAX = 6000;
-// servedSlots (menu-board.ts) serves breakfast, lunch and dinner at the least.
+// servedSlots (menu-board.ts) serves breakfast, lunch and dinner at the least, and at most the eight meals
+// (docs/plans/eight-meals.md; add_program_level and update_program_level since 0048).
 const MEALS_MIN = 3;
-const MEALS_MAX = 5;
+const MEALS_MAX = 8;
 
 const whole = (value: unknown) => (typeof value === "number" ? value : Number(String(value ?? "").trim().replace(",", ".")));
 const isKcal = (n: number) => Number.isInteger(n) && n >= KCAL_MIN && n <= KCAL_MAX;

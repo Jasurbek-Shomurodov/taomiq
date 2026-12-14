@@ -1,4 +1,8 @@
-export const SLOTS = ["breakfast", "snack1", "lunch", "snack2", "dinner"] as const;
+/**
+ * The meals of a day, in time order (public.meal_slot, migrations 0001 and 0047). A level gets three to eight of them
+ * by its meal count (servedSlots in src/lib/admin/menu-board.ts); breakfast2, lunch2 and snack3 only from six meals up.
+ */
+export const SLOTS = ["breakfast", "breakfast2", "snack1", "lunch", "snack2", "lunch2", "dinner", "snack3"] as const;
 export type Slot = (typeof SLOTS)[number];
 
 export const CYCLE_DAYS = 30;

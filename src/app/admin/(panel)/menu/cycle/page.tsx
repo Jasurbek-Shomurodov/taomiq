@@ -6,7 +6,7 @@ import { requireStaff } from "@/lib/admin/auth";
 import { buildCycle, cycleHref, nearDays, type BoardProgram, type CycleMeal } from "@/lib/admin/menu-board";
 import { listDishes, listMenuSkips, listPrograms, listWholeMenu, type MenuCell, type MenuSkip } from "@/lib/admin/queries";
 import { localized } from "@/lib/data/localized";
-import { CYCLE_DAYS, SLOTS, type Dish, type Program } from "@/lib/data/types";
+import { CYCLE_DAYS, type Dish, type Program, type Slot } from "@/lib/data/types";
 import { Badge } from "../../../kit/Badge";
 import { EmptyState } from "../../../kit/EmptyState";
 import { Notice } from "../../../kit/Notice";
@@ -17,6 +17,12 @@ import { TopBarTabs } from "../../../shell/TopBarSlot";
 import { MenuTabs } from "../MenuTabs";
 import { pickerDishesOf } from "../picker-dishes";
 import { CycleCell, CycleDayStatus, CycleEditor } from "./CycleEditor";
+
+/**
+ * A badge in a narrow column (the day's state, a repeat, "different dishes") wraps inside its pill instead of running
+ * over the next column: up to eight meal columns leave about 9 rem each.
+ */
+const WRAP = "whitespace-normal text-left";
 
 export async function generateMetadata(): Promise<Metadata> {
   const { staff } = await requireStaff();
@@ -31,7 +37,8 @@ export async function generateMetadata(): Promise<Metadata> {
  * cycle's end too) is marked on both days with the other day. Each day opens the board (`/menu?day=N&program=…`). Without a
  * program, or with an unknown one, the first program is shown. Every staff role may open it, as the board.
  *
- * On a narrow panel the table stacks into a block per day (admin.css, .adm-stack-lg): never a sideways scroller.
+ * On a narrow panel the table stacks into a block per day (admin.css, .adm-stack-lg; .adm-stack-xl when a level gets more
+ * than five meals, so up to eight meal columns keep room as a table): never a sideways scroller.
  */
 export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/menu/cycle">) {
   const { supabase, staff } = await requireStaff();
@@ -117,17 +124,19 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
     const again = nearDays(cycle.daysOfDish.get(id) ?? [], day);
     return (
       again.length > 0 && (
-          <Badge tone="caution" icon={<Repeat aria-hidden="true" className="size-3.5" />} className="tabular-nums">
+          <Badge tone="caution" icon={<Repeat aria-hidden="true" className="size-3.5" />} className={`tabular-nums ${WRAP}`}>
             {c.repeat(again)}
           </Badge>
       )
     );
   };
   /** A meal cell's accessible name: the program, day and meal, and its dish (none: choose one; mixed: change). */
-  const cellLabel = (meal: CycleMeal, day: number, slot: (typeof SLOTS)[number]) =>
+  const cellLabel = (meal: CycleMeal, day: number, slot: Slot) =>
     c.cellAria(program.name, day, m.slots[slot], meal.kind === "dish" ? dishName(meal.dish) : meal.kind === "mixed" ? m.mixed : null);
   /** One column of a cell: its lines at the right while stacked (beside the meal's name), at the left in the table. */
-  const column = "inline-flex flex-col items-end gap-1 @[66rem]:items-start";
+  // More than five meals (docs/plans/eight-meals.md): the table needs more room before it is a table (76 rem, not 66).
+  const wide = cycle.slots.length > 5;
+  const column = wide ? "inline-flex flex-col items-end gap-1 @[76rem]:items-start" : "inline-flex flex-col items-end gap-1 @[66rem]:items-start";
   const mealCell = (meal: CycleMeal, day: number) => {
     if (meal.kind === "empty") return <span className="text-adm-muted">—</span>;
     if (meal.kind === "dish") {
@@ -140,7 +149,7 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
     }
     return (
       <span className={column}>
-        <Badge tone="caution" icon={<TriangleAlert aria-hidden="true" className="size-3.5" />}>
+        <Badge tone="caution" icon={<TriangleAlert aria-hidden="true" className="size-3.5" />} className={WRAP}>
           {m.mixed}
         </Badge>
         {meal.levels.map((level) => {
@@ -212,13 +221,13 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
             }
             description={<span className="tabular-nums">{m.levelsLine(board.levels.map((level) => `${level.kcal}`).join(" / "))}</span>}
           >
-            <table aria-label={c.tableAria(program.name)} className="adm-stack-lg w-full table-fixed text-left text-sm">
+            <table aria-label={c.tableAria(program.name)} className={`${wide ? "adm-stack-xl" : "adm-stack-lg"} w-full table-fixed text-left text-sm`}>
               <thead className="adm-table-head">
                 <tr>
                   <th scope="col" className="w-36 px-4 py-2.5 font-medium">
                     {c.dayColumn}
                   </th>
-                  {SLOTS.map((slot) => (
+                  {cycle.slots.map((slot) => (
                     <th key={slot} scope="col" className="px-4 py-2.5 font-medium">
                       {m.slots[slot]}
                     </th>
@@ -239,20 +248,21 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
                           >
                             {m.day(d.day)}
                           </Link>
-                          <Badge status tone={state === "complete" ? "positive" : state === "partial" ? "caution" : "neutral"}>
+                          <Badge status tone={state === "complete" ? "positive" : state === "partial" ? "caution" : "neutral"} className={WRAP}>
                             {m.legend[state]}
                           </Badge>
                           <CycleDayStatus day={d.day} locale={locale} />
                         </span>
                       </th>
-                      {SLOTS.map((slot) => (
+                      {cycle.slots.map((slot) => (
                         <td
                           key={slot}
                           data-label={m.slots[slot]}
-                          // Stacked: the meal's name and its button side by side, the button as tall as the line.
-                          className="px-4 py-3 before:shrink-0 @max-[66rem]:flex!"
+                          // Stacked: the meal's name and its button side by side, the button as tall as the line
+                          // (under the name when its dish or badge does not fit beside it).
+                          className={`px-4 py-3 before:shrink-0 ${wide ? "@max-[76rem]:flex! @max-[76rem]:flex-wrap" : "@max-[66rem]:flex! @max-[66rem]:flex-wrap"}`}
                         >
-                          <CycleCell day={d.day} slot={slot} label={cellLabel(d.meals[slot], d.day, slot)}>
+                          <CycleCell day={d.day} slot={slot} label={cellLabel(d.meals[slot], d.day, slot)} wide={wide}>
                             {mealCell(d.meals[slot], d.day)}
                           </CycleCell>
                         </td>

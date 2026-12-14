@@ -130,10 +130,13 @@ export type MenuCard = {
 
 export const SLOT_LABELS: Record<Slot, string> = {
   breakfast: "Завтрак",
+  breakfast2: "Завтрак 2",
   snack1: "Перекус",
   lunch: "Обед",
   snack2: "Перекус 2",
+  lunch2: "Обед 2",
   dinner: "Ужин",
+  snack3: "Перекус 3",
 };
 
 /** A dish with no numbers yet (every per-100 g value 0 or missing): its level's day total is unknown. */

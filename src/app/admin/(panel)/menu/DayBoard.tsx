@@ -12,6 +12,7 @@ import { saveMenuBoardDay } from "@/lib/admin/menu-actions";
 import {
   SHARED_SLOTS,
   boardRows,
+  boardSlots,
   boardSkips,
   buildBoard,
   cellDish,
@@ -201,6 +202,8 @@ export function DayBoard({
   // Below lg one program is on screen at a time (the day bar's switch); the workspace keeps the choice across days.
   const [shownId, setShownId] = useShownProgram();
   const onScreen = programs.find((program) => program.id === shownId)?.id ?? programs[0]?.id;
+  // The meals on the board: the five, and the second breakfast, second lunch and evening snack where a level gets them.
+  const slots = boardSlots(programs, board);
 
   const saveButton = (
     <button
@@ -262,6 +265,7 @@ export function DayBoard({
               key={program.id}
               program={program}
               cells={programCells(board, program)}
+              slots={slots}
               dishById={dishById}
               figures={figures}
               day={day}
@@ -444,6 +448,7 @@ function DayBar({
 function ProgramCard({
   program,
   cells,
+  slots,
   dishById,
   figures,
   day,
@@ -456,6 +461,8 @@ function ProgramCard({
 }: {
   program: BoardProgram;
   cells: Record<Slot, BoardCell>;
+  /** The meals the board shows (boardSlots): the same rows in every card. */
+  slots: readonly Slot[];
   dishById: ReadonlyMap<string, PickerDish>;
   figures: ReadonlyMap<string, BoardDishFigures>;
   day: number;
@@ -475,8 +482,10 @@ function ProgramCard({
     <Panel
       flush
       aria-label={program.name}
-      // Head, the day's totals and five meals: seven rows of the board's grid, shared with the other cards.
-      className={`row-span-7 mb-4 grid grid-rows-subgrid gap-y-0 ${offScreen ? "max-lg:hidden" : ""}`}
+      // Head, the day's totals and the meals (five to eight): a row of the board's grid each, shared with the other
+      // cards.
+      className={`mb-4 grid grid-rows-subgrid gap-y-0 ${offScreen ? "max-lg:hidden" : ""}`}
+      style={{ gridRow: `span ${slots.length + 2} / span ${slots.length + 2}` }}
       title={
         <span className="flex min-w-0 items-center gap-2.5">
           {/* The program's own tag colour, from the database. */}
@@ -508,7 +517,7 @@ function ProgramCard({
     >
       <LevelTotals program={program} cells={cells} figures={figures} day={day} locale={locale} />
 
-      {SLOTS.map((slot) => (
+      {slots.map((slot) => (
         <MealRow
           key={slot}
           program={program}

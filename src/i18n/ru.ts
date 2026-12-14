@@ -197,10 +197,13 @@ const ru = {
   },
   slots: {
     breakfast: "Завтрак",
+    breakfast2: "Второй завтрак",
     snack1: "Перекус",
     lunch: "Обед",
     snack2: "Полдник",
+    lunch2: "Второй обед",
     dinner: "Ужин",
+    snack3: "Вечерний перекус",
   },
   included: {
     title: "Уже включено в цену",

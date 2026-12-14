@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
 import {
+  BASE_SLOTS,
   PORTION_LIMITS,
   STEP_G,
   boardRows,
@@ -34,7 +35,6 @@ import {
   type FitMeal,
 } from "../src/lib/admin/menu-board";
 import { refitLevel } from "../src/lib/admin/level-menu";
-import { SLOTS } from "../src/lib/data/types";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { inspectFit } from "./admin-fit";
 import { expect, test } from "./fixtures";
@@ -56,6 +56,8 @@ import { expect, test } from "./fixtures";
  */
 const t = getAdminDictionary("ru");
 const m = t.menu;
+/** The five meals of a five-meal day (these checks predate six to eight meals: e2e/admin-eight-meals.spec.ts). */
+const SLOTS = BASE_SLOTS;
 
 // ---------- the gram rule ----------
 
@@ -64,7 +66,7 @@ const kcalOf = (meals: FitMeal[], grams: Partial<Record<string, number>>) =>
 
 test("served meals: five, four without the second snack, three without both, and a meal already there counts", () => {
   expect(servedSlots(5)).toEqual([...SLOTS]);
-  expect(servedSlots(6)).toEqual([...SLOTS]);
+  expect(servedSlots(6)).toEqual([...SLOTS, "snack3"]);
   expect(servedSlots(4)).toEqual(["breakfast", "snack1", "lunch", "dinner"]);
   expect(servedSlots(3)).toEqual(["breakfast", "lunch", "dinner"]);
   expect(servedSlots(4, ["snack2"])).toEqual([...SLOTS]);

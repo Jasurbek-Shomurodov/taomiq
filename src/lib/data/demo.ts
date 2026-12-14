@@ -3,7 +3,8 @@
  * Used by the public site while Supabase is not connected, so the design can be reviewed.
  * Dishes and numbers here are placeholders — NOT verified technological cards.
  */
-import { SLOTS, type Dish, type Duration, type MenuItem, type Program } from "./types";
+import { servedSlots } from "@/lib/admin/menu-board";
+import type { Dish, Duration, MenuItem, Program, Slot } from "./types";
 import type { ProgramIngredientRow } from "./program-ingredients";
 import type { Promotion } from "./promotions";
 
@@ -162,11 +163,20 @@ export const demoDishes: Dish[] = [
     "sudak, gulkaram, sabzi", "судак, цветная капуста, морковь", ["fish"]),
 ];
 
-// Three demo days. Each day: [breakfast, snack1, lunch, snack2, dinner]
-const DAYS: string[][] = [
-  ["d-oat", "d-yogurt", "d-chicken-rice", "d-cottage", "d-salmon"],
-  ["d-omelet", "d-hummus", "d-beef-buckwheat", "d-yogurt", "d-chicken-salad"],
-  ["d-syrniki", "d-cottage", "d-turkey-bulgur", "d-protein-bowl", "d-fish-veg"],
+// Three demo days, a dish for each of the eight meals; a level gets the meals of its count (servedSlots).
+const DAYS: Record<Slot, string>[] = [
+  {
+    breakfast: "d-oat", breakfast2: "d-cottage", snack1: "d-yogurt", lunch: "d-chicken-rice",
+    snack2: "d-cottage", lunch2: "d-lentil-soup", dinner: "d-salmon", snack3: "d-hummus",
+  },
+  {
+    breakfast: "d-omelet", breakfast2: "d-syrniki", snack1: "d-hummus", lunch: "d-beef-buckwheat",
+    snack2: "d-yogurt", lunch2: "d-turkey-bulgur", dinner: "d-chicken-salad", snack3: "d-cottage",
+  },
+  {
+    breakfast: "d-syrniki", breakfast2: "d-yogurt", snack1: "d-cottage", lunch: "d-turkey-bulgur",
+    snack2: "d-protein-bowl", lunch2: "d-lentil-soup", dinner: "d-fish-veg", snack3: "d-yogurt",
+  },
 ];
 
 function buildMenu(): MenuItem[] {
@@ -175,8 +185,7 @@ function buildMenu(): MenuItem[] {
   for (const p of demoPrograms) {
     for (const variant of p.variants) {
       DAYS.forEach((day, dayIndex) => {
-        const slots = variant.meals_per_day >= 5 ? SLOTS : SLOTS.filter((s) => s !== "snack2");
-        const dishes = slots.map((slot) => ({ slot, dish: byId.get(day[SLOTS.indexOf(slot)])! }));
+        const dishes = servedSlots(variant.meals_per_day).map((slot) => ({ slot, dish: byId.get(day[slot])! }));
         // Scale default portions so the day lands near the variant's calorie target.
         const baseKcal = dishes.reduce((sum, e) => sum + (e.dish.kcal_100 * e.dish.default_weight_g) / 100, 0);
         const scale = variant.kcal / baseKcal;

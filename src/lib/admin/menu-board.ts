@@ -13,22 +13,59 @@ import { CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
 export const STEP_G = 5;
 
 /** Shares of the day's calories, in percent, of a five-meal day. */
-const SHARES_FIVE: Record<Slot, number> = { breakfast: 25, snack1: 10, lunch: 30, snack2: 12, dinner: 23 };
+const SHARES_FIVE: Partial<Record<Slot, number>> = { breakfast: 25, snack1: 10, lunch: 30, snack2: 12, dinner: 23 };
 
 /** A four-meal day (no second snack) has its own shares. */
 const SHARES_FOUR: Partial<Record<Slot, number>> = { breakfast: 27, snack1: 13, lunch: 35, dinner: 25 };
 
+/** Six, seven and eight meals a day (docs/plans/eight-meals.md): each count's day has its own shares. */
+const SHARES_SIX: Partial<Record<Slot, number>> = { breakfast: 20, snack1: 10, lunch: 25, snack2: 12, dinner: 20, snack3: 13 };
+const SHARES_SEVEN: Partial<Record<Slot, number>> = {
+  breakfast: 17,
+  breakfast2: 10,
+  snack1: 9,
+  lunch: 23,
+  snack2: 11,
+  dinner: 18,
+  snack3: 12,
+};
+const SHARES_EIGHT: Record<Slot, number> = {
+  breakfast: 15,
+  breakfast2: 9,
+  snack1: 8,
+  lunch: 19,
+  snack2: 9,
+  lunch2: 15,
+  dinner: 15,
+  snack3: 10,
+};
+
+/** The days with shares of their own; any other set of meals scales one of them to 100 (mealShares). */
+const SHARE_TABLES: readonly Partial<Record<Slot, number>>[] = [SHARES_EIGHT, SHARES_SEVEN, SHARES_SIX, SHARES_FIVE, SHARES_FOUR];
+
 /** Smallest and largest portion of a meal, in grams. */
 export const PORTION_LIMITS: Record<Slot, readonly [number, number]> = {
   breakfast: [150, 450],
+  breakfast2: [120, 450],
   snack1: [120, 450],
   lunch: [200, 650],
   snack2: [120, 450],
+  lunch2: [200, 650],
   dinner: [200, 650],
+  snack3: [120, 450],
 };
 
-/** Breakfast, lunch and dinner are the same for every program by default; the snacks differ per program. */
+/** Breakfast, lunch and dinner are the same for every program by default; the snacks and the other meals differ per program. */
 export const SHARED_SLOTS: readonly Slot[] = ["breakfast", "lunch", "dinner"];
+
+/**
+ * The five meals the board and a program's 30 days always show (a level that gets fewer shows them as not served).
+ * The second breakfast, the second lunch and the evening snack show only where a level gets them (shownSlots).
+ */
+export const BASE_SLOTS: readonly Slot[] = ["breakfast", "snack1", "lunch", "snack2", "dinner"];
+
+/** The meals past breakfast, lunch and dinner, in the order a growing meal count adds them: 4 → snack1 … 8 → lunch2. */
+const ADDED_BY_COUNT: readonly Slot[] = ["snack1", "snack2", "snack3", "breakfast2", "lunch2"];
 
 const inOrder = (slots: Iterable<Slot>): Slot[] => {
   const set = new Set(slots);
@@ -36,13 +73,26 @@ const inOrder = (slots: Iterable<Slot>): Slot[] => {
 };
 
 /**
- * The meals a calorie level is served: five or more meals a day → all five; four → without the second snack; three or
- * fewer → without both snacks. A slot the level already has a dish in (`present`) is served whatever the count says.
+ * The meals a calorie level is served, by its meal count (private.served_slots, migration 0048, says the same): three
+ * or fewer → breakfast, lunch and dinner; four → + the first snack; five → + the second snack; six → + the evening
+ * snack; seven → + the second breakfast; eight or more → + the second lunch. A slot the level already has a dish in
+ * (`present`) is served whatever the count says.
  */
 export function servedSlots(mealsPerDay: number, present: Iterable<Slot> = []): Slot[] {
-  const base: Slot[] =
-    mealsPerDay >= 5 ? [...SLOTS] : mealsPerDay === 4 ? ["breakfast", "snack1", "lunch", "dinner"] : ["breakfast", "lunch", "dinner"];
+  const extra = Math.max(0, Math.min(ADDED_BY_COUNT.length, Math.floor(mealsPerDay) - 3));
+  const base: Slot[] = ["breakfast", "lunch", "dinner", ...ADDED_BY_COUNT.slice(0, Number.isFinite(extra) ? extra : 0)];
   return inOrder([...base, ...present]);
+}
+
+/**
+ * The meals to show for these levels, in time order: the five of BASE_SLOTS, and each other meal a level's count
+ * serves or that has a dish (`present`). The board shows them for every program at once (its rows line up across the
+ * cards), the 30 days for one program.
+ */
+export function shownSlots(levels: Iterable<{ mealsPerDay: number }>, present: Iterable<Slot> = []): Slot[] {
+  const shown = new Set<Slot>([...BASE_SLOTS, ...present]);
+  for (const level of levels) for (const slot of servedSlots(level.mealsPerDay)) shown.add(slot);
+  return inOrder(shown);
 }
 
 /**
@@ -64,13 +114,21 @@ export function dayComplete(mealsPerDay: number, present: Iterable<Slot>, skippe
   return daySlots(mealsPerDay, have, skipped).every((slot) => have.has(slot));
 }
 
-/** Each meal's share of the day, in percent, for the set of meals of a day (adds up to 100). */
+/**
+ * Each meal's share of the day, in percent, for the set of meals of a day (adds up to 100). A day of four (without the
+ * second snack), five, six, seven or eight meals as a count serves them has its own shares; any other set scales the
+ * five-meal shares to 100 when all its meals are among those five (as before eight meals), else the eight-meal shares.
+ */
 export function mealShares(slots: Iterable<Slot>): Partial<Record<Slot, number>> {
   const set = inOrder(slots);
-  if (set.length === 5) return { ...SHARES_FIVE };
-  if (set.length === 4 && !set.includes("snack2")) return { ...SHARES_FOUR };
-  const sum = set.reduce((total, slot) => total + SHARES_FIVE[slot], 0);
-  return Object.fromEntries(set.map((slot) => [slot, sum > 0 ? (SHARES_FIVE[slot] * 100) / sum : 0]));
+  const table = SHARE_TABLES.find((shares) => {
+    const keys = Object.keys(shares);
+    return keys.length === set.length && set.every((slot) => shares[slot] !== undefined);
+  });
+  if (table) return { ...table };
+  const from = set.every((slot) => SHARES_FIVE[slot] !== undefined) ? SHARES_FIVE : SHARES_EIGHT;
+  const sum = set.reduce((total, slot) => total + (from[slot] ?? 0), 0);
+  return Object.fromEntries(set.map((slot) => [slot, sum > 0 ? ((from[slot] ?? 0) * 100) / sum : 0]));
 }
 
 const clamp = (value: number, [low, high]: readonly [number, number]) => Math.min(high, Math.max(low, value));
@@ -189,6 +247,18 @@ export function emptyCells(program: BoardProgram): Record<Slot, BoardCell> {
  */
 export function programCells(board: Board, program: BoardProgram): Record<Slot, BoardCell> {
   return board[program.id] ?? emptyCells(program);
+}
+
+/**
+ * The meals the board shows for the day, for every program at once so the rows line up across the cards: the five,
+ * and each other meal a level's count serves or a program has a dish in (shownSlots).
+ */
+export function boardSlots(programs: readonly BoardProgram[], board: Board): Slot[] {
+  const withDish = programs.flatMap((program) => {
+    const cells = programCells(board, program);
+    return SLOTS.filter((slot) => cells[slot].dish !== null || cells[slot].mixed !== null);
+  });
+  return shownSlots(programs.flatMap((program) => program.levels), withDish);
 }
 
 /** The board of a day from its menu_items and menu_skips rows. */
@@ -559,6 +629,8 @@ export type CycleDay = {
 
 export type ProgramCycle = {
   days: CycleDay[];
+  /** The meals the 30 days show (shownSlots): the five, and each other meal a level's count serves or a day has a dish in. */
+  slots: Slot[];
   /** Per dish id, the cycle days this program serves it on (any level, any meal), in order. */
   daysOfDish: Map<string, number[]>;
   /** Distinct dishes on the program's 30 days. */
@@ -596,9 +668,11 @@ export function buildCycle(program: BoardProgram, rows: readonly CycleRow[], ski
   const levelIds = new Set(program.levels.map((level) => level.id));
   const byPair = new Map<string, BoardRow>();
   const daysOfDish = new Map<string, Set<number>>();
+  const withDish = new Set<Slot>();
   for (const row of rows) {
     if (!levelIds.has(row.variant_id) || !(row.cycle_day >= 1 && row.cycle_day <= CYCLE_DAYS)) continue;
     byPair.set(`${row.variant_id}|${row.cycle_day}|${row.slot}`, row);
+    withDish.add(row.slot);
     const set = daysOfDish.get(row.dish_id) ?? new Set<number>();
     set.add(row.cycle_day);
     daysOfDish.set(row.dish_id, set);
@@ -627,5 +701,5 @@ export function buildCycle(program: BoardProgram, rows: readonly CycleRow[], ski
   for (const list of sorted.values()) {
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (cycleDistance(list[i], list[j]) < 10) repeats++;
   }
-  return { days, daysOfDish: sorted, dishes: sorted.size, repeats };
+  return { days, slots: shownSlots(program.levels, withDish), daysOfDish: sorted, dishes: sorted.size, repeats };
 }

@@ -195,10 +195,33 @@ export function CycleEditor({
 }
 
 /**
+ * A cell's layout while stacked and as a table, at the table's stacking width (66 rem; 76 rem past five meals). Stacked,
+ * the button is never narrower than its widest word or badge: when that does not fit beside the meal's name (a long
+ * name such as "Вечерний перекус", or the "different dishes" badge), it goes under the name instead of over it.
+ */
+const CELL_NARROW =
+  "@max-[66rem]:flex @max-[66rem]:min-w-min @max-[66rem]:flex-1 @max-[66rem]:flex-col @max-[66rem]:items-end @max-[66rem]:justify-start @[66rem]:-mx-2 @[66rem]:block @[66rem]:w-[calc(100%+1rem)] @[66rem]:max-w-none @[66rem]:text-left";
+const CELL_WIDE =
+  "@max-[76rem]:flex @max-[76rem]:min-w-min @max-[76rem]:flex-1 @max-[76rem]:flex-col @max-[76rem]:items-end @max-[76rem]:justify-start @[76rem]:-mx-2 @[76rem]:block @[76rem]:w-[calc(100%+1rem)] @[76rem]:max-w-none @[76rem]:text-left";
+
+/**
  * One meal of one day in the 30 days: the whole cell is a button that opens the picker. Its content (the dish, its
  * repeat mark) comes from the server page.
  */
-export function CycleCell({ day, slot, label, children }: { day: number; slot: Slot; label: string; children: ReactNode }) {
+export function CycleCell({
+  day,
+  slot,
+  label,
+  wide = false,
+  children,
+}: {
+  day: number;
+  slot: Slot;
+  label: string;
+  /** The table has more than five meals: it stacks under 76 rem (.adm-stack-xl), not 66 (cycle/page.tsx). */
+  wide?: boolean;
+  children: ReactNode;
+}) {
   const { open, busyDay } = useContext(EditorContext);
   const saving = busyDay === day;
   return (
@@ -211,7 +234,7 @@ export function CycleCell({ day, slot, label, children }: { day: number; slot: S
       // Stacked (a narrow panel): the rest of the line beside its meal's name (the cell is a flex row there, see
       // cycle/page.tsx), the words at the right, as tall as its line, so two meals side by side are buttons of one
       // height. As a table: the whole cell, its words where the column's header starts.
-      className="-mr-2 inline-block max-w-[calc(100%+0.5rem)] min-h-[34px] cursor-pointer rounded-adm-btn px-2 py-1.5 align-top text-right transition-colors hover:bg-adm-hover focus-visible:bg-adm-hover aria-busy:cursor-progress aria-busy:opacity-60 pointer-coarse:min-h-11 @max-[66rem]:flex @max-[66rem]:min-w-0 @max-[66rem]:flex-1 @max-[66rem]:flex-col @max-[66rem]:items-end @max-[66rem]:justify-start @[66rem]:-mx-2 @[66rem]:block @[66rem]:w-[calc(100%+1rem)] @[66rem]:max-w-none @[66rem]:text-left"
+      className={`-mr-2 inline-block max-w-[calc(100%+0.5rem)] min-h-[34px] cursor-pointer rounded-adm-btn px-2 py-1.5 align-top text-right transition-colors hover:bg-adm-hover focus-visible:bg-adm-hover aria-busy:cursor-progress aria-busy:opacity-60 pointer-coarse:min-h-11 ${wide ? CELL_WIDE : CELL_NARROW}`}
     >
       {children}
     </button>

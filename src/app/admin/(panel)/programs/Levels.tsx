@@ -189,8 +189,8 @@ export function LevelActions({
     if (busy) return;
     const k = whole(kcal);
     const m = whole(meals);
-    if (!(k >= 500 && k <= 6000) || !(m >= 3 && m <= 5)) {
-      setState({ error: l.invalid(500, 6000, 3, 5) });
+    if (!(k >= 500 && k <= 6000) || !(m >= 3 && m <= 8)) {
+      setState({ error: l.invalid(500, 6000, 3, 8) });
       return;
     }
     start(async () => {
@@ -313,8 +313,8 @@ export function AddLevel({
   function submit() {
     if (pending) return;
     const m = whole(meals);
-    if (!(k >= 500 && k <= 6000) || !(m >= 3 && m <= 5)) {
-      setState({ error: l.invalid(500, 6000, 3, 5) });
+    if (!(k >= 500 && k <= 6000) || !(m >= 3 && m <= 8)) {
+      setState({ error: l.invalid(500, 6000, 3, 8) });
       return;
     }
     const p = price.trim() === "" ? null : whole(price);
