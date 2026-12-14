@@ -14,10 +14,9 @@ export const DEFAULT_CYCLE_DAYS = 30;
 export const MIN_CYCLE_DAYS = 1;
 /**
  * The longest cycle: the one cap the owner's control, the save's check, the menu editor's day check and the e2e mock
- * use. 30 while the cycle_day checks are 1..30 (0049); 0052_menu_cycle_sixty.sql raises the database's cap to 60, and
- * this goes to 60 with it.
+ * use. 60, the database's cap since 0052_menu_cycle_sixty.sql (the cycle_day checks and set_menu_cycle).
  */
-export const MAX_CYCLE_DAYS = 30;
+export const MAX_CYCLE_DAYS = 60;
 
 /** A stored cycle_days value: a whole number 1..MAX_CYCLE_DAYS, else DEFAULT_CYCLE_DAYS (private.cycle_days()). */
 export function readCycleDays(value: unknown): number {
