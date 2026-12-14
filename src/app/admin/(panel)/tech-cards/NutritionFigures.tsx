@@ -67,7 +67,7 @@ export function NutritionFigures({
                   <span className={`block whitespace-nowrap text-adm-text ${row.strong ? "text-lg font-semibold" : "font-medium"}`}>
                     {formatMacro(row.values.kcal)} {t.common.kcal}
                   </span>
-                  <span className="block text-[15px] text-adm-muted">
+                  <span className="block text-[16px] text-adm-muted">
                     <MacroLine
                       protein={formatMacro(row.values.protein)}
                       fat={formatMacro(row.values.fat)}

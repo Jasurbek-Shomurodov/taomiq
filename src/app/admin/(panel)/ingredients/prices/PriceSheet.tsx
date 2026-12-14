@@ -320,7 +320,7 @@ export function PriceSheet({
                       <IngredientIconChip icon={row.icon} tone={row.iconTone} size="sm" />
                       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                         <p className="font-semibold text-adm-text">{row.title}</p>
-                        <p className="text-[15px] text-adm-muted">
+                        <p className="text-[16px] text-adm-muted">
                           {isChanged ? (
                             <span className="font-medium text-adm-warm-ink">{tp.changedMark}</span>
                           ) : (
@@ -336,7 +336,7 @@ export function PriceSheet({
                           )}
                         </p>
                         {bad && (
-                          <p id={errorId} className="text-[15px] font-medium text-adm-negative">
+                          <p id={errorId} className="text-[16px] font-medium text-adm-negative">
                             {tp.rowInvalid}
                           </p>
                         )}
@@ -357,7 +357,7 @@ export function PriceSheet({
                           aria-describedby={bad ? errorId : undefined}
                           className="adm-input min-h-11 min-w-0 flex-1 text-right font-normal tabular-nums sm:w-36 sm:flex-none"
                         />
-                        <span aria-hidden="true" className="text-[15px] leading-tight text-adm-muted max-sm:min-w-20 max-sm:whitespace-nowrap sm:w-14">
+                        <span aria-hidden="true" className="text-[16px] leading-tight text-adm-muted max-sm:min-w-[6.5rem] max-sm:whitespace-nowrap sm:w-14">
                           {tp.perUnit(row.unit)}
                         </span>
                       </label>

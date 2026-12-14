@@ -93,7 +93,8 @@ export function TopBarBack({ href, label }: { href: string; label: string }) {
 /**
  * A page's sections, beside the title from md up and in a strip under the bar on phones. Use .adm-tabs inside (or a
  * day switcher, which takes the whole strip on phones). On phones a row of tabs that runs past the screen fades out
- * at that edge (kit/ScrollFade.tsx).
+ * at that edge (kit/ScrollFade.tsx). Not for a page of a sidebar section (nav.ts NAV_SECTIONS): there the bar's tab
+ * row is the section's own (TopBar.tsx), and the page's tabs go at the top of its content (.adm-tabs-page).
  */
 export function TopBarTabs({ children }: { children: ReactNode }) {
   return (

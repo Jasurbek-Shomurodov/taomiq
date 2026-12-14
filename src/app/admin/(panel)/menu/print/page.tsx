@@ -297,8 +297,8 @@ function DaySheet({
                           {!meal.dish.verified && <Badge tone="caution">{tr.notVerified}</Badge>}
                         </p>
                       )}
-                      {reason !== null && <p className="mt-1 text-[13px] font-medium text-adm-caution">{tr.unknown(reason)}</p>}
-                      <p className="mt-1 text-[13px] text-adm-text">
+                      {reason !== null && <p className="mt-1 text-[14px] print:text-[13px] font-medium text-adm-caution">{tr.unknown(reason)}</p>}
+                      <p className="mt-1 text-[14px] print:text-[13px] text-adm-text">
                         <span className="font-medium">{tr.composition}:</span>{" "}
                         {composition ? (
                           <>
@@ -312,7 +312,7 @@ function DaySheet({
                           <span className="text-adm-caution">{tr.noComposition}</span>
                         )}
                       </p>
-                      <p className="mt-0.5 text-[13px] text-adm-text">
+                      <p className="mt-0.5 text-[14px] print:text-[13px] text-adm-text">
                         <span className="font-medium">{tr.allergens}:</span> {allergens || "—"}
                       </p>
                     </td>

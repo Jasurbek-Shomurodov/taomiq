@@ -61,11 +61,12 @@ export const NAV = [
 export type NavKey = (typeof NAV)[number]["key"];
 
 /**
- * Sidebar sections: a parent row that stands for a few neighbouring rows (its children, in NAV order and next to each
- * other in NAV). The parent links to the first child the role may open and the children show under it only while
- * the current page is one of them. `key` is also the parent's label key in the admin dictionary's `nav`. Only the
- * sidebar reads this: page titles, role checks and badges keep using the rows in NAV. Flat rows again = delete the
- * section here.
+ * Sections: a few neighbouring rows (the children, in NAV order and next to each other in NAV) that the sidebar shows
+ * as one row and the top bar as tabs (docs/plans/admin-ux-pass.md, slice 6). The sidebar row carries the section's
+ * icon and label, links to the first child the role may open and is the current row while any child is the current
+ * page; on a child's list page the bar's title is the section label and the children the role may open are tabs
+ * beside it. `key` is also the section's label key in the admin dictionary's `nav`. Only the menu reads this: role
+ * checks and count pills keep using the rows in NAV. Flat rows again = delete the section here.
  */
 export const NAV_SECTIONS = [
   { key: "dishes", icon: UtensilsCrossed, children: ["dishes", "techCards"] },
@@ -73,12 +74,25 @@ export const NAV_SECTIONS = [
   { key: "settings", icon: Settings, children: ["settings", "team", "audit"] },
 ] as const satisfies readonly { key: string; icon: LucideIcon; children: readonly NavKey[] }[];
 
+export type NavRow = (typeof NAV)[number];
 export type NavSection = (typeof NAV_SECTIONS)[number];
 export type NavSectionKey = NavSection["key"];
 
 /** The section a row belongs to, if any. */
 export function navSectionOf(key: NavKey): NavSection | null {
   return NAV_SECTIONS.find((section) => (section.children as readonly NavKey[]).includes(key)) ?? null;
+}
+
+/**
+ * A row's section as this person sees it: the section and those of its children they may open, in NAV order. Null
+ * for a row outside any section, and for a section with one allowed child, which is just that child's own row and
+ * title (no tabs).
+ */
+export function sectionViewOf(key: NavKey, allowed: (key: NavKey) => boolean): { section: NavSection; children: NavRow[] } | null {
+  const section = navSectionOf(key);
+  if (!section) return null;
+  const children = NAV.filter((row) => (section.children as readonly NavKey[]).includes(row.key) && allowed(row.key));
+  return children.length > 1 ? { section, children } : null;
 }
 
 /** The rows this role sees, in sidebar order. */
@@ -104,4 +118,10 @@ export function activeNavKey(pathname: string | null): NavKey | null {
   if (path === "/") return "overview";
   const item = NAV.find((entry) => entry.href !== "/" && (path === entry.href || path.startsWith(`${entry.href}/`)));
   return item?.key ?? null;
+}
+
+/** Whether the path is a nav row's own list page (/ingredients), not a page under it (/ingredients/123). */
+export function isNavListPath(pathname: string | null): boolean {
+  const path = panelPath(pathname);
+  return NAV.some((entry) => entry.href === path);
 }

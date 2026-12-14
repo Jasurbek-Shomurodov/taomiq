@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { Suspense } from "react";
 import { PageTransition } from "@/components/PageTransition";
+import { SuspenseInPlace } from "@/components/SuspenseInPlace";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { isLocale, type Locale } from "@/i18n/config";
 import { getDurations, getOrderSettings, getProgramIngredients, getPrograms } from "@/lib/data/catalog";
@@ -45,9 +45,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
       </section>
 
       {/* Preselection and attribution come from the URL, and the start date from the clock: per request. */}
-      <Suspense fallback={<OrderSkeleton />}>
+      <SuspenseInPlace fallback={<OrderSkeleton />}>
         <OrderLoader locale={locale} t={t} searchParams={searchParams} />
-      </Suspense>
+      </SuspenseInPlace>
     </PageTransition>
   );
 }

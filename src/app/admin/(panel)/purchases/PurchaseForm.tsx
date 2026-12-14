@@ -352,7 +352,7 @@ export function PurchaseForm({
                   {PAYMENT_METHODS.map((option) => (
                     <label
                       key={option}
-                      className="adm-as-field flex cursor-pointer items-center justify-center gap-2 rounded-adm-btn border border-adm-border px-2 text-[15px] leading-tight font-normal text-adm-text has-checked:border-adm-accent has-checked:bg-adm-accent-tint has-disabled:cursor-default"
+                      className="adm-as-field flex cursor-pointer items-center justify-center gap-2 rounded-adm-btn border border-adm-border px-2 text-[16px] leading-tight font-normal text-adm-text has-checked:border-adm-accent has-checked:bg-adm-accent-tint has-disabled:cursor-default"
                     >
                       <input
                         type="radio"
@@ -512,8 +512,9 @@ function LineRow({
     <li className="adm-row grid gap-2 px-4 py-3 sm:px-5" aria-label={tp.lineLabel(position)}>
       {/* One line of controls, all on the fields' centre line (docs/plans/admin-ux-pass.md, A9): the delete button is
           shorter than a field, so the row centres it. On a phone the ingredient takes a row and the quantity, the
-          amount and the delete button share the next one. */}
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_8rem_10rem_auto] sm:items-center">
+          amount and the delete button share the next one; the two fields are 8 px in there, so their placeholders
+          (the only words they show) are whole. */}
+      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_9rem_11rem_auto] sm:items-center">
         <IngredientPicker
           ingredients={ingredients}
           value={line.ingredientId}
@@ -542,7 +543,7 @@ function LineRow({
               onChange={(event) => onChange({ quantity: event.target.value })}
               aria-invalid={show("quantity") || undefined}
               aria-describedby={message.length ? errorId : undefined}
-              className={`adm-input w-full tabular-nums ${unitLabel ? "pr-12" : ""}`}
+              className={`adm-input w-full tabular-nums max-sm:pl-2 ${unitLabel ? "pr-12" : "max-sm:pr-2"}`}
             />
             {unitLabel && (
               <span aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-adm-muted">
@@ -563,7 +564,7 @@ function LineRow({
               onChange={(event) => onChange({ amount: event.target.value })}
               aria-invalid={show("amount") || undefined}
               aria-describedby={message.length ? errorId : undefined}
-              className="adm-input w-full tabular-nums"
+              className="adm-input w-full tabular-nums max-sm:px-2"
             />
           </label>
           {!readOnly && (
@@ -597,7 +598,7 @@ function LineRow({
         )}
       </p>
       {message.length > 0 && (
-        <p id={errorId} role="alert" className="text-[15px] font-medium text-adm-negative">
+        <p id={errorId} role="alert" className="text-[16px] font-medium text-adm-negative">
           {message.join(" ")}
         </p>
       )}
@@ -681,12 +682,12 @@ function QuickAdd({
         <label className="adm-label">
           {ti.name} ({lang.ru})
           <input value={nameRu} onChange={(e) => setNameRu(e.target.value)} maxLength={120} className="adm-input" aria-invalid={Boolean(fields.name_ru) || undefined} />
-          {problem("name_ru") && <span role="alert" className="text-[15px] font-medium text-adm-negative">{problem("name_ru")}</span>}
+          {problem("name_ru") && <span role="alert" className="text-[16px] font-medium text-adm-negative">{problem("name_ru")}</span>}
         </label>
         <label className="adm-label">
           {ti.name} ({lang.uz})
           <input value={nameUz} onChange={(e) => setNameUz(e.target.value)} maxLength={120} className="adm-input" aria-invalid={Boolean(fields.name_uz) || undefined} />
-          {problem("name_uz") && <span role="alert" className="text-[15px] font-medium text-adm-negative">{problem("name_uz")}</span>}
+          {problem("name_uz") && <span role="alert" className="text-[16px] font-medium text-adm-negative">{problem("name_uz")}</span>}
         </label>
         <label className="adm-label">
           {ti.category}
@@ -700,7 +701,7 @@ function QuickAdd({
               </option>
             ))}
           </select>
-          {problem("category") && <span role="alert" className="text-[15px] font-medium text-adm-negative">{problem("category")}</span>}
+          {problem("category") && <span role="alert" className="text-[16px] font-medium text-adm-negative">{problem("category")}</span>}
         </label>
         <div className="grid grid-cols-2 gap-3">
           <label className="adm-label">
@@ -727,7 +728,7 @@ function QuickAdd({
           </label>
         </div>
       </div>
-      {problem("usual_price") && <p role="alert" className="text-[15px] font-medium text-adm-negative">{problem("usual_price")}</p>}
+      {problem("usual_price") && <p role="alert" className="text-[16px] font-medium text-adm-negative">{problem("usual_price")}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={submit} disabled={pending} aria-busy={pending || undefined} className="adm-btn adm-btn-outline adm-btn-sm">
           {pending ? tp.quickAdding : tp.quickAdd}
@@ -736,7 +737,7 @@ function QuickAdd({
           {t.common.cancel}
         </button>
         {error && (
-          <p role="alert" className="text-[15px] font-medium text-adm-negative">
+          <p role="alert" className="text-[16px] font-medium text-adm-negative">
             {error}
           </p>
         )}

@@ -33,7 +33,7 @@ export function EnglishField({
           autoCorrect="off" autoCapitalize="off" spellCheck={false} className="adm-input"
         />
       )}
-      <span className="text-[15px] font-normal text-adm-muted">{t.emptyHint}</span>
+      <span className="text-[16px] font-normal text-adm-muted">{t.emptyHint}</span>
     </label>
   );
 }

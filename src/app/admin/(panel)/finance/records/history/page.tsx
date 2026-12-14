@@ -147,13 +147,13 @@ export default async function FinanceHistoryPage({ searchParams }: PageProps<"/a
       <PageIntro className="adm-caption">{h.lead}</PageIntro>
 
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-        <Suspense fallback={<Skeleton className="h-11 w-full rounded-adm-control sm:max-w-md" />}>
+        <Suspense fallback={<Skeleton className="h-11 w-full rounded-adm-control sm:max-w-lg" />}>
           <SearchField
             label={h.searchLabel}
             placeholder={h.searchPlaceholder}
             maxLength={HISTORY_SEARCH_MAX}
             reset={CURSOR_PARAMS}
-            className="w-full sm:max-w-md"
+            className="w-full sm:max-w-lg"
           />
         </Suspense>
         <Segmented

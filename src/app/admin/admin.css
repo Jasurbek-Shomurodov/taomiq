@@ -16,21 +16,45 @@
 /* Same order as Tailwind's own declaration, in case this sheet is parsed first. */
 @layer theme, base, components, utilities;
 
-/* Admin text two steps (2px) larger than the shared scale (Jasurbek, 10 December 2026): the Tailwind text-* sizes and the
-   --type-* tokens grow by 2px on screen inside the back office only, so the public site and printed sheets keep
-   theirs. Display and stat sizes stay. Line heights are unitless ratios, so they follow. */
+/* Admin text larger than the shared scale, on screen and inside the back office only, so the public site and printed
+   sheets keep theirs: two steps (2px) since 10 December 2026 (Jasurbek), one more pixel since 14 December 2026
+   (docs/plans/admin-ux-pass.md, slice 6). Three places hold it:
+   - the Tailwind text-* sizes and the --type-* tokens, set below (the shared values + 3px; the display, stat,
+     2xl and 3xl sizes took only the last pixel). Line heights are unitless ratios, so they follow;
+   - the kit's own fixed sizes in this file, written as `calc(Npx + var(--adm-type-step))`: N is the size on paper
+     (and what the screen had until 14 December), the step is the screen's extra pixel;
+   - the fixed sizes in the panel's markup (text-[16px] and the like), which are the screen's size as written; where
+     one is on a printed sheet it carries its paper size too (print:text-[15px]).
+   Control heights do not follow the text. */
+.admin {
+  --adm-type-step: 0px;
+  /* The back office's text font is Inter (admin/layout.tsx loads it; docs/plans/admin-ux-pass.md, slice 8), on screen
+     and on its printed sheets. Set here, on the admin <body>, so everything that reads --font-sans inside it follows
+     (the body's own font-family, the font-sans utility, the kit); the customer site's --font-sans is not touched. */
+  --font-sans: var(--font-inter), "Inter", system-ui, sans-serif;
+}
+/* The lockup keeps the brand's wordmark in Manrope, as on the customer site (components/Logo.tsx draws it with
+   font-sans). */
+.adm-logo {
+  --font-sans: var(--font-manrope), "Manrope", system-ui, sans-serif;
+}
 @media screen {
   .admin {
-    --text-xs: 14px;
-    --text-sm: 16px;
-    --text-base: 18px;
-    --text-lg: 20px;
-    --text-xl: 22px;
-    --type-body: 18px;
-    --type-small: 16px;
-    --type-caption: 15px;
-    --type-micro: 14px;
-    --type-label: 13px;
+    --adm-type-step: 1px;
+    --text-xs: 15px;
+    --text-sm: 17px;
+    --text-base: 19px;
+    --text-lg: 21px;
+    --text-xl: 23px;
+    --text-2xl: 25px;
+    --text-3xl: 31px;
+    --type-display: clamp(21px, calc(1.8vw + 1px), 25px);
+    --type-stat: clamp(25px, calc(2.2vw + 1px), 31px);
+    --type-body: 19px;
+    --type-small: 17px;
+    --type-caption: 16px;
+    --type-micro: 15px;
+    --type-label: 14px;
   }
 }
 
@@ -46,7 +70,7 @@
     background: var(--adm-page);
     color: var(--adm-text);
     font-family: var(--font-sans);
-    font-size: 17px;
+    font-size: calc(17px + var(--adm-type-step));
   }
 
   /* Desktop rail: stays mounted and folds its width (--motion-base) so collapsing animates. The sidebar inside keeps its
@@ -106,7 +130,7 @@
     padding: 0 10px;
     border-radius: var(--adm-radius-btn);
     color: var(--adm-text);
-    font-size: 16px;
+    font-size: calc(16px + var(--adm-type-step));
     font-weight: 500;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -148,54 +172,10 @@
     outline-offset: -2px;
   }
 
-  /* A section's parent row (shell/nav.ts NAV_SECTIONS): a chevron at the end, right while closed and down while open.
-     Open, the current page is one of its children, so the parent is only bold and its icon full strength. */
-  .adm-nav-parent[aria-expanded="true"] {
-    font-weight: 600;
-  }
-  .adm-nav-parent[aria-expanded="true"] > svg {
-    opacity: 1;
-  }
-  .adm-nav-chevron {
-    flex-shrink: 0;
-    width: 14px;
-    height: 14px;
-    opacity: 0.45;
-  }
-  .adm-nav-parent[aria-expanded="true"] .adm-nav-chevron {
-    rotate: 90deg;
-  }
-
-  /* An open section's children: 28 px, no icon, 13 px, indented to the parent's label (10 px padding + 18 px icon + 10 px
-     gap = 38 px), with a hairline guide under the parent's icon centre (19 px). The rows start at 28 px so the
-     current child's marker never covers the guide. */
-  .adm-nav-children {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding-top: 2px;
-  }
-  .adm-nav-children::before {
-    position: absolute;
-    top: 4px;
-    bottom: 4px;
-    left: 19px;
-    width: 1px;
-    background: var(--adm-hairline);
-    content: "";
-  }
-  .adm-nav-row.adm-nav-child {
-    width: auto;
-    min-height: 28px;
-    margin-left: 28px;
-    font-size: 15px;
-  }
-
   /* Sidebar groups: 8 px apart, each under a micro-label heading. On the desktop rail in a short window (up to
-     800 px) the headings give way to a hairline between groups (6 px either side), so the owner's rows with any one
-     section open fit 720 px without the nav scrolling. The group keeps its aria-label, so its name is still read. The
-     phone drawer and taller windows keep the headings. */
+     800 px) the headings give way to a hairline between groups (6 px either side), so the owner's rows fit 720 px
+     without the nav scrolling. The group keeps its aria-label, so its name is still read. The phone drawer and taller
+     windows keep the headings. */
   .adm-nav-group {
     margin-bottom: 8px;
   }
@@ -284,12 +264,46 @@
       grid-column: 3;
     }
   }
+  /* A section's tabs (shell/TopBar.tsx, data-section) are its navigation, so they are never squeezed into a short
+     scrolling window beside the page's buttons: while the bar is under 60 rem wide they keep the strip under the bar,
+     as on a phone. That is a window under 64 rem (no rail), or under 76 rem with the rail open (the rail takes 16).
+     The widest bar, the ingredients' three tabs and two buttons in Russian, needs 58.5 rem, and 62 with the drawer
+     button of a folded rail, when the bar has 64. A page's own tabs (orders, reports) stay beside the title from
+     48 rem, as before. */
+  @media (min-width: 48rem) and (max-width: 63.999rem) {
+    .adm-topbar[data-section] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: 60px minmax(44px, auto);
+    }
+    .adm-topbar[data-section] .adm-topbar-tabs {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      padding-left: 0;
+    }
+    .adm-topbar[data-section] .adm-topbar-trail {
+      grid-column: 2;
+    }
+  }
+  @media (min-width: 64rem) and (max-width: 75.999rem) {
+    html:not([data-adm-rail="collapsed"]) .adm-topbar[data-section] {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: 60px minmax(44px, auto);
+    }
+    html:not([data-adm-rail="collapsed"]) .adm-topbar[data-section] .adm-topbar-tabs {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      padding-left: 0;
+    }
+    html:not([data-adm-rail="collapsed"]) .adm-topbar[data-section] .adm-topbar-trail {
+      grid-column: 2;
+    }
+  }
   .adm-topbar-title {
     display: flex;
     align-items: center;
     gap: 10px;
     min-width: 0;
-    font-size: 18px;
+    font-size: calc(18px + var(--adm-type-step));
     font-weight: var(--weight-display);
     letter-spacing: -0.015em;
     line-height: 1.25;
@@ -330,7 +344,7 @@
     .adm-topbar-trail > .adm-badge > span {
       display: none;
     }
-    .adm-topbar-tabs > .adm-scroll-fade {
+    .adm-topbar-tabs .adm-scroll-fade {
       flex: 1 1 auto;
     }
     /* A title is never cut with an ellipsis (docs/plans/admin-ux-pass.md, A3). shell/TopBar.tsx marks a title that
@@ -344,7 +358,7 @@
     }
     .adm-topbar-title[data-long] {
       padding-block: 8px;
-      font-size: 16px;
+      font-size: calc(16px + var(--adm-type-step));
       line-height: 1.2;
     }
     .adm-topbar-title[data-long] .adm-truncate {
@@ -512,7 +526,7 @@
   /* A smaller heading inside a panel or a form (a field group, a side block). */
   .adm-heading {
     color: var(--adm-text);
-    font-size: 18px;
+    font-size: calc(18px + var(--adm-type-step));
     font-weight: var(--weight-display);
     letter-spacing: -0.015em;
     line-height: 1.3;
@@ -638,7 +652,7 @@
       height: 28px;
     }
     .adm-stat-grid .adm-stat {
-      font-size: 20px;
+      font-size: calc(20px + var(--adm-type-step));
     }
   }
   /* A page's intro paragraph (kit/PageIntro.tsx; docs/plans/admin-ux-pass.md, P5). From md up it is the paragraph it
@@ -680,7 +694,7 @@
       gap: 2px;
       min-height: 44px;
       color: var(--adm-text);
-      font-size: 15px;
+      font-size: calc(15px + var(--adm-type-step));
       font-weight: 600;
       line-height: 24px;
       cursor: pointer;
@@ -708,12 +722,12 @@
   }
   .adm-caption {
     color: var(--adm-text-muted);
-    font-size: 15px;
+    font-size: calc(15px + var(--adm-type-step));
     line-height: 1.5;
   }
   .adm-muted {
     color: var(--adm-text-muted);
-    font-size: 16px;
+    font-size: calc(16px + var(--adm-type-step));
     line-height: 1.55;
   }
 
@@ -794,11 +808,19 @@
     border-bottom: 1px solid var(--adm-border);
     background: var(--adm-page);
     color: var(--adm-text-muted);
-    font-size: 15px;
+    font-size: calc(15px + var(--adm-type-step));
     font-weight: 500;
   }
 
   /* ---------- Controls ---------- */
+
+  /* Figures line up (slice 8): Inter's digits are each their own width unless tabular figures are asked for, so
+     every table of the back office and every field a number is typed into asks for them here; stat figures, counts
+     and the cells that already said so (tabular-nums) keep doing it themselves. */
+  .admin table,
+  .admin input:is([type="number"], [inputmode="numeric"], [inputmode="decimal"]) {
+    font-variant-numeric: tabular-nums;
+  }
 
   :where(.adm-input) {
     min-width: 0;
@@ -811,7 +833,7 @@
     border-radius: var(--adm-radius-control);
     background: var(--adm-surface);
     color: var(--adm-text);
-    font-size: 17px;
+    font-size: calc(17px + var(--adm-type-step));
     font-weight: 400;
     outline: none;
     transition:
@@ -1051,7 +1073,7 @@
     align-items: center;
     min-height: 44px;
     color: var(--adm-text);
-    font-size: 16px;
+    font-size: calc(16px + var(--adm-type-step));
     line-height: 1.4;
     cursor: pointer;
   }
@@ -1151,7 +1173,7 @@
     align-content: start;
     gap: 6px;
     color: var(--adm-text);
-    font-size: 16px;
+    font-size: calc(16px + var(--adm-type-step));
     font-weight: 600;
   }
 
@@ -1165,7 +1187,7 @@
     padding: 0 16px;
     border: 1px solid transparent;
     border-radius: var(--adm-radius-btn);
-    font-size: 16px;
+    font-size: calc(16px + var(--adm-type-step));
     font-weight: 600;
     line-height: 1.2;
     white-space: nowrap;
@@ -1209,7 +1231,7 @@
     min-height: 34px;
     padding: 0 12px;
     gap: 6px;
-    font-size: 15px;
+    font-size: calc(15px + var(--adm-type-step));
   }
   .adm-btn-icon {
     width: 40px;
@@ -1308,7 +1330,7 @@
     padding-inline: 12px;
     border-radius: 9px;
     color: var(--adm-text-muted);
-    font-size: 16px;
+    font-size: calc(16px + var(--adm-type-step));
     font-weight: 500;
     white-space: nowrap;
     cursor: pointer;
@@ -1352,6 +1374,26 @@
     }
   }
 
+  /* The language switch while its answer is on the way (LanguageSwitch.tsx; docs/plans/admin-ux-pass.md, slice 7):
+     the chosen language is pressed at once, and breathes quietly until the page has arrived in it. An answer inside
+     300 ms never shows it. With reduced motion only the cursor says so. */
+  .adm-language[aria-busy="true"] > button {
+    cursor: progress;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .adm-language[aria-busy="true"] > button[aria-pressed="true"] {
+      animation: adm-language-busy 0.9s ease-in-out 0.3s infinite alternate;
+    }
+  }
+  @keyframes adm-language-busy {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0.55;
+    }
+  }
+
   /* The fixed frame of a row that scrolls sideways (kit/ScrollFade.tsx): the page tabs in the top bar. While the
      row has more to show on a side, that edge fades out, at every width (the orders' nine tabs run past the bar on
      a laptop too), so a row that is cut always reads as "there is more this way". The fade is a mask on the frame,
@@ -1378,10 +1420,11 @@
   }
 
   /* A page's sections as underlined tabs (links with aria-current). The current tab's ink line is its ::after, which
-     shell/MarkerMotion.tsx slides from the tab current before. */
+     shell/MarkerMotion.tsx slides from the tab current before. 14 px apart (16 until the text grew a pixel and became
+     Inter, slices 6 and 8: the reports' eight tabs still fit the bar of a 1440 px window in Russian). */
   .adm-tabs {
     display: flex;
-    gap: 16px;
+    gap: 14px;
     min-width: 0;
     overflow-x: auto;
     overflow-y: hidden;
@@ -1398,7 +1441,7 @@
     gap: 6px;
     padding: 6px 2px;
     color: var(--adm-text-muted);
-    font-size: 16px;
+    font-size: calc(16px + var(--adm-type-step));
     font-weight: 500;
     white-space: nowrap;
     transition: color var(--motion-fast) var(--ease-out);
@@ -1443,6 +1486,13 @@
     outline-offset: -2px;
     border-radius: 6px;
   }
+  /* Tabs at the top of a page's content (purchases, whose section's tabs have the bar): a hairline under the row,
+     and the tabs wrap onto more rows instead of scrolling sideways. */
+  .adm-tabs-page {
+    flex-wrap: wrap;
+    row-gap: 4px;
+    border-bottom: 1px solid var(--adm-hairline);
+  }
 
   /* ---------- Pills ---------- */
 
@@ -1453,7 +1503,7 @@
     border-radius: 999px;
     background: var(--adm-surface-muted);
     color: var(--adm-text-muted);
-    font-size: 14px;
+    font-size: calc(14px + var(--adm-type-step));
     font-weight: 700;
     line-height: 1.5;
     text-align: center;
@@ -1485,7 +1535,7 @@
     border-radius: 999px;
     background: var(--adm-surface-muted);
     color: var(--adm-text-muted);
-    font-size: 14px;
+    font-size: calc(14px + var(--adm-type-step));
     font-weight: 600;
     line-height: 1.6;
     white-space: nowrap;
@@ -1510,7 +1560,7 @@
     border-radius: 999px;
     background: var(--adm-surface-muted);
     color: var(--adm-text-muted);
-    font-size: 15px;
+    font-size: calc(15px + var(--adm-type-step));
     font-weight: 600;
     line-height: 1.6;
     white-space: nowrap;
@@ -1569,7 +1619,7 @@
     gap: 6px;
     padding: 48px 24px;
     color: var(--adm-text-muted);
-    font-size: 16px;
+    font-size: calc(16px + var(--adm-type-step));
     text-align: center;
   }
   /* The icon sits in a white chip with a hairline and the small shadow, like a control on the panel. */
@@ -1588,7 +1638,7 @@
   .adm-empty h2,
   .adm-empty h3 {
     color: var(--adm-text);
-    font-size: 18px;
+    font-size: calc(18px + var(--adm-type-step));
     font-weight: var(--weight-display);
     letter-spacing: -0.015em;
   }
@@ -1609,7 +1659,7 @@
     border-radius: var(--adm-radius-control);
     background: var(--adm-surface);
     color: var(--adm-text);
-    font-size: 16px;
+    font-size: calc(16px + var(--adm-type-step));
     font-weight: 500;
   }
   .adm-notice > svg {
@@ -1761,7 +1811,7 @@
       min-height: 44px;
     }
     .adm-input {
-      font-size: 16px;
+      font-size: calc(16px + var(--adm-type-step));
     }
     .adm-input:not(textarea) {
       min-height: 44px !important;
@@ -1770,7 +1820,6 @@
       width: 44px;
     }
     .adm-nav-row,
-    .adm-nav-row.adm-nav-child,
     .adm-segmented > :is(a, button),
     .adm-tabs > :is(a, button) {
       min-height: 44px;
@@ -1828,8 +1877,9 @@ body.admin .nav-progress {
    A table that does not fit its panel is never scrolled sideways: its rows become stacked blocks, from the same
    markup (one set of form controls, so a tick posts once). The panel is the container (Tailwind's @container on
    it), so the switch follows the room the table really has (a folded rail, a narrow tablet), not the window:
-   .adm-stack-sm stacks in a panel under 42 rem (phones), .adm-stack-lg in one under 66 rem (the tech cards' eight
-   columns need that much).
+   .adm-stack-sm stacks in a panel under 42 rem (phones), .adm-stack-lg in one under 66 rem (the 30 days of a
+   program's menu) and .adm-stack-xl in one under 76 rem (the tech cards' eight columns need that much in Uzbek, at
+   the text size and in the font of slices 6 and 8; it was 66). The three blocks below are the same rules.
    Stacked, the header row is not drawn and each cell says what it is: `data-label` on a <td> is printed before its
    value (label at the left, value at the right; as many label–value pairs side by side as fit, one per row on a
    phone). `data-cell="lead"` is the row's name and `data-cell="wide"` a line of badges: both take the whole row,
@@ -1909,7 +1959,7 @@ body.admin .nav-progress {
       float: left;
       margin-right: 12px;
       color: var(--adm-text-muted);
-      font-size: 15px;
+      font-size: calc(15px + var(--adm-type-step));
       font-weight: 400;
       line-height: inherit;
       text-align: left;
@@ -1982,7 +2032,7 @@ body.admin .nav-progress {
       float: left;
       margin-right: 12px;
       color: var(--adm-text-muted);
-      font-size: 15px;
+      font-size: calc(15px + var(--adm-type-step));
       font-weight: 400;
       line-height: inherit;
       text-align: left;
@@ -1997,6 +2047,79 @@ body.admin .nav-progress {
       left: 3px;
     }
     .adm-stack-lg .adm-stack-only {
+      display: inline;
+    }
+  }
+  @container (max-width: 75.999rem) {
+    table.adm-stack-xl,
+    .adm-stack-xl > tbody {
+      display: block;
+      min-width: 0;
+    }
+    .adm-stack-xl > thead {
+      display: none;
+    }
+    .adm-stack-xl > thead:has(> tr > [data-cell="tick"]) {
+      display: block;
+    }
+    .adm-stack-xl > thead > tr {
+      display: flex;
+      align-items: center;
+    }
+    .adm-stack-xl > thead > tr > th {
+      display: none;
+    }
+    .adm-stack-xl > thead > tr > th[data-cell="tick"] {
+      display: flex;
+      align-items: center;
+      width: auto;
+      /* Its words start where the rows' names do (56 px in: the tick's 44 px square from 3 px, then 9 px). */
+      gap: 9px;
+      padding-right: 16px;
+      color: var(--adm-text);
+    }
+    .adm-stack-xl > tbody > tr {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+      gap: 6px 28px;
+      padding: 12px 16px;
+    }
+    /* From sm up a panel's rows are 20 px in (px-5), like its head. */
+    @media (min-width: 40.001rem) {
+      .adm-stack-xl > tbody > tr {
+        padding-inline: 20px;
+      }
+    }
+    .adm-stack-xl > tbody > tr:has(> [data-cell="tick"]) {
+      padding-left: 56px;
+    }
+    .adm-stack-xl > tbody > tr > :is(td, th) {
+      display: flow-root;
+      padding: 0;
+      text-align: right;
+      white-space: normal;
+    }
+    .adm-stack-xl > tbody > tr > :is(td, th)[data-label]::before {
+      content: attr(data-label);
+      float: left;
+      margin-right: 12px;
+      color: var(--adm-text-muted);
+      font-size: calc(15px + var(--adm-type-step));
+      font-weight: 400;
+      line-height: inherit;
+      text-align: left;
+    }
+    .adm-stack-xl > tbody > tr > :is(td, th):is([data-cell="lead"], [data-cell="wide"]) {
+      grid-column: 1 / -1;
+      text-align: left;
+    }
+    .adm-stack-xl > tbody > tr > :is(td, th)[data-cell="tick"] {
+      position: absolute;
+      top: 2px;
+      left: 3px;
+    }
+    .adm-stack-xl .adm-stack-only {
       display: inline;
     }
   }

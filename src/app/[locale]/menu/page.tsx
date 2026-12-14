@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ArrowLeft, ArrowRight, ChevronDown } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense, ViewTransition } from "react";
+import { ViewTransition } from "react";
 import { DayPicker } from "@/components/DayPicker";
 import { IngredientStrip } from "@/components/IngredientStrip";
 import { IntroAnswer } from "@/components/IntroAnswer";
@@ -11,6 +11,7 @@ import { MenuDay } from "@/components/MenuDay";
 import { MenuSkeleton } from "@/components/MenuSkeleton";
 import { PageTransition } from "@/components/PageTransition";
 import { ProgramLinks } from "@/components/ProgramLinks";
+import { SuspenseInPlace } from "@/components/SuspenseInPlace";
 import { ALLERGEN_SUMMARY, CHIP } from "@/components/menu-styles";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { isLocale, plural, type Locale } from "@/i18n/config";
@@ -79,8 +80,9 @@ export default async function MenuPage({ params, searchParams }: PageProps<"/[lo
       <section className="container-page py-10 md:py-14">
         {/* The selection comes from the URL, so this part renders per request. The skeleton leaves
             quickly and the menu rises in after it (Suspense reveal). Later day changes keep the
-            revealed menu on screen until the next day is ready, so the skeleton shows only once. */}
-        <Suspense
+            revealed menu on screen until the next day is ready, so the skeleton shows only once. A change of
+            language shows no skeleton at all: the day on screen stays until it is ready in the new language. */}
+        <SuspenseInPlace
           fallback={
             <ViewTransition exit="menu-skeleton-out" default="none">
               <MenuSkeleton t={t} />
@@ -90,7 +92,7 @@ export default async function MenuPage({ params, searchParams }: PageProps<"/[lo
           <ViewTransition enter="menu-content-in" default="none">
             <MenuBrowser locale={locale} t={t} searchParams={searchParams} />
           </ViewTransition>
-        </Suspense>
+        </SuspenseInPlace>
       </section>
 
       <div className="bg-secondary">

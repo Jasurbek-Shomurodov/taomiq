@@ -66,15 +66,16 @@ const STATE_TONE: Record<CostState | RecipeState, Tone> = {
 };
 
 /*
- * Room for the dish name (docs/plans/admin-ux-pass.md, W4). At 1024–1599 px the table is exactly as wide as its
+ * Room for the dish name (docs/plans/admin-ux-pass.md, W4). Up to a 1599 px window the table is about as wide as its
  * columns' unbreakable content, so a hard minimum on the name would make the table scroll sideways. Instead the name
  * column asks for 16 rem (a preferred width: it takes any slack first and never forces a scroll) and the number
  * columns sit closer together from lg up; the last one keeps its 16 px to the panel's edge. From 100 rem the table
  * has room to spare and lays itself out.
  *
- * In a panel narrower than its eight columns need (66 rem: a phone, a tablet, a laptop with the rail open) the table
- * never scrolls sideways (slice 5, A5): each dish is a stacked row from the same markup (admin.css, .adm-stack-lg):
- * the tick, the names, the badges, then the figures as label–value pairs.
+ * In a panel narrower than its eight columns need (76 rem since the text grew a pixel and became Inter, slices 6 and
+ * 8; it was 66: a phone, a tablet, a 1440 px laptop) the table never scrolls sideways (slice 5, A5): each dish is a
+ * stacked row from the same markup (admin.css, .adm-stack-xl): the tick, the names, the badges, then the figures as
+ * label–value pairs.
  */
 const NUMBER_CELL = "lg:px-2.5";
 const LAST_NUMBER_CELL = "lg:pl-2.5";
@@ -250,7 +251,7 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
         </Panel>
       ) : (
         <Panel flush className="@container overflow-x-auto">
-          <table className="adm-stack-lg w-full text-left text-sm">
+          <table className="adm-stack-xl w-full text-left text-sm">
             <thead className="adm-table-head">
               <tr>
                 {/* The tick's 44 px square (kit/CheckRow.tsx, CheckBox) fills the cell; the box inside it starts on
@@ -291,7 +292,7 @@ export function TechCardsBrowser({ items, stock, locale }: { items: TechCardItem
                   <td data-cell="lead" className="px-4 py-3">
                     <Link href={`/tech-cards/${item.id}`} className="block">
                       <span className="block font-semibold text-adm-text hover:underline">{item.title}</span>
-                      <span className="block text-[15px] text-adm-muted">{item.subtitle}</span>
+                      <span className="block text-[16px] text-adm-muted">{item.subtitle}</span>
                     </Link>
                   </td>
                   <td data-cell="wide" className="px-4 py-3">

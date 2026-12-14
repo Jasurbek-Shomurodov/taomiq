@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, LogOut, PanelLeft } from "lucide-react";
+import { LogOut, PanelLeft, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode, Ref } from "react";
@@ -12,9 +12,11 @@ import {
   NAV,
   NAV_GROUPS,
   activeNavKey,
-  navSectionOf,
+  sectionViewOf,
   type NavGroup,
   type NavItemView,
+  type NavKey,
+  type NavRow,
   type NavSection,
   type NavSectionKey,
 } from "./nav";
@@ -37,34 +39,28 @@ export type ShellLabels = {
 
 export type ShellAccount = { name: string; email: string; role: string };
 
-type NavRow = (typeof NAV)[number];
-
-/** What a group shows, in order: plain rows, and sections with the children this role may open (two or more). */
+/** What a group shows, in order: plain rows, and one row per section with the children this role may open (two or more). */
 type GroupEntry = { kind: "row"; row: NavRow } | { kind: "section"; section: NavSection; children: NavRow[] };
 
-function groupEntries(rows: NavRow[]): GroupEntry[] {
+function groupEntries(rows: NavRow[], allowed: (key: NavKey) => boolean): GroupEntry[] {
   const entries: GroupEntry[] = [];
-  const done = new Set<NavSection["key"]>();
+  const done = new Set<NavSectionKey>();
   for (const row of rows) {
-    const section = navSectionOf(row.key);
-    if (!section) {
-      entries.push({ kind: "row", row });
-      continue;
+    const view = sectionViewOf(row.key, allowed);
+    // Outside a section, or the only child this role may open: the row itself.
+    if (!view) entries.push({ kind: "row", row });
+    else if (!done.has(view.section.key)) {
+      done.add(view.section.key);
+      entries.push({ kind: "section", ...view });
     }
-    if (done.has(section.key)) continue;
-    done.add(section.key);
-    const children = rows.filter((entry) => (section.children as readonly string[]).includes(entry.key));
-    // A section with one allowed child is just that child's row: no chevron, no nesting.
-    if (children.length === 1) entries.push({ kind: "row", row: children[0] });
-    else entries.push({ kind: "section", section, children });
   }
   return entries;
 }
 
 /**
- * The sidebar: TAOMIQ lockup with the role, grouped rows (some folded into sections, nav.ts NAV_SECTIONS) and, at the
- * foot, the language switch and the account
- * with sign-out. Rendered twice by the shell: in the desktop rail (its button folds the rail) and in the phone
+ * The sidebar: TAOMIQ lockup with the role, grouped rows and, at the foot, the language switch and the account with
+ * sign-out. The rows are flat: a section (nav.ts NAV_SECTIONS) is one row, and its pages are tabs in the top bar
+ * (TopBar.tsx). Rendered twice by the shell: in the desktop rail (its button folds the rail) and in the phone
  * drawer (its button closes the drawer, and so does following a link).
  */
 export function Sidebar({
@@ -107,7 +103,7 @@ export function Sidebar({
           aria-label={`${labels.home} (${account.role})`}
           className="flex min-h-11 min-w-0 flex-wrap content-center items-center gap-x-2.5 gap-y-0.5 rounded-adm-control"
         >
-          <Lockup layout="inline" onDark={false} markSize={28} className="adm-logo text-[17px]" />
+          <Lockup layout="inline" onDark={false} markSize={28} className="adm-logo text-[18px]" />
           <span className="adm-badge adm-role adm-tone-accent">{account.role}</span>
         </Link>
         <button ref={hideButtonRef} type="button" onClick={onHide} aria-label={hideLabel} title={hideLabel} className="adm-btn adm-btn-ghost adm-btn-sm adm-btn-icon">
@@ -115,8 +111,7 @@ export function Sidebar({
         </button>
       </div>
 
-      {/* Rows scroll inside the sidebar when the window is short. A section shows its children only while the
-          current page is one of them; closed, they are not rendered at all, so Tab and screen readers skip them. */}
+      {/* Rows scroll inside the sidebar when the window is short. */}
       <nav aria-label={labels.mainNav} className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-2">
         {NAV_GROUPS.map((group) => {
           const rows = NAV.filter((entry) => entry.group === group && allowed.has(entry.key));
@@ -126,67 +121,41 @@ export function Sidebar({
             <div key={group} role="group" aria-label={heading ?? undefined} className="adm-nav-group">
               {heading && <p className="adm-micro adm-nav-heading">{heading}</p>}
               <ul className="flex flex-col gap-0.5">
-                {groupEntries(rows).map((entry) => {
-                  if (entry.kind === "row") {
-                    const { row } = entry;
-                    const Icon = row.icon;
-                    return (
-                      <li key={row.key}>
-                        <Link
-                          href={row.href}
-                          onNavigate={onNavigate}
-                          aria-current={row.key === current ? "page" : undefined}
-                          className="adm-nav-row"
-                        >
-                          <Icon aria-hidden="true" strokeWidth={2} />
-                          <span className="truncate">{allowed.get(row.key)}</span>
-                          {badges[row.key] && <span className="ml-auto flex">{badges[row.key]}</span>}
-                        </Link>
-                      </li>
-                    );
-                  }
-                  const { section, children } = entry;
-                  const Icon = section.icon;
-                  const open = children.some((child) => child.key === current);
-                  // Closed, the children's counts (the team requests) show on the parent instead.
-                  const childBadges = open ? [] : children.filter((child) => badges[child.key]);
+                {groupEntries(rows, (key) => allowed.has(key)).map((entry) => {
+                  // A section's row opens its first page, is the current row on any of its pages and carries their
+                  // counts (the team requests).
+                  const view: { key: string; href: string; icon: LucideIcon; label: string | undefined; keys: NavKey[] } =
+                    entry.kind === "row"
+                      ? { key: entry.row.key, href: entry.row.href, icon: entry.row.icon, label: allowed.get(entry.row.key), keys: [entry.row.key] }
+                      : {
+                          key: `section-${entry.section.key}`,
+                          href: entry.children[0].href,
+                          icon: entry.section.icon,
+                          label: labels.sections[entry.section.key],
+                          keys: entry.children.map((child) => child.key),
+                        };
+                  const Icon = view.icon;
+                  const counts = view.keys.filter((key) => badges[key]);
                   return (
-                    <li key={`section-${section.key}`}>
-                      {/* The parent is never the current page: open, the child is (and the parent is only bold). */}
+                    <li key={view.key}>
                       <Link
-                        href={children[0].href}
+                        href={view.href}
                         onNavigate={onNavigate}
-                        aria-expanded={open}
-                        className="adm-nav-row adm-nav-parent"
+                        aria-current={current !== null && view.keys.includes(current) ? "page" : undefined}
+                        className="adm-nav-row"
                       >
                         <Icon aria-hidden="true" strokeWidth={2} />
-                        <span className="truncate">{labels.sections[section.key]}</span>
-                        <span className="ml-auto flex items-center gap-1.5">
-                          {childBadges.map((child) => (
-                            <span key={child.key} className="flex">
-                              {badges[child.key]}
-                            </span>
-                          ))}
-                          <ChevronRight aria-hidden="true" strokeWidth={2} className="adm-nav-chevron" />
-                        </span>
+                        <span className="truncate">{view.label}</span>
+                        {counts.length > 0 && (
+                          <span className="ml-auto flex items-center gap-1.5">
+                            {counts.map((key) => (
+                              <span key={key} className="flex">
+                                {badges[key]}
+                              </span>
+                            ))}
+                          </span>
+                        )}
                       </Link>
-                      {open && (
-                        <ul className="adm-nav-children">
-                          {children.map((child) => (
-                            <li key={child.key}>
-                              <Link
-                                href={child.href}
-                                onNavigate={onNavigate}
-                                aria-current={child.key === current ? "page" : undefined}
-                                className="adm-nav-row adm-nav-child"
-                              >
-                                <span className="truncate">{allowed.get(child.key)}</span>
-                                {badges[child.key] && <span className="ml-auto flex">{badges[child.key]}</span>}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
                     </li>
                   );
                 })}
@@ -210,7 +179,7 @@ export function Sidebar({
             </span>
             <span className="min-w-0 flex-1 leading-[1.35]">
               <strong className="block text-sm font-semibold [overflow-wrap:anywhere]">{displayName}</strong>
-              <span className="block text-[15px] text-adm-muted [overflow-wrap:anywhere]">
+              <span className="block text-[16px] text-adm-muted [overflow-wrap:anywhere]">
                 {account.name && account.email ? account.email : account.role}
               </span>
             </span>

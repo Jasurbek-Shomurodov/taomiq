@@ -269,8 +269,8 @@ export function DishesBrowser({
                 <span className="grid flex-1 content-start gap-1 p-3 sm:p-4">
                   {/* Both names whole, wrapping (docs/plans/admin-ux-pass.md, A2): cards of a row are equally tall. */}
                   <span className="font-semibold leading-snug text-adm-text [overflow-wrap:anywhere]">{dish.title}</span>
-                  <span className="text-[15px] leading-snug text-adm-muted [overflow-wrap:anywhere]">{dish.subtitle}</span>
-                  <span className="mt-1 text-[15px] tabular-nums text-adm-text">
+                  <span className="text-[16px] leading-snug text-adm-muted [overflow-wrap:anywhere]">{dish.subtitle}</span>
+                  <span className="mt-1 text-[16px] tabular-nums text-adm-text">
                     <b className="font-semibold">
                       {dish.kcal} {t.common.kcal}
                     </b>{" "}
@@ -310,7 +310,7 @@ export function DishesBrowser({
                       </span>
                       <span>
                         <span className="block font-semibold text-adm-text">{dish.title}</span>
-                        <span className="block text-[15px] text-adm-muted">{dish.subtitle}</span>
+                        <span className="block text-[16px] text-adm-muted">{dish.subtitle}</span>
                       </span>
                     </Link>
                   </td>

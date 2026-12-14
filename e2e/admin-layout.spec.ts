@@ -16,6 +16,15 @@ import { expect, test } from "./fixtures";
  * three languages, no words are cut or clamped, a table's header is aligned like its cells, the controls of a row
  * share a centre line and labelled fields side by side start level (./admin-fit.ts); then one test per finding
  * (A5, A7, A9, A10). Each check was proved once by planting its bug.
+ *
+ * Slice 6 ("sidebar sections become top-bar tabs"): the sidebar's rows are flat, a section is one row, and on a list
+ * page of the section the bar's title is the section and its pages are tabs, for the pages the role may open; a page
+ * with its own title has none; purchases keeps its own five tabs at the top of the page; the waiting-requests count
+ * is on the Team tab as well as on the Settings row. On a phone the tabs are the strip under the bar.
+ *
+ * Slice 7 ("language changes in place"): the sidebar's language switch changes the words of the page on screen. The
+ * address, the scroll of the page, the open phone drawer and the focus stay, no skeleton is drawn, the pressed
+ * language is marked at once, and the choice is saved on the person's staff row.
  */
 const ru = getAdminDictionary("ru");
 const ROLE_WORDS = (["ru", "uz", "en"] as const).flatMap((locale) => Object.values(getAdminDictionary(locale).roles));
@@ -106,7 +115,7 @@ test.describe("wide windows", () => {
     });
   }
 
-  test("at 1440 the five tech-card tiles share one row and dish names have room", async ({ page, adminURL }, info) => {
+  test("at 1440 the five tech-card tiles share one row, and in a wide window dish names have room", async ({ page, adminURL }, info) => {
     await signIn(page, adminURL, info.title, info.project.name);
     await page.setViewportSize(LAPTOP_WINDOW);
     await page.goto(adminURL("/tech-cards"));
@@ -124,11 +133,20 @@ test.describe("wide windows", () => {
     expect(new Set(boxes.map((box) => box.top)).size, "one row, no orphan tile").toBe(1);
     for (const box of boxes) expect(box.figureRight, "the figure stays inside its tile").toBeLessThanOrEqual(box.right);
 
-    // The name column takes the slack (it was 134 px, names on three lines) without making the table scroll sideways.
+    // The eight columns no longer fit the 1440 window's panel in the larger Inter text (slices 6 and 8): the dishes
+    // are stacked rows there, each name on its own line, and nothing scrolls sideways.
+    const table = page.locator("table.adm-stack-xl");
+    const panel = page.locator(".adm-panel:has(> table)");
+    await expect(table).toHaveCSS("display", "block");
+    expect(await panel.evaluate((node) => node.scrollWidth - node.clientWidth), "the panel does not scroll sideways").toBeLessThanOrEqual(0);
+
+    // Where the table is drawn (the owner's wide window), the name column takes the slack (it was 134 px, names on
+    // three lines) without making the table scroll sideways.
+    await page.setViewportSize(OWNER_WINDOW);
+    await expect(table).toHaveCSS("display", "table");
     const dishColumn = page.getByRole("columnheader", { name: ru.techCards.columns.dish });
     expect((await dishColumn.boundingBox())!.width).toBeGreaterThanOrEqual(190);
-    const table = page.locator(".adm-panel:has(> table)");
-    expect(await table.evaluate((node) => node.scrollWidth - node.clientWidth), "the table does not scroll sideways").toBeLessThanOrEqual(0);
+    expect(await panel.evaluate((node) => node.scrollWidth - node.clientWidth), "the table does not scroll sideways").toBeLessThanOrEqual(0);
   });
 
   // Slice 5: every page, lined up and whole, at the two laptop widths and in the three languages.
@@ -162,13 +180,13 @@ test.describe("wide windows", () => {
     });
   }
 
-  /** A5: with the rail open the tech cards' eight columns do not fit, so each dish is a stacked row; at 1440 a table. */
+  /** A5: in a panel under 76 rem the tech cards' eight columns do not fit, so each dish is a stacked row; a table in a wide window. */
   test("at 1024 the tech cards are stacked rows, not a table that scrolls sideways", async ({ page, adminURL }, info) => {
     await signIn(page, adminURL, info.title, info.project.name);
     await page.setViewportSize(SMALL_LAPTOP);
     await page.goto(adminURL("/tech-cards"));
     await measure(page);
-    const table = page.locator("table.adm-stack-lg");
+    const table = page.locator("table.adm-stack-xl");
     const panel = page.locator(".adm-panel:has(> table)");
     await expect(table).toHaveCSS("display", "block");
     expect(await panel.evaluate((node) => node.scrollWidth - node.clientWidth), "the panel does not scroll sideways").toBeLessThanOrEqual(0);
@@ -179,16 +197,19 @@ test.describe("wide windows", () => {
     await page.getByRole("checkbox", { name: ru.techCards.selectAll }).check();
     await expect(page.getByRole("button", { name: ru.techCards.printSelected(3) })).toBeEnabled();
 
-    await page.setViewportSize(LAPTOP_WINDOW);
+    await page.setViewportSize(OWNER_WINDOW);
     await expect(table).toHaveCSS("display", "table");
     await expect(page.locator("thead").getByText(ru.techCards.selectAll)).toBeHidden();
   });
 
-  /** A7: the year's nine money columns fit the 1440 window; narrower panels get the stacked months instead. */
-  test("at 1440 the year table fits its panel", async ({ page, adminURL }, info) => {
+  /**
+   * A7: the year's nine money columns are a table where they fit (a panel of 76 rem: the owner's wide window);
+   * narrower panels, the 1440 window's included since the larger Inter text of slices 6 and 8, get the stacked months.
+   */
+  test("the year table fits its panel in a wide window, and narrower windows get stacked months", async ({ page, adminURL }, info) => {
     for (const locale of ["ru", "uz", "en"] as const) {
       await signIn(page, adminURL, info.title, info.project.name, locale);
-      await page.setViewportSize(LAPTOP_WINDOW);
+      await page.setViewportSize(OWNER_WINDOW);
       await page.goto(adminURL("/finance/year"));
       await measure(page);
       const words = getAdminDictionary(locale).finance.year.columns;
@@ -198,9 +219,11 @@ test.describe("wide windows", () => {
       const scroller = table.locator("xpath=..");
       expect(await scroller.evaluate((node) => node.scrollWidth - node.clientWidth), `${locale}: the table does not scroll sideways`).toBeLessThanOrEqual(0);
 
-      await page.setViewportSize(SMALL_LAPTOP);
-      await expect(table, `${locale}: stacked months in a narrow panel`).toHaveCount(0);
-      await expect(page.locator('[data-testid="statement-month"]').first()).toBeVisible();
+      for (const window of [LAPTOP_WINDOW, SMALL_LAPTOP]) {
+        await page.setViewportSize(window);
+        await expect(table, `${locale} at ${window.width}: stacked months in a narrow panel`).toHaveCount(0);
+        await expect(page.locator('[data-testid="statement-month"]').first()).toBeVisible();
+      }
     }
   });
 
@@ -294,7 +317,7 @@ test("the role beside the lockup is the whole word on the desktop rail", async (
   await page.goto(adminURL("/"));
   await expectWholeRole(page, ".adm-rail");
 
-  // The taller header still leaves the owner's rows on screen in a short window with the longest section open.
+  // The taller header still leaves the owner's rows on screen in a short window.
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.goto(adminURL("/ingredients"));
   const nav = page.locator(".adm-rail nav");
@@ -309,4 +332,176 @@ test("the role beside the lockup is the whole word in the phone drawer", async (
   await page.getByRole("button", { name: ru.shell.openMenu }).click();
   await expect(page.locator(".adm-drawer[data-open]")).toBeVisible();
   await expectWholeRole(page, ".adm-drawer");
+});
+
+// ---------- slice 6: a section is one sidebar row, and its pages are tabs in the top bar ----------
+
+/** The sidebar's own nav: the rail on a desktop, the drawer (opened first) on a phone. */
+async function sidebarNav(page: Page, isMobile: boolean) {
+  if (isMobile) {
+    await page.getByRole("button", { name: ru.shell.openMenu }).click();
+    await expect(page.locator(".adm-drawer[data-open]")).toBeVisible();
+  }
+  return page.locator(isMobile ? ".adm-drawer" : ".adm-rail").getByRole("navigation", { name: ru.shell.mainNav });
+}
+
+test("a section is one sidebar row and its pages are tabs in the top bar", async ({ page, adminURL, isMobile }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+
+  // The tabs are in the server's HTML: drawn by the frame, not filled in by the page's scripts.
+  const html = await (await page.request.get(adminURL("/ingredients"))).text();
+  expect(html, "the section's tabs are server-rendered").toMatch(new RegExp(`<nav[^>]*aria-label="${ru.nav.stock}"[^>]*class="adm-tabs"`));
+
+  await page.goto(adminURL("/ingredients"));
+  const bar = page.locator(".adm-topbar");
+  const heading = bar.getByRole("heading", { level: 1 });
+  const tabs = bar.getByRole("navigation", { name: ru.nav.stock });
+  await expect(heading).toHaveText(ru.nav.stock);
+  await expect(tabs.getByRole("link")).toHaveText([ru.nav.ingredients, ru.nav.purchases, ru.nav.equipment]);
+  await expect(tabs.getByRole("link", { name: ru.nav.ingredients })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.locator("[aria-current]")).toHaveCount(1);
+
+  // Beside the title on a desktop; the strip under the bar's first row on a phone. Every tab is on the screen.
+  const title = (await heading.boundingBox())!;
+  const row = (await tabs.boundingBox())!;
+  if (isMobile) expect(row.y, "the tabs are under the title's row").toBeGreaterThanOrEqual(title.y + title.height);
+  else {
+    expect(row.x, "the tabs follow the title").toBeGreaterThanOrEqual(title.x + title.width);
+    expect(Math.abs(row.y + row.height / 2 - (title.y + title.height / 2)), "on the title's line").toBeLessThanOrEqual(2);
+  }
+  const last = (await tabs.getByRole("link").last().boundingBox())!;
+  expect(last.x + last.width, "the last tab is on the screen").toBeLessThanOrEqual(page.viewportSize()!.width);
+
+  // The sidebar: one row for the section, the current one; no row per page, nothing nested, nothing to expand.
+  let nav = await sidebarNav(page, isMobile);
+  await expect(nav.getByRole("link", { name: ru.nav.stock, exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.locator("[aria-current]")).toHaveCount(1);
+  for (const child of [ru.nav.ingredients, ru.nav.purchases, ru.nav.equipment, ru.nav.techCards, ru.nav.team, ru.nav.audit]) {
+    await expect(nav.getByRole("link", { name: child, exact: true }), `no "${child}" row`).toHaveCount(0);
+  }
+  await expect(nav.locator("ul ul, [aria-expanded]")).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: ru.nav.stock, exact: true })).toHaveAttribute("href", "/ingredients");
+  if (isMobile) await page.keyboard.press("Escape");
+
+  // Another page of the section: the same title, the next tab, and the page's own tabs at the top of the page.
+  await tabs.getByRole("link", { name: ru.nav.purchases }).click();
+  await expect(page).toHaveURL(/\/purchases$/);
+  await expect(heading).toHaveText(ru.nav.stock);
+  await expect(tabs.getByRole("link", { name: ru.nav.purchases })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.locator("[aria-current]")).toHaveCount(1);
+  await expect(bar.getByRole("navigation")).toHaveCount(1);
+  const own = page.getByRole("main").getByRole("navigation", { name: ru.purchases.tabsAria });
+  await expect(own.getByRole("link")).toHaveText(Object.values(ru.purchases.tabs));
+  await expect(own.getByRole("link", { name: ru.purchases.tabs.new })).toHaveAttribute("aria-current", "page");
+  expect(await own.evaluate((node) => node.scrollWidth - node.clientWidth), "the page's tabs wrap, they do not scroll").toBeLessThanOrEqual(0);
+  await own.getByRole("link", { name: ru.purchases.tabs.history }).click();
+  await expect(page).toHaveURL(/\/purchases\?tab=history/);
+  await expect(own.getByRole("link", { name: ru.purchases.tabs.history })).toHaveAttribute("aria-current", "page");
+  await expect(tabs.getByRole("link", { name: ru.nav.purchases })).toHaveAttribute("aria-current", "page");
+
+  // A page with its own title and back arrow has no section tabs; its section is still the sidebar's current row.
+  await page.goto(adminURL("/ingredients/new"));
+  await expect(heading).toHaveText(ru.ingredients.newTitle);
+  await expect(bar.getByRole("navigation")).toHaveCount(0);
+  nav = await sidebarNav(page, isMobile);
+  await expect(nav.getByRole("link", { name: ru.nav.stock, exact: true })).toHaveAttribute("aria-current", "page");
+});
+
+test("a cook sees only the sections and tabs of their role", async ({ page, adminURL, isMobile }, info) => {
+  // The mock's "staff-admin-" session is an admin: the kitchen's pages, no stock, no settings.
+  const session = `staff-admin-${info.project.name}-sections-${Date.now()}`;
+  await page.context().addCookies([{ name: SESSION_COOKIE, value: sessionCookie(session), url: adminURL("/") }]);
+  await page.goto(adminURL("/tech-cards"));
+  const bar = page.locator(".adm-topbar");
+  const tabs = bar.getByRole("navigation", { name: ru.nav.dishes });
+  await expect(bar.getByRole("heading", { level: 1 })).toHaveText(ru.nav.dishes);
+  await expect(tabs.getByRole("link")).toHaveText([ru.nav.dishes, ru.nav.techCards]);
+  await expect(tabs.getByRole("link", { name: ru.nav.techCards })).toHaveAttribute("aria-current", "page");
+
+  const nav = await sidebarNav(page, isMobile);
+  await expect(nav.getByRole("link")).toHaveText([ru.nav.overview, ru.nav.production, ru.nav.menu, ru.nav.dishes]);
+  await expect(nav.getByRole("link", { name: ru.nav.dishes, exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(nav.getByRole("link", { name: ru.nav.dishes, exact: true })).toHaveAttribute("href", "/dishes");
+});
+
+test("people waiting for access are counted on the Settings row and on the Team tab", async ({ page, adminURL, isMobile }, info) => {
+  // The mock's "staff-requests-" session is the owner with two requests waiting.
+  const session = `staff-requests-${info.project.name}-${Date.now()}`;
+  await page.context().addCookies([{ name: SESSION_COOKIE, value: sessionCookie(session), url: adminURL("/") }]);
+  await page.goto(adminURL("/settings"));
+  const tabs = page.locator(".adm-topbar").getByRole("navigation", { name: ru.nav.settings });
+  await expect(tabs.getByRole("link")).toHaveCount(3);
+  const waiting = ru.team.pendingBadge(2);
+  await expect(tabs.getByRole("link", { name: ru.nav.team }).locator(".adm-count")).toHaveAttribute("title", waiting);
+  await expect(tabs.locator(".adm-count")).toHaveCount(1);
+  const nav = await sidebarNav(page, isMobile);
+  await expect(nav.getByRole("link", { name: ru.nav.settings }).locator(".adm-count")).toHaveAttribute("title", waiting);
+});
+
+test("the sidebar's language switch changes the page in place and saves the choice", async ({ page, adminURL, isMobile, context }, info) => {
+  const uz = getAdminDictionary("uz");
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL("/settings"));
+  const heading = page.locator(".adm-topbar").getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText(ru.nav.settings);
+  // The streamed parts are in: no skeleton is left on the page.
+  await expect(page.locator(".adm-page [aria-busy=true], .adm-page .adm-skeleton")).toHaveCount(0);
+
+  // A long page, scrolled. The node is marked: the same one must still be there afterwards.
+  const main = page.getByRole("main");
+  const scrolled = await main.evaluate((node) => {
+    node.scrollTop = 400;
+    node.dataset.kept = "";
+    return node.scrollTop;
+  });
+  expect(scrolled, "the settings page is long enough to scroll").toBeGreaterThan(200);
+  // Any skeleton, or the frame's own loading state, drawn from now on is counted (the switch's own busy mark is not).
+  await page.evaluate(() => {
+    const seen = { skeletons: 0 };
+    (window as unknown as { __seen: typeof seen }).__seen = seen;
+    const look = () => {
+      if (document.querySelector(".adm-skeleton, [aria-busy=true]:not(.adm-language)")) seen.skeletons += 1;
+    };
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["aria-busy", "class"] });
+  });
+
+  const side = page.locator(isMobile ? ".adm-drawer" : ".adm-rail");
+  if (isMobile) {
+    await page.getByRole("button", { name: ru.shell.openMenu }).click();
+    await expect(page.locator(".adm-drawer[data-open]")).toBeVisible();
+  }
+  const switcher = side.getByRole("group", { name: ru.switcher.label });
+  await expect(switcher.getByRole("button", { pressed: true })).toHaveAccessibleName("Русский");
+
+  // The server answers a second late: until then the page is as it was, and the pressed language already says so.
+  await page.route(adminURL("/settings"), async (route) => {
+    if (route.request().method() === "POST") await new Promise((resolve) => setTimeout(resolve, 1000));
+    await route.continue();
+  });
+  await switcher.getByRole("button", { name: "Oʻzbekcha" }).click();
+  await expect(switcher.getByRole("button", { pressed: true })).toHaveAccessibleName("Oʻzbekcha");
+  await expect(switcher).toHaveAttribute("aria-busy", "true");
+  await expect(heading, "the page stays drawn while the answer is on its way").toHaveText(ru.nav.settings);
+
+  // The answer: the same page in Uzbek.
+  await expect(heading).toHaveText(uz.nav.settings);
+  const after = side.getByRole("group", { name: uz.switcher.label });
+  await expect(after).not.toHaveAttribute("aria-busy", "true");
+  await expect(after.getByRole("button", { pressed: true })).toHaveAccessibleName("Oʻzbekcha");
+  await expect(after.getByRole("button", { name: "Oʻzbekcha" }), "the focus stays on the switch").toBeFocused();
+  await expect(page).toHaveURL(adminURL("/settings"));
+  await expect(page.locator(".adm-shell")).toHaveAttribute("lang", "uz-Latn");
+  expect(await main.evaluate((node) => "kept" in node.dataset), "the page was not drawn anew").toBe(true);
+  expect(await main.evaluate((node) => node.scrollTop), "the page stays where it was scrolled to").toBe(scrolled);
+  expect(await page.evaluate(() => (window as unknown as { __seen: { skeletons: number } }).__seen.skeletons), "no skeleton was drawn").toBe(0);
+  if (isMobile) await expect(page.locator(".adm-drawer[data-open]"), "the drawer stays open").toBeVisible();
+  await expect(side.getByRole("navigation", { name: uz.shell.mainNav }).getByRole("link").first()).toHaveText(uz.nav.overview);
+
+  // Saved on the staff row, not only in this browser's cookie: without the cookie the panel still opens in Uzbek.
+  await page.unroute(adminURL("/settings"));
+  const cookies = await context.cookies(adminURL("/"));
+  expect(cookies.find((cookie) => cookie.name === "admin_locale")?.value).toBe("uz");
+  await context.clearCookies({ name: "admin_locale" });
+  await page.reload();
+  await expect(heading).toHaveText(uz.nav.settings);
 });

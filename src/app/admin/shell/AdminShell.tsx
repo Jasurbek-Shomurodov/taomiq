@@ -14,7 +14,7 @@ import { TopBar } from "./TopBar";
 
 /**
  * The back-office frame: grouped sidebar on the left (a 256 px rail from lg, folded away and remembered per
- * device; a drawer below lg), the top bar, and <main>, the only part that scrolls. Live updates (live.tsx) keep
+ * device; a drawer below lg), the top bar (with a section's pages as tabs), and <main>, the only part that scrolls. Live updates (live.tsx) keep
  * the sidebar counts current for the roles that see them, with a toast for new orders and a connection notice.
  * MarkerMotion slides the marker of every segmented switch and tab row when the pressed option changes.
  */
@@ -99,6 +99,8 @@ export function AdminShell({
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <TopBar
             titles={titles}
+            sections={labels.sections}
+            badges={badges}
             openMenuLabel={labels.openMenu}
             themeLabels={labels.theme}
             onOpenDrawer={openDrawer}

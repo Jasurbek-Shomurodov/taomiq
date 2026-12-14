@@ -111,7 +111,9 @@ function MoveRow({ move, locale }: { move: PriceMove; locale: Locale }) {
 
   return (
     <li className="adm-row flex flex-wrap items-start gap-x-3 gap-y-1 px-4 py-3 sm:px-5" data-testid="price-move">
-      <div className="min-w-0 flex-1">
+      {/* The names ask for 12 rem: where the figures at the right leave less (a phone, a long "not on the menu"), the
+          figures go under them, at the right, instead of squeezing the names into a column a word wide. */}
+      <div className="min-w-0 flex-[1_1_12rem]">
         <p className="flex flex-wrap items-center gap-2">
           {/* Under a finger the name is a 44 px target; the negative margin keeps the row's height. */}
           <Link
@@ -133,7 +135,7 @@ function MoveRow({ move, locale }: { move: PriceMove; locale: Locale }) {
             </>
           )}
         </p>
-        <p className="text-[15px] text-adm-muted">
+        <p className="text-[16px] text-adm-muted">
           {p.changes(move.changes)}
           {" · "}
           <time dateTime={move.lastChangedAt}>{formatDateTime(move.lastChangedAt, locale)}</time>
@@ -141,7 +143,7 @@ function MoveRow({ move, locale }: { move: PriceMove; locale: Locale }) {
           {who}
         </p>
       </div>
-      <div className="grid shrink-0 justify-items-end gap-1 text-right text-[15px] tabular-nums">
+      <div className="ml-auto grid shrink-0 justify-items-end gap-1 text-right text-[16px] tabular-nums">
         {move.unitChanged ? (
           // Prices per different units do not compare: no rise or drop.
           <Badge tone="neutral">{p.unitChanged}</Badge>

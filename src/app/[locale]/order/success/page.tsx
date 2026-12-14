@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { ArrowRight } from "@/components/icons";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { Lockup } from "@/components/Logo";
 import { PageTransition } from "@/components/PageTransition";
+import { SuspenseInPlace } from "@/components/SuspenseInPlace";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { isLocale } from "@/i18n/config";
 import { getPrograms, hasAnyMenu } from "@/lib/data/catalog";
@@ -57,9 +57,9 @@ export default async function OrderSuccessPage({ params, searchParams }: PagePro
           />
         </svg>
         <h1 className="mt-8 display-xl text-foreground">{t.order.success.title}</h1>
-        <Suspense fallback={<div className="mx-auto mt-8 h-24 w-56 animate-pulse rounded-(--radius-card) bg-secondary" />}>
+        <SuspenseInPlace fallback={<div className="mx-auto mt-8 h-24 w-56 animate-pulse rounded-(--radius-card) bg-secondary" />}>
           <OrderNumber t={t} searchParams={searchParams} />
-        </Suspense>
+        </SuspenseInPlace>
         {/* What happens next, and what to do meanwhile. */}
         <section aria-labelledby="success-next" className="mx-auto mt-10 max-w-xl text-left">
           <h2 id="success-next" className="label text-muted-foreground">

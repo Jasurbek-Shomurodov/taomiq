@@ -187,7 +187,7 @@ export function EquipmentBrowser({
                     </Badge>
                   )}
                 </div>
-                {item.note && <p className="text-[15px] text-adm-muted [overflow-wrap:anywhere]">{item.note}</p>}
+                {item.note && <p className="text-[16px] text-adm-muted [overflow-wrap:anywhere]">{item.note}</p>}
                 <p className="adm-caption tabular-nums">{item.counted}</p>
                 <div className="mt-2">
                   {item.archived ? (

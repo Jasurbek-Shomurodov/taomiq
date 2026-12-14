@@ -158,10 +158,10 @@ export async function HistoryTab({
                         <span className="[overflow-wrap:anywhere]">{items || "—"}</span>
                         {row.note && <span className="adm-caption block [overflow-wrap:anywhere] sm:max-w-xs">{row.note}</span>}
                       </td>
-                      <td className="text-adm-muted max-sm:order-4 max-sm:text-[15px] sm:px-4 sm:py-3">
+                      <td className="text-adm-muted max-sm:order-4 max-sm:text-[16px] sm:px-4 sm:py-3">
                         {row.buyer_name || tp.noBuyer}
                       </td>
-                      <td className="text-adm-muted max-sm:order-5 max-sm:text-right max-sm:text-[15px] sm:px-4 sm:py-3">
+                      <td className="text-adm-muted max-sm:order-5 max-sm:text-right max-sm:text-[16px] sm:px-4 sm:py-3">
                         {row.payment_method ? t.finance.methods[row.payment_method] : "—"}
                       </td>
                       <td className="whitespace-nowrap text-right font-semibold tabular-nums text-adm-text max-sm:order-2 sm:px-4 sm:py-3">

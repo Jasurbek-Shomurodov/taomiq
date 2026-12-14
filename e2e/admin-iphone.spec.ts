@@ -290,7 +290,7 @@ test("admin iphone: stat tiles sit two to a row", async ({ page, adminURL }, inf
     expect(box.width, "half a row each").toBeLessThan(SCREEN.width / 2);
     expect(box.padding).toBe("12px");
   }
-  await expect(orders.locator(".adm-stat").first()).toHaveCSS("font-size", "20px");
+  await expect(orders.locator(".adm-stat").first()).toHaveCSS("font-size", "21px");
   await expect(orders.locator(".adm-stat-chip").first()).toHaveCSS("width", "28px");
 
   // Three tiles: the third is alone on its row and as wide as the row.
@@ -643,7 +643,7 @@ test("admin iphone: a long title wraps onto a second line, and a day page's titl
   const text = heading.locator(".adm-truncate").filter({ visible: true });
   await expect(text).toHaveText(ru.orderForm.newTitle);
   await expect(heading).not.toHaveAttribute("data-long", "");
-  await expect(heading).toHaveCSS("font-size", "18px");
+  await expect(heading).toHaveCSS("font-size", "19px");
   const bar = page.locator(".adm-topbar");
   const short = (await bar.boundingBox())!.height;
   expect(short, "the bar is its 60 px row and a hairline").toBeLessThanOrEqual(61);
@@ -652,7 +652,7 @@ test("admin iphone: a long title wraps onto a second line, and a day page's titl
   const long = "Куриное филе на пару с булгуром, запечёнными овощами и соусом";
   await text.evaluate((node, words) => (node.textContent = words), long);
   await expect(heading).toHaveAttribute("data-long", "");
-  await expect(heading).toHaveCSS("font-size", "16px");
+  await expect(heading).toHaveCSS("font-size", "17px");
   const fit = await page.evaluate(inspectFit);
   expect(fit.title, "the long title").toMatchObject({ text: long, whole: true, insideBar: true });
   expect(fit.title.lines, "two lines or three for the longest name").toBeGreaterThanOrEqual(2);
@@ -708,7 +708,7 @@ test("admin iphone: wide tables are stacked rows, each figure after its label", 
   ];
   for (const { path, labels } of tables) {
     await open(page, adminURL, path, info.title);
-    const table = page.locator("table.adm-stack-sm, table.adm-stack-lg").first();
+    const table = page.locator("table.adm-stack-sm, table.adm-stack-lg, table.adm-stack-xl").first();
     await expect(table, `${path}: the table`).toBeVisible();
     const read = await table.evaluate((node) => {
       const row = node.querySelector("tbody > tr")!;

@@ -71,15 +71,16 @@ export async function RationCostPanel({ locale }: { locale: Locale }) {
 
   return (
     // In a panel narrower than the five columns need (a phone) each level is a stacked row, never a table that scrolls
-    // sideways (docs/plans/admin-ux-pass.md, A6; admin.css, .adm-stack-sm).
+    // sideways (docs/plans/admin-ux-pass.md, A6; admin.css, .adm-stack-sm). The three money columns sit 10 px a side, so
+    // the table fits the 45 rem panel of a 1024 px window with the rail open.
     <Panel title={tr.title} description={tr.lead} actions={toCards} flush className="@container overflow-x-auto" data-testid="ration-cost-live">
       <table className="adm-stack-sm w-full text-left text-sm">
         <thead className="adm-table-head">
           <tr>
             <th className="px-4 py-2.5 font-medium">{tr.columns.level}</th>
-            <th className="px-4 py-2.5 text-right font-medium">{tr.columns.price}</th>
-            <th className="px-4 py-2.5 text-right font-medium">{tr.columns.cost}</th>
-            <th className="px-4 py-2.5 text-right font-medium">{tr.columns.margin}</th>
+            <th className="px-2.5 py-2.5 text-right font-medium">{tr.columns.price}</th>
+            <th className="px-2.5 py-2.5 text-right font-medium">{tr.columns.cost}</th>
+            <th className="px-2.5 py-2.5 text-right font-medium">{tr.columns.margin}</th>
             <th className="px-4 py-2.5 text-right font-medium">{tr.columns.days}</th>
           </tr>
         </thead>
@@ -94,13 +95,13 @@ export async function RationCostPanel({ locale }: { locale: Locale }) {
                   </Badge>
                 )}
               </td>
-              <td data-label={tr.columns.price} className="whitespace-nowrap px-4 py-3 text-right tabular-nums">
+              <td data-label={tr.columns.price} className="whitespace-nowrap px-2.5 py-3 text-right tabular-nums">
                 {sumText(level.pricePerDay, t)}
               </td>
-              <td data-label={tr.columns.cost} className="whitespace-nowrap px-4 py-3 text-right font-semibold tabular-nums text-adm-text">
+              <td data-label={tr.columns.cost} className="whitespace-nowrap px-2.5 py-3 text-right font-semibold tabular-nums text-adm-text">
                 {level.avgCost === null ? DASH : sumText(level.avgCost, t)}
               </td>
-              <td data-label={tr.columns.margin} className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${resultClass(level.avgMargin)}`}>
+              <td data-label={tr.columns.margin} className={`whitespace-nowrap px-2.5 py-3 text-right tabular-nums ${resultClass(level.avgMargin)}`}>
                 {level.avgMargin === null ? DASH : sumText(level.avgMargin, t)}
                 <span className="adm-caption block">{pct(level.avgMarginPct, locale)}</span>
               </td>

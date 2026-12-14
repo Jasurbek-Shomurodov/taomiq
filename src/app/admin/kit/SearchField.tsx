@@ -21,8 +21,10 @@ export function SearchInput({
   return (
     <label className={`relative block ${className}`}>
       <span className="sr-only">{label}</span>
-      <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-adm-muted" />
-      <input type="search" autoComplete="off" spellCheck={false} {...input} className="adm-input pl-9" />
+      {/* On a phone the magnifier and the words sit 2 and 4 px closer to the edges, so the longer hints are whole
+          (docs/plans/admin-ux-pass.md, slices 6 and 8). */}
+      <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-adm-muted max-sm:left-2.5" />
+      <input type="search" autoComplete="off" spellCheck={false} {...input} className="adm-input pl-9 max-sm:pl-8 max-sm:pr-2.5" />
     </label>
   );
 }

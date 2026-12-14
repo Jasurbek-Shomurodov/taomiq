@@ -2,6 +2,7 @@ import { ArrowRight } from "./icons";
 import Image from "next/image";
 import Link from "next/link";
 import { ViewTransition } from "react";
+import { LOCALE_TRANSITION } from "./locale-transition";
 import type { Dictionary } from "@/i18n";
 import { formatSum, type Locale } from "@/i18n/config";
 import { localized } from "@/lib/data/localized";
@@ -63,8 +64,13 @@ export function ProgramCards({
                 className="card-action after:absolute after:inset-0 after:rounded-(--radius-card) after:content-['']"
               >
                 {/* The name grows into the program page's h1 (globals.css, .program-morph). The span
-                    is the named box, so the link's card-wide ::after stays out of the snapshot. */}
-                <ViewTransition name={`program-name-${program.slug}`} share="program-morph" default="none">
+                    is the named box, so the link's card-wide ::after stays out of the snapshot. A change of
+                    language meets the same name on the same page: nothing to morph. */}
+                <ViewTransition
+                  name={`program-name-${program.slug}`}
+                  share={{ [LOCALE_TRANSITION]: "none", default: "program-morph" }}
+                  default="none"
+                >
                   <span className="inline-block">{program.name}</span>
                 </ViewTransition>
               </Link>

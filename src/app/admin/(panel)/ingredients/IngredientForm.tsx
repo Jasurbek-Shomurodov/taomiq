@@ -69,7 +69,7 @@ function Field({ label, hint, error, children }: { label: ReactNode; hint?: Reac
       {children}
       {hint && <span className="adm-caption font-normal">{hint}</span>}
       {error && (
-        <span role="alert" className="text-[15px] font-medium text-adm-negative">
+        <span role="alert" className="text-[16px] font-medium text-adm-negative">
           {error}
         </span>
       )}
@@ -327,7 +327,7 @@ export function IngredientForm({
                 ))}
               </div>
               {errors.nutrition && (
-                <p role="alert" className="text-[15px] font-medium text-adm-negative">
+                <p role="alert" className="text-[16px] font-medium text-adm-negative">
                   {problem("nutrition")}
                 </p>
               )}
@@ -370,7 +370,7 @@ export function IngredientForm({
               inherit={{ label: ti.icon.asCategory, icon: categoryIcon }}
             />
             {errors.icon && (
-              <p role="alert" className="mt-2 text-[15px] font-medium text-adm-negative">
+              <p role="alert" className="mt-2 text-[16px] font-medium text-adm-negative">
                 {problem("icon")}
               </p>
             )}

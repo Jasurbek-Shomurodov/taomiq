@@ -611,7 +611,9 @@ function Statement({
   const name = (month: YearMonth) => formatMonth(month.month_start.slice(0, 7), locale);
   const { totals } = year;
   // Nine columns of money: the cells sit 12 px apart inside the table (16 px at its two edges, on the panel's own
-  // lines), so the table fits the 68 rem panel of a 1440 px window without scrolling (docs/plans/admin-ux-pass.md, A7).
+  // lines). The table is drawn in a panel of 76 rem and more, where it fits without scrolling
+  // (docs/plans/admin-ux-pass.md, A7; from 66 rem, the panel of a 1440 px window, until the text grew a pixel and
+  // became Inter in slices 6 and 8: that window now gets the stacked months).
   const cell = "px-3 first:pl-4 last:pr-4 sm:first:pl-5 sm:last:pr-5";
   const num = `whitespace-nowrap ${cell} py-3 text-right tabular-nums`;
   // The food cost cell carries its reasons under the amount: those wrap, so the wide table still fits.
@@ -641,8 +643,8 @@ function Statement({
           </Notice>
         </div>
       )}
-      {/* Narrow (phones, tablets, a laptop with the rail open): one stacked block per month, the total last. */}
-      <ul className="@min-[66rem]:hidden">
+      {/* Narrow (phones, tablets, a laptop up to 1440 px): one stacked block per month, the total last. */}
+      <ul className="@min-[76rem]:hidden">
         {year.months.map((month) => (
           <li key={month.month_start} className="adm-row grid gap-2 px-4 py-3 sm:px-5" data-testid="statement-month" data-month={month.month_start.slice(0, 7)}>
             <StatementCard
@@ -660,9 +662,9 @@ function Statement({
         </li>
       </ul>
 
-      {/* Wide (a panel of 66rem and more, where its nine columns fit): the table. The scroller is only a safety net
+      {/* Wide (a panel of 76rem and more, where its nine columns fit): the table. The scroller is only a safety net
           for a year of much larger figures. */}
-      <div className="hidden overflow-x-auto @min-[66rem]:block">
+      <div className="hidden overflow-x-auto @min-[76rem]:block">
         <table className="w-full text-left text-sm">
           <thead className="adm-table-head">
             <tr>
@@ -707,7 +709,7 @@ function Statement({
                 >
                   <th scope="row" className={`${cell} py-3 font-medium text-adm-text`}>
                     {name(month)}
-                    {month.isCurrent && <span className="block text-[15px] font-normal text-adm-muted">{y.soFar}</span>}
+                    {month.isCurrent && <span className="block text-[16px] font-normal text-adm-muted">{y.soFar}</span>}
                   </th>
                   <td className={num}>{sumText(month.revenue, t)}</td>
                   <td className={num}>{sumText(month.other_income, t)}</td>
@@ -760,7 +762,7 @@ function Statement({
  */
 function FoodCell({ cells, t }: { cells: FoodCells; t: AdminDictionary }) {
   const c = t.finance.year.columns;
-  const line = "block text-[14px] font-normal text-adm-muted";
+  const line = "block text-[15px] font-normal text-adm-muted";
   return (
     <>
       <span className="whitespace-nowrap">{cells.value}</span>
@@ -804,7 +806,7 @@ function StatementCard({
       <dt className="text-adm-muted">{label}</dt>
       <dd className={`text-right tabular-nums ${className}`}>
         <span className="whitespace-nowrap">{value}</span>
-        {hint && <span className="block text-[14px] font-normal text-adm-muted">{hint}</span>}
+        {hint && <span className="block text-[15px] font-normal text-adm-muted">{hint}</span>}
       </dd>
     </div>
   );
@@ -812,9 +814,9 @@ function StatementCard({
     <>
       <p className={`${strong ? "font-semibold" : "font-medium"} text-adm-text`}>
         {title}
-        {note && <span className="ml-1.5 text-[15px] font-normal text-adm-muted">{note}</span>}
+        {note && <span className="ml-1.5 text-[16px] font-normal text-adm-muted">{note}</span>}
       </p>
-      <dl className="grid gap-1 text-[15px]">
+      <dl className="grid gap-1 text-[16px]">
         {line(c.revenue, sumText(figures.revenue, t))}
         {figures.other_income > 0 && line(c.otherIncome, sumText(figures.other_income, t))}
         {line(c.spent, sumText(figures.spent, t))}

@@ -152,6 +152,79 @@ swept pages: no visible text element with `scrollWidth > clientWidth` under a no
 folded intro), no clamp hiding text, no sideways scroller inside `<main>` on a phone other than a declared one, a
 column's header and cells aligned the same way, and row controls sharing a centre line within 2 px.
 
+### 6. Sidebar sections become top-bar tabs, and text one pixel larger
+
+Requested 14 December 2026 (owner, with a screenshot of the open Склад group): "these should be in the navigation
+bar's tabs. Also increase the font by 1 px."
+
+**Navigation.** The sidebar no longer nests. Each section of `NAV_SECTIONS` (Блюда: dishes, tech cards; Склад:
+ingredients, purchases, equipment; Настройки: settings, team, audit) is one ordinary sidebar row: section icon and
+label, no chevron, links to the first child the role may open, `aria-current="page"` while any of its children is
+the current page, and it carries its children's count pills (team requests). Its children are tabs in the top bar,
+drawn by the shell (not by each page), so they appear on every list page of the section with no page changes:
+
+- The bar's own title on a section page is the section label (Склад), followed by the tabs (Ингредиенты · Закупки ·
+  Инвентарь) in the existing `.adm-tabs` look, the current one marked `aria-current="page"`. Only children the role
+  may open are tabs; a section with one allowed child shows no tabs and the child's own title, as today.
+- A page that sets its own title (`<TopBarTitle>`: detail and editor pages with a back arrow) shows no section tabs.
+- Purchases already fills the bar's tab slot with its own five tabs (new receipt, history, analytics, table, usage).
+  Two tab rows cannot share the bar: on purchases the section tabs take the bar and the page's own tabs move to a
+  row at the top of the page content (same `.adm-tabs`, same links and `?tab=` values, sticky is not needed).
+  Check no other sectioned page uses `<TopBarTabs>`.
+- Phones: section tabs sit in the strip under the bar exactly like page tabs do today (`data-tabs`), with the
+  ScrollFade edge; the phone title wraps as before. The drawer shows the same flat rows.
+- The team-requests pill shows on the Команда tab as well as on the Настройки sidebar row.
+- Role checks do not change (pages and RLS guard themselves); this is menu only. `nav.ts` stays the single source.
+- Remove CSS and code that only the nested rows used (`adm-nav-children`, `adm-nav-child`, chevron), and update the
+  tests that open sections in the sidebar.
+
+**Text size.** Every text size in the back office grows by 1 px on screen: the `--type-*` tokens of the admin scope
+in `admin.css`, the fixed `font-size: Npx` rules there, the `text-[Npx]` classes in admin TSX, and Tailwind's named
+sizes where admin code uses them (`text-xs`, `text-sm`, `text-base`, `text-lg`…; prefer overriding their theme
+variables inside the admin scope over editing every class). Not printed sheets (`pt` sizes and `@media print`), not
+the public site, not the login page unless it already shares the admin scale. Control heights stay (44 px taps);
+where a larger label no longer fits (stat tiles, tabs, badges, the 16 rem sidebar, table columns at 1024), fix the
+layout rather than cutting text. The slice-5 fit checks (`e2e/admin-fit.ts`) must still pass at all widths.
+
+### 7. Language changes in place
+
+Requested 14 December 2026 (owner): "also when changing the languages make it on that place now updating overall
+pages or something". Reading: switching language must swap the text where the person is, with the same page, scroll
+position and open state, and no flash of skeletons, blank shell or jump to the top.
+
+- **Back office** (`src/app/admin/LanguageSwitch.tsx`, `setAdminLocale` in `src/lib/admin/actions.ts`, which sets the
+  cookie, saves `staff.locale` and calls `refresh()`). First reproduce what happens today in the account build and
+  write down what is lost on a switch (skeleton or shell fallback shown, scroll reset in `<main>`, an open drawer or
+  section closing, form input lost, focus lost). Then make it in place: the switch runs the action inside a
+  transition so the current page stays drawn until the new language is ready (no Suspense fallback; if a boundary is
+  keyed on the locale or the shell re-mounts, fix that), the pressed segment changes at once (optimistic) with a
+  quiet busy state, `<main>` keeps its scroll, the phone drawer stays open, focus stays on the switch. It must still
+  work as a plain form before JavaScript loads. Unsaved form text on the page should survive if React keeps the
+  client components mounted; if it cannot, say so in the report rather than adding a guard.
+- **Customer site** (`src/components/LocaleSwitch.tsx`: links to the same path under `/{locale}`): the navigation is
+  already client-side; keep the scroll position (`scroll={false}`) and the query string, and check the header, an
+  open mobile menu and the menu-day or order choices in the URL survive. No change to URLs or SEO tags.
+- Tests: one account-project test (switch in the sidebar on a scrolled long page: same URL, scroll kept, no skeleton
+  seen, labels in the new language, `staff.locale` write sent) and one public test (switch on a scrolled page keeps
+  the scroll offset and the query).
+
+### 8. Back-office font: Inter
+
+Requested 14 December 2026 (owner, on a screenshot of Programs and prices): "use different pretty font". The brand
+foundation (docs/01-brand-foundation.md) leaves the body font open between Manrope and Inter, so the back office
+takes **Inter** and stays inside the brand; the customer site keeps Manrope, and the serif (Noto Serif Display) and
+the lockup do not change. Inter covers Cyrillic and the Uzbek Latin ʻ (U+02BB), and its digits are made for tables.
+
+- `src/app/admin/layout.tsx` loads Inter through `next/font/google` (variable weight; subsets latin, latin-ext,
+  cyrillic, cyrillic-ext; `display: swap`) in place of Manrope, and the admin scope points `--font-sans` at it (do
+  not change `--font-sans` for the public site in globals.css). Login and setup pages under /admin follow.
+- Money and quantity columns, stat figures and inputs of numbers use tabular figures (`font-variant-numeric:
+  tabular-nums`) so digits line up; keep whatever the kit already sets.
+- Check by eye in ru, uz and en that oʻ / gʻ, ё, ў-free Cyrillic and the so'm figures draw from Inter (no fallback
+  glyphs), in both themes, and rerun the fit checks: Inter is a little wider than Manrope at the same size, on top
+  of slice 6's extra pixel.
+- Out of scope: Telegram card images, printed sheets' sizes, the public site.
+
 ## Data model
 
 No migration, no new reads.

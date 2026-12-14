@@ -22,11 +22,9 @@ import {
   type ReportPeriod,
 } from "@/lib/admin/reports";
 import { tashkentDay } from "@/lib/admin/stats";
-import { BeforeHydration } from "../../kit/BeforeHydration";
 import { Notice } from "../../kit/Notice";
 import { PeriodPicker } from "../../kit/PeriodPicker";
 import { DashboardOrdersSkeleton, PageSkeleton } from "../../kit/Skeleton";
-import { TopBarTabs } from "../../shell/TopBarSlot";
 import { AnalyticsTab } from "./AnalyticsTab";
 import { loadPurchaseFormData } from "./form-data";
 import { HistoryTab } from "./HistoryTab";
@@ -46,7 +44,8 @@ function one(value: string | string[] | undefined): string | undefined {
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Purchases (owners and managers; docs/plans/zarkebab-feature-port.md, slice 6). `?tab=` picks New (the receipt form,
+ * Purchases (owners and managers; docs/plans/zarkebab-feature-port.md, slice 6), a page of the Stock section, whose
+ * pages are the top bar's tabs. `?tab=` picks New (the receipt form,
  * the default), History, Analytics, Sheet or Usage (slice 7: bought against the tech cards' use); all but New read a period (`?period=` or `?from=&to=`, as on Reports,
  * the last 30 days by default). Every read goes through the purchase functions of migration 0022, which refuse anyone
  * but owners and managers. A receipt saved here is also one ingredients expense in Finance, written by the database.
@@ -63,25 +62,22 @@ export default async function PurchasesPage({ searchParams }: PageProps<"/admin/
   const tab: PurchaseTab = isPurchaseTab(tabParam) ? tabParam : "new";
   const period = resolveReportPeriod({ period: one(params.period), from: one(params.from), to: one(params.to) }, today);
 
-  const tabs = (
-    <nav aria-label={tp.tabsAria} className="adm-tabs">
-      {PURCHASE_TABS.map((key) => (
-        <Link
-          key={key}
-          href={purchasesHref({ tab: key, period: tab === "new" ? null : period })}
-          aria-current={key === tab ? "page" : undefined}
-          scroll={false}
-        >
-          {tp.tabs[key]}
-        </Link>
-      ))}
-    </nav>
-  );
-
   return (
     <div className={tab === "new" ? "adm-page adm-page-form" : "adm-page"}>
-      <TopBarTabs>{tabs}</TopBarTabs>
-      <BeforeHydration>{tabs}</BeforeHydration>
+      {/* The page's own tabs, at the top of the page: the bar's tab row is the Stock section's (shell/TopBar.tsx).
+          They wrap instead of scrolling. */}
+      <nav aria-label={tp.tabsAria} className="adm-tabs adm-tabs-page">
+        {PURCHASE_TABS.map((key) => (
+          <Link
+            key={key}
+            href={purchasesHref({ tab: key, period: tab === "new" ? null : period })}
+            aria-current={key === tab ? "page" : undefined}
+            scroll={false}
+          >
+            {tp.tabs[key]}
+          </Link>
+        ))}
+      </nav>
 
       {tab === "new" ? (
         <Suspense fallback={<PageSkeleton layout="form" />}>

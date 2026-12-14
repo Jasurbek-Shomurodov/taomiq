@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
-import { Suspense } from "react";
 import { PageTransition } from "@/components/PageTransition";
+import { SuspenseInPlace } from "@/components/SuspenseInPlace";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { isLocale, type Locale } from "@/i18n/config";
 import { getCustomer } from "@/lib/account/auth";
@@ -40,9 +40,9 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/[l
       </section>
 
       {/* `next`, the error and the session come from the request. */}
-      <Suspense fallback={<LoginSkeleton />}>
+      <SuspenseInPlace fallback={<LoginSkeleton />}>
         <LoginLoader locale={locale} t={t} searchParams={searchParams} />
-      </Suspense>
+      </SuspenseInPlace>
     </PageTransition>
   );
 }

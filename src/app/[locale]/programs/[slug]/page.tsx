@@ -7,6 +7,7 @@ import { ViewTransition } from "react";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { IntroAnswer } from "@/components/IntroAnswer";
 import { JsonLd } from "@/components/JsonLd";
+import { LOCALE_TRANSITION } from "@/components/locale-transition";
 import { MenuDay } from "@/components/MenuDay";
 import { PageTransition } from "@/components/PageTransition";
 import { ProgramIngredients } from "@/components/ProgramIngredients";
@@ -84,7 +85,11 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
       <p className="label mt-5">TAOMIQ</p>
       <h1 className="mt-1 display-xl">
         {/* The home card's program name grows into this heading (globals.css, .program-morph). */}
-        <ViewTransition name={`program-name-${program.slug}`} share="program-morph" default="none">
+        <ViewTransition
+          name={`program-name-${program.slug}`}
+          share={{ [LOCALE_TRANSITION]: "none", default: "program-morph" }}
+          default="none"
+        >
           <span className="inline-block">{program.name}</span>
         </ViewTransition>
       </h1>

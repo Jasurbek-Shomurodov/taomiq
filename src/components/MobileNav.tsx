@@ -3,8 +3,9 @@
 import { ArrowRight } from "./icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import type { Locale } from "@/i18n/config";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { htmlLang, type Locale } from "@/i18n/config";
+import { languageArrived, languageFollowed } from "./locale-transition";
 import { LocaleSwitch } from "./LocaleSwitch";
 import { isCurrentSection, type NavLink } from "./NavLinks";
 import { ThemeToggle, type ThemeLabels } from "./ThemeToggle";
@@ -15,7 +16,12 @@ import { ThemeToggle, type ThemeLabels } from "./ThemeToggle";
  * Its links are rendered on the server (closed dialog), so crawlers and the HTML see them. It closes on a
  * link tap, a backdrop tap, Escape and any route change (at once, so the page transition plays alone). The page
  * behind cannot scroll while it is open (globals.css, .nav-sheet).
+ *
+ * A change of language is not a route change for the visitor (locale-transition.ts): the sheet stays open. The
+ * header, and this sheet with it, is drawn anew in the new language, so the new sheet opens at once, with no slide,
+ * in the same paint that removes the old one, and the language that was pressed keeps the focus.
  */
+
 export function MobileNav({
   locale,
   links,
@@ -38,15 +44,47 @@ export function MobileNav({
   const pathname = usePathname();
   const id = useId();
 
-  // A navigation that did not start from a link in the sheet (back button) still closes it.
+  // A navigation that did not start from a link in the sheet (back button) still closes it. Not the first run: a
+  // sheet that is open when it is first drawn was opened by the language change below.
+  const drawnAt = useRef(pathname);
   useEffect(() => {
+    if (drawnAt.current === pathname) return;
+    drawnAt.current = pathname;
     if (dialog.current?.open) closeForNavigation(dialog.current);
   }, [pathname]);
+
+  // The page that is left stays in the document, hidden, for the back button (Next keeps the last pages so), and its
+  // header with it. A sheet left open there would stay a modal nobody sees, and the page under it would not scroll
+  // (globals.css, html:has(.nav-sheet[open])): it closes, at once, when its page is put away.
+  useLayoutEffect(() => {
+    const sheet = dialog.current;
+    return () => {
+      if (!sheet?.open) return;
+      sheet.dataset.instant = "";
+      sheet.close();
+    };
+  }, []);
+
+  // The sheet of the page a language link led to: open from its first paint, where the old one was.
+  useLayoutEffect(() => {
+    const sheet = dialog.current;
+    if (!sheet || languageFollowed(locale)?.sheet !== true) return;
+    languageArrived();
+    sheet.dataset.instant = "";
+    sheet.showModal();
+    setOpen(true);
+    sheet.querySelector<HTMLElement>(`a[hreflang="${htmlLang[locale]}"]`)?.focus({ preventScroll: true });
+    // Closing it later slides as usual.
+    const frame = requestAnimationFrame(() => delete sheet.dataset.instant);
+    return () => cancelAnimationFrame(frame);
+  }, [locale]);
 
   function onSheetClick(event: MouseEvent<HTMLDialogElement>) {
     const sheet = event.currentTarget;
     const target = event.target as HTMLElement;
     const link = target.closest("a");
+    // A language link (LocaleSwitch): the sheet stays, and the one that replaces it opens in its place (above).
+    if (link?.hasAttribute("hreflang")) return;
     if (link && new URL(link.href, location.href).pathname !== location.pathname) closeForNavigation(sheet);
     // A click on the dialog box itself, not its content, is a click on the backdrop.
     else if (target === sheet || link) sheet.close();

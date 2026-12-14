@@ -21,6 +21,10 @@
 //    "staff-admin-" is an admin (the kitchen's view: recipes without money) instead of the owner. The panel is in
 //    Russian; a session whose id starts with "staff-uz-" or "staff-en-" is the owner with the panel in Uzbek or
 //    English, for the layout checks in the other languages (e2e/admin-layout.spec.ts).
+//    PATCH /rest/v1/staff with a locale (the panel's language switch) is kept for that session and read back
+//    (e2e/admin-layout.spec.ts).
+//    A session whose id starts with "staff-requests-" is the owner with two access requests waiting (the count of
+//    GET /rest/v1/staff_requests): the pill on the sidebar's Settings row and on the Team tab.
 //  - Tech cards and dish nutrition (e2e/admin-nutrition.spec.ts, migrations 0023 and 0033): staff sessions also get three
 //    dishes of their own (GET, PATCH and POST /rest/v1/dishes, with the trigger that keeps a dish on "from the card"
 //    equal to its card) with fixed tech cards (tech_card_recipes, tech_card_overview), and dish_nutrition and
@@ -307,11 +311,17 @@ async function repeatRpc(req, send) {
  */
 const staffRow = { user_id: fixture.user.id, name: "E2E Owner", role: "owner", locale: "ru" };
 const isStaffSession = (session) => session.startsWith("staff-");
+/** The panel language a staff session chose with the language switch (PATCH /rest/v1/staff), kept like the pauses. */
+const staffLocales = new Map();
 const staffRowOf = (session) => {
-  if (session.startsWith("staff-admin-")) return { ...staffRow, name: "E2E Admin", role: "admin" };
-  if (session.startsWith("staff-en-")) return { ...staffRow, locale: "en" };
-  if (session.startsWith("staff-uz-")) return { ...staffRow, locale: "uz" };
-  return staffRow;
+  const row = session.startsWith("staff-admin-")
+    ? { ...staffRow, name: "E2E Admin", role: "admin" }
+    : session.startsWith("staff-en-")
+      ? { ...staffRow, locale: "en" }
+      : session.startsWith("staff-uz-")
+        ? { ...staffRow, locale: "uz" }
+        : staffRow;
+  return staffLocales.has(session) ? { ...row, locale: staffLocales.get(session) } : row;
 };
 
 /** Four ingredient categories with their icons (0034) and whether they are food (0035): packaging is not. */
@@ -1384,7 +1394,20 @@ export function startMockSupabase(port) {
         if (!signedIn) return send(401, { code: "42501", details: null, hint: null, message: "permission denied" });
         return pauseRpc(req, url.pathname.slice("/rest/v1/rpc/".length), sessionOf(token), send);
       case "/rest/v1/staff":
+        // The language switch saves the person's own locale (setAdminLocale): kept for the session, read back above.
+        if (req.method === "PATCH") {
+          if (!signedIn || !isStaffSession(sessionOf(token))) return send(204);
+          return readBody(req).then((body) => {
+            if (["uz", "ru", "en"].includes(body.locale)) staffLocales.set(sessionOf(token), body.locale);
+            send(204);
+          });
+        }
         return rows(signedIn && isStaffSession(sessionOf(token)) ? [staffRowOf(sessionOf(token))] : []);
+      case "/rest/v1/staff_requests":
+        // A "staff-requests-" session has two people waiting for access: the exact count PostgREST sends for a
+        // head: true read (the pill on the Settings row and on the Team tab; e2e/admin-layout.spec.ts). No rows.
+        if (signedIn && sessionOf(token).startsWith("staff-requests-")) res.setHeader("content-range", "*/2");
+        return rows([]);
       case "/rest/v1/ingredient_categories":
         return rows(signedIn && isStaffSession(sessionOf(token)) ? ingredientCategories : []);
       case "/rest/v1/ingredients": {

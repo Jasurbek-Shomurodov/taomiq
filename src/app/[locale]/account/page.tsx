@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { PageTransition } from "@/components/PageTransition";
+import { SuspenseInPlace } from "@/components/SuspenseInPlace";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { formatSum, isLocale, plural, type Locale } from "@/i18n/config";
 import { requireCustomer } from "@/lib/account/auth";
@@ -45,9 +46,9 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/accou
       </section>
 
       {/* Reads the session: per request, behind the boundary. */}
-      <Suspense fallback={<AccountSkeleton />}>
+      <SuspenseInPlace fallback={<AccountSkeleton />}>
         <AccountContent locale={locale} t={t} />
-      </Suspense>
+      </SuspenseInPlace>
     </PageTransition>
   );
 }
@@ -103,18 +104,18 @@ async function AccountContent({ locale, t }: { locale: Locale; t: Dictionary }) 
         <h2 id="delivery-details" className="display-md text-foreground">
           {a.delivery.title}
         </h2>
-        <Suspense fallback={<div className="mt-5 h-24 animate-pulse rounded-(--radius-card) bg-secondary" aria-hidden />}>
+        <SuspenseInPlace fallback={<div className="mt-5 h-24 animate-pulse rounded-(--radius-card) bg-secondary" aria-hidden />}>
           <SavedDelivery customerId={customer.id} locale={locale} t={t} />
-        </Suspense>
+        </SuspenseInPlace>
       </section>
 
       <section aria-labelledby="my-orders" className="card p-6 md:p-8" data-ph-mask>
         <h2 id="my-orders" className="display-md text-foreground">
           {a.myOrders}
         </h2>
-        <Suspense fallback={<OrdersSkeleton />}>
+        <SuspenseInPlace fallback={<OrdersSkeleton />}>
           <MyOrders locale={locale} t={t} />
-        </Suspense>
+        </SuspenseInPlace>
       </section>
 
       {/* The order button lives in the orders card (MyOrders): one call to action per page. */}
