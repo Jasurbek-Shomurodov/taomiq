@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { useFormStatus } from "react-dom";
 import { GoogleIcon } from "@/components/GoogleIcon";
+import { useShake } from "@/components/motion/shake";
 import { Turnstile } from "@/components/Turnstile";
 import type { Dictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
@@ -36,11 +37,15 @@ export function LoginForm({
 }) {
   const oauth = methods.filter((m): m is OAuthMethod => m !== "email");
   const email = methods.includes("email");
+  // The sign-in came back refused (cancelled, failed, rate limited): the message is there on load, so no submit arms
+  // components/TapFeedback.tsx; it shakes once by itself (docs/plans/warm-wide-motion.md, slice 8). The email code's
+  // errors come after a submit and TapFeedback shakes them.
+  const errorRef = useShake<HTMLParagraphElement>(error);
 
   return (
     <div className="container-page max-w-md py-10 md:py-14">
       {error && (
-        <p role="alert" className="mb-6 rounded-(--radius-card) border border-danger/30 bg-danger/10 p-4 text-foreground">
+        <p ref={errorRef} role="alert" className="mb-6 rounded-(--radius-card) border border-danger/30 bg-danger/10 p-4 text-foreground">
           {error}
         </p>
       )}

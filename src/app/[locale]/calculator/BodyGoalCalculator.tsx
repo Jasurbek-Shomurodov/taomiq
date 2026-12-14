@@ -34,7 +34,7 @@ import {
   type NumericField,
   type Sex,
 } from "@/lib/calculator";
-import { useCountUp } from "@/lib/use-count-up";
+import { RollingNumber } from "@/components/motion/RollingNumber";
 import { Option, SliderField } from "./fields";
 
 type Props = {
@@ -126,10 +126,6 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
   const largestFar = plan ? largestLevelFarBelow(programs, result.kcal) : null;
   // The "months to goal" line: always for a loss; for a gain only up to a goal BMI of 25 (27 for an athletic
   // or muscular goal). calculateBodyGoal() leaves `timeline` null otherwise.
-
-  // The big number starts at the example's own value (server-rendered), then counts to each new result.
-  const [firstKcal] = useState(result.kcal);
-  const shownKcal = useCountUp(result.kcal, 700, firstKcal);
 
   // Analytics: the first settled result of this visit that the visitor asked for, so the untouched example never
   // counts (a no-op without PostHog).
@@ -429,9 +425,11 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
         {/* The result card, top to bottom: calories, protein, fat and carbs, water, BMI, fibre, the pace, the plan. */}
         <div ref={card} className="card p-6 md:sticky md:top-24">
           <p className="label">{tool.resultLabel}</p>
-          {/* The counting figure and the macro bars are hidden from screen readers: the live region reads the result. */}
+          {/* The rolling figure and the macro bars are hidden from screen readers: the live region reads the result.
+              The figure starts as the example's own value (server-rendered, standing still) and each new result
+              rolls its digits into place (components/motion/RollingNumber.tsx). */}
           <p className="mt-3 text-5xl font-bold tracking-[-0.035em] tabular-nums" aria-hidden>
-            {formatSum(shownKcal)} <span className="text-lg font-medium tracking-normal text-muted-foreground">{c.kcal}</span>
+            <RollingNumber value={result.kcal} enter={false} /> <span className="text-lg font-medium tracking-normal text-muted-foreground">{c.kcal}</span>
           </p>
 
           <div className="mt-5 border-t border-border pt-4">
@@ -566,7 +564,7 @@ export function BodyGoalCalculator({ locale, t, programs, telegramUrl }: Props) 
         <div className="container-page flex items-center justify-between gap-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           <div className="min-w-0">
             <p className="font-bold tracking-tight text-xl leading-tight tabular-nums">
-              ≈ {formatSum(result.kcal)} <span className="text-sm font-medium tracking-normal text-muted-foreground">{c.kcal}</span>
+              ≈ <RollingNumber value={result.kcal} enter={false} /> <span className="text-sm font-medium tracking-normal text-muted-foreground">{c.kcal}</span>
             </p>
             <p className="label mt-0.5 truncate">
               {plan ? `${plan.program.name} / ${plan.variant.kcal}` : tool.directions[result.direction]}

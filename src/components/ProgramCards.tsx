@@ -13,7 +13,8 @@ import type { Program } from "@/lib/data/types";
  * tagline, description, calorie levels and "from … per day". Phones: a snap row, each card 85 % wide so the next
  * one peeks in (dots where the browser draws ::scroll-marker). From md: the three-column grid. The whole card links
  * to the program page; the menu link sits above that. One list per page: the names carry the view-transition name
- * that grows into the program page's h1.
+ * that grows into the program page's h1. The cards rise in one after another on first paint (.stagger, as the menu's
+ * dish cards: the first one only moves, its photo may be the LCP) and lift under a pointer (.lift).
  */
 export function ProgramCards({
   programs,
@@ -33,7 +34,7 @@ export function ProgramCards({
   const listed = programs.filter((p) => p.variants.length > 0);
   return (
     <ul
-      className={`program-row reveal -mx-5 -mb-6 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-8 pt-1 md:mx-0 md:mb-0 md:grid md:snap-none md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0 md:pt-0 ${className}`}
+      className={`program-row reveal stagger -mx-5 -mb-6 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-8 pt-1 md:mx-0 md:mb-0 md:grid md:snap-none md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0 md:pt-0 ${className}`}
     >
       {listed.map((program) => {
         const from = Math.min(...program.variants.map((v) => v.price_per_day));

@@ -247,3 +247,14 @@ test("a refused sign-in shakes its message", async ({ page, adminURL }) => {
   await expect(alert).toBeVisible();
   await expect.poll(() => shaken(page)).toContain("p");
 });
+
+test("the site's sign-in, sent back refused, shakes its message once on arrival", async ({ page }) => {
+  // The customer site (docs/plans/warm-wide-motion.md, slice 8): the provider's refusal is on the page when it loads,
+  // with no submit before it, so the form shakes it itself (LoginForm, useShake).
+  await recordShakes(page);
+  await page.goto("/ru/login?error=failed");
+  const alert = page.locator('p[role="alert"]');
+  await expect(alert).toBeVisible();
+  await expect.poll(() => shaken(page)).toEqual(["p"]);
+  await expect(alert).not.toHaveClass(/motion-shake/);
+});

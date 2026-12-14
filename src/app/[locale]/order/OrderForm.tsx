@@ -20,6 +20,7 @@ import {
 } from "react";
 import { DealBadge } from "@/components/DealBadge";
 import { IngredientStrip, type StripIngredient } from "@/components/IngredientStrip";
+import { RollingNumber } from "@/components/motion/RollingNumber";
 import { Turnstile } from "@/components/Turnstile";
 import type { Dictionary } from "@/i18n";
 import { formatSum, plural, type Locale } from "@/i18n/config";
@@ -853,7 +854,6 @@ function OrderFormBody({
     };
   }
   const daysWord = (n: number) => plural(n, t.dayForms, locale);
-  const money = (amount: number) => `${formatSum(amount)} ${t.currency}`;
   const start = dateLabel(startDate);
 
   const summaryLine = `${program.name} · ${variant.kcal} ${t.kcal}`;
@@ -861,7 +861,13 @@ function OrderFormBody({
   const codeHint = phone.length >= 2 && !isUzMobile(fullPhone(`${phone.slice(0, 2)}0000000`));
   // "7 kun · 1 785 000 soʻm": the order's length and its total, under the price per day.
   // Kept this short so the bar never truncates the total on a narrow phone (weekdays-only is in the summary card).
-  const totalLine = `${duration.days} ${daysWord(duration.days)} · ${money(total)}`;
+  // The prices roll to their new digits when the program, level, length or promotion changes (docs/plans/
+  // warm-wide-motion.md, slice 8); the first figures stand still (enter={false}).
+  const totalLine = (
+    <>
+      {duration.days} {daysWord(duration.days)} · <RollingNumber value={total} enter={false} /> {t.currency}
+    </>
+  );
   const stepLabel = (s: OrderStep) => t.step.replace("{n}", String(s + 1)).replace("{total}", String(ORDER_STEPS));
   // "Talk to a person" on every step (spec §4): under each step heading on phones, once under the summary from md.
   const help = <HelpLink text={t.help} link={t.helpLink} href={telegramUrl} />;
@@ -1042,7 +1048,7 @@ function OrderFormBody({
                             {formatSum(pricePerDay(variant.price, d.markup_pct))}
                           </s>
                         )}
-                        {formatSum(pricePerDay(variant.price, d.markup_pct, pctOf(d)))} {t.perDay}
+                        <RollingNumber value={pricePerDay(variant.price, d.markup_pct, pctOf(d))} enter={false} /> {t.perDay}
                       </span>
                     </Choice>
                   ))}
@@ -1469,7 +1475,7 @@ function OrderFormBody({
             )}
             {/* The price per day is the big figure; the whole order's total stays right under it. */}
             <div className="mt-5 border-t border-border pt-4">
-              <PerDay amount={money(perDay)} unit={t.dayForms[0]} label={t.perDay} className="text-3xl text-foreground" />
+              <PerDay amount={perDay} currency={t.currency} unit={t.dayForms[0]} label={t.perDay} className="text-3xl text-foreground" />
               <p className="mt-1 text-sm text-muted-foreground tabular-nums" data-order-total>
                 {totalLine}
               </p>
@@ -1500,7 +1506,7 @@ function OrderFormBody({
               <span aria-hidden className="mr-1.5 inline-block size-1.5 rounded-full align-middle" style={{ background: program.tagColor }} />
               {summaryLine}
             </p>
-            <PerDay amount={money(perDay)} unit={t.dayForms[0]} label={t.perDay} className="text-xl text-foreground" />
+            <PerDay amount={perDay} currency={t.currency} unit={t.dayForms[0]} label={t.perDay} className="text-xl text-foreground" />
             <p className="truncate text-xs text-muted-foreground tabular-nums" data-order-total>
               {totalLine}
               {/* The phone bar has no room for the promotion's line: its percent closes the total's line. */}
@@ -1636,10 +1642,22 @@ function HelpLink({ text, link, href }: { text: string; link: string; href: stri
 }
 
 /** "255 000 soʻm / kun": the price per day, read out as "255 000 soʻm kuniga". */
-function PerDay({ amount, unit, label, className }: { amount: string; unit: string; label: string; className: string }) {
+function PerDay({
+  amount,
+  currency,
+  unit,
+  label,
+  className,
+}: {
+  amount: number;
+  currency: string;
+  unit: string;
+  label: string;
+  className: string;
+}) {
   return (
     <p className={`font-bold leading-tight tracking-tight tabular-nums ${className}`} data-order-per-day>
-      {amount}
+      <RollingNumber value={amount} enter={false} /> {currency}
       <span className="text-sm font-medium tracking-normal text-muted-foreground" aria-hidden>
         {" "}
         / {unit}

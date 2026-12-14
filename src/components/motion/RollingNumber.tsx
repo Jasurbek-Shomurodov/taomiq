@@ -15,6 +15,9 @@
  *   where the strip is, never jumps;
  * - a digit that is new on the left (999 → 1 000) mounts and rolls in from blank like the first paint; one that goes
  *   away leaves at once.
+ * `enter={false}` leaves out the first-paint roll (and with it the roll-in of a new left digit, which then just
+ * appears): for a figure the visitor reads at once, a price or a result the server already drew, that should only
+ * move when something the visitor chose changes it (the customer site's order summary and calculator).
  *
  * The real figure, with its unit, is in a visually hidden span, so screen readers, copy and text checks read
  * "12 345 сум" once, and what is drawn is aria-hidden. The drawn copy holds no text of its own: the strips' digits,
@@ -35,6 +38,7 @@ export function RollingNumber({
   unit,
   unitClassName = "",
   className = "",
+  enter = true,
 }: {
   /** null (unknown) shows "—", never a made-up 0. */
   value: number | null;
@@ -43,12 +47,14 @@ export function RollingNumber({
   unit?: string;
   unitClassName?: string;
   className?: string;
+  /** Roll in from blank on first paint (default). false: the first value stands still; only later changes roll. */
+  enter?: boolean;
 }) {
   const known = value !== null && Number.isFinite(value);
   const text = known ? format(value) : DASH;
   const chars = Array.from(text);
   return (
-    <span className={`rn ${className}`} data-rolling-number="">
+    <span className={`rn ${enter ? "" : "rn-still "}${className}`} data-rolling-number="">
       <span className="sr-only">{unit && known ? `${text} ${unit}` : text}</span>
       <span className="rn-figure" aria-hidden="true">
         {chars.map((char, index) => {

@@ -1212,6 +1212,10 @@ a.btn[data-nav-pending] {
     animation: rn-roll-in 700ms var(--ease-out-calm) backwards;
     transition: transform 600ms var(--ease-out-calm);
   }
+  /* RollingNumber enter={false}: the first value stands still (a price the server drew); only a change rolls. */
+  .rn-still .rn-strip {
+    animation: none;
+  }
 }
 
 /* Hover layer (docs/plans/premium-polish.md, design rules; retimed to the design language). Pointer devices only; a
