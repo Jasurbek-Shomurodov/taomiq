@@ -138,9 +138,10 @@ test("week carousel: a person's scroll wins over the drift, is never written ove
   }
   // 30 x 40, and not pulled forward by the drift. On a slow machine a pause between two steps counts as rest and the
   // row may already have jumped by one loop: the distance is read within a loop.
-  const moved = (((start - (await position(page))) % loop) + loop) % loop;
-  expect(moved).toBeGreaterThan(1150);
-  expect(moved).toBeLessThan(1250);
+  // (The loop is as long as the demo cycle's days and may be shorter than the scroll: both are compared around it.)
+  const around = (value: number) => ((value % loop) + loop) % loop;
+  const off = around(start - (await position(page)) - 1200);
+  expect(Math.min(off, loop - off)).toBeLessThan(50);
   await expect(root).toHaveAttribute("data-state", "paused");
   // At rest it is back among the middle copies, a whole number of loops away, and the same cards are in view.
   await page.waitForTimeout(400);
