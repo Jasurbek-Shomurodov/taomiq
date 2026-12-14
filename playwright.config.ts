@@ -35,7 +35,7 @@ const MOTION_SPEC = /(^|[\\/])motion\.spec\.ts$/;
 // The public site's iPhone pass only: e2e/admin-iphone.spec.ts ends in the same words and is the back office's.
 const IPHONE_SPEC = /(^|[\\/])iphone\.spec\.ts$/;
 const ADMIN_IPHONE_SPEC = /admin-iphone\.spec\.ts$/;
-const ACCOUNT_SPEC = /(account-(signout|orders|pauses|delivery)|admin-(prices|nutrition|ration-print|cost-history|food-cost|layout|forms|requests|menu-board|menu-cycle|promotions|levels|eight-meals)|program-ingredients-empty|promotions-on)\.spec\.ts$/;
+const ACCOUNT_SPEC = /(account-(signout|orders|pauses|delivery)|admin-(save-state|prices|nutrition|ration-print|cost-history|food-cost|layout|forms|requests|menu-board|menu-cycle|promotions|levels|eight-meals)|program-ingredients-empty|promotions-on)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "e2e",
