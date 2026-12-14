@@ -1,6 +1,7 @@
 import { CalendarX, ChefHat, ClipboardList, Hourglass, ListX, Printer } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { RollingNumber } from "@/components/motion/RollingNumber";
 import { getAdminDictionary } from "@/i18n/admin";
 import { htmlLang, type Locale } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
@@ -42,6 +43,10 @@ function one(value: string | string[] | undefined): string | undefined {
  * Tashkent. Every staff member sees it; it never shows a name, phone or address (the orders come through
  * public.kitchen_orders, which returns none). Each read fails on its own: a failed figure prints "—" and a notice
  * says what is missing, never a made-up 0.
+ *
+ * On screen (docs/plans/warm-wide-motion.md, slice 9) the counts roll into place, and on a wide window the levels and
+ * each meal's table sit side by side (admin.css, .adm-kitchen-grid), rising in one after another; on paper the sheet
+ * is as before: the grid steps aside and the figures are plain.
  */
 export default async function KitchenPage({ searchParams }: PageProps<"/admin/kitchen">) {
   const { supabase, staff } = await requireStaff();
@@ -152,20 +157,20 @@ export default async function KitchenPage({ searchParams }: PageProps<"/admin/ki
       <div className="adm-sheet-tiles adm-stat-grid">
         <StatTile
           label={t.kitchen.toCook}
-          value={ordersOk ? sheet.firm : DASH}
+          numeric={{ value: ordersOk ? sheet.firm : null }}
           icon={ChefHat}
           footer={<span>{t.kitchen.toCookHint}</span>}
         />
         <StatTile
           label={t.kitchen.awaiting}
-          value={ordersOk ? sheet.awaiting : DASH}
+          numeric={{ value: ordersOk ? sheet.awaiting : null }}
           icon={Hourglass}
           tone={sheet.awaiting > 0 ? "caution" : "accent"}
           footer={<span>{t.kitchen.awaitingHint}</span>}
         />
         <StatTile
           label={t.kitchen.withExclusions}
-          value={ordersOk ? sheet.exclusions.length : DASH}
+          numeric={{ value: ordersOk ? sheet.exclusions.length : null }}
           icon={ListX}
           tone={sheet.exclusions.length > 0 ? "caution" : "accent"}
         />
@@ -179,98 +184,100 @@ export default async function KitchenPage({ searchParams }: PageProps<"/admin/ki
         </Panel>
       )}
 
-      {ordersOk && sheet.levels.length > 0 && (
-        <Panel flush title={t.kitchen.levels} description={t.kitchen.levelsLead}>
-          <table className="w-full text-left text-sm">
-            <thead className="adm-table-head">
-              <tr>
-                <th className="px-3 py-2.5 font-medium sm:px-4">{t.kitchen.level}</th>
-                <th className="px-3 py-2.5 text-right font-medium sm:px-4">{t.kitchen.cook}</th>
-                <th className="px-3 py-2.5 text-right font-medium sm:px-4">{t.kitchen.awaitingColumn}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {sheet.levels.map((level) => (
-                <tr key={level.variantId} className="adm-row">
-                  <td className="px-3 py-3 font-semibold text-adm-text sm:px-4">
-                    {levelName(level.label)}
-                    {/* "BALANCE 1800 · 4, of them 1 without milk": the allergens ticked at order, grouped. */}
-                    {level.tagGroups.map((group) => (
-                      <span key={group.tags.join(",")} className="adm-caption mt-0.5 block font-normal tabular-nums">
-                        {t.kitchen.ofThem(group.count, allergenWords(group.tags, locale))}
-                      </span>
-                    ))}
-                  </td>
-                  <td className="px-3 py-3 text-right text-lg font-semibold tabular-nums text-adm-text sm:px-4">
-                    {level.firm}
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums text-adm-muted sm:px-4">{level.awaiting}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot>
-              <tr className="border-t border-adm-border">
-                <th scope="row" className="px-3 py-3 font-semibold sm:px-4">
-                  {t.kitchen.total}
-                </th>
-                <td className="px-3 py-3 text-right text-lg font-semibold tabular-nums text-adm-text sm:px-4">
-                  {sheet.firm}
-                </td>
-                <td className="px-3 py-3 text-right tabular-nums text-adm-muted sm:px-4">{sheet.awaiting}</td>
-              </tr>
-            </tfoot>
-          </table>
-        </Panel>
-      )}
-
-      {ordersOk &&
-        data.menu !== null &&
-        sheet.slots.map((slot) => (
-          <Panel
-            key={slot.slot}
-            flush
-            title={t.menu.slots[slot.slot]}
-            description={
-              <span className="tabular-nums">
-                {t.kitchen.portions(slot.portions)} · {t.kitchen.kg(kg(slot.grams))}
-              </span>
-            }
-          >
+      <div className="adm-kitchen-grid motion-stagger empty:hidden">
+        {ordersOk && sheet.levels.length > 0 && (
+          <Panel flush title={t.kitchen.levels} description={t.kitchen.levelsLead}>
             <table className="w-full text-left text-sm">
               <thead className="adm-table-head">
                 <tr>
-                  <th className="px-3 py-2.5 font-medium sm:px-4">{t.kitchen.dish}</th>
-                  <th className="px-3 py-2.5 text-right font-medium sm:px-4">{t.kitchen.weight}</th>
-                  <th className="px-3 py-2.5 text-right font-medium sm:px-4">{t.kitchen.portionsColumn}</th>
-                  <th className="px-3 py-2.5 text-right font-medium sm:px-4">{t.kitchen.kgColumn}</th>
+                  <th className="px-3 py-2.5 font-medium sm:px-4">{t.kitchen.level}</th>
+                  <th className="px-3 py-2.5 text-right font-medium sm:px-4">{t.kitchen.cook}</th>
+                  <th className="px-3 py-2.5 text-right font-medium sm:px-4">{t.kitchen.awaitingColumn}</th>
                 </tr>
               </thead>
-              {slot.dishes.map((dish) => (
-                <DishRows
-                  key={dish.dishId}
-                  dish={dish}
-                  name={dishName(dish.name)}
-                  kg={kg}
-                  unit={t.common.g}
-                  total={t.kitchen.dishTotal(t.kitchen.portions(dish.portions), t.kitchen.kg(kg(dish.grams)))}
-                />
-              ))}
+              <tbody>
+                {sheet.levels.map((level) => (
+                  <tr key={level.variantId} className="adm-row">
+                    <td className="px-3 py-3 font-semibold text-adm-text sm:px-4">
+                      {levelName(level.label)}
+                      {/* "BALANCE 1800 · 4, of them 1 without milk": the allergens ticked at order, grouped. */}
+                      {level.tagGroups.map((group) => (
+                        <span key={group.tags.join(",")} className="adm-caption mt-0.5 block font-normal tabular-nums">
+                          {t.kitchen.ofThem(group.count, allergenWords(group.tags, locale))}
+                        </span>
+                      ))}
+                    </td>
+                    <td className="px-3 py-3 text-right text-lg font-semibold tabular-nums text-adm-text sm:px-4">
+                      <RollingNumber value={level.firm} />
+                    </td>
+                    <td className="px-3 py-3 text-right tabular-nums text-adm-muted sm:px-4">{level.awaiting}</td>
+                  </tr>
+                ))}
+              </tbody>
               <tfoot>
                 <tr className="border-t border-adm-border">
-                  <th scope="row" colSpan={2} className="px-3 py-3 font-semibold sm:px-4">
+                  <th scope="row" className="px-3 py-3 font-semibold sm:px-4">
                     {t.kitchen.total}
                   </th>
                   <td className="px-3 py-3 text-right text-lg font-semibold tabular-nums text-adm-text sm:px-4">
-                    {slot.portions}
+                    <RollingNumber value={sheet.firm} />
                   </td>
-                  <td className="px-3 py-3 text-right text-lg font-semibold tabular-nums text-adm-text sm:px-4">
-                    {kg(slot.grams)}
-                  </td>
+                  <td className="px-3 py-3 text-right tabular-nums text-adm-muted sm:px-4">{sheet.awaiting}</td>
                 </tr>
               </tfoot>
             </table>
           </Panel>
-        ))}
+        )}
+
+        {ordersOk &&
+          data.menu !== null &&
+          sheet.slots.map((slot) => (
+            <Panel
+              key={slot.slot}
+              flush
+              title={t.menu.slots[slot.slot]}
+              description={
+                <span className="tabular-nums">
+                  {t.kitchen.portions(slot.portions)} · {t.kitchen.kg(kg(slot.grams))}
+                </span>
+              }
+            >
+              <table className="w-full text-left text-sm">
+                <thead className="adm-table-head">
+                  <tr>
+                    <th className="px-3 py-2.5 font-medium sm:px-4">{t.kitchen.dish}</th>
+                    <th className="px-3 py-2.5 text-right font-medium sm:px-4">{t.kitchen.weight}</th>
+                    <th className="px-3 py-2.5 text-right font-medium sm:px-4">{t.kitchen.portionsColumn}</th>
+                    <th className="px-3 py-2.5 text-right font-medium sm:px-4">{t.kitchen.kgColumn}</th>
+                  </tr>
+                </thead>
+                {slot.dishes.map((dish) => (
+                  <DishRows
+                    key={dish.dishId}
+                    dish={dish}
+                    name={dishName(dish.name)}
+                    kg={kg}
+                    unit={t.common.g}
+                    total={t.kitchen.dishTotal(t.kitchen.portions(dish.portions), t.kitchen.kg(kg(dish.grams)))}
+                  />
+                ))}
+                <tfoot>
+                  <tr className="border-t border-adm-border">
+                    <th scope="row" colSpan={2} className="px-3 py-3 font-semibold sm:px-4">
+                      {t.kitchen.total}
+                    </th>
+                    <td className="px-3 py-3 text-right text-lg font-semibold tabular-nums text-adm-text sm:px-4">
+                      <RollingNumber value={slot.portions} />
+                    </td>
+                    <td className="px-3 py-3 text-right text-lg font-semibold tabular-nums text-adm-text sm:px-4">
+                      <RollingNumber value={slot.grams} format={kg} />
+                    </td>
+                  </tr>
+                </tfoot>
+              </table>
+            </Panel>
+          ))}
+      </div>
 
       {ordersOk && sheet.firm > 0 && (
         <Panel flush title={t.kitchen.exclusions} description={t.kitchen.exclusionsLead}>

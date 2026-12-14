@@ -194,7 +194,9 @@ const STATE_SWATCH = {
 /**
  * The cycle's days as a grid with a legend. A day is complete when every calorie level has all its meals. Day states
  * differ in shape as well as colour: a ring for the selected day, a fill when complete, a dot when partly filled, a
- * dashed outline when empty.
+ * dashed outline when empty. Each day is a small card (docs/plans/warm-wide-motion.md, slice 9): it lifts under the
+ * pointer and gives under a press (.adm-card-link), and the days rise in one after another when the menu is first
+ * painted (the grid stays mounted across day switches, so they do not rise again).
  */
 function MenuPicker({ day, cycle, filledByDay, neededByDay, locale }: PickerProps) {
   const m = getAdminDictionary(locale).menu;
@@ -202,7 +204,7 @@ function MenuPicker({ day, cycle, filledByDay, neededByDay, locale }: PickerProp
   return (
     <section className="adm-panel adm-panel-flush">
       <div className="grid gap-4 p-4 sm:p-5">
-        <nav aria-label={m.daysAria} className="grid grid-cols-6 gap-2 sm:max-w-xl sm:grid-cols-10">
+        <nav aria-label={m.daysAria} className="motion-stagger grid grid-cols-6 gap-2 sm:max-w-xl sm:grid-cols-10">
           {Array.from({ length: cycle.days }, (_, i) => i + 1).map((d) => {
             const filled = filledByDay[d - 1] ?? 0;
             const needed = neededByDay[d - 1] ?? 0;
@@ -215,7 +217,7 @@ function MenuPicker({ day, cycle, filledByDay, neededByDay, locale }: PickerProp
                 href={menuHref(d)}
                 title={tooltip}
                 aria-current={d === day ? "true" : undefined}
-                className={`relative flex aspect-square w-full flex-col items-center justify-center rounded-lg border text-sm tabular-nums ${STATE_CELL[state]}`}
+                className={`adm-card-link relative flex aspect-square w-full flex-col items-center justify-center rounded-lg border text-sm tabular-nums ${STATE_CELL[state]}`}
               >
                 <span aria-hidden="true">{d}</span>
                 {partial && (

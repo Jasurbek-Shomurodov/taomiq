@@ -1280,16 +1280,16 @@
   /* Chips that are links (kit/ChipLinks.tsx, docs/plans/warm-wide-motion.md, slice 7): the current one is the chosen
      chip. .adm-chips-wrap keeps a long row wrapping on a phone too, so every option is on the screen (the audit log's
      areas, as its switch did: docs/plans/admin-ux-pass.md, A8). */
-  .adm-chip[aria-current="true"] {
+  .adm-chip:is([aria-current="true"], [aria-current="page"]) {
     border-color: var(--adm-accent);
     background: var(--adm-accent);
     color: var(--adm-on-accent);
   }
-  .adm-chip[aria-current="true"] :is(.adm-chip-icon, .adm-chip-count) {
+  .adm-chip:is([aria-current="true"], [aria-current="page"]) :is(.adm-chip-icon, .adm-chip-count) {
     background: color-mix(in srgb, var(--adm-on-accent) 16%, transparent);
     color: var(--adm-on-accent);
   }
-  .adm-chip[aria-current="true"]:hover {
+  .adm-chip:is([aria-current="true"], [aria-current="page"]):hover {
     border-color: var(--adm-accent-hover);
     background: var(--adm-accent-hover);
   }
@@ -1303,9 +1303,31 @@
     }
   }
   @media (forced-colors: active) {
-    .adm-chip[aria-current="true"] {
+    .adm-chip:is([aria-current="true"], [aria-current="page"]) {
       text-decoration: underline 2px;
       text-underline-offset: 4px;
+    }
+  }
+  /* A quiet word after a chip's label (a hidden program: "· скрыта"). */
+  .adm-chip-note {
+    color: var(--adm-text-muted);
+    font-weight: 400;
+  }
+  .adm-chip:is([aria-pressed="true"], [aria-current="true"], [aria-current="page"]) .adm-chip-note {
+    color: color-mix(in srgb, var(--adm-on-accent) 78%, transparent);
+  }
+  /* A program's own tag colour as a chip's mark (docs/plans/warm-wide-motion.md, slice 9: the menu's program chips): a
+     dot in the icon's round, ringed in the surface so a light colour still shows on the filled chip. */
+  .adm-program-dot {
+    display: block;
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    box-shadow: 0 0 0 2px var(--adm-surface);
+  }
+  @media (forced-colors: active) {
+    .adm-program-dot {
+      forced-color-adjust: none;
     }
   }
   /* A promotion's card (promotions/page.tsx): the percent large at the top left, as a price on a menu card. */
@@ -1316,6 +1338,51 @@
     line-height: 1.1;
     letter-spacing: -0.01em;
     font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- The last pages (docs/plans/warm-wide-motion.md, slice 9) ---------- */
+
+  /* The menu board's day bar (menu/DayBoard.tsx): sticky at the top of the scrolling page, in the top bar's look: the
+     page colour and the hairline under it. Opaque, not the top bar's see-through blur: the bar's words and buttons sit
+     over the board's words, which showed through. */
+  .adm-daybar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    border-bottom: 1px solid var(--adm-hairline);
+    background: var(--adm-page);
+  }
+  /* Kitchen → Production (kitchen/page.tsx) on screen: the levels and each meal's table side by side, as many 32 rem
+     columns as fit, one on a phone. On paper the grid steps aside (display: contents, in the print rules below), so
+     the sheet flows as it always has. */
+  @media screen {
+    .adm-kitchen-grid {
+      display: grid;
+      gap: 20px;
+      grid-template-columns: repeat(auto-fill, minmax(min(32rem, 100%), 1fr));
+      align-items: start;
+    }
+  }
+  @media screen and (max-width: 40rem) {
+    .adm-kitchen-grid {
+      gap: 16px;
+    }
+  }
+  /* Programs and prices (programs/page.tsx): a card per program, as many 46 rem columns as fit (two on the owner's
+     2494 px window, one at 1440 and on a phone). A card is a form, so it keeps a form's readable 72 rem. */
+  .adm-program-grid {
+    display: grid;
+    gap: 20px;
+    grid-template-columns: repeat(auto-fill, minmax(min(46rem, 100%), 1fr));
+    align-items: start;
+  }
+  .adm-program-grid > * {
+    max-width: 72rem;
+  }
+  @media (max-width: 40rem) {
+    .adm-program-grid {
+      gap: 16px;
+    }
   }
 
   .adm-table-head {
@@ -2746,6 +2813,10 @@ body.admin .nav-progress {
     gap: 10pt;
     padding: 0;
     font-size: 11pt;
+  }
+  /* The production sheet's screen grid (.adm-kitchen-grid) steps aside: its panels flow in the sheet as before. */
+  .adm-sheet .adm-kitchen-grid {
+    display: contents;
   }
   .adm-sheet .adm-print-header {
     padding-bottom: 4pt;

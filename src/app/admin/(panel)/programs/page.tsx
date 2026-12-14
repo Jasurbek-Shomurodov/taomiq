@@ -21,7 +21,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /**
  * Programs and prices (owner): one flush panel per program, each saved on its own (the terms and their markups are on
- * the Promotions tab). A manager, while
+ * the Promotions tab). The programs are cards in the wide kit (docs/plans/warm-wide-motion.md, slice 9): side by side
+ * where the window has room for two (admin.css, .adm-program-grid; each still a form's readable 72 rem at most), one
+ * above the other at 1440 and on a phone, rising in one after another when the page is painted. A manager, while
  * the owner lets managers work on calorie levels (docs/plans/calorie-levels.md, slice 2), sees only each program's
  * levels: no prices, costs, "On the site", program texts, photo or durations (ManagerPrograms).
  */
@@ -73,7 +75,7 @@ export default async function ProgramsAdminPage() {
   const usage = await usageRead;
 
   return (
-    <div className="adm-page adm-page-form">
+    <div className="adm-page">
       <div className="grid w-full gap-5">
         <PageIntro>{t.programs.lead}</PageIntro>
         {programs.length > 0 && (costs ? <p className="adm-caption -mt-2">{t.programs.cost.hint}</p> : <Notice tone="caution">{t.programs.cost.failed}</Notice>)}
@@ -84,7 +86,11 @@ export default async function ProgramsAdminPage() {
             <EmptyState icon={Layers}>{t.programs.empty}</EmptyState>
           </Panel>
         ) : (
-          programs.map((program) => <ProgramForm key={program.id} program={program} costs={costs} usage={usage} locale={staff.locale} />)
+          <div className="adm-program-grid motion-stagger">
+            {programs.map((program) => (
+              <ProgramForm key={program.id} program={program} costs={costs} usage={usage} locale={staff.locale} />
+            ))}
+          </div>
         )}
       </div>
     </div>
@@ -116,7 +122,7 @@ async function ManagerPrograms({ supabase, locale }: { supabase: Client; locale:
   }
   const usage = await usageRead;
   return (
-    <div className="adm-page adm-page-form">
+    <div className="adm-page">
       <div className="grid w-full gap-5">
         <PageIntro>{t.levels.managerLead}</PageIntro>
         {programs.length > 0 && !usage && <Notice tone="caution">{t.levels.usageFailed}</Notice>}
@@ -125,26 +131,28 @@ async function ManagerPrograms({ supabase, locale }: { supabase: Client; locale:
             <EmptyState icon={Layers}>{t.programs.empty}</EmptyState>
           </Panel>
         ) : (
-          programs.map((program) => (
-            <ProgramLevels
-              key={program.id}
-              program={{
-                id: program.id,
-                slug: program.slug,
-                name: program.name,
-                color: program.tag_color,
-                levels: program.variants.map((variant) => ({
-                  id: variant.id,
-                  kcal: variant.kcal,
-                  meals: variant.meals_per_day,
-                  archivedAt: variant.archived_at ?? null,
-                  usage: usage ? (usage[variant.id] ?? { live: 0, orders: 0, costDays: 0 }) : null,
-                  onSite: variant.active,
-                })),
-              }}
-              locale={locale}
-            />
-          ))
+          <div className="adm-program-grid motion-stagger">
+            {programs.map((program) => (
+              <ProgramLevels
+                key={program.id}
+                program={{
+                  id: program.id,
+                  slug: program.slug,
+                  name: program.name,
+                  color: program.tag_color,
+                  levels: program.variants.map((variant) => ({
+                    id: variant.id,
+                    kcal: variant.kcal,
+                    meals: variant.meals_per_day,
+                    archivedAt: variant.archived_at ?? null,
+                    usage: usage ? (usage[variant.id] ?? { live: 0, orders: 0, costDays: 0 }) : null,
+                    onSite: variant.active,
+                  })),
+                }}
+                locale={locale}
+              />
+            ))}
+          </div>
         )}
       </div>
     </div>

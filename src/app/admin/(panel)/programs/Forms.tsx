@@ -2,6 +2,7 @@
 
 import { CalendarRange, CircleCheck, TriangleAlert } from "lucide-react";
 import Link from "next/link";
+import { RollingNumber } from "@/components/motion/RollingNumber";
 import { useActionState, useId, useRef, useState, type ReactNode } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
@@ -16,7 +17,7 @@ import { SaveButton } from "../../kit/SaveButton";
 import { SwitchRow } from "../../kit/SwitchRow";
 import { useDirtyForm } from "../../kit/useDirtyForm";
 import { EnglishField } from "../EnglishField";
-import { pct, resultClass, sumText } from "../finance/figures";
+import { pct, resultClass, signed } from "../finance/figures";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 import { AddLevel, ArchivedLevels, LevelCard, Said, type LevelView } from "./Levels";
 
@@ -129,7 +130,9 @@ export type LevelCost = {
 
 /**
  * Under a level's price: what a day really costs in food and what is left of the price. Unknown stays unknown: a
- * level whose menu or tech cards are not complete says why instead of showing a partial figure.
+ * level whose menu or tech cards are not complete says why instead of showing a partial figure. Both sums roll into
+ * place (components/motion/RollingNumber.tsx; docs/plans/warm-wide-motion.md, slice 9), the currency standing beside
+ * them in the same type; their text is still "96 400 сум", once.
  */
 function LevelCostLine({ cost, locale }: { cost: LevelCost | undefined; locale: Locale }) {
   const t = getAdminDictionary(locale);
@@ -147,12 +150,16 @@ function LevelCostLine({ cost, locale }: { cost: LevelCost | undefined; locale: 
     <dl className="mt-3 flex flex-wrap items-baseline gap-x-8 gap-y-2 text-[16px]" data-testid="level-cost">
       <div className="flex items-baseline gap-2">
         <dt className="text-adm-muted">{c.title}</dt>
-        <dd className="font-semibold tabular-nums text-adm-text">{sumText(cost.avgCost, t)}</dd>
+        <dd className="font-semibold tabular-nums text-adm-text">
+          <RollingNumber value={cost.avgCost} format={signed} unit={t.common.currency} unitClassName="ml-[0.3em]" />
+        </dd>
       </div>
       <div className="flex items-baseline gap-2">
         <dt className="text-adm-muted">{c.margin}</dt>
         <dd className={`font-semibold tabular-nums ${resultClass(cost.avgMargin) || "text-adm-text"}`}>
-          {cost.avgMargin === null ? "—" : sumText(cost.avgMargin, t)}
+          {cost.avgMargin === null ? "—" : (
+            <RollingNumber value={cost.avgMargin} format={signed} unit={t.common.currency} unitClassName="ml-[0.3em]" />
+          )}
           {cost.avgMarginPct !== null && <span className="ml-1.5 font-normal">({pct(cost.avgMarginPct, locale)})</span>}
         </dd>
       </div>

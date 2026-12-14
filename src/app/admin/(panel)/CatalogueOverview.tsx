@@ -11,8 +11,6 @@ import { Notice } from "../kit/Notice";
 import { Panel } from "../kit/Panel";
 import { StatTile } from "../kit/StatTile";
 
-const DASH = "—";
-
 /** A read that fails on its own: logged, and null to the page, which prints "—" and a notice for it. */
 async function settle<T>(what: string, read: Promise<T>): Promise<T | null> {
   try {
@@ -25,8 +23,9 @@ async function settle<T>(what: string, read: Promise<T>): Promise<T | null> {
 
 /**
  * What every staff member sees: the dish tiles (each opens the dishes list with the matching ?status= filter, so the
- * tile's number is the list's length) and the menu readiness per calorie level over the cycle's days (settings.cycle_days).
- * The two fail independently.
+ * tile's number is the list's length; the figures roll into place: docs/plans/warm-wide-motion.md, slice 9) and the
+ * menu readiness per calorie level over the cycle's days (settings.cycle_days). The two fail independently; a figure
+ * that could not be read is "—", never a made-up 0.
  */
 export async function CatalogueOverview({ locale }: { locale: Locale }) {
   const { supabase } = await requireStaff();
@@ -63,24 +62,24 @@ export async function CatalogueOverview({ locale }: { locale: Locale }) {
         </Notice>
       )}
       <div className="adm-stat-grid">
-        <StatTile label={t.home.dishes} value={all ?? DASH} icon={UtensilsCrossed} href={dishesHref()} />
+        <StatTile label={t.home.dishes} numeric={{ value: all }} icon={UtensilsCrossed} href={dishesHref()} />
         <StatTile
           label={t.home.visible}
-          value={visible ?? DASH}
+          numeric={{ value: visible }}
           icon={Eye}
           href={dishesHref("visible")}
           footer={hidden ? <span>{t.home.hiddenCount(hidden)}</span> : undefined}
         />
         <StatTile
           label={t.home.unverified}
-          value={noCard ?? DASH}
+          numeric={{ value: noCard }}
           icon={ClipboardList}
           href={dishesHref("no-card")}
           tone={(noCard ?? 0) > 0 ? "caution" : "accent"}
         />
         <StatTile
           label={t.home.noPhoto}
-          value={noPhoto ?? DASH}
+          numeric={{ value: noPhoto }}
           icon={CameraOff}
           href={dishesHref("no-photo")}
           tone={(noPhoto ?? 0) > 0 ? "caution" : "accent"}

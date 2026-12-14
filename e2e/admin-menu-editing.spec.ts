@@ -26,6 +26,7 @@ import {
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { inspectFit } from "./admin-fit";
 import { expect, test } from "./fixtures";
+import { entranceSettled } from "./iphone-checks";
 
 /**
  * Easier menu and portion editing (docs/plans/menu-editing-ease.md), on the day board and the 30 days:
@@ -234,6 +235,9 @@ async function openBoard(page: Page, adminURL: (path?: string) => string, title:
   expect(response?.status()).toBe(200);
   if (path.startsWith("/menu/cycle")) await expect(page.locator(".adm-topbar").getByRole("navigation", { name: m.tabsAria })).toBeVisible();
   else await expect(saveButton(page)).toBeVisible();
+  // The program cards and the days rise in one after another (docs/plans/warm-wide-motion.md, slice 9): measured boxes
+  // are where they stay once that is over.
+  await entranceSettled(page);
 }
 
 const saveButton = (page: Page) => page.locator(".adm-topbar").getByRole("button", { name: m.saveDay });

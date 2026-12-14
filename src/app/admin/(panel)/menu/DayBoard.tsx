@@ -20,6 +20,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { RollingNumber } from "@/components/motion/RollingNumber";
 import { getAdminDictionary } from "@/i18n/admin";
 import { htmlLang, type Locale } from "@/i18n/config";
 import type { FormState } from "@/lib/admin/actions";
@@ -72,9 +73,11 @@ import { SLOTS, nextCycleDay, prevCycleDay, type Slot } from "@/lib/data/types";
 import { Badge } from "../../kit/Badge";
 import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
+import { ChipFilter } from "../../kit/ChipFilter";
 import { MacroLine } from "../../kit/MacroLine";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
+import { ProgramGlyph } from "../../kit/ProgramDot";
 import { TONE_FILL } from "../../kit/ProgressRow";
 import { Toast, type ToastMessage } from "../../kit/Toast";
 import { TopBarActions } from "../../shell/TopBarSlot";
@@ -530,8 +533,9 @@ export function DayBoard({
           role="group"
           aria-label={m.boardAria(day)}
           // One column below lg (one program at a time); side by side from about 20 rem a card. The cards span the
-          // grid's rows as subgrids.
-          className="-mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-x-4 gap-y-0"
+          // grid's rows as subgrids. They rise in one after another when the day is painted (and a phone's program
+          // when it comes on screen); under reduced motion they are simply there.
+          className="motion-stagger -mb-4 grid grid-cols-[repeat(auto-fit,minmax(min(100%,20rem),1fr))] gap-x-4 gap-y-0"
         >
           {programs.map((program) => (
             <ProgramCard
@@ -735,7 +739,7 @@ function DayBar({
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       const target = event.target instanceof Element ? event.target : null;
       // Arrows that move inside something (a field, a menu, a switch, the day grid's links) keep their own meaning.
-      if (target?.closest("input, textarea, select, [contenteditable], [role=menu], [role=dialog], [role=alertdialog], .adm-segmented, nav")) return;
+      if (target?.closest("input, textarea, select, [contenteditable], [role=menu], [role=dialog], [role=alertdialog], .adm-segmented, .adm-chips, nav")) return;
       // An open dialog or menu has the keys (the phone drawer stays mounted, hidden: it does not count).
       const open = document.querySelectorAll("[role=dialog], [role=alertdialog], [role=menu]");
       const visible = (el: Element) =>
@@ -764,7 +768,8 @@ function DayBar({
   const after = nextCycleDay(day, cycleDays);
 
   return (
-    <div className="sticky top-0 z-20 -mx-2 grid gap-2.5 border-b border-(--adm-hairline) bg-adm-page px-2 pt-1 pb-3">
+    // Sticky, in the top bar's look (admin.css, .adm-daybar: the translucent page colour with a blur, the hairline).
+    <div className="adm-daybar sticky top-0 z-20 -mx-2 grid gap-2.5 px-2 pt-1 pb-3">
       {/* A phone: the day and its tools on the first line, the day's state under them. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
         <div className="flex items-center gap-1 sm:gap-2">
@@ -871,15 +876,22 @@ function DayBar({
         </div>
       </div>
 
+      {/* The programs as chips, each with its own tag colour in the round (docs/plans/warm-wide-motion.md, slice 9);
+          they wrap rather than scroll, so every program is on the screen. */}
       {programs.length > 1 && (
-        <div role="group" aria-label={m.programsSwitchAria} className="adm-segmented w-full lg:hidden">
-          {programs.map((program) => (
-            <button key={program.id} type="button" aria-pressed={program.id === shown} onClick={() => onShow(program.id)}>
-              {/* The program's own tag colour, from the database. */}
-              <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: program.color }} />
-              {program.name}
-            </button>
-          ))}
+        <div className="lg:hidden">
+          <ChipFilter<string>
+            label={m.programsSwitchAria}
+            wrap
+            value={shown ?? null}
+            onChange={(id) => id && onShow(id)}
+            chips={programs.map((program) => ({
+              key: program.id,
+              label: program.name,
+              icon: CalendarRange,
+              glyph: <ProgramGlyph color={program.color} />,
+            }))}
+          />
         </div>
       )}
     </div>
@@ -1052,7 +1064,10 @@ function LevelTotals({
                 <p className="text-sm font-semibold text-adm-text tabular-nums">{m.levelKcal(level.kcal)}</p>
                 <p className="text-sm text-adm-muted tabular-nums lg:hidden">
                   <span aria-hidden="true">· </span>
-                  <b className="font-semibold text-adm-text">{number.format(total.kcal)}</b> / {number.format(level.kcal)}
+                  <b className="font-semibold text-adm-text">
+                    <RollingNumber value={total.kcal} format={number.format} />
+                  </b>{" "}
+                  / {number.format(level.kcal)}
                 </p>
                 <Link href={printHref} aria-label={printName} title={printName} className="adm-btn adm-btn-ghost adm-btn-sm px-2 max-lg:hidden">
                   <Printer aria-hidden="true" />
@@ -1060,8 +1075,11 @@ function LevelTotals({
                 </Link>
               </div>
               <p className="text-sm text-adm-muted tabular-nums max-lg:hidden">
-                <b className="text-lg font-semibold text-adm-text">{number.format(total.kcal)}</b> / {number.format(level.kcal)}{" "}
-                {t.common.kcal}
+                {/* The day's total rolls to each new figure as grams and dishes change. */}
+                <b className="text-lg font-semibold text-adm-text">
+                  <RollingNumber value={total.kcal} format={number.format} />
+                </b>{" "}
+                / {number.format(level.kcal)} {t.common.kcal}
               </p>
               <Link href={printHref} aria-label={printName} title={printName} className="adm-btn adm-btn-ghost adm-btn-sm adm-btn-icon -my-1 shrink-0 lg:hidden">
                 <Printer aria-hidden="true" />

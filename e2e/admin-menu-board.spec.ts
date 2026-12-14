@@ -38,6 +38,7 @@ import { refitLevel } from "../src/lib/admin/level-menu";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { inspectFit } from "./admin-fit";
 import { expect, test } from "./fixtures";
+import { entranceSettled } from "./iphone-checks";
 
 /**
  * The menu day board (docs/plans/menu-day-board.md, slice 1): per program the dish of each meal, grams per calorie
@@ -416,6 +417,9 @@ async function openBoard(
   // view tabs, the current one marked).
   if (path.startsWith("/menu/cycle")) await expect(viewTab(page, "cycle")).toHaveAttribute("aria-current", "page");
   else await expect(saveButton(page)).toBeVisible();
+  // The program cards, the days and the tiles rise in one after another (docs/plans/warm-wide-motion.md, slice 9):
+  // measured boxes are where they stay once that is over.
+  await entranceSettled(page);
 }
 
 const saveButton = (page: Page) => page.locator(".adm-topbar").getByRole("button", { name: m.saveDay });

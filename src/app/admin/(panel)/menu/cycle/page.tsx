@@ -1,4 +1,4 @@
-import { CalendarCheck, Layers, Repeat, TriangleAlert, UtensilsCrossed } from "lucide-react";
+import { CalendarCheck, CalendarRange, Layers, Repeat, TriangleAlert, UtensilsCrossed } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getAdminDictionary } from "@/i18n/admin";
@@ -9,10 +9,12 @@ import { listDishes, listMenuSkips, listPrograms, listWholeMenu, readMenuCycle, 
 import { localized } from "@/lib/data/localized";
 import type { Dish, Program, Slot } from "@/lib/data/types";
 import { Badge } from "../../../kit/Badge";
+import { ChipLinks } from "../../../kit/ChipLinks";
 import { EmptyState } from "../../../kit/EmptyState";
 import { Notice } from "../../../kit/Notice";
 import { PageIntro } from "../../../kit/PageIntro";
 import { Panel } from "../../../kit/Panel";
+import { ProgramDot } from "../../../kit/ProgramDot";
 import { StatTile } from "../../../kit/StatTile";
 import { TopBarTabs } from "../../../shell/TopBarSlot";
 import { MenuTabs } from "../MenuTabs";
@@ -193,16 +195,22 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
       {tabs(slug, cycleHref(program))}
       <PageIntro>{c.lead}</PageIntro>
 
-      {/* Every program, in its tag colour; the rows wrap instead of scrolling. */}
-      <nav aria-label={c.programsAria} className="adm-tabs flex-wrap gap-y-1">
-        {programs.map((p) => (
-          <Link key={p.id} href={cycleHref(p)} aria-current={p.id === program.id ? "page" : undefined}>
-            <span aria-hidden="true" className="size-2.5 shrink-0 rounded-full" style={{ background: p.tag_color }} />
-            {p.name}
-            {!p.active && <span className="adm-caption">· {c.hidden}</span>}
-          </Link>
-        ))}
-      </nav>
+      {/* Every program as a chip with its tag colour in the round (docs/plans/warm-wide-motion.md, slice 9); the row
+          wraps instead of scrolling, so every program is on the screen. A hidden program says so after its name. */}
+      <ChipLinks
+        label={c.programsAria}
+        wrap
+        current="page"
+        value={program.id}
+        chips={programs.map((p) => ({
+          key: p.id,
+          label: p.name,
+          icon: CalendarRange,
+          glyph: <ProgramDot color={p.tag_color} />,
+          href: cycleHref(p),
+          note: p.active ? undefined : c.hidden,
+        }))}
+      />
 
       {board.levels.length === 0 ? (
         <Panel>
@@ -218,11 +226,11 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
               tone={completeDays === cycleDays ? "positive" : "caution"}
               footer={c.completeHint}
             />
-            <StatTile label={c.dishes} value={<span className="tabular-nums">{cycle.dishes}</span>} icon={UtensilsCrossed} footer={c.dishesHint} />
+            <StatTile label={c.dishes} numeric={{ value: cycle.dishes }} icon={UtensilsCrossed} footer={c.dishesHint} />
             {cycle.window > 0 ? (
               <StatTile
                 label={c.repeats(cycle.window)}
-                value={<span className="tabular-nums">{cycle.repeats}</span>}
+                numeric={{ value: cycle.repeats }}
                 icon={Repeat}
                 tone={cycle.repeats > 0 ? "caution" : "positive"}
                 footer={c.repeatsHint(cycle.window)}
@@ -258,7 +266,8 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              {/* The days rise in one after another when the page is painted (not when a save refreshes it). */}
+              <tbody className="motion-stagger">
                 {cycle.days.map((d) => {
                   const state = d.filled === 0 ? "empty" : d.filled >= d.needed ? "complete" : "partial";
                   return (

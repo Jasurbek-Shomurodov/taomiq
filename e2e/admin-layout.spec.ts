@@ -142,7 +142,7 @@ test.describe("wide windows", () => {
   }
 
   // Forms: the page is still the main column, but what is in it stays a readable 72 rem from the left gutter.
-  for (const path of ["/settings", "/programs", "/purchases", "/promotions/new"]) {
+  for (const path of ["/settings", "/purchases", "/promotions/new"]) {
     test(`${path} keeps its form to a 72 rem column on the owner's wide window and fills the room at 1440`, async ({ page, adminURL }, info) => {
       await signIn(page, adminURL, info.title, info.project.name);
       await page.setViewportSize(OWNER_WINDOW);
@@ -163,6 +163,32 @@ test.describe("wide windows", () => {
       expect(laptop.sideways).toBeLessThanOrEqual(0);
     });
   }
+
+  // Programs and prices (docs/plans/warm-wide-motion.md, slice 9): the programs are cards in a grid that takes the
+  // column, side by side where two fit, each still a form's readable 72 rem at most; at 1440 one card takes the room.
+  test("/programs lays its program cards side by side on the owner's wide window, each a form's 72 rem at most, and fills the room at 1440", async ({ page, adminURL }, info) => {
+    await signIn(page, adminURL, info.title, info.project.name);
+    await page.setViewportSize(OWNER_WINDOW);
+    await page.goto(adminURL("/programs"));
+    const wide = await measure(page);
+    expect(wide.column, "the page is the main column").toBe(wide.main);
+    expect(wide.gutter).toBe(48);
+    expect(wide.sideways).toBeLessThanOrEqual(0);
+    const cards = page.locator(".adm-program-grid > *");
+    const read = () =>
+      cards.evaluateAll((nodes) => nodes.map((node) => ({ top: Math.round(node.getBoundingClientRect().top), width: node.getBoundingClientRect().width })));
+    const grid = (await page.locator(".adm-program-grid").boundingBox())!;
+    expect(grid.width, "the grid takes the column").toBeGreaterThanOrEqual(wide.content - 1);
+    const boxes = await read();
+    expect(boxes.length).toBeGreaterThan(0);
+    for (const box of boxes) expect(box.width, "a card is at most 72 rem").toBeLessThanOrEqual(FORM_COLUMN + 1);
+    if (boxes.length > 1) expect(boxes[1].top, "two cards share a row").toBe(boxes[0].top);
+
+    await page.setViewportSize(LAPTOP_WINDOW);
+    const laptop = await measure(page);
+    for (const box of await read()) expect(box.width, "one card takes the room").toBeGreaterThanOrEqual(laptop.content - 1);
+    expect(laptop.sideways).toBeLessThanOrEqual(0);
+  });
 
   test("at 1440 the five tech-card tiles share one row, and in a wide window dish names have room", async ({ page, adminURL }, info) => {
     await signIn(page, adminURL, info.title, info.project.name);
