@@ -96,3 +96,27 @@ test("week carousel: a mouse pulls the row, and a pull does not open a card", as
   await page.mouse.click(startX - 220, y);
   await expect(page).toHaveURL(/\/menu\?/);
 });
+
+test("week carousel: after a click or a pull on the row the drift starts again once the mouse leaves", async ({ page, isMobile }) => {
+  test.skip(Boolean(isMobile), "the mouse case");
+  await open(page);
+  const row = page.locator("[data-week-carousel] [role=region]");
+  const box = (await row.boundingBox())!;
+  const y = box.y + box.height / 3;
+  const x = box.x + box.width / 2;
+  // A pull leaves focus on the card under the pointer.
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 200, y, { steps: 8 });
+  await page.mouse.up();
+  // Away from the row: it drifts again.
+  await page.mouse.move(5, 5);
+  const before = await position(page);
+  await expect.poll(() => position(page), { timeout: 5000 }).toBeGreaterThan(before + 5);
+  await expect(page.locator("[data-week-carousel]")).toHaveAttribute("data-state", "running");
+
+  // Keyboard focus on a card still holds it.
+  await row.focus();
+  await page.keyboard.press("Tab");
+  await expect(page.locator("[data-week-carousel]")).toHaveAttribute("data-state", "paused");
+});

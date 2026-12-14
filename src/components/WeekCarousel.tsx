@@ -92,16 +92,28 @@ export function WeekCarousel({
     };
     // Keep the view inside the middle copies, so there is always more row on both sides. Not while a card has
     // keyboard focus: the browser has just scrolled to it, and a jump would take it away.
+    // Keyboard focus only (:focus-visible). A mouse click or a drag also leaves focus on the card it touched, and that
+    // focus stays there until the person clicks elsewhere: holding the row for it stopped the drift for good.
+    const keyboardFocus = () => {
+      const active = document.activeElement;
+      return active instanceof HTMLElement && el.contains(active) && active.matches(":focus-visible");
+    };
     const wrap = (at: number) => {
-      if (loop <= 0 || el.contains(document.activeElement)) return at;
+      if (loop <= 0 || keyboardFocus()) return at;
       if (at >= loop * 2) return at - loop;
       if (at < loop * 0.5) return at + loop;
       return at;
     };
+    // Is the mouse really still over the row? A leave event can be missed (the page scrolled the row away from a
+    // resting pointer, a drag ended outside the window), and a hold that never ends would stop the row for good.
+    const hovering = () => {
+      if (hover && !el.matches(":hover")) hover = false;
+      return hover;
+    };
     const moving = (now: number) =>
-      visible && !document.hidden && !reduce.matches && !stoppedRef.current && !hover && now >= touchUntil &&
+      visible && !document.hidden && !reduce.matches && !stoppedRef.current && !hovering() && now >= touchUntil &&
       now >= pageScrollUntil &&
-      !el.contains(document.activeElement);
+      !keyboardFocus();
 
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
