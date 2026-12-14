@@ -243,7 +243,8 @@ test("a refused sign-in shakes its message", async ({ page, adminURL }) => {
   await page.locator("input[name=password]").fill("not-the-password");
   await page.locator("input[name=password]").press("Enter");
 
-  const alert = page.getByRole("alert").filter({ visible: true });
+  // Next.js keeps an empty role="alert" route announcer on the page; the message is the one with words.
+  const alert = page.getByRole("alert").filter({ visible: true, hasText: /\S/ });
   await expect(alert).toBeVisible();
   await expect.poll(() => shaken(page)).toContain("p");
 });

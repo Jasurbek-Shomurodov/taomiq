@@ -1524,6 +1524,11 @@ details.faq > summary::-webkit-details-marker {
   .stagger > :nth-child(n + 6) {
     animation-delay: 200ms;
   }
+  /* The home page's program cards only move, never fade: a card caught mid-fade reads washed out
+     (e2e/program-cards-visible.spec.ts). */
+  .program-row.stagger > * {
+    animation-name: lift;
+  }
 }
 
 /* Bars (day totals, calculator macros): length is --bar (0…1), drawn with scale so only transform
