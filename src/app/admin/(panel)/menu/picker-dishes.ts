@@ -1,7 +1,7 @@
 import { htmlLang, type Locale } from "@/i18n/config";
 import { foldSearchText } from "@/lib/admin/dish-status";
 import { localized } from "@/lib/data/localized";
-import type { Dish } from "@/lib/data/types";
+import type { Dish, Slot } from "@/lib/data/types";
 import type { PickerDish } from "./DishPicker";
 
 /**
@@ -10,16 +10,27 @@ import type { PickerDish } from "./DishPicker";
  *
  * A calorie level's recipe copy (migration 0050) stays in the list, so a menu cell holding it still finds its name, but
  * carries its main dish in `base` (the picker does not offer it), and the main dish counts the days its copies are on.
+ * `slotsOfDish`: per dish id, the meals it is served at on the saved menu (the quick search lists those first for a
+ * meal, docs/plans/menu-editing-ease.md); a copy's meals count for its main dish too.
  */
-export function pickerDishesOf(dishes: Dish[], daysOfDish: ReadonlyMap<string, ReadonlySet<number>>, locale: Locale): PickerDish[] {
+export function pickerDishesOf(
+  dishes: Dish[],
+  daysOfDish: ReadonlyMap<string, ReadonlySet<number>>,
+  locale: Locale,
+  slotsOfDish: ReadonlyMap<string, ReadonlySet<Slot>> = new Map(),
+): PickerDish[] {
   const second = locale === "ru" ? "uz" : "ru";
   const collator = new Intl.Collator(htmlLang[locale]);
   const copyDays = new Map<string, Set<number>>(); // main dish id → the days its copies are on
+  const copySlots = new Map<string, Set<Slot>>(); // main dish id → the meals its copies are served at
   for (const d of dishes) {
     if (!d.base_dish_id) continue;
     const days = copyDays.get(d.base_dish_id) ?? new Set<number>();
     for (const day of daysOfDish.get(d.id) ?? []) days.add(day);
     copyDays.set(d.base_dish_id, days);
+    const slots = copySlots.get(d.base_dish_id) ?? new Set<Slot>();
+    for (const slot of slotsOfDish.get(d.id) ?? []) slots.add(slot);
+    copySlots.set(d.base_dish_id, slots);
   }
   return dishes
     .map((d) => {
@@ -40,6 +51,8 @@ export function pickerDishesOf(dishes: Dish[], daysOfDish: ReadonlyMap<string, R
         weight: d.default_weight_g,
         active: d.active && !d.archived_at,
         base: d.base_dish_id ?? null,
+        level: d.level_variant_id ?? null,
+        slots: [...new Set([...(slotsOfDish.get(d.id) ?? []), ...(copySlots.get(d.id) ?? [])])],
         days: [...new Set([...(daysOfDish.get(d.id) ?? []), ...(copyDays.get(d.id) ?? [])])].sort((a, b) => a - b),
       };
     })

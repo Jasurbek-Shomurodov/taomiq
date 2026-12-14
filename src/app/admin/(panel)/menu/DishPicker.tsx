@@ -8,6 +8,7 @@ import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { foldSearchText } from "@/lib/admin/dish-status";
 import { repeatWindow, servedNear } from "@/lib/admin/menu-board";
+import type { Slot } from "@/lib/data/types";
 import { Badge } from "../../kit/Badge";
 import { CheckRow } from "../../kit/CheckRow";
 import { MacroLine } from "../../kit/MacroLine";
@@ -30,8 +31,12 @@ export type PickerDish = {
   active: boolean;
   /** A calorie level's recipe copy (migration 0050): its main dish, which the picker shows in its place. Null otherwise. */
   base: string | null;
+  /** A recipe copy's calorie level (it goes only on that level's menu); null on a main dish. */
+  level: string | null;
   /** The cycle days the dish is on the saved menu, any program, sorted. */
   days: number[];
+  /** The meals the dish is served at on the saved menu (a copy's for its main dish too): the quick search's "this meal". */
+  slots: Slot[];
 };
 
 /**

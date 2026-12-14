@@ -444,11 +444,22 @@ const grams = async (page: Page, program: string, kcal: number, slot: (typeof SL
 };
 const dialog = (page: Page) => page.getByRole("dialog");
 const option = (box: Locator, name: string) => box.getByRole("button", { name: new RegExp(name) });
+/**
+ * A dish button (on the board or in the 30 days) opens the quick dish search in place (docs/plans/menu-editing-ease.md,
+ * item 2); its "All dishes" opens the full picker, which these checks use (macros, menu days, the other programs' ticks).
+ */
+async function openFull(page: Page, button: Locator) {
+  await button.click();
+  const quick = page.getByRole("dialog").filter({ has: page.getByRole("combobox") });
+  await quick.getByRole("button", { name: m.edit.quickAll }).click();
+  await expect(quick).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toBeVisible();
+}
 
 test("choose a dish: the grams of every level come from the meal's share; breakfast goes to every program, a snack only to this one", async ({ page, adminURL }, info) => {
   await openBoard(page, adminURL, info.title, info.project.name);
 
-  await (await cell(page, "BALANCE", "breakfast")).click();
+  await openFull(page, await cell(page, "BALANCE", "breakfast"));
   const picker = dialog(page);
   await expect(picker).toBeVisible();
   await expect(picker.getByRole("heading")).toHaveText(m.pickerTitle(m.slots.breakfast, "BALANCE"));
@@ -470,14 +481,14 @@ test("choose a dish: the grams of every level come from the meal's share; breakf
   await expect(await cell(page, "LIGHT", "breakfast", "Омлет")).toBeVisible();
 
   // A snack is the program's own: the ticks start off.
-  await (await cell(page, "BALANCE", "snack1")).click();
+  await openFull(page, await cell(page, "BALANCE", "snack1"));
   await expect(dialog(page).getByRole("checkbox", { name: "LIGHT" })).not.toBeChecked();
   await option(dialog(page), "Куриное филе").click();
   await expect(await cell(page, "BALANCE", "snack1", "Куриное филе на пару")).toBeVisible();
   await expect(await cell(page, "LIGHT", "snack1")).toBeVisible();
 
   // The second snack for LIGHT: the four-meal level does not get it.
-  await (await cell(page, "LIGHT", "snack2")).click();
+  await openFull(page, await cell(page, "LIGHT", "snack2"));
   await option(dialog(page), "Курица с морковью").click();
   await expectNotServedRow(page, "LIGHT", 1200, "snack2");
   await expect(await grams(page, "LIGHT", 1500, "snack2")).toHaveValue(String(sharePortion("snack2", SLOTS, 1500, 150)));
@@ -516,9 +527,9 @@ test("fit grams: three of five meals get their part of the day, a full day lands
   await expect(await grams(page, "LIGHT", 1200, "lunch")).toHaveValue("250");
 
   // Both snacks in: the full day lands on target.
-  await (await cell(page, "BALANCE", "snack1")).click();
+  await openFull(page, await cell(page, "BALANCE", "snack1"));
   await option(dialog(page), "Куриное филе").click();
-  await (await cell(page, "BALANCE", "snack2")).click();
+  await openFull(page, await cell(page, "BALANCE", "snack2"));
   await option(dialog(page), "Курица с морковью").click();
   await (await balance()).getByRole("button", { name: m.fitAria("BALANCE") }).click();
   const five: FitMeal[] = [
@@ -547,7 +558,7 @@ test("fit grams: three of five meals get their part of the day, a full day lands
 test("the same dish again keeps its grams, in every ticked program; a new dish gets its share", async ({ page, adminURL }, info) => {
   await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=1");
   await (await grams(page, "BALANCE", 1800, "breakfast")).fill("210");
-  await (await cell(page, "BALANCE", "breakfast", "Омлет")).click();
+  await openFull(page, await cell(page, "BALANCE", "breakfast", "Омлет"));
   await expect(dialog(page).getByRole("checkbox", { name: "LIGHT" })).toBeChecked();
   await option(dialog(page), "Омлет").click();
   await expect(await grams(page, "BALANCE", 1800, "breakfast")).toHaveValue("210");
@@ -556,7 +567,7 @@ test("the same dish again keeps its grams, in every ticked program; a new dish g
   await expect(await grams(page, "LIGHT", 1500, "breakfast")).toHaveValue("180");
 
   // Another dish, for BALANCE only: its grams come from the share; LIGHT keeps the omelette.
-  await (await cell(page, "BALANCE", "breakfast", "Омлет")).click();
+  await openFull(page, await cell(page, "BALANCE", "breakfast", "Омлет"));
   await dialog(page).getByRole("checkbox", { name: "LIGHT" }).uncheck();
   await option(dialog(page), "Куриное филе").click();
   await expect(await grams(page, "BALANCE", 1800, "breakfast")).toHaveValue(String(sharePortion("breakfast", SLOTS, 1800, 120)));
@@ -600,7 +611,7 @@ test("a save writes only the meals changed on this board, and keeps what someone
 
   // The first tab (still showing 300 g there) changes other meals: a portion, and a dish taken off.
   await (await grams(page, "BALANCE", 1800, "dinner")).fill("310");
-  await (await cell(page, "LIGHT", "breakfast", "Омлет")).click();
+  await openFull(page, await cell(page, "LIGHT", "breakfast", "Омлет"));
   await dialog(page).getByRole("button", { name: m.removeDish }).click();
   await saveButton(page).click();
   await expect(page.getByText(m.daySaved(1)).filter({ visible: true })).toBeVisible();
@@ -626,7 +637,7 @@ test("a meal with different dishes per level says so, and one choice makes it on
   await expect(await grams(page, "BALANCE", 1800, "lunch")).toHaveValue("300");
   await expect(await grams(page, "BALANCE", 2200, "lunch")).toHaveValue("360");
 
-  await (await cell(page, "BALANCE", "lunch")).click();
+  await openFull(page, await cell(page, "BALANCE", "lunch"));
   // Search in Uzbek finds the fillet.
   await dialog(page).getByRole("searchbox", { name: m.search }).fill("bugʻda");
   await expect(dialog(page).getByRole("listitem")).toHaveCount(1);
@@ -638,7 +649,7 @@ test("a meal with different dishes per level says so, and one choice makes it on
 
 test("the picker: nothing found says so, Escape closes it and gives focus back, a dish comes off the meal", async ({ page, adminURL }, info) => {
   await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=20");
-  await (await cell(page, "LIGHT", "dinner")).click();
+  await openFull(page, await cell(page, "LIGHT", "dinner"));
   const search = dialog(page).getByRole("searchbox", { name: m.search });
   await search.fill("пицца");
   await expect(dialog(page).getByText(m.noMatches)).toBeVisible();
@@ -652,12 +663,12 @@ test("the picker: nothing found says so, Escape closes it and gives focus back, 
   await expect(await cell(page, "LIGHT", "dinner")).toBeFocused();
 
   // Dinner is shared by default: untick BALANCE, so only LIGHT gets it.
-  await (await cell(page, "LIGHT", "dinner")).click();
+  await openFull(page, await cell(page, "LIGHT", "dinner"));
   await dialog(page).getByRole("checkbox", { name: "BALANCE" }).uncheck();
   await option(dialog(page), "Омлет").click();
   await expect(await cell(page, "BALANCE", "dinner")).toBeVisible();
   await expect(await grams(page, "LIGHT", 1200, "dinner")).toHaveValue(String(sharePortion("dinner", servedSlots(4), 1200, 150)));
-  await (await cell(page, "LIGHT", "dinner", "Омлет")).click();
+  await openFull(page, await cell(page, "LIGHT", "dinner", "Омлет"));
   await dialog(page).getByRole("button", { name: m.removeDish }).click();
   await expect(await cell(page, "LIGHT", "dinner")).toBeVisible();
   await expect(await grams(page, "LIGHT", 1200, "dinner")).toHaveCount(0);
@@ -733,7 +744,7 @@ test("one calorie level takes its own dish in a meal; the meal shows each level'
   await expect(await grams(page, "BALANCE", 2200, "lunch")).toHaveValue(String(sharePortion("lunch", SLOTS, 2200, 150)));
 
   // The program's dish again for every level.
-  await (await cell(page, "BALANCE", "lunch")).click();
+  await openFull(page, await cell(page, "BALANCE", "lunch"));
   await dialog(page).getByRole("checkbox", { name: "LIGHT" }).uncheck();
   await option(dialog(page), "Куриное филе").click();
   await expect((await card(page, "BALANCE")).getByText(m.mixed)).toHaveCount(0);
@@ -745,9 +756,9 @@ test("a level's meals are ticked per day: an unticked meal leaves its day, Fit g
   await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=1");
   const balance = () => card(page, "BALANCE");
   // Both snacks for BALANCE (snacks are the program's own: LIGHT is not ticked).
-  await (await cell(page, "BALANCE", "snack1")).click();
+  await openFull(page, await cell(page, "BALANCE", "snack1"));
   await option(dialog(page), "Куриное филе").click();
-  await (await cell(page, "BALANCE", "snack2")).click();
+  await openFull(page, await cell(page, "BALANCE", "snack2"));
   await option(dialog(page), "Курица с морковью").click();
 
   // 2200 does not get the second snack today.
@@ -893,7 +904,7 @@ test("on a phone one program is on screen at a time, edits are kept across the s
   expect(heading.y, "the day bar is sticky").toBeGreaterThanOrEqual(0);
   expect(heading.y).toBeLessThan(200);
 
-  await (await cell(page, "LIGHT", "breakfast")).click();
+  await openFull(page, await cell(page, "LIGHT", "breakfast"));
   const box = (await dialog(page).boundingBox())!;
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(393);
@@ -1077,7 +1088,7 @@ test("the cycle page fits: stacked days on a phone, a table on a wide window, no
 
 test("a manager chooses, changes and removes a dish on the board, and each save is kept", async ({ page, adminURL }, info) => {
   await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=3", "manager");
-  await (await cell(page, "BALANCE", "snack1")).click();
+  await openFull(page, await cell(page, "BALANCE", "snack1"));
   await option(dialog(page), "Омлет").click();
   await saveButton(page).click();
   await expect(page.getByText(m.daySaved(3)).filter({ visible: true })).toBeVisible();
@@ -1085,7 +1096,7 @@ test("a manager chooses, changes and removes a dish on the board, and each save 
   await expect(saveButton(page)).toBeVisible();
   await expect(await cell(page, "BALANCE", "snack1", "Омлет")).toBeVisible();
 
-  await (await cell(page, "BALANCE", "snack1", "Омлет")).click();
+  await openFull(page, await cell(page, "BALANCE", "snack1", "Омлет"));
   await option(dialog(page), "Куриное филе").click();
   await expect(await grams(page, "BALANCE", 1800, "snack1")).toHaveValue(String(sharePortion("snack1", SLOTS, 1800, 120)));
   await saveButton(page).click();
@@ -1094,7 +1105,7 @@ test("a manager chooses, changes and removes a dish on the board, and each save 
   await expect(saveButton(page)).toBeVisible();
   await expect(await cell(page, "BALANCE", "snack1", "Куриное филе на пару")).toBeVisible();
 
-  await (await cell(page, "BALANCE", "snack1", "Куриное филе на пару")).click();
+  await openFull(page, await cell(page, "BALANCE", "snack1", "Куриное филе на пару"));
   await dialog(page).getByRole("button", { name: m.removeDish }).click();
   await saveButton(page).click();
   await expect(page.getByText(m.daySaved(3)).filter({ visible: true })).toBeVisible();
@@ -1111,7 +1122,7 @@ test("in the 30 days a manager chooses a dish for a meal: every level gets it, g
   const three = dayRow(page, 3);
   await expect(three.getByText("—", { exact: true })).toHaveCount(5);
 
-  await cycleCell(page, 3, "lunch").click();
+  await openFull(page, cycleCell(page, 3, "lunch"));
   const picker = dialog(page);
   await expect(picker.getByRole("heading")).toHaveText(m.pickerTitle(m.slots.lunch, `BALANCE · ${m.day(3)}`));
   await expect(picker.getByText(c.pickerLead(3))).toBeVisible();
@@ -1137,12 +1148,12 @@ test("in the 30 days a manager chooses a dish for a meal: every level gets it, g
   // Changed, then removed: each saved at once.
   await page.goto(adminURL("/menu/cycle?program=e2e-balance"));
   await expect(viewTab(page, "cycle")).toHaveAttribute("aria-current", "page");
-  await cycleCell(page, 3, "lunch", "Омлет").click();
+  await openFull(page, cycleCell(page, 3, "lunch", "Омлет"));
   await expect(dialog(page).getByRole("button", { name: /Омлет/ })).toHaveAttribute("aria-current", "true");
   await option(dialog(page), "Куриное филе").click();
   await expect(cycleCell(page, 3, "lunch", "Куриное филе на пару")).toBeVisible();
   await expect(dayRow(page, 3).getByText(c.daySavedShort)).toBeVisible();
-  await cycleCell(page, 3, "lunch", "Куриное филе на пару").click();
+  await openFull(page, cycleCell(page, 3, "lunch", "Куриное филе на пару"));
   await dialog(page).getByRole("button", { name: m.removeDish }).click();
   await expect(cycleCell(page, 3, "lunch")).toBeVisible();
   await expect(dayRow(page, 3).getByText("—", { exact: true })).toHaveCount(5);
@@ -1157,12 +1168,12 @@ test("in the 30 days a choice for a meal someone else changed meanwhile is refus
   const other = await page.context().newPage();
   await other.goto(adminURL("/menu/cycle?program=e2e-balance"));
   await expect(viewTab(other, "cycle")).toHaveAttribute("aria-current", "page");
-  await cycleCell(other, 4, "dinner").click();
+  await openFull(other, cycleCell(other, 4, "dinner"));
   await option(dialog(other), "Омлет").click();
   await expect(dayRow(other, 4).getByText(c.daySavedShort)).toBeVisible();
 
   // This tab still shows day 4 empty and chooses another dish there.
-  await cycleCell(page, 4, "dinner").click();
+  await openFull(page, cycleCell(page, 4, "dinner"));
   await option(dialog(page), "Курица с морковью").click();
   await expect(dayRow(page, 4).getByText(m.changedElsewhere)).toBeVisible();
   await page.reload();
@@ -1205,7 +1216,7 @@ test("in the 30 days a choice fits the whole day again only while nobody has tun
 test("in the 30 days a dish chosen on a day tuned by hand gets its share, and the other meals keep their grams", async ({ page, adminURL }, info) => {
   // Day 1 of BALANCE is not what Fit grams gives (breakfast 200 g, lunch 350 g for 1800).
   await openBoard(page, adminURL, info.title, info.project.name, "/menu/cycle?program=e2e-balance");
-  await cycleCell(page, 1, "snack1").click();
+  await openFull(page, cycleCell(page, 1, "snack1"));
   await option(dialog(page), "Куриное филе").click();
   await expect(dayRow(page, 1).getByText(c.daySavedShort)).toBeVisible();
 

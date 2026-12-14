@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
 import { getDictionary } from "../src/i18n";
 import { locales } from "../src/i18n/config";
@@ -154,6 +154,17 @@ const cell = async (page: Page, program: string, slot: Slot, dish: string | null
   await onScreen(page, program);
   return page.getByRole("button", { name: m.cellAria(program, m.slots[slot], dish), exact: true }).filter({ visible: true });
 };
+/**
+ * A dish button (on the board or in the 30 days) opens the quick dish search in place (docs/plans/menu-editing-ease.md,
+ * item 2); its "All dishes" opens the full picker, which these checks use (macros, menu days, the other programs' ticks).
+ */
+async function openFull(page: Page, button: Locator) {
+  await button.click();
+  const quick = page.getByRole("dialog").filter({ has: page.getByRole("combobox") });
+  await quick.getByRole("button", { name: m.edit.quickAll }).click();
+  await expect(quick).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toBeVisible();
+}
 const grams = async (page: Page, program: string, kcal: number, slot: Slot) => {
   await onScreen(page, program);
   return page.getByRole("textbox", { name: m.gramsAria(program, kcal, m.slots[slot]), exact: true }).filter({ visible: true });
@@ -171,7 +182,7 @@ test("a six-meal level on the board: the evening snack is a row, its dish gets g
   const balance = page.getByRole("region", { name: "BALANCE", exact: true }).filter({ visible: true });
   await expect(balance).toContainText(m.meals(0, 6));
 
-  await (await cell(page, "BALANCE", "snack3")).click();
+  await openFull(page, await cell(page, "BALANCE", "snack3"));
   const picker = page.getByRole("dialog");
   await expect(picker.getByRole("heading")).toHaveText(m.pickerTitle(m.slots.snack3, "BALANCE"));
   // Not a shared meal: LIGHT is not ticked.

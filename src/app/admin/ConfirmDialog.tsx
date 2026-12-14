@@ -131,7 +131,7 @@ export function ConfirmDialog({
 
   return (
     <AlertDialog open={open} onOpenChange={changeOpen}>
-      <AlertDialogTrigger ref={triggerRef} disabled={disabled} className={triggerClassName}>
+      <AlertDialogTrigger ref={triggerRef} disabled={disabled} aria-disabled={disabled || undefined} className={triggerClassName}>
         {trigger}
       </AlertDialogTrigger>
       {/* The panel kit's shapes and type: dialog radius 20, buttons 10, bold tight titles (admin.css, --adm-*). */}

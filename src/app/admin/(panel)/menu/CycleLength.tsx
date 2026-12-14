@@ -47,7 +47,8 @@ export function CycleLength({ cycle, day, locale }: { cycle: CycleInfo; day: num
   const problem = length === null && text.trim() !== "" ? c.invalid(MAX_CYCLE_DAYS) : null;
 
   function save() {
-    if (asked === null) return;
+    // Nothing to change: the length typed is the current one.
+    if (asked === null || asked.to === cycle.days) return;
     const days = asked.to;
     startTransition(async () => {
       const result = await setMenuCycle(days);

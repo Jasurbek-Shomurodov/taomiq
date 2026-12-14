@@ -506,10 +506,14 @@ export function clearDish(board: Board, program: BoardProgram, slot: Slot): Boar
  * a mixed meal): the board refuses to save it, so a level is never left without its portion of a meal the others have.
  * Null when there is none. A meal with no dish at all is a meal still to fill, not missing.
  */
-export function missingPortion(programs: BoardProgram[], board: Board): { program: BoardProgram; level: BoardLevel; slot: Slot } | null {
+export function missingPortion(
+  programs: BoardProgram[],
+  board: Board,
+  slots: readonly Slot[] = SLOTS,
+): { program: BoardProgram; level: BoardLevel; slot: Slot } | null {
   for (const program of programs) {
     const cells = programCells(board, program);
-    for (const slot of SLOTS) {
+    for (const slot of slots) {
       const cell = cells[slot];
       if (cell.dish === null && cell.mixed === null) continue;
       for (const level of program.levels) {
@@ -747,4 +751,246 @@ export function buildCycle(
     }
   }
   return { days, slots: shownSlots(program.levels, withDish), daysOfDish: sorted, dishes: sorted.size, repeats, window };
+}
+
+// ---------- easier editing (docs/plans/menu-editing-ease.md) ----------
+
+/** The grams the board saves: a whole number in this range (menu-actions.ts saveMenuBoardDay checks it too). */
+export const BOARD_GRAMS: readonly [number, number] = [1, 2000];
+
+/**
+ * The grams after one press of − / + (or ↑ / ↓) on a field showing `text`: `delta` grams (5, or 25 with Shift) from the
+ * nearest 5 g mark in its direction, so 212 goes to 215 or 210, inside 5 g … the board's largest. An empty field: −
+ * leaves it empty, + starts at `fromEmpty` (the meal's share portion, on a 5 g mark; 5 g without one). An unreadable
+ * field counts as 0.
+ */
+export function stepGrams(text: string, delta: number, high: number = BOARD_GRAMS[1], fromEmpty?: number): string {
+  if (text.trim() === "") {
+    if (delta < 0) return "";
+    if (fromEmpty !== undefined && fromEmpty > 0) return String(Math.min(high, Math.max(STEP_G, toStep(fromEmpty))));
+  }
+  const now = gramsOf(text);
+  const base = Number.isFinite(now) ? Math.max(0, now) : 0;
+  const mark = delta > 0 ? Math.floor(base / STEP_G) * STEP_G : Math.ceil(base / STEP_G) * STEP_G;
+  return String(Math.min(high, Math.max(STEP_G, mark + delta)));
+}
+
+/**
+ * One press of − / + on a level's grams in a meal: stepGrams from the board's latest value; an empty field's + starts
+ * at the meal's share of the level's calories for its dish (as choosing the dish would).
+ */
+export function stepPortion(
+  board: Board,
+  program: BoardProgram,
+  slot: Slot,
+  levelId: string,
+  delta: number,
+  dishes: ReadonlyMap<string, BoardDishFigures>,
+): Board {
+  const cells = programCells(board, program);
+  const cell = cells[slot];
+  const text = cell.grams[levelId] ?? "";
+  let share: number | undefined;
+  const level = program.levels.find((one) => one.id === levelId);
+  const id = cellDish(cell, levelId);
+  const dish = id ? dishes.get(id) : undefined;
+  if (text.trim() === "" && level && dish) share = sharePortion(slot, levelSlots(cells, level), level.kcal, dish.kcal, dish.weight);
+  const next = stepGrams(text, delta, BOARD_GRAMS[1], share);
+  return next === text ? board : setGrams(board, program, slot, levelId, next);
+}
+
+/** A level's meals with a portion, for fitDay: the slot, the dish's kcal per 100 g and its default portion. */
+function levelMeals(cells: Record<Slot, BoardCell>, levelId: string, dishes: ReadonlyMap<string, BoardDishFigures>): FitMeal[] {
+  const meals: FitMeal[] = [];
+  for (const slot of SLOTS) {
+    const id = cellDish(cells[slot], levelId);
+    const dish = id ? dishes.get(id) : undefined;
+    if (!dish || !hasPortion(cells[slot], levelId)) continue;
+    meals.push({ slot, kcal100: dish.kcal, defaultWeight: dish.weight });
+  }
+  return meals;
+}
+
+/** "Fit grams" for one calorie level of a program (its "…" menu): as fitProgram, the other levels untouched. */
+export function fitLevel(board: Board, program: BoardProgram, levelId: string, dishes: ReadonlyMap<string, BoardDishFigures>): Board {
+  const level = program.levels.find((l) => l.id === levelId);
+  if (!level) return board;
+  const cells = programCells(board, program);
+  const meals = levelMeals(cells, levelId, dishes);
+  if (meals.length === 0) return board;
+  const grams = fitDay(level.kcal, meals, levelSlots(cells, level));
+  const next = { ...cells };
+  for (const meal of meals) {
+    const cell = next[meal.slot];
+    next[meal.slot] = { ...cell, grams: { ...cell.grams, [levelId]: String(grams[meal.slot]) } };
+  }
+  return { ...board, [program.id]: next };
+}
+
+/**
+ * Fits one meal of one level (its "…" menu): only this portion moves, so that the level's day lands as near its target
+ * as 5 g steps and the meal's limits allow, the other meals keeping their grams. As fitDay, a partly filled day aims at
+ * its filled meals' part of the target. A dish without calories, or a level without a portion here, changes nothing.
+ */
+export function fitMeal(
+  board: Board,
+  program: BoardProgram,
+  slot: Slot,
+  levelId: string,
+  dishes: ReadonlyMap<string, BoardDishFigures>,
+): Board {
+  const level = program.levels.find((l) => l.id === levelId);
+  if (!level) return board;
+  const cells = programCells(board, program);
+  const cell = cells[slot];
+  const id = cellDish(cell, levelId);
+  const dish = id ? dishes.get(id) : undefined;
+  if (!dish || !(dish.kcal > 0) || !hasPortion(cell, levelId)) return board;
+  const shares = mealShares(levelSlots(cells, level));
+  let filledShare = 0;
+  let others = 0;
+  for (const meal of levelMeals(cells, levelId, dishes)) {
+    filledShare += shares[meal.slot] ?? 0;
+    if (meal.slot === slot) continue;
+    const grams = gramsOf(cells[meal.slot].grams[levelId] ?? "");
+    if (Number.isFinite(grams)) others += (Math.max(0, meal.kcal100) * grams) / 100;
+  }
+  const target = (level.kcal * filledShare) / 100;
+  const grams = clamp(toStep(((target - others) * 100) / dish.kcal), PORTION_LIMITS[slot]);
+  return setGrams(board, program, slot, levelId, String(grams));
+}
+
+/** Fits one meal for every level of a program that has a portion there (the meal's menu). */
+export function fitMealAll(board: Board, program: BoardProgram, slot: Slot, dishes: ReadonlyMap<string, BoardDishFigures>): Board {
+  return program.levels.reduce((next, level) => fitMeal(next, program, slot, level.id, dishes), board);
+}
+
+/**
+ * What one meal of one program saves as: per level its row (dish and whole grams) or none, and whether it is a skip.
+ * Two cells with the same key save the same.
+ */
+function cellSaveKey(program: BoardProgram, cell: BoardCell, slot: Slot): string {
+  return program.levels
+    .map((level) => {
+      const dish = cellDish(cell, level.id);
+      const grams = gramsOf(cell.grams[level.id] ?? "");
+      const row = dish !== null && hasPortion(cell, level.id) ? `${dish}:${Number.isFinite(grams) ? Math.round(grams) : "x"}` : "-";
+      const skip = servedSlots(level.mealsPerDay).includes(slot) && cell.served?.[level.id] === false ? "s" : "";
+      return `${level.id}=${row}${skip}`;
+    })
+    .join(";");
+}
+
+/** The meals ("program id|slot") whose save differs between two boards of a day: the board and the saved day. */
+export function changedCells(programs: readonly BoardProgram[], board: Board, saved: Board): Set<string> {
+  const changed = new Set<string>();
+  for (const program of programs) {
+    const now = programCells(board, program);
+    const before = programCells(saved, program);
+    for (const slot of SLOTS) {
+      if (cellSaveKey(program, now[slot], slot) !== cellSaveKey(program, before[slot], slot)) changed.add(`${program.id}|${slot}`);
+    }
+  }
+  return changed;
+}
+
+const cellFilled = (cell: BoardCell) => cell.dish !== null || cell.mixed !== null;
+
+/** One meal a copy changes on a target day: its program and meal, and the dishes it held there (none: it was empty). */
+export type CopyChange = { program: string; slot: Slot; replaced: string[] };
+
+/**
+ * A copy into one target day (docs/plans/menu-editing-ease.md, item 5): the `slots` of each of `programs` on the target
+ * take the source board's meals as they are (dish, grams and ticks per level; a level's recipe copy stays on its own
+ * level, as the programs are the same), the target's other meals stay. `target` is the target day as saved, rows and
+ * skips of these programs' levels. Gives the rows and skips to save (saveMenuBoardDay with `start` as the day it
+ * starts from, so its check finds a change made meanwhile) and the meals that change, with the dishes they replace.
+ */
+export function copyIntoDay(
+  programs: readonly BoardProgram[],
+  source: Board,
+  target: { rows: readonly BoardRow[]; skips: readonly BoardSkip[] },
+  slots: readonly Slot[],
+): { start: { rows: BoardRow[]; skips: BoardSkip[] }; rows: BoardRow[]; skips: BoardSkip[]; changes: CopyChange[] } {
+  const list = [...programs];
+  const levelIds = new Set(list.flatMap((program) => program.levels.map((level) => level.id)));
+  const startRows = target.rows.filter((row) => levelIds.has(row.variant_id));
+  const startSkips = liveSkips(list, startRows, target.skips.filter((skip) => levelIds.has(skip.variant_id)));
+  const before = buildBoard(list, startRows, startSkips);
+  const next: Board = { ...before };
+  const changes: CopyChange[] = [];
+  for (const program of list) {
+    const from = programCells(source, program);
+    const cells = { ...programCells(before, program) };
+    for (const slot of slots) {
+      const copied: BoardCell = {
+        dish: from[slot].dish,
+        mixed: from[slot].mixed ? { ...from[slot].mixed } : null,
+        grams: { ...from[slot].grams },
+        // Only the source's own ticks: a level it has no entry for (added since the board was built) keeps the target's.
+        served: Object.fromEntries(
+          program.levels.flatMap((level) => {
+            const own = from[slot].served?.[level.id] ?? cells[slot].served?.[level.id];
+            return own === undefined ? [] : [[level.id, own]];
+          }),
+        ),
+      };
+      if (cellSaveKey(program, copied, slot) === cellSaveKey(program, cells[slot], slot)) continue;
+      const was = cells[slot];
+      const replaced = cellFilled(was)
+        ? [...new Set(program.levels.map((level) => cellDish(was, level.id)).filter((id): id is string => id !== null))]
+        : [];
+      changes.push({ program: program.id, slot, replaced });
+      cells[slot] = copied;
+    }
+    next[program.id] = cells;
+  }
+  return { start: { rows: startRows, skips: startSkips }, rows: boardRows(list, next), skips: boardSkips(list, next), changes };
+}
+
+/**
+ * "Copy from another program" for one meal (item 5): `to` takes `from`'s meal. Each level of `to` that gets the meal
+ * (its ticks stay) takes the dish of `from`'s level with the same kcal, else the meal's dish; a calorie level's recipe
+ * copy (migration 0050) goes only on its own level, so the main dish is put through `copyFor` (the level's own copy
+ * of it, if there is one). Grams: as they are when the level takes the very same dish, a copy's own portion (its
+ * default weight: its level's recipe), else the meal's share of the level's calories (as chooseDish). An empty meal of
+ * `from` changes nothing.
+ */
+export function copyFromProgram(
+  board: Board,
+  from: BoardProgram,
+  to: BoardProgram,
+  slot: Slot,
+  dishes: ReadonlyMap<string, BoardDishFigures>,
+  mainOf: (id: string) => string = (id) => id,
+  copyFor: (mainId: string, levelId: string) => string | null = () => null,
+): Board {
+  const source = programCells(board, from)[slot];
+  if (!cellFilled(source)) return board;
+  const anyDish = Object.values(source.mixed ?? {}).find((id): id is string => id !== null) ?? source.dish;
+  const fallback = shownCellDish(source, mainOf) ?? (anyDish ? mainOf(anyDish) : null);
+  if (!fallback) return board;
+  const cells = programCells(board, to);
+  const cell = cells[slot];
+  const served = servedMap(cell, to, slot);
+  const perLevel: Record<string, string | null> = {};
+  const grams: Record<string, string> = {};
+  for (const level of to.levels) {
+    perLevel[level.id] = null;
+    grams[level.id] = "";
+    if (!served[level.id]) continue;
+    const twin = from.levels.find((l) => l.kcal === level.kcal);
+    const twinDish = twin && isServed(source, twin, slot) ? cellDish(source, twin.id) : null;
+    const main = twinDish ? mainOf(twinDish) : fallback;
+    const dishId = copyFor(main, level.id) ?? main;
+    const figures = dishes.get(dishId);
+    perLevel[level.id] = dishId;
+    if (twin && twinDish === dishId && hasPortion(source, twin.id)) grams[level.id] = source.grams[twin.id];
+    else if (dishId !== main && figures) grams[level.id] = String(Math.round(figures.weight));
+    else if (figures) grams[level.id] = String(sharePortion(slot, levelSlots(cells, level), level.kcal, figures.kcal, figures.weight));
+  }
+  const distinct = new Set(Object.values(perLevel).filter((id): id is string => id !== null));
+  if (distinct.size === 0) return board;
+  const next: BoardCell = distinct.size === 1 ? { dish: [...distinct][0], mixed: null, grams, served } : { dish: null, mixed: perLevel, grams, served };
+  return { ...board, [to.id]: { ...cells, [slot]: next } };
 }

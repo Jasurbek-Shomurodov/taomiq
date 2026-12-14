@@ -1,6 +1,6 @@
 "use client";
 
-import { BellRing, TriangleAlert, X } from "lucide-react";
+import { BellRing, CircleCheck, TriangleAlert, X } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore, type FocusEvent } from "react";
 import { useShake } from "@/components/motion/shake";
@@ -12,8 +12,16 @@ export type ToastMessage = {
   text: string;
   /** One link, for example to the list the message is about. */
   action?: { href: string; label: string };
-  /** "error": something in the background failed. The message takes the negative tone and shakes once as it arrives. */
-  tone?: "info" | "error";
+  /**
+   * One button instead of a link: the menu board's "Undo" after a save (docs/plans/menu-editing-ease.md). Pressing it
+   * dismisses the message.
+   */
+  button?: { label: string; onClick: () => void; disabled?: boolean; title?: string };
+  /**
+   * "error": something in the background failed. The message takes the negative tone and shakes once as it arrives.
+   * "success": a save went through (a check instead of the bell).
+   */
+  tone?: "info" | "error" | "success";
 };
 
 function subscribeVisibility(onChange: () => void) {
@@ -92,7 +100,14 @@ export function Toast({
         onFocus={() => setPaused(true)}
         onBlur={onBlur}
       >
-        {message && (error ? <TriangleAlert aria-hidden="true" /> : <BellRing aria-hidden="true" />)}
+        {message &&
+          (error ? (
+            <TriangleAlert aria-hidden="true" />
+          ) : message.tone === "success" ? (
+            <CircleCheck aria-hidden="true" />
+          ) : (
+            <BellRing aria-hidden="true" />
+          ))}
         <p role="status" className="min-w-0 flex-1 text-sm font-semibold">
           {message?.text ?? ""}
         </p>
@@ -100,6 +115,20 @@ export function Toast({
           <Link href={message.action.href} onNavigate={onDismiss} className="adm-btn adm-btn-outline adm-btn-sm">
             {message.action.label}
           </Link>
+        )}
+        {message?.button && (
+          <button
+            type="button"
+            disabled={message.button.disabled}
+            title={message.button.title}
+            onClick={() => {
+              message.button?.onClick();
+              onDismiss();
+            }}
+            className="adm-btn adm-btn-outline adm-btn-sm"
+          >
+            {message.button.label}
+          </button>
         )}
         {message && (
           <button

@@ -17,7 +17,7 @@ import { StatTile } from "../../../kit/StatTile";
 import { TopBarTabs } from "../../../shell/TopBarSlot";
 import { MenuTabs } from "../MenuTabs";
 import { pickerDishesOf } from "../picker-dishes";
-import { CycleCell, CycleDayStatus, CycleEditor } from "./CycleEditor";
+import { CycleCell, CycleDayCopy, CycleDayStatus, CycleEditor } from "./CycleEditor";
 
 /**
  * A badge in a narrow column (the day's state, a repeat, "different dishes") wraps inside its pill instead of running
@@ -120,7 +120,20 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
   const programSkips = skips
     .filter((skip) => levelIds.has(skip.variant_id))
     .map((skip) => ({ variant_id: skip.variant_id, cycle_day: skip.cycle_day, slot: skip.slot }));
-  const pickerDishes = pickerDishesOf(dishes, new Map([...cycle.daysOfDish].map(([id, days]) => [id, new Set(days)])), locale);
+  // The meals each dish is served at in this program: the quick search lists them first for a meal.
+  const slotsOfDish = new Map<string, Set<Slot>>();
+  for (const row of programRows) {
+    if (row.cycle_day > cycleDays) continue;
+    const slots = slotsOfDish.get(row.dish_id) ?? new Set<Slot>();
+    slots.add(row.slot);
+    slotsOfDish.set(row.dish_id, slots);
+  }
+  const pickerDishes = pickerDishesOf(
+    dishes,
+    new Map([...cycle.daysOfDish].map(([id, days]) => [id, new Set(days)])),
+    locale,
+    slotsOfDish,
+  );
   const completeDays = cycle.days.filter((d) => d.needed > 0 && d.filled >= d.needed).length;
   const names = new Map(dishes.map((dish) => [dish.id, localized(dish, "name", locale)]));
   // A dish the catalogue no longer has (the database's keys prevent it): its id, never a blank.
@@ -262,6 +275,7 @@ export default async function MenuCyclePage({ searchParams }: PageProps<"/admin/
                           <Badge status tone={state === "complete" ? "positive" : state === "partial" ? "caution" : "neutral"} className={WRAP}>
                             {m.legend[state]}
                           </Badge>
+                          <CycleDayCopy day={d.day} label={m.edit.copyDayCycleAria(program.name, d.day)} />
                           <CycleDayStatus day={d.day} locale={locale} />
                         </span>
                       </th>

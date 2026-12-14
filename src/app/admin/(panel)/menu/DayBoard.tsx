@@ -1,25 +1,46 @@
 "use client";
 
 import { Menu } from "@base-ui/react/menu";
-import { CalendarRange, Check, ChevronLeft, ChevronRight, Ellipsis, Plus, Printer, Replace, Scale } from "lucide-react";
+import {
+  CalendarRange,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  CopyPlus,
+  Ellipsis,
+  Plus,
+  Printer,
+  Redo2,
+  Replace,
+  RotateCcw,
+  Scale,
+  Undo2,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import { htmlLang, type Locale } from "@/i18n/config";
 import type { FormState } from "@/lib/admin/actions";
 import { saveMenuBoardDay } from "@/lib/admin/menu-actions";
 import {
+  BOARD_GRAMS,
   SHARED_SLOTS,
   boardRows,
   boardSlots,
   boardSkips,
   buildBoard,
   cellDish,
+  changedCells,
   chooseDish,
   chooseLevelDish,
   clearDish,
+  copyFromProgram,
   cycleHref,
+  fitLevel,
+  fitMeal,
+  fitMealAll,
   fitProgram,
   isServed,
   levelSlots,
@@ -35,6 +56,7 @@ import {
   setGrams,
   setServed,
   shownCellDish,
+  stepPortion,
   type Board,
   type BoardCell,
   type BoardDishFigures,
@@ -42,6 +64,8 @@ import {
   type BoardProgram,
   type BoardRow,
   type BoardSkip,
+  type CycleRow,
+  type CycleSkip,
 } from "@/lib/admin/menu-board";
 import { withinTarget } from "@/lib/admin/ration-print";
 import { SLOTS, nextCycleDay, prevCycleDay, type Slot } from "@/lib/data/types";
@@ -52,15 +76,45 @@ import { MacroLine } from "../../kit/MacroLine";
 import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { TONE_FILL } from "../../kit/ProgressRow";
+import { Toast, type ToastMessage } from "../../kit/Toast";
 import { TopBarActions } from "../../shell/TopBarSlot";
+import { CopyDialog } from "./CopyDialog";
 import { DishPicker, sameMainDish, type PickerDish } from "./DishPicker";
+import { GramsField } from "./GramsField";
 import { menuHref, useReportDirty, useShownProgram } from "./MenuWorkspace";
+import { QuickDish } from "./QuickDish";
+import { rememberDish } from "./recent-dishes";
 
 /** The board's form id: the top bar's Save submits it with form=. */
 const FORM_ID = "menu-board-form";
 
-const GRAMS_MIN = 1;
-const GRAMS_MAX = 2000;
+const [GRAMS_MIN, GRAMS_MAX] = BOARD_GRAMS;
+
+/**
+ * A new key for each opening of the picker, the quick search or the copy dialog (they remount per opening). Called from
+ * event handlers only.
+ */
+let openings = 0;
+const nextOpening = () => ++openings;
+
+/** Undo keeps this many steps. */
+const HISTORY = 100;
+
+/**
+ * The board and its undo history (docs/plans/menu-editing-ease.md, item 3): the boards before (`past`, oldest first) and
+ * after (`future`, next first) the one shown, since the last save or rebuild. `group`: the run of edits the last step
+ * belongs to (typing in one grams field, holding its + or −): a step of the same run replaces it instead of adding one.
+ */
+type History = { board: Board; past: Board[]; future: Board[]; group: string | null };
+
+/** The toast after a save, discard or undo; `undo` puts a saved day back (the rows the save started from). */
+type Toasted = {
+  id: number;
+  text: string;
+  undo?: { before: { rows: BoardRow[]; skips: BoardSkip[] }; after: { rows: BoardRow[]; skips: BoardSkip[] }; afterKey: string };
+  /** Discard: undo the discard on the board. */
+  local?: boolean;
+};
 
 /**
  * One day of the menu cycle for every program (docs/plans/menu-day-board.md, slice 1; layout:
@@ -73,6 +127,11 @@ const GRAMS_MAX = 2000;
  * The cards sit in one grid and span its rows as a subgrid, so on a wide window the meal rows line up across the
  * programs. Below lg a phone shows one program at a time (the day bar's switch); the others stay mounted, hidden, so
  * their edits are kept.
+ *
+ * Editing (docs/plans/menu-editing-ease.md): − / + and the arrow keys on the grams, a quick type-ahead dish search on
+ * the dish button (the full picker one press away), undo / redo and discard in the day bar, Save with the count of
+ * changed meals and a toast with Undo after it, changed meals marked, copying the day or a meal to other days and a meal
+ * from another program, and Fit per meal and per level in the menus.
  */
 export function DayBoard({
   day,
@@ -82,6 +141,8 @@ export function DayBoard({
   dishes,
   saved,
   savedSkips: allSkips,
+  cycleRows,
+  cycleSkips,
 }: {
   day: number;
   /** The menu cycle's length (settings.cycle_days): the day bar wraps after it, the picker's repeat rule follows it. */
@@ -92,15 +153,23 @@ export function DayBoard({
   saved: BoardRow[];
   /** The day's menu_skips rows (migration 0046): the meals a level's count serves that it does not get. */
   savedSkips: BoardSkip[];
+  /** Every day's saved rows and skips of the board's levels: the days a copy goes to start from them. */
+  cycleRows: CycleRow[];
+  cycleSkips: CycleSkip[];
 }) {
   const router = useRouter();
   const t = getAdminDictionary(locale);
   const m = t.menu;
+  const e = m.edit;
   const [pending, startTransition] = useTransition();
   const [result, setResult] = useState<FormState>({});
 
   const dishById = new Map(dishes.map((dish) => [dish.id, dish]));
   const figures: ReadonlyMap<string, BoardDishFigures> = dishById;
+  // A calorie level's recipe copy (migration 0050) stands for its main dish, and goes only on its own level.
+  const mainOf = (id: string) => dishById.get(id)?.base ?? id;
+  const copies = new Map(dishes.filter((dish) => dish.base && dish.level && dish.active).map((dish) => [`${dish.base}|${dish.level}`, dish.id]));
+  const copyFor = (main: string, levelId: string) => copies.get(`${main}|${levelId}`) ?? null;
 
   // The board starts from the saved day. When the saved rows change on the server it takes them, unless the person
   // changed something since: then their edits stay, still marked unsaved.
@@ -115,11 +184,23 @@ export function DayBoard({
   const savedSkips = liveSkips(programs, saved, allSkips);
   const savedKey = dayKey(saved, savedSkips);
   const [base, setBase] = useState(savedKey);
-  const [board, setBoard] = useState<Board>(() => buildBoard(programs, saved, savedSkips));
+  const [history, setHistory] = useState<History>(() => ({ board: buildBoard(programs, saved, savedSkips), past: [], future: [], group: null }));
+  const board = history.board;
+  const setBoard = (next: Board) => setHistory({ board: next, past: [], future: [], group: null });
   const [start, setStart] = useState<{ rows: BoardRow[]; skips: BoardSkip[] }>({ rows: saved, skips: savedSkips });
   /** The day as it was when the last save that wrote started; null when there is none. */
   const [sent, setSent] = useState<string | null>(null);
   const currentKey = dayKey(boardRows(programs, board), boardSkips(programs, board));
+  // A level added or gone (a refresh after the programs changed): an untouched board is built again for the new levels.
+  const levelsKey = programs.map((program) => `${program.id}:${program.levels.map((level) => level.id).join(",")}`).join(";");
+  const [boardLevels, setBoardLevels] = useState(levelsKey);
+  if (levelsKey !== boardLevels) {
+    setBoardLevels(levelsKey);
+    if (savedKey === base && currentKey === base) {
+      setBoard(buildBoard(programs, saved, savedSkips));
+      setStart({ rows: saved, skips: savedSkips });
+    }
+  }
   if (savedKey !== base) {
     const ours = sent !== null;
     const untouched = currentKey === base || (ours && currentKey === sent);
@@ -132,17 +213,72 @@ export function DayBoard({
   // Rows that are being saved right now are not "unsaved": no leave question for them.
   const beingSaved = pending && sent !== null && currentKey === sent;
   useReportDirty(dirty && !beingSaved);
+  // The meals whose save differs from the saved day: Save counts them and each is marked.
+  const savedBoard = buildBoard(programs, saved, savedSkips);
+  const changed = changedCells(programs, board, savedBoard);
 
   // One write at a time: a second Enter before the first save returns does nothing.
   const busy = useRef(false);
 
-  function edit(next: Board) {
-    setBoard(next);
+  /**
+   * One edit of the board: `change` works from the latest board (a held + steps from what the last step left). A step of
+   * the same `group` as the last one joins it for undo.
+   */
+  function edit(change: (board: Board) => Board, group: string | null = null) {
+    setHistory((h) => {
+      const next = change(h.board);
+      if (next === h.board) return h;
+      const join = group !== null && h.group === group;
+      return { board: next, past: join ? h.past : [...h.past, h.board].slice(-HISTORY), future: [], group };
+    });
     setResult({});
   }
+  /** Ends the run of edits that undo takes as one (a field left, a button let go). */
+  const endGroup = useCallback(() => setHistory((h) => (h.group === null ? h : { ...h, group: null })), []);
+  const undo = useCallback(
+    () =>
+      setHistory((h) =>
+        h.past.length === 0 ? h : { board: h.past[h.past.length - 1], past: h.past.slice(0, -1), future: [h.board, ...h.future], group: null },
+      ),
+    [],
+  );
+  const redo = useCallback(
+    () => setHistory((h) => (h.future.length === 0 ? h : { board: h.future[0], past: [...h.past, h.board], future: h.future.slice(1), group: null })),
+    [],
+  );
+
+  // Ctrl/⌘+Z and Shift+Ctrl/⌘+Z (or Ctrl+Y) anywhere on the board, the grams fields too (their edits are the board's);
+  // other fields and open dialogs keep their own.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.altKey || event.defaultPrevented) return;
+      const key = event.key.toLowerCase();
+      const back = key === "z" && !event.shiftKey;
+      const forward = (key === "z" && event.shiftKey) || (key === "y" && event.ctrlKey && !event.shiftKey);
+      if (!back && !forward) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest("input, textarea, select, [contenteditable]") && !target.closest("input[data-grams-field]")) return;
+      if (target?.closest("[role=dialog], [role=alertdialog], [role=menu]")) return;
+      event.preventDefault();
+      if (back) undo();
+      else redo();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [undo, redo]);
+
+  // The toast after a save (with Undo for 10 s) or a discard.
+  const [toast, setToast] = useState<Toasted | null>(null);
+  const toastSeq = useRef(0);
+  const showToast = (next: Omit<Toasted, "id">) => {
+    toastSeq.current += 1;
+    setToast({ id: toastSeq.current, ...next });
+  };
+  const dismissToast = useCallback(() => setToast(null), []);
 
   function save() {
-    if (busy.current) return;
+    // Nothing to save: the button is off, and Enter in a field does not save either.
+    if (busy.current || !dirty) return;
     // A ticked level without its portion of a meal the others have: say so instead of saving a hole.
     const missing = missingPortion(programs, board);
     if (missing) {
@@ -155,6 +291,22 @@ export function DayBoard({
       return;
     }
     const skips = boardSkips(programs, board);
+    write(rows, skips, (outcome, before) => {
+      if (!outcome.ok) return;
+      showToast({
+        text: outcome.ok,
+        undo: outcome.wrote ? { before, after: { rows, skips }, afterKey: dayKey(rows, skips) } : undefined,
+      });
+    });
+  }
+
+  /** Writes the day's rows and skips over the day the board started from (`start`), as Save does. */
+  function write(
+    rows: BoardRow[],
+    skips: BoardSkip[],
+    then: (outcome: { ok?: string; error?: string; wrote?: boolean }, before: { rows: BoardRow[]; skips: BoardSkip[] }) => void,
+    from: { rows: BoardRow[]; skips: BoardSkip[] } = start,
+  ) {
     busy.current = true;
     setSent(dayKey(rows, skips));
     startTransition(async () => {
@@ -162,15 +314,13 @@ export function DayBoard({
         const levels = programs.flatMap((program) => program.levels.map((level) => level.id));
         // Only the levels on the board: a level that went from the page is neither compared nor written.
         const shown = new Set(levels);
-        const outcome = await saveMenuBoardDay(
-          day,
-          levels,
-          start.rows.filter((row) => shown.has(row.variant_id)),
-          rows,
-          start.skips.filter((skip) => shown.has(skip.variant_id)),
-          skips,
-        );
-        setResult({ ok: outcome.ok, error: outcome.error });
+        const before = {
+          rows: from.rows.filter((row) => shown.has(row.variant_id)),
+          skips: from.skips.filter((skip) => shown.has(skip.variant_id)),
+        };
+        const outcome = await saveMenuBoardDay(day, levels, before.rows, rows, before.skips, skips);
+        setResult({ error: outcome.error });
+        then(outcome, before);
         // Whenever the database changed, also after an error that came after a write, so the baseline is current.
         if (outcome.wrote) router.refresh();
         else setSent(null);
@@ -179,6 +329,52 @@ export function DayBoard({
       }
     });
   }
+
+  /**
+   * The toast's Undo after a save: the day goes back to the rows and skips that save started from, through the same save
+   * and its check (from what that save wrote), and the board shows it. Only while the board shows that save, unchanged.
+   */
+  function undoSave(undo: NonNullable<Toasted["undo"]>) {
+    if (busy.current) return;
+    write(
+      undo.before.rows,
+      undo.before.skips,
+      (outcome) => {
+        // Refused (someone changed the day meanwhile): the board and its history stay, the error says why.
+        if (!outcome.ok) return;
+        setBoard(buildBoard(programs, undo.before.rows, undo.before.skips));
+        showToast({ text: e.saveUndone(day) });
+      },
+      undo.after,
+    );
+  }
+
+  /** "Discard": back to the saved day, as one step that undo takes back. */
+  function discard() {
+    edit(() => buildBoard(programs, saved, savedSkips));
+    // The board is the saved day again, so is what a save compares with (a refresh may have moved it meanwhile).
+    setStart({ rows: saved, skips: savedSkips });
+    setSent(null);
+    showToast({ text: e.discarded, local: true });
+  }
+
+  const toastMessage: ToastMessage | null = toast
+    ? {
+        id: toast.id,
+        text: toast.text,
+        tone: "success",
+        button: toast.undo
+          ? {
+              label: e.undoSave,
+              title: e.undoSaveTitle,
+              onClick: () => toast.undo && undoSave(toast.undo),
+              disabled: pending || dirty || base !== toast.undo.afterKey,
+            }
+          : toast.local
+            ? { label: e.undo, onClick: undo, disabled: history.past.length === 0 }
+            : undefined,
+      }
+    : null;
 
   // Save sits in the top bar, so bring its outcome into view.
   const resultRef = useRef<HTMLDivElement>(null);
@@ -198,6 +394,65 @@ export function DayBoard({
   const pickCell = shown && pickProgram ? programCells(board, pickProgram)[shown.slot] : undefined;
   const pickLevel = shown?.level && pickProgram ? pickProgram.levels.find((level) => level.id === shown.level) : undefined;
 
+  // The quick dish search: which program and meal it is open for, from which dish button.
+  type Quick = { program: string; slot: Slot; opened: number };
+  const [quick, setQuick] = useState<Quick | null>(null);
+  const [lastQuick, setLastQuick] = useState<Quick | null>(null);
+  const [quickAnchor, setQuickAnchor] = useState<HTMLElement | null>(null);
+  // A press on the dish button that closed the search (a press outside it) does not open it again.
+  const quickClosed = useRef<string | null>(null);
+  const quickShown = quick ?? lastQuick;
+  const quickProgram = quickShown ? programs.find((p) => p.id === quickShown.program) : undefined;
+  const quickCell = quickShown && quickProgram ? programCells(board, quickProgram)[quickShown.slot] : undefined;
+
+  function openPicker(program: string, slot: Slot, button: HTMLElement, level?: string) {
+    pickerReturn.current = button;
+    const target = { program, slot, opened: nextOpening(), level };
+    setPicking(target);
+    setLastPick(target);
+  }
+  function openQuick(program: string, slot: Slot, button: HTMLElement) {
+    if (quickClosed.current === `${program}|${slot}`) return;
+    setQuickAnchor(button);
+    const target = { program, slot, opened: nextOpening() };
+    setQuick(target);
+    setLastQuick(target);
+  }
+  function closeQuick(pressedAnchor: boolean) {
+    if (quick && pressedAnchor) {
+      // The press that closed it was on its own dish button: that press's click must not open it again.
+      const key = `${quick.program}|${quick.slot}`;
+      quickClosed.current = key;
+      window.setTimeout(() => {
+        if (quickClosed.current === key) quickClosed.current = null;
+      }, 400);
+    }
+    setQuick(null);
+  }
+
+  // Copying the day or one meal to other days.
+  type CopyTarget = { opened: number; program?: string; slot?: Slot };
+  const [copying, setCopying] = useState<CopyTarget | null>(null);
+  const [lastCopy, setLastCopy] = useState<CopyTarget | null>(null);
+  const copyReturn = useRef<HTMLElement | null>(null);
+  const copyShown = copying ?? lastCopy;
+  const copyProgram = copyShown?.program ? programs.find((p) => p.id === copyShown.program) : undefined;
+  function openCopy(button: HTMLElement | null, program?: string, slot?: Slot) {
+    copyReturn.current = button;
+    const target = { opened: nextOpening(), program, slot };
+    setCopying(target);
+    setLastCopy(target);
+  }
+  /** A day of the cycle as saved, the board's levels: a copy starts from it. */
+  function savedDay(d: number): { rows: BoardRow[]; skips: BoardSkip[] } {
+    return {
+      rows: cycleRows
+        .filter((row) => row.cycle_day === d)
+        .map((row) => ({ variant_id: row.variant_id, slot: row.slot, dish_id: row.dish_id, weight_g: row.weight_g })),
+      skips: cycleSkips.filter((skip) => skip.cycle_day === d).map((skip) => ({ variant_id: skip.variant_id, slot: skip.slot })),
+    };
+  }
+
 
   // Below lg one program is on screen at a time (the day bar's switch); the workspace keeps the choice across days.
   const [shownId, setShownId] = useShownProgram();
@@ -205,16 +460,27 @@ export function DayBoard({
   // The meals on the board: the five, and the second breakfast, second lunch and evening snack where a level gets them.
   const slots = boardSlots(programs, board);
 
+  const count = changed.size;
+  // Off while nothing changed since the day was saved (as the kit's SaveButton, which has no room for the count).
+  const saveOff = pending || !dirty;
   const saveButton = (
     <button
       type="submit"
       form={FORM_ID}
-      disabled={pending}
+      disabled={saveOff}
+      aria-disabled={saveOff || undefined}
       aria-busy={pending || undefined}
-      title={m.saveDay}
+      data-dirty={dirty ? "true" : "false"}
+      aria-label={count > 0 && !pending ? `${m.saveDay} · ${e.saveCount(count)}` : undefined}
+      title={count > 0 ? `${m.saveDay} · ${e.saveCount(count)}` : m.saveDay}
       className="adm-btn adm-btn-primary"
     >
       <BarLabel label={m.saveDay} pending={pending} pendingLabel={t.common.saving} />
+      {count > 0 && !pending && (
+        <span aria-hidden="true" data-testid="save-count" className="adm-count adm-count-highlight -mr-1.5 min-w-6 px-1.5 text-xs">
+          {count}
+        </span>
+      )}
     </button>
   );
 
@@ -246,11 +512,17 @@ export function DayBoard({
           unsaved={dirty && !beingSaved}
           shown={onScreen}
           onShow={setShownId}
+          canUndo={history.past.length > 0}
+          canRedo={history.future.length > 0}
+          onUndo={undo}
+          onRedo={redo}
+          onDiscard={discard}
+          canDiscard={dirty && !beingSaved}
+          onCopy={(button) => openCopy(button)}
         />
 
         {/* Scrolled to with room for the sticky day bar above it (taller below lg: two lines and the program switch). */}
         <div ref={resultRef} className="scroll-mt-28 empty:hidden max-lg:scroll-mt-48">
-          {result.ok && <Notice tone="positive">{result.ok}</Notice>}
           {result.error && <Notice tone="negative">{result.error}</Notice>}
         </div>
 
@@ -272,15 +544,27 @@ export function DayBoard({
               day={day}
               locale={locale}
               offScreen={program.id !== onScreen}
-              onPick={(slot, button, level) => {
-                pickerReturn.current = button;
-                const target = { program: program.id, slot, opened: Date.now(), level };
-                setPicking(target);
-                setLastPick(target);
-              }}
-              onGrams={(slot, levelId, text) => edit(setGrams(board, program, slot, levelId, text))}
-              onServed={(slot, levelId, on) => edit(setServed(board, program, slot, levelId, on, figures))}
-              onFit={() => edit(fitProgram(board, program, figures))}
+              changed={changed}
+              others={programs.filter((p) => p.id !== program.id)}
+              board={board}
+              onPick={(slot, button, level) => openPicker(program.id, slot, button, level)}
+              onQuick={(slot, button) => openQuick(program.id, slot, button)}
+              onGrams={(slot, levelId, text) => edit((b) => setGrams(b, program, slot, levelId, text), `grams|${program.id}|${slot}|${levelId}`)}
+              onStep={(slot, levelId, delta) =>
+                edit(
+                  (b) => stepPortion(b, program, slot, levelId, delta, figures),
+                  `grams|${program.id}|${slot}|${levelId}`,
+                )
+              }
+              onGramsDone={endGroup}
+              onServed={(slot, levelId, on) => edit((b) => setServed(b, program, slot, levelId, on, figures))}
+              onFit={() => edit((b) => fitProgram(b, program, figures))}
+              onFitLevel={(levelId) => edit((b) => fitLevel(b, program, levelId, figures))}
+              onFitMeal={(slot, levelId) =>
+                edit((b) => (levelId ? fitMeal(b, program, slot, levelId, figures) : fitMealAll(b, program, slot, figures)))
+              }
+              onCopyMeal={(slot, button) => openCopy(button, program.id, slot)}
+              onCopyFrom={(slot, from) => edit((b) => copyFromProgram(b, from, program, slot, figures, mainOf, copyFor))}
             />
           ))}
         </div>
@@ -317,16 +601,81 @@ export function DayBoard({
           canRemove={!pickLevel && (pickCell.dish !== null || pickCell.mixed !== null)}
           onChoose={(dishId, alsoFor) => {
             const dish = dishById.get(dishId);
-            if (dish && pickLevel) edit(chooseLevelDish(board, pickProgram, shown.slot, pickLevel.id, dishId, dish));
-            else if (dish) edit(chooseDish(board, programs, [pickProgram.id, ...alsoFor], shown.slot, dishId, dish));
+            if (dish && pickLevel) edit((b) => chooseLevelDish(b, pickProgram, shown.slot, pickLevel.id, dishId, dish));
+            else if (dish) edit((b) => chooseDish(b, programs, [pickProgram.id, ...alsoFor], shown.slot, dishId, dish));
+            if (dish) rememberDish(dishId);
             setPicking(null);
           }}
           onRemove={() => {
-            edit(clearDish(board, pickProgram, shown.slot));
+            edit((b) => clearDish(b, pickProgram, shown.slot));
             setPicking(null);
           }}
         />
       )}
+
+      {quickShown && quickProgram && quickCell && (
+        <QuickDish
+          key={quickShown.opened}
+          open={quick !== null}
+          anchor={quickAnchor}
+          onClose={closeQuick}
+          locale={locale}
+          day={day}
+          cycleDays={cycleDays}
+          slot={quickShown.slot}
+          meal={m.slots[quickShown.slot]}
+          program={quickProgram.name}
+          dishes={dishes}
+          current={quickCell.mixed ? sameMainDish(Object.values(quickCell.mixed), dishes) : quickCell.dish}
+          others={programs.filter((p) => p.id !== quickProgram.id).map((p) => ({ id: p.id, name: p.name, color: p.color, active: p.active }))}
+          shareByDefault={SHARED_SLOTS.includes(quickShown.slot)}
+          canRemove={quickCell.dish !== null || quickCell.mixed !== null}
+          onChoose={(dishId, alsoFor) => {
+            const dish = dishById.get(dishId);
+            if (dish) {
+              edit((b) => chooseDish(b, programs, [quickProgram.id, ...alsoFor], quickShown.slot, dishId, dish));
+              rememberDish(dishId);
+            }
+            setQuick(null);
+          }}
+          onRemove={() => {
+            edit((b) => clearDish(b, quickProgram, quickShown.slot));
+            setQuick(null);
+          }}
+          onAll={() => {
+            // Gone at once, not fading out under the picker that takes its place.
+            setQuick(null);
+            setLastQuick(null);
+            if (quickAnchor) openPicker(quickProgram.id, quickShown.slot, quickAnchor);
+          }}
+        />
+      )}
+
+      {copyShown && (
+        <CopyDialog
+          key={copyShown.opened}
+          open={copying !== null}
+          onClose={() => setCopying(null)}
+          returnFocus={copyReturn}
+          locale={locale}
+          title={
+            copyProgram && copyShown.slot
+              ? e.copyMealTitle(m.slots[copyShown.slot], copyProgram.name, day)
+              : e.copyDayTitle(day)
+          }
+          sourceDay={day}
+          cycleDays={cycleDays}
+          programs={copyProgram ? [copyProgram] : programs}
+          chooseProgram={!copyProgram}
+          slots={copyShown.slot ? [copyShown.slot] : SLOTS}
+          source={board}
+          savedDay={savedDay}
+          dishName={(id) => dishById.get(mainOf(id))?.name ?? dishById.get(id)?.name ?? id}
+          onCopied={() => router.refresh()}
+        />
+      )}
+
+      <Toast message={toastMessage} onDismiss={dismissToast} dismissLabel={e.dismiss} duration={10_000} />
     </>
   );
 }
@@ -349,6 +698,13 @@ function DayBar({
   unsaved,
   shown,
   onShow,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
+  canDiscard,
+  onDiscard,
+  onCopy,
 }: {
   day: number;
   cycleDays: number;
@@ -359,10 +715,19 @@ function DayBar({
   unsaved: boolean;
   shown: string | undefined;
   onShow: (id: string) => void;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
+  canDiscard: boolean;
+  onDiscard: () => void;
+  onCopy: (button: HTMLElement) => void;
 }) {
   const m = getAdminDictionary(locale).menu;
+  const e = m.edit;
   const prev = useRef<HTMLAnchorElement>(null);
   const next = useRef<HTMLAnchorElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -400,6 +765,7 @@ function DayBar({
 
   return (
     <div className="sticky top-0 z-20 -mx-2 grid gap-2.5 border-b border-(--adm-hairline) bg-adm-page px-2 pt-1 pb-3">
+      {/* A phone: the day and its tools on the first line, the day's state under them. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-3">
         <div className="flex items-center gap-1 sm:gap-2">
           <Link
@@ -424,15 +790,85 @@ function DayBar({
             <ChevronRight aria-hidden="true" />
           </Link>
         </div>
-        <span className="sr-only">{m.dayStateAria}:</span>
-        <Badge status tone={state === "complete" ? "positive" : state === "partial" ? "caution" : "neutral"}>
-          {m.legend[state]}
-        </Badge>
-        {unsaved && (
-          <Badge tone="caution" className="ml-auto">
-            {m.unsaved}
+        <div className="flex flex-wrap items-center gap-2 max-sm:order-1 max-sm:basis-full">
+          <span className="sr-only">{m.dayStateAria}:</span>
+          <Badge status tone={state === "complete" ? "positive" : state === "partial" ? "caution" : "neutral"}>
+            {m.legend[state]}
           </Badge>
-        )}
+          {unsaved && <Badge tone="caution">{m.unsaved}</Badge>}
+        </div>
+        {/* The edits: undo, redo and discard since the last save, and the day copied to other days. */}
+        <div className="ml-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={onUndo}
+            disabled={!canUndo}
+            aria-label={e.undoAria}
+            title={e.undoAria}
+            aria-keyshortcuts="Control+Z Meta+Z"
+            className="adm-btn adm-btn-outline adm-btn-sm adm-btn-icon"
+          >
+            <Undo2 aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onRedo}
+            disabled={!canRedo}
+            aria-label={e.redoAria}
+            title={e.redoAria}
+            aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+            className="adm-btn adm-btn-outline adm-btn-sm adm-btn-icon"
+          >
+            <Redo2 aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            onClick={onDiscard}
+            disabled={!canDiscard}
+            aria-label={e.discardAria(day)}
+            title={e.discardAria(day)}
+            className="adm-btn adm-btn-ghost adm-btn-sm max-sm:hidden"
+          >
+            <RotateCcw aria-hidden="true" />
+            {e.discard}
+          </button>
+          <button
+            type="button"
+            onClick={(event) => onCopy(event.currentTarget)}
+            aria-label={e.copyDayAria(day)}
+            title={e.copyDayAria(day)}
+            className="adm-btn adm-btn-outline adm-btn-sm max-sm:hidden"
+          >
+            <CopyPlus aria-hidden="true" />
+            {e.copyDay}
+          </button>
+          {/* A phone has no room for both beside the day: they wait in a menu. */}
+          <Menu.Root modal={false}>
+            <Menu.Trigger
+              ref={more}
+              type="button"
+              aria-label={e.dayActionsAria(day)}
+              title={e.dayActionsAria(day)}
+              className="adm-btn adm-btn-outline adm-btn-sm adm-btn-icon sm:hidden"
+            >
+              <Ellipsis aria-hidden="true" />
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={12} className="z-50 outline-none">
+                <Menu.Popup className={MENU_POPUP}>
+                  <Menu.Item className={MENU_ITEM} disabled={!canDiscard} onClick={onDiscard}>
+                    <RotateCcw aria-hidden="true" className="size-4 shrink-0 text-adm-muted" />
+                    {e.discard}
+                  </Menu.Item>
+                  <Menu.Item className={MENU_ITEM} onClick={() => more.current && onCopy(more.current)}>
+                    <CopyPlus aria-hidden="true" className="size-4 shrink-0 text-adm-muted" />
+                    {e.copyDay}
+                  </Menu.Item>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
+        </div>
       </div>
 
       {programs.length > 1 && (
@@ -461,10 +897,20 @@ function ProgramCard({
   day,
   locale,
   offScreen,
+  changed,
+  others,
+  board,
   onPick,
+  onQuick,
   onGrams,
+  onStep,
+  onGramsDone,
   onServed,
   onFit,
+  onFitLevel,
+  onFitMeal,
+  onCopyMeal,
+  onCopyFrom,
 }: {
   program: BoardProgram;
   cells: Record<Slot, BoardCell>;
@@ -476,11 +922,24 @@ function ProgramCard({
   locale: Locale;
   /** Below lg another program is on screen: this card is hidden there (still mounted). */
   offScreen: boolean;
+  /** The board's changed meals ("program id|slot"). */
+  changed: ReadonlySet<string>;
+  /** The other programs, for "Take from …". */
+  others: BoardProgram[];
+  board: Board;
   /** `level`: one calorie level's own dish, not the program's. */
   onPick: (slot: Slot, button: HTMLElement, level?: string) => void;
+  onQuick: (slot: Slot, button: HTMLElement) => void;
   onGrams: (slot: Slot, levelId: string, text: string) => void;
+  onStep: (slot: Slot, levelId: string, delta: number) => void;
+  onGramsDone: () => void;
   onServed: (slot: Slot, levelId: string, on: boolean) => void;
   onFit: () => void;
+  onFitLevel: (levelId: string) => void;
+  /** No level: every level of the program that has a portion in the meal. */
+  onFitMeal: (slot: Slot, levelId?: string) => void;
+  onCopyMeal: (slot: Slot, button: HTMLElement | null) => void;
+  onCopyFrom: (slot: Slot, from: BoardProgram) => void;
 }) {
   const m = getAdminDictionary(locale).menu;
   const canFit = SLOTS.some((slot) => program.levels.some((level) => portionFigures(cells[slot], level.id, figures) !== null));
@@ -491,6 +950,7 @@ function ProgramCard({
       aria-label={program.name}
       // Head, the day's totals and the meals (five to eight): a row of the board's grid each, shared with the other
       // cards.
+      data-grams-scope=""
       className={`mb-4 grid grid-rows-subgrid gap-y-0 ${offScreen ? "max-lg:hidden" : ""}`}
       style={{ gridRow: `span ${slots.length + 2} / span ${slots.length + 2}` }}
       title={
@@ -533,9 +993,21 @@ function ProgramCard({
           dishById={dishById}
           figures={figures}
           locale={locale}
+          changed={changed.has(`${program.id}|${slot}`)}
+          others={others.filter((other) => {
+            const cell = programCells(board, other)[slot];
+            return cell.dish !== null || cell.mixed !== null;
+          })}
           onPick={(button, level) => onPick(slot, button, level)}
+          onQuick={(button) => onQuick(slot, button)}
           onGrams={(levelId, text) => onGrams(slot, levelId, text)}
+          onStep={(levelId, delta) => onStep(slot, levelId, delta)}
+          onGramsDone={onGramsDone}
           onServed={(levelId, on) => onServed(slot, levelId, on)}
+          onFitLevel={onFitLevel}
+          onFitMeal={(levelId) => onFitMeal(slot, levelId)}
+          onCopyMeal={(button) => onCopyMeal(slot, button)}
+          onCopyFrom={(from) => onCopyFrom(slot, from)}
         />
       ))}
     </Panel>
@@ -601,7 +1073,13 @@ function LevelTotals({
             </span>
             <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 lg:gap-x-2 lg:gap-y-1.5">
               <Badge status tone={tone} className="tabular-nums max-lg:gap-1 max-lg:px-2 max-lg:text-xs">
-                {total.filled === 0 ? m.dayEmpty : onTarget ? m.withinTarget : m.offTarget(`${deviation > 0 ? "+" : ""}${deviation}`)}
+                {total.filled === 0
+                  ? m.dayEmpty
+                  : onTarget
+                    ? deviation === 0
+                      ? m.withinTarget
+                      : `${m.edit.offBy(`${deviation > 0 ? "+" : "−"}${Math.abs(deviation)}`)} · ${m.withinTarget}`
+                    : m.offTarget(`${deviation > 0 ? "+" : ""}${deviation}`)}
               </Badge>
               {/* A meal the level gets with no dish yet is still to fill. */}
               <Badge
@@ -644,9 +1122,18 @@ function MealRow({
   dishById,
   figures,
   locale,
+  changed,
+  others,
   onPick,
+  onQuick,
   onGrams,
+  onStep,
+  onGramsDone,
   onServed,
+  onFitLevel,
+  onFitMeal,
+  onCopyMeal,
+  onCopyFrom,
 }: {
   program: BoardProgram;
   slot: Slot;
@@ -654,9 +1141,20 @@ function MealRow({
   dishById: ReadonlyMap<string, PickerDish>;
   figures: ReadonlyMap<string, BoardDishFigures>;
   locale: Locale;
+  /** The meal differs from the saved day: marked until saved. */
+  changed: boolean;
+  /** The other programs with a dish in this meal: "Take from …". */
+  others: BoardProgram[];
   onPick: (button: HTMLElement, level?: string) => void;
+  onQuick: (button: HTMLElement) => void;
   onGrams: (levelId: string, text: string) => void;
+  onStep: (levelId: string, delta: number) => void;
+  onGramsDone: () => void;
   onServed: (levelId: string, on: boolean) => void;
+  onFitLevel: (levelId: string) => void;
+  onFitMeal: (levelId?: string) => void;
+  onCopyMeal: (button: HTMLElement | null) => void;
+  onCopyFrom: (from: BoardProgram) => void;
 }) {
   const t = getAdminDictionary(locale);
   const m = t.menu;
@@ -670,13 +1168,58 @@ function MealRow({
   const share = shareLabel(program, cells, slot);
   // An empty meal lists the levels whose meal count serves it; a meal with a dish lists every level.
   const levels = filled ? program.levels : program.levels.filter((level) => servedSlots(level.mealsPerDay).includes(slot));
+  const canFit = program.levels.some((level) => portionFigures(cell, level.id, figures) !== null);
+  const mealTrigger = useRef<HTMLButtonElement>(null);
+  const mealActions = m.edit.mealActionsAria(program.name, meal);
 
   return (
-    <div className="adm-row grid content-start gap-2.5 px-4 py-3.5 sm:px-5">
-      <p className="adm-micro">
-        {meal}
-        {share !== null && <span className="tabular-nums"> · {m.sharePercent(share)}</span>}
-      </p>
+    <div
+      data-changed={changed || undefined}
+      // A changed meal: a warm bar on its edge and a word beside its name, until it is saved.
+      className="adm-row relative grid content-start gap-2.5 px-4 py-3.5 data-changed:before:absolute data-changed:before:inset-y-2 data-changed:before:left-0 data-changed:before:w-1 data-changed:before:rounded-r-full data-changed:before:bg-adm-warm sm:px-5"
+    >
+      <div className="-my-1 flex min-h-8 items-center gap-2">
+        <p className="adm-micro min-w-0">
+          {meal}
+          {share !== null && <span className="tabular-nums"> · {m.sharePercent(share)}</span>}
+        </p>
+        {changed && (
+          <Badge tone="warm" className="px-1.5 py-0 text-xs">
+            {m.edit.changed}
+          </Badge>
+        )}
+        <Menu.Root modal={false}>
+          <Menu.Trigger
+            ref={mealTrigger}
+            type="button"
+            aria-label={mealActions}
+            title={mealActions}
+            className="adm-btn adm-btn-ghost adm-btn-sm adm-btn-icon ml-auto -mr-1.5 size-8 min-h-8 pointer-coarse:size-11"
+          >
+            <Ellipsis aria-hidden="true" />
+          </Menu.Trigger>
+          <Menu.Portal>
+            <Menu.Positioner side="bottom" align="end" sideOffset={4} collisionPadding={12} className="z-50 outline-none">
+              <Menu.Popup className={MENU_POPUP}>
+                <Menu.Item className={MENU_ITEM} disabled={!canFit} onClick={() => onFitMeal()}>
+                  <Scale aria-hidden="true" />
+                  {m.edit.fitMealAll}
+                </Menu.Item>
+                <Menu.Item className={MENU_ITEM} disabled={!filled} onClick={() => onCopyMeal(mealTrigger.current)}>
+                  <CopyPlus aria-hidden="true" />
+                  {m.edit.copyMeal}
+                </Menu.Item>
+                {others.map((other) => (
+                  <Menu.Item key={other.id} className={MENU_ITEM} onClick={() => onCopyFrom(other)}>
+                    <Copy aria-hidden="true" />
+                    {m.edit.copyFrom(other.name)}
+                  </Menu.Item>
+                ))}
+              </Menu.Popup>
+            </Menu.Positioner>
+          </Menu.Portal>
+        </Menu.Root>
+      </div>
 
       {/* Each level's own dish is named under its grams. */}
       {mixed && (
@@ -690,7 +1233,9 @@ function MealRow({
 
       <button
         type="button"
-        onClick={(event) => onPick(event.currentTarget)}
+        // The quick type-ahead search in place; the full picker is one press away from it.
+        onClick={(event) => onQuick(event.currentTarget)}
+        aria-haspopup="dialog"
         aria-label={m.cellAria(program.name, meal, mixed ? null : dish ? dish.name : shownId)}
         className={
           shownId
@@ -717,8 +1262,9 @@ function MealRow({
       </button>
 
       {levels.length > 0 && (
-        // Level | grams and kcal | its menu: the columns line up across the levels and meals of the card.
-        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
+        // Level | grams and kcal | its menu: the columns line up across the levels and meals of the card. A narrow card
+        // (a phone) puts the portion's kcal on a line of its own under the grams, so the row's controls stay on one line.
+        <div className="@container grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
           {levels.map((level) => (
             <LevelRow
               key={level.id}
@@ -731,7 +1277,12 @@ function MealRow({
               locale={locale}
               onPick={onPick}
               onGrams={onGrams}
+              onStep={onStep}
+              onGramsDone={onGramsDone}
               onServed={onServed}
+              onFitLevel={() => onFitLevel(level.id)}
+              onFitMeal={() => onFitMeal(level.id)}
+              canFitLevel={SLOTS.some((s) => portionFigures(cells[s], level.id, figures) !== null)}
             />
           ))}
         </div>
@@ -759,7 +1310,12 @@ function LevelRow({
   locale,
   onPick,
   onGrams,
+  onStep,
+  onGramsDone,
   onServed,
+  onFitLevel,
+  onFitMeal,
+  canFitLevel,
 }: {
   program: BoardProgram;
   level: BoardLevel;
@@ -770,7 +1326,13 @@ function LevelRow({
   locale: Locale;
   onPick: (button: HTMLElement, level?: string) => void;
   onGrams: (levelId: string, text: string) => void;
+  onStep: (levelId: string, delta: number) => void;
+  onGramsDone: () => void;
   onServed: (levelId: string, on: boolean) => void;
+  onFitLevel: () => void;
+  onFitMeal: () => void;
+  /** The level has a portion somewhere in the day. */
+  canFitLevel: boolean;
 }) {
   const t = getAdminDictionary(locale);
   const m = t.menu;
@@ -783,6 +1345,7 @@ function LevelRow({
   const served = isServed(cell, level, slot);
   const portion = served ? portionFigures(cell, level.id, figures) : null;
   const actions = m.levelActionsAria(program.name, level.kcal, meal);
+  const portionKcal = portion ? `${portion.kcal} ${t.common.kcal}` : "—";
 
   let state: ReactNode;
   if (!served) {
@@ -796,25 +1359,18 @@ function LevelRow({
   } else {
     state = (
       <span className="flex min-w-0 items-center gap-3">
-        <span className="relative w-24 shrink-0">
-          <input
-            aria-label={m.gramsAria(program.name, level.kcal, meal)}
-            type="text"
-            inputMode="numeric"
-            enterKeyHint="done"
-            autoComplete="off"
-            placeholder="—"
-            value={cell.grams[level.id] ?? ""}
-            onChange={(event) => onGrams(level.id, event.target.value)}
-            className="adm-input adm-input-compact w-full pr-8 text-right font-semibold tabular-nums"
-          />
-          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-adm-muted">
-            {t.common.g}
-          </span>
-        </span>
-        <span className="text-sm whitespace-nowrap text-adm-muted tabular-nums">
-          {portion ? `${portion.kcal} ${t.common.kcal}` : "—"}
-        </span>
+        <GramsField
+          value={cell.grams[level.id] ?? ""}
+          label={m.gramsAria(program.name, level.kcal, meal)}
+          lessLabel={m.edit.gramsLess(5, program.name, level.kcal, meal)}
+          moreLabel={m.edit.gramsMore(5, program.name, level.kcal, meal)}
+          keysHint={m.edit.gramsKeys}
+          unit={t.common.g}
+          onChange={(text) => onGrams(level.id, text)}
+          onStep={(delta) => onStep(level.id, delta)}
+          onDone={onGramsDone}
+        />
+        <span className="hidden text-sm whitespace-nowrap text-adm-muted tabular-nums @min-[24rem]:inline">{portionKcal}</span>
       </span>
     );
   }
@@ -847,10 +1403,23 @@ function LevelRow({
                 </span>
                 {m.serveItem(level.kcal)}
               </Menu.CheckboxItem>
+              {/* Fit per meal and per level (besides the program's Fit). */}
+              <Menu.Separator className="my-1 h-px bg-adm-border" />
+              <Menu.Item className={MENU_ITEM} disabled={portion === null} onClick={onFitMeal}>
+                <Scale aria-hidden="true" />
+                {m.edit.fitMeal(level.kcal)}
+              </Menu.Item>
+              <Menu.Item className={MENU_ITEM} disabled={!canFitLevel} onClick={onFitLevel}>
+                <Scale aria-hidden="true" />
+                {m.edit.fitLevel(level.kcal)}
+              </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
+      {served && levelDish !== null && (
+        <p className="col-span-2 col-start-2 -mt-1 text-sm text-adm-muted tabular-nums @min-[24rem]:hidden">{portionKcal}</p>
+      )}
       {mixed && levelDish !== null && (
         <p className="col-span-2 col-start-2 -mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-adm-muted">
           <Badge tone="info">{m.ownDish}</Badge>

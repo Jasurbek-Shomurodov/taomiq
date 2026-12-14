@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getAdminDictionary } from "@/i18n/admin";
 import { requireStaff } from "@/lib/admin/auth";
-import { daySlots, type BoardProgram, type BoardRow, type BoardSkip } from "@/lib/admin/menu-board";
+import { daySlots, type BoardProgram, type BoardRow, type BoardSkip, type CycleRow, type CycleSkip } from "@/lib/admin/menu-board";
 import { listDishes, listMenuSkips, listPrograms, listWholeMenu, readMenuCycle, type MenuCell, type MenuSkip } from "@/lib/admin/queries";
 import { tashkentDay } from "@/lib/admin/stats";
 import { isCycleDay, SLOTS, type Dish, type MenuCycle, type Program, type Slot } from "@/lib/data/types";
@@ -82,6 +82,9 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
   const levelIds = new Set(levels.map((level) => level.id));
   const present = new Map<string, Slot[]>(); // "level|day" → the meals it has a dish in
   const daysOfDish = new Map<string, Set<number>>();
+  const slotsOfDish = new Map<string, Set<Slot>>(); // the meals each dish is served at: the quick search's "this meal"
+  // Every day's rows and skips of the board's levels, for copying to other days (docs/plans/menu-editing-ease.md).
+  const cycleRows: CycleRow[] = [];
   for (const item of menu) {
     if (!levelIds.has(item.variant_id) || !isCycleDay(item.cycle_day, cycleDays)) continue;
     if (!(SLOTS as readonly string[]).includes(item.slot)) continue;
@@ -90,7 +93,14 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
     const days = daysOfDish.get(item.dish_id) ?? new Set<number>();
     days.add(item.cycle_day);
     daysOfDish.set(item.dish_id, days);
+    const slots = slotsOfDish.get(item.dish_id) ?? new Set<Slot>();
+    slots.add(item.slot);
+    slotsOfDish.set(item.dish_id, slots);
+    cycleRows.push({ variant_id: item.variant_id, cycle_day: item.cycle_day, slot: item.slot, dish_id: item.dish_id, weight_g: item.weight_g });
   }
+  const cycleSkips: CycleSkip[] = skips
+    .filter((skip) => levelIds.has(skip.variant_id) && isCycleDay(skip.cycle_day, cycleDays))
+    .map((skip) => ({ variant_id: skip.variant_id, cycle_day: skip.cycle_day, slot: skip.slot }));
   const skipped = new Map<string, Slot[]>(); // "level|day" → the meals it skips
   for (const skip of skips) {
     const key = `${skip.variant_id}|${skip.cycle_day}`;
@@ -120,7 +130,7 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
   const rawProgram = Array.isArray(query.program) ? query.program[0] : query.program;
   const shownProgram = board.find((p) => rawProgram !== undefined && (p.slug === rawProgram || p.id === rawProgram))?.id ?? null;
 
-  const pickerDishes: PickerDish[] = pickerDishesOf(dishes, daysOfDish, staff.locale);
+  const pickerDishes: PickerDish[] = pickerDishesOf(dishes, daysOfDish, staff.locale, slotsOfDish);
 
   const saved: BoardRow[] = menu
     .filter((item) => item.cycle_day === day && levelIds.has(item.variant_id))
@@ -156,6 +166,8 @@ export default async function MenuAdminPage({ searchParams }: PageProps<"/admin/
             dishes={pickerDishes}
             saved={saved}
             savedSkips={savedSkips}
+            cycleRows={cycleRows}
+            cycleSkips={cycleSkips}
           />
         )}
       </MenuWorkspace>

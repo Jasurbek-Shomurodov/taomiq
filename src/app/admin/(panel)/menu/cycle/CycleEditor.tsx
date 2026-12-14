@@ -1,12 +1,13 @@
 "use client";
 
-import { LoaderCircle } from "lucide-react";
+import { CopyPlus, LoaderCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { createContext, useContext, useRef, useState, useTransition, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useRef, useState, useTransition, type ReactNode } from "react";
 import { getAdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
 import { saveMenuBoardDay } from "@/lib/admin/menu-actions";
 import {
+  BOARD_GRAMS,
   boardRows,
   boardSkips,
   buildBoard,
@@ -15,6 +16,8 @@ import {
   liveSkips,
   missingPortion,
   programCells,
+  rowsKey,
+  skipsKey,
   type Board,
   type BoardDishFigures,
   type BoardProgram,
@@ -23,23 +26,35 @@ import {
   type CycleRow,
   type CycleSkip,
 } from "@/lib/admin/menu-board";
-import type { Slot } from "@/lib/data/types";
+import { SLOTS, type Slot } from "@/lib/data/types";
 import { Badge } from "../../../kit/Badge";
+import { Toast, type ToastMessage } from "../../../kit/Toast";
+import { CopyDialog } from "../CopyDialog";
 import { DishPicker, sameMainDish, type PickerDish } from "../DishPicker";
+import { QuickDish } from "../QuickDish";
+import { rememberDish } from "../recent-dishes";
 
-const GRAMS_MIN = 1;
-const GRAMS_MAX = 2000;
+const [GRAMS_MIN, GRAMS_MAX] = BOARD_GRAMS;
 
 type Status = { day: number; kind: "pending" | "ok" | "error"; text: string };
 
+/** A new key for each opening of the picker, the quick search or the copy dialog. Called from event handlers only. */
+let openings = 0;
+const nextOpening = () => ++openings;
+
 type Editor = {
   open: (day: number, slot: Slot, button: HTMLElement) => void;
+  /** "Copy day to…" of one day (docs/plans/menu-editing-ease.md, item 5). */
+  copyDay: (day: number, button: HTMLElement) => void;
   status: Status | null;
   /** The day being saved, or saved and waiting for its rows to come back: its cells are busy. */
   busyDay: number | null;
 };
 
-const EditorContext = createContext<Editor>({ open: () => {}, status: null, busyDay: null });
+const EditorContext = createContext<Editor>({ open: () => {}, copyDay: () => {}, status: null, busyDay: null });
+
+/** A saved day's rows and skips. */
+type Day = { rows: BoardRow[]; skips: BoardSkip[] };
 
 /**
  * Editing in a program's 30 days (docs/plans/menu-board-ux.md, item 9). A meal cell (CycleCell) opens the board's dish
@@ -51,6 +66,10 @@ const EditorContext = createContext<Editor>({ open: () => {}, status: null, busy
  * hand and per-level dishes. Every action saves, so nothing here is ever unsaved. One save at a time, and after a save
  * that wrote, nothing until the page's rows come back with it (a second choice made from the old rows would look like
  * someone else's change and be refused).
+ *
+ * Easier editing (docs/plans/menu-editing-ease.md): a cell opens the quick type-ahead dish search in place (the full
+ * picker one press away, and "Copy to other days" for the meal), each save shows a toast with Undo for 10 s (the day
+ * goes back to what that save started from, through the same save and check), and each day can be copied to others.
  */
 export function CycleEditor({
   locale,
@@ -82,6 +101,7 @@ export function CycleEditor({
   const busy = useRef(false);
   const [inFlight, setInFlight] = useState<number | null>(null);
   // Saved, and the page refreshing: the rows and skips the save started from. Locked while they are still the props.
+  // A copy waits for every day: day 0 marks no cell busy but locks them all.
   const [awaiting, setAwaiting] = useState<{ day: number; rows: CycleRow[]; skips: CycleSkip[] } | null>(null);
   const waiting = awaiting !== null && awaiting.rows === rows && awaiting.skips === skips;
   const busyDay = inFlight ?? (waiting ? awaiting.day : null);
@@ -118,16 +138,27 @@ export function CycleEditor({
       setStatus({ day, kind: "error", text: m.weightRange(GRAMS_MIN, GRAMS_MAX) });
       return;
     }
+    const after = { rows: next, skips: boardSkips([program], board) };
+    // The same dish again, nothing else: nothing to save.
+    if (rowsKey(after.rows) === rowsKey(start.rows) && skipsKey(after.skips) === skipsKey(start.skips)) return;
+    writeDay(day, start, after, (outcome) => {
+      if (outcome.ok && outcome.wrote) showToast({ text: outcome.ok, undo: { day, before: start, after } });
+    });
+  }
+
+  /** Writes one day from `start` (what the database is believed to hold) to `next`, through the board's save. */
+  function writeDay(day: number, start: Day, next: Day, then: (outcome: { ok?: string; error?: string; wrote?: boolean }) => void) {
     busy.current = true;
     setInFlight(day);
     const from = { day, rows, skips };
     setStatus({ day, kind: "pending", text: c.saving(day) });
     startTransition(async () => {
       try {
-        const outcome = await saveMenuBoardDay(day, levels, start.rows, next, start.skips, boardSkips([program], board));
+        const outcome = await saveMenuBoardDay(day, levels, start.rows, next.rows, start.skips, next.skips);
         setStatus(
           outcome.error ? { day, kind: "error", text: outcome.error } : { day, kind: "ok", text: outcome.ok ?? m.daySaved(day) },
         );
+        then(outcome);
         // Whenever the database changed (also after an error that came after a write), so the days are current.
         if (outcome.wrote) {
           setAwaiting(from);
@@ -140,17 +171,83 @@ export function CycleEditor({
     });
   }
 
+  // The toast after a save, with Undo for 10 s: the day back to what the save started from.
+  type Toasted = { id: number; text: string; undo?: { day: number; before: Day; after: Day } };
+  const [toast, setToast] = useState<Toasted | null>(null);
+  const toastSeq = useRef(0);
+  const showToast = (next: Omit<Toasted, "id">) => {
+    toastSeq.current += 1;
+    setToast({ id: toastSeq.current, ...next });
+  };
+  const dismissToast = useCallback(() => setToast(null), []);
+  const toastMessage: ToastMessage | null = toast
+    ? {
+        id: toast.id,
+        text: toast.text,
+        tone: "success",
+        button: toast.undo
+          ? {
+              label: m.edit.undoSave,
+              title: m.edit.undoSaveTitle,
+              // Once the page holds what the save wrote, and nothing else is being saved.
+              disabled: inFlight !== null || waiting,
+              onClick: () => {
+                const undo = toast.undo;
+                if (!undo || busy.current || waiting) return;
+                writeDay(undo.day, undo.after, undo.before, (outcome) => {
+                  if (outcome.ok) showToast({ text: m.edit.saveUndone(undo.day) });
+                });
+              },
+            }
+          : undefined,
+      }
+    : null;
+
   const shown = picking ?? lastPick;
   const cell = shown ? programCells(buildBoard([program], savedDay(shown.day).rows, savedDay(shown.day).skips), program)[shown.slot] : null;
+
+  // The quick search a cell opens (the full picker above is one press away from it).
+  const [quick, setQuick] = useState<Target | null>(null);
+  const [lastQuick, setLastQuick] = useState<Target | null>(null);
+  const [quickAnchor, setQuickAnchor] = useState<HTMLElement | null>(null);
+  // A press on the cell that closed the search does not open it again.
+  const quickClosed = useRef<string | null>(null);
+  const quickShown = quick ?? lastQuick;
+  const quickCell = quickShown
+    ? programCells(buildBoard([program], savedDay(quickShown.day).rows, savedDay(quickShown.day).skips), program)[quickShown.slot]
+    : null;
+
+  // Copying a day or one meal to other days.
+  type CopyTarget = { day: number; slot?: Slot; opened: number };
+  const [copying, setCopying] = useState<CopyTarget | null>(null);
+  const [lastCopy, setLastCopy] = useState<CopyTarget | null>(null);
+  const copyReturn = useRef<HTMLElement | null>(null);
+  const copyShown = copying ?? lastCopy;
+  function openCopy(day: number, button: HTMLElement | null, slot?: Slot) {
+    if (busy.current || waiting) return;
+    copyReturn.current = button;
+    const target = { day, slot, opened: nextOpening() };
+    setCopying(target);
+    setLastCopy(target);
+  }
+
+  function openPicker(day: number, slot: Slot, button: HTMLElement) {
+    pickerReturn.current = button;
+    const target = { day, slot, opened: nextOpening() };
+    setPicking(target);
+    setLastPick(target);
+  }
 
   const editor: Editor = {
     open: (day, slot, button) => {
       if (busy.current || waiting) return;
-      pickerReturn.current = button;
-      const target = { day, slot, opened: Date.now() };
-      setPicking(target);
-      setLastPick(target);
+      if (quickClosed.current === `${day}|${slot}`) return;
+      setQuickAnchor(button);
+      const target = { day, slot, opened: nextOpening() };
+      setQuick(target);
+      setLastQuick(target);
     },
+    copyDay: (day, button) => openCopy(day, button),
     status,
     busyDay,
   };
@@ -185,7 +282,10 @@ export function CycleEditor({
             const dish = figures.get(dishId);
             const { day, slot } = shown;
             setPicking(null);
-            if (dish) saveDay(day, (board) => chooseCycleDish(board, program, slot, dishId, dish, figures));
+            if (dish) {
+              rememberDish(dishId);
+              saveDay(day, (board) => chooseCycleDish(board, program, slot, dishId, dish, figures));
+            }
           }}
           onRemove={() => {
             const { day, slot } = shown;
@@ -194,6 +294,101 @@ export function CycleEditor({
           }}
         />
       )}
+
+      {quickShown && quickCell && (
+        <QuickDish
+          key={quickShown.opened}
+          open={quick !== null}
+          anchor={quickAnchor}
+          onClose={(pressedAnchor) => {
+            if (quick && pressedAnchor) {
+              const key = `${quick.day}|${quick.slot}`;
+              quickClosed.current = key;
+              window.setTimeout(() => {
+                if (quickClosed.current === key) quickClosed.current = null;
+              }, 400);
+            }
+            setQuick(null);
+          }}
+          locale={locale}
+          day={quickShown.day}
+          cycleDays={cycleDays}
+          slot={quickShown.slot}
+          meal={m.slots[quickShown.slot]}
+          program={`${program.name} · ${m.day(quickShown.day)}`}
+          dishes={dishes}
+          current={quickCell.mixed ? sameMainDish(Object.values(quickCell.mixed), dishes) : quickCell.dish}
+          // This program only: the other programs' days are theirs.
+          others={[]}
+          shareByDefault={false}
+          canRemove={quickCell.dish !== null || quickCell.mixed !== null}
+          onChoose={(dishId) => {
+            const dish = figures.get(dishId);
+            const { day, slot } = quickShown;
+            setQuick(null);
+            if (dish) {
+              rememberDish(dishId);
+              saveDay(day, (board) => chooseCycleDish(board, program, slot, dishId, dish, figures));
+            }
+          }}
+          onRemove={() => {
+            const { day, slot } = quickShown;
+            setQuick(null);
+            saveDay(day, (board) => clearDish(board, program, slot));
+          }}
+          onAll={() => {
+            // Gone at once, not fading out under the picker that takes its place.
+            setQuick(null);
+            setLastQuick(null);
+            if (quickAnchor) openPicker(quickShown.day, quickShown.slot, quickAnchor);
+          }}
+          extra={
+            quickCell.dish !== null || quickCell.mixed !== null
+              ? {
+                  label: m.edit.copyMeal,
+                  onClick: () => {
+                    setQuick(null);
+                    setLastQuick(null);
+                    openCopy(quickShown.day, quickAnchor, quickShown.slot);
+                  },
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {copyShown && (
+        <CopyDialog
+          key={copyShown.opened}
+          open={copying !== null}
+          onClose={() => setCopying(null)}
+          returnFocus={copyReturn}
+          locale={locale}
+          title={
+            copyShown.slot
+              ? m.edit.copyMealTitle(m.slots[copyShown.slot], program.name, copyShown.day)
+              : `${program.name} · ${m.edit.copyDayTitle(copyShown.day)}`
+          }
+          sourceDay={copyShown.day}
+          cycleDays={cycleDays}
+          programs={[program]}
+          chooseProgram={false}
+          slots={copyShown.slot ? [copyShown.slot] : SLOTS}
+          source={buildBoard([program], savedDay(copyShown.day).rows, savedDay(copyShown.day).skips)}
+          savedDay={savedDay}
+          dishName={(id) => {
+            const dish = dishes.find((d) => d.id === id);
+            return (dish?.base ? dishes.find((d) => d.id === dish.base)?.name : dish?.name) ?? id;
+          }}
+          onCopied={() => {
+            // Every cell waits for the copied days to come back.
+            setAwaiting({ day: 0, rows, skips });
+            router.refresh();
+          }}
+        />
+      )}
+
+      <Toast message={toastMessage} onDismiss={dismissToast} dismissLabel={m.edit.dismiss} duration={10_000} />
     </EditorContext.Provider>
   );
 }
@@ -234,6 +429,7 @@ export function CycleCell({
       aria-label={label}
       title={label}
       aria-busy={saving || undefined}
+      aria-haspopup="dialog"
       onClick={(event) => open(day, slot, event.currentTarget)}
       // Stacked (a narrow panel): the rest of the line beside its meal's name (the cell is a flex row there, see
       // cycle/page.tsx), the words at the right, as tall as its line, so two meals side by side are buttons of one
@@ -261,5 +457,22 @@ export function CycleDayStatus({ day, locale }: { day: number; locale: Locale })
       {mine?.kind === "ok" && <Badge tone="positive">{c.daySavedShort}</Badge>}
       {mine?.kind === "error" && <span className="basis-full text-sm text-pretty text-adm-negative">{mine.text}</span>}
     </span>
+  );
+}
+
+/** "Copy day to…" beside a day of the 30 days (docs/plans/menu-editing-ease.md, item 5): an icon with its name. */
+export function CycleDayCopy({ day, label }: { day: number; label: string }) {
+  const { copyDay, busyDay } = useContext(EditorContext);
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={busyDay === day}
+      onClick={(event) => copyDay(day, event.currentTarget)}
+      className="adm-btn adm-btn-ghost adm-btn-sm adm-btn-icon"
+    >
+      <CopyPlus aria-hidden="true" />
+    </button>
   );
 }
