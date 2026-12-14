@@ -257,7 +257,6 @@ const en: Dictionary = {
     start: "First delivery",
     startHint: "Order by {hour}:00 for delivery the next morning.",
     weekdayNames: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"],
-    monthNames: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     address: "Delivery address",
     addressHint: "Street, building, entrance, floor, flat and a landmark.",
     location: {

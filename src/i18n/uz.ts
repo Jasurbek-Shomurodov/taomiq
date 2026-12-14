@@ -260,7 +260,6 @@ const uz: Dictionary = {
     start: "Birinchi yetkazib berish",
     startHint: "Soat {hour}:00 gacha berilgan buyurtma ertasi kuni ertalabdan yetkaziladi.",
     weekdayNames: ["Ya", "Du", "Se", "Ch", "Pa", "Ju", "Sh"],
-    monthNames: ["yan", "fev", "mar", "apr", "may", "iyn", "iyl", "avg", "sen", "okt", "noy", "dek"],
     address: "Yetkazib berish manzili",
     addressHint: "Koʻcha, uy, podyezd, qavat, xonadon va moʻljal.",
     /** "Share my location": optional, beside the address. {m}: the fix's accuracy in metres. */

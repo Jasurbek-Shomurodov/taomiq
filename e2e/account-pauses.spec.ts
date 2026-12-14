@@ -15,8 +15,7 @@ import { expect, test } from "./fixtures";
 const locale = "ru";
 const t = getDictionary(locale);
 const p = t.account.pause;
-const months = t.order.monthNames;
-const short = (iso: string) => formatShortDay(iso, months);
+const short = (iso: string) => formatShortDay(iso, locale);
 
 const order = fixture.progressOrders.find((o) => o.number === fixture.pauseOrder)!;
 const STAFF_PAUSE_OFFSET = fixture.staffPauseOffsetDays;
@@ -70,7 +69,7 @@ test("a customer pauses a day of a running order, sees the new end, and removes 
   );
   await confirm.click();
 
-  const range = formatPauseRange(first, first, months);
+  const range = formatPauseRange(first, first, locale);
   await expect(sheet.locator("[data-pause-result]")).toHaveText(p.savedNoDate.replace("{range}", range));
   const mine = sheet.locator("[data-pause-row]").filter({ hasText: range }).filter({ hasNotText: p.byStaff });
   await expect(mine.getByRole("button", { name: `${p.remove}: ${range}` })).toBeVisible();

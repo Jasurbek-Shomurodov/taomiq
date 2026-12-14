@@ -10,7 +10,6 @@ import {
   loadBusinessSettings,
   type AppliedMigrations,
 } from "@/lib/admin/settings-queries";
-import { formatAuditTime } from "@/lib/admin/audit";
 import { tashkentDay } from "@/lib/admin/stats";
 import {
   cronSecret,
@@ -19,7 +18,8 @@ import {
   hasOwnOwnerChat,
 } from "@/lib/telegram/config";
 import { loadTelegramSettings, loadTelegramStatus, type TelegramStatus } from "@/lib/telegram/queries";
-import { formatMessageDay, renderTelegramMessage } from "@/lib/telegram/render";
+import { renderTelegramMessage } from "@/lib/telegram/render";
+import { formatDateTime } from "@/lib/dates";
 import { outboxReason } from "@/lib/telegram/rules";
 import type { Locale } from "@/i18n/config";
 import { Badge } from "../../kit/Badge";
@@ -289,10 +289,9 @@ function TelegramConnection({ t }: { t: AdminDictionary }) {
   );
 }
 
-/** "25.11.2026 14:05" in Tashkent. */
+/** "25 noy. 2026, 14:05" in Tashkent (lib/dates.ts). */
 function deliveryTime(iso: string, locale: Locale): string {
-  const day = tashkentDay(iso);
-  return day ? `${formatMessageDay(day)} ${formatAuditTime(iso, locale)}` : "—";
+  return tashkentDay(iso) ? formatDateTime(iso, locale) : "—";
 }
 
 /** The latest 20 messages with their status, a reason for a failure, and "Send again" for a failed or uncertain one. */

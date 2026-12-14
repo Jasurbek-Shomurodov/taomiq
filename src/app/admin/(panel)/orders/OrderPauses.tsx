@@ -6,6 +6,7 @@ import type { Locale } from "@/i18n/config";
 import type { FormState } from "@/lib/admin/actions";
 import { cancelOrderPause, pauseOrder } from "@/lib/admin/order-actions";
 import { formatDay, type Order } from "@/lib/admin/orders";
+import { formatDayMonth } from "@/lib/dates";
 import {
   activeRanges,
   canCancelPause,
@@ -249,7 +250,7 @@ function AddPause({
                   </span>
                 ))}
                 {weeks.flat().map((cell) => {
-                  const label = cell.day.slice(8, 10) + "." + cell.day.slice(5, 7);
+                  const label = formatDayMonth(cell.day, locale);
                   if (cell.kind === "out") {
                     return <span key={cell.day} aria-hidden="true" className="min-h-10" />;
                   }

@@ -28,7 +28,7 @@ function alertText(order: OrderAlert): string {
   return [
     `Новая заявка № ${order.number}`,
     `${order.programName} / ${order.kcal} ккал · ${order.days} дн., ${order.weekdaysOnly ? "только будни" : "каждый день"}`,
-    `Старт: ${formatDay(order.startDate)} · ${order.window}`,
+    `Старт: ${formatDay(order.startDate, "ru")} · ${order.window}`,
     `Язык сайта: ${isLocale(order.locale) ? localeNameRu[order.locale] : order.locale}`,
     "Клиент и телефон — в админке, раздел «Заказы».",
   ].join("\n");

@@ -6,6 +6,7 @@
  */
 import { portionNutrition, SLOTS, type Dish, type Nutrition, type Slot } from "../data/types";
 import { formatSum } from "../../i18n/config";
+import { formatDate, formatDay } from "../dates";
 
 // ---------- the day, as read (./menuDay.ts) ----------
 
@@ -220,18 +221,14 @@ function tashkentDate(day: string): Date | null {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-/** "пн, 14 декабря". */
+/** "пн, 14 дек." (lib/dates.ts). */
 export function menuWeekday(day: string): string {
-  const date = tashkentDate(day);
-  return date
-    ? date.toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent", weekday: "short", day: "numeric", month: "long" })
-    : day;
+  return tashkentDate(day) ? formatDay(day, "ru", { year: false }) : day;
 }
 
-/** "14 декабря". */
+/** "14 дек." (lib/dates.ts). */
 export function menuDate(day: string): string {
-  const date = tashkentDate(day);
-  return date ? date.toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent", day: "numeric", month: "long" }) : day;
+  return tashkentDate(day) ? formatDate(day, "ru", { year: false }) : day;
 }
 
 /** The day after `day` (both "YYYY-MM-DD"). */
@@ -249,14 +246,14 @@ export function menuWhen(day: string, today: string | null): MenuCardWhen {
 
 // ---------- texts ----------
 
-/** "Меню на завтра", "Меню на сегодня", or "Меню на 16 декабря". */
+/** "Меню на завтра", "Меню на сегодня", or "Меню на 16 дек.". */
 export function menuCardTitle(card: Pick<MenuCard, "day" | "when">): string {
   if (card.when === "today") return "Меню на сегодня";
   if (card.when === "date") return `Меню на ${menuDate(card.day)}`;
   return "Меню на завтра";
 }
 
-/** The photo's caption: "Меню на завтра · 14 декабря · день 14" (the plain date once: "Меню на 16 декабря · день 16"). */
+/** The photo's caption: "Меню на завтра · 14 дек. · день 14" (the plain date once: "Меню на 16 дек. · день 16"). */
 export function menuCardCaption(card: Pick<MenuCard, "day" | "cycleDay" | "when">): string {
   const title = menuCardTitle(card);
   return card.when === "date"

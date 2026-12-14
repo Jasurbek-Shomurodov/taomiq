@@ -45,11 +45,9 @@ export async function listAccessRequests(
   return { waiting: (waiting.data ?? []) as AccessRequest[], declined: (declined.data ?? []) as AccessRequest[] };
 }
 
-/** A day in Tashkent time, without the time: "23.11.2026" in every language (lib/dates.ts). */
-// The language no longer changes the form; the parameter stays for the callers.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function formatDate(iso: string, _locale: Locale): string {
-  return formatDateOnly(iso);
+/** A day in Tashkent time, without the time: "23 noy. 2026" (lib/dates.ts). */
+export function formatDate(iso: string, locale: Locale): string {
+  return formatDateOnly(iso, locale);
 }
 
 /** Everyone with access, in the order they joined. */

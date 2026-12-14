@@ -56,7 +56,7 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
   const rules = [
     t.prices.perDayRule,
     t.order.daysNote,
-    ...shown.map((promo) => promotionRule(promo, locale, t.durations, t.order.monthNames)),
+    ...shown.map((promo) => promotionRule(promo, locale, t.durations)),
     ...(trialAtWeekPrice(durations, trial ? lengthHasPromotion(promotions, trial.days, programIds) : false)
       ? [t.durations.trialSamePrice]
       : []),

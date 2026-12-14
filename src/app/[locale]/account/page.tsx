@@ -6,6 +6,7 @@ import { PageTransition } from "@/components/PageTransition";
 import { SuspenseInPlace } from "@/components/SuspenseInPlace";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { formatSum, isLocale, plural, type Locale } from "@/i18n/config";
+import { formatDate } from "@/lib/dates";
 import { requireCustomer } from "@/lib/account/auth";
 import { readSavedDelivery } from "@/lib/account/delivery";
 import { authMethods, isAccountEnabled } from "@/lib/account/methods";
@@ -185,9 +186,8 @@ async function MyOrders({ locale, t }: { locale: Locale; t: Dictionary }) {
     );
   }
 
-  const date = (iso: string) =>
-    `${Number(iso.slice(8, 10))} ${o.monthNames[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
-  const shortDate = (iso: string) => `${Number(iso.slice(8, 10))} ${o.monthNames[Number(iso.slice(5, 7)) - 1]}`;
+  const date = (iso: string) => formatDate(iso, locale);
+  const shortDate = (iso: string) => formatDate(iso, locale);
 
   // The status line and the Renew button come from the order's own dates (src/lib/account/order-status.ts). Renew and
   // "Repeat last order" open the order form with ?repeat=<number>: the form reads the rest of the order on the server.
@@ -206,7 +206,6 @@ async function MyOrders({ locale, t }: { locale: Locale; t: Dictionary }) {
   const pauseLabels: PauseSheetLabels = {
     ...a.pause,
     orderNumber: a.orderNumber,
-    monthNames: o.monthNames,
     weekdayNames: o.weekdayNames,
     dayForms: o.dayForms,
   };
@@ -238,7 +237,7 @@ async function MyOrders({ locale, t }: { locale: Locale; t: Dictionary }) {
       // Only on an order that still runs: a cancelled or finished order keeps its pause rows, but they no longer apply.
       pauseLine:
         customerCanPause(order.status) && progress !== null && progress.kind !== "ended"
-          ? upcomingPauses(order, today, o.monthNames)
+          ? upcomingPauses(order, today, locale)
           : null,
       renewHref: renewDue(progress, today) ? repeatHref(order) : null,
       // "Repeat last order" on the newest order (the list is newest first), unless it already offers Renew (the same link).
@@ -345,9 +344,9 @@ function errorMessage(error: unknown): unknown {
 }
 
 /** The order's pauses that end today or later, as "3–5 dek, 9 dek"; null when there are none. */
-function upcomingPauses(order: CustomerOrder, today: string, monthNames: readonly string[]): string | null {
+function upcomingPauses(order: CustomerOrder, today: string, locale: Locale): string | null {
   const ahead = (order.pauses ?? []).filter((pause) => pause.to >= today).sort((x, y) => x.from.localeCompare(y.from));
-  return ahead.length > 0 ? ahead.map((pause) => formatPauseRange(pause.from, pause.to, monthNames)).join(", ") : null;
+  return ahead.length > 0 ? ahead.map((pause) => formatPauseRange(pause.from, pause.to, locale)).join(", ") : null;
 }
 
 function OrdersSkeleton() {

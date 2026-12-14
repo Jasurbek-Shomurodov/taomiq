@@ -24,6 +24,7 @@ import { RollingNumber } from "@/components/motion/RollingNumber";
 import { Turnstile } from "@/components/Turnstile";
 import type { Dictionary } from "@/i18n";
 import { formatSum, plural, type Locale } from "@/i18n/config";
+import { formatDate, formatDay } from "@/lib/dates";
 import {
   ALLERGEN_KEYS,
   allergenName,
@@ -465,7 +466,7 @@ function OrderFormBody({
   const programPromotions = running.filter((p) => durations.some((d) => promotionCovers(p, { programId: program.id, days: d.days })));
   const trialDuration = durations.find((d) => d.is_trial);
   const daysRules = [
-    ...programPromotions.map((p) => promotionRule(p, locale, promoWords, t.monthNames)),
+    ...programPromotions.map((p) => promotionRule(p, locale, promoWords)),
     ...(trialNote && !(trialDuration && pctOf(trialDuration) > 0) ? [trialNote] : []),
   ];
   const total = perDay * duration.days;
@@ -556,8 +557,7 @@ function OrderFormBody({
     if (code === "too_long") return t.errors.tooLong;
     // The cutoff passed while the form was open: the date was moved to the new earliest one (see handledState); say which.
     if (field === "start" && !clientErrors && state.startRange) {
-      const moved = dateLabel(startDate);
-      return t.errors.startMoved.replace("{date}", `${moved.day}, ${moved.date}`);
+      return t.errors.startMoved.replace("{date}", formatDay(startDate, locale));
     }
     return field in t.errors ? t.errors[field as keyof typeof t.errors] : null;
   };
@@ -850,11 +850,10 @@ function OrderFormBody({
   function dateLabel(iso: string) {
     return {
       day: t.weekdayNames[weekday(iso)],
-      date: `${Number(iso.slice(8, 10))} ${t.monthNames[Number(iso.slice(5, 7)) - 1]}`,
+      date: formatDate(iso, locale, { year: false }),
     };
   }
   const daysWord = (n: number) => plural(n, t.dayForms, locale);
-  const start = dateLabel(startDate);
 
   const summaryLine = `${program.name} · ${variant.kcal} ${t.kcal}`;
   // The phone's first two digits are not a known mobile operator code: a hint under the field, nothing blocked.
@@ -1464,7 +1463,7 @@ function OrderFormBody({
                 term={t.duration}
                 value={`${duration.days} ${daysWord(duration.days)}${weekdaysOnly ? ` · ${t.weekdaysShort}` : ""}`}
               />
-              <SummaryRow term={t.start} value={`${start.day}, ${start.date}`} />
+              <SummaryRow term={t.start} value={formatDay(startDate, locale)} />
               <SummaryRow term={t.window} value={deliveryWindow} />
             </dl>
             {/* What the kitchen will read: the chosen allergens in words, then the free text. */}

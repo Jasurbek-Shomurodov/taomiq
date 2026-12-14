@@ -4,6 +4,7 @@ import ru from "../src/i18n/ru";
 import uz from "../src/i18n/uz";
 import { demoDurations, demoPrograms } from "../src/lib/data/demo";
 import { pricePerDay } from "../src/lib/data/types";
+import { formatDay } from "../src/lib/dates";
 import { expect, test } from "./fixtures";
 
 /**
@@ -293,9 +294,7 @@ test("server field errors: each brings back its step, focuses the field and says
   await expect(plan).toBeVisible();
   await expect(page.locator("#order-start")).toBeFocused();
   await expect(page.locator("#order-start")).toBeInViewport();
-  const [y, m, d] = earliest.split("-").map(Number);
-  const weekdayName = t.weekdayNames[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
-  const moved = t.errors.startMoved.replace("{date}", `${weekdayName}, ${d} ${t.monthNames[m - 1]}`);
+  const moved = t.errors.startMoved.replace("{date}", formatDay(earliest, "ru"));
   await expect(page.getByText(moved)).toBeVisible();
   await expect(page.locator(`input[name="start_date"][value="${earliest}"]`)).toBeChecked();
   await expect(page.getByLabel(t.name, { exact: true })).toHaveValue("Test");

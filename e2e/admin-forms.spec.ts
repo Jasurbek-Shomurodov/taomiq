@@ -2,7 +2,7 @@ import type { Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
 import { formatSum } from "../src/i18n/config";
 import { formatDateTime as orderMoment, formatDay as orderDay } from "../src/lib/admin/orders";
-import { formatDate, formatDateTime, formatDay, formatDayNumeric, parseDayInput } from "../src/lib/dates";
+import { formatDate, formatDateTime, formatDay, formatDayNumeric, formatDayRange, formatMonth, parseDayInput } from "../src/lib/dates";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { expect, test } from "./fixtures";
 
@@ -27,17 +27,22 @@ test("the one date formatter writes a day with dots in every language and reads 
   for (const typed of ["31.02.2026", "13.13.2026", "tomorrow", ""]) expect(parseDayInput(typed), typed).toBeNull();
 });
 
-test("every language writes the same day and moment, with dots", () => {
+test("every date is written by lib/dates.ts: day, short month, year", () => {
+  const written = { uz: "15 dek. 2026", ru: "15 дек. 2026", en: "15 Dec 2026" } as const;
+  const weekday = { uz: "Sesh", ru: "вт", en: "Tue" } as const;
   for (const locale of ["ru", "uz", "en"] as const) {
-    expect(formatDay("2026-12-13", locale), locale).toMatch(/^\S+, 13\.12\.2026$/);
-    expect(orderDay("2026-12-13", locale), locale).toBe(formatDay("2026-12-13", locale));
+    expect(formatDate("2026-12-15", locale), locale).toBe(written[locale]);
+    expect(formatDay("2026-12-15", locale), locale).toBe(`${weekday[locale]}, ${written[locale]}`);
+    expect(orderDay("2026-12-15", locale), locale).toBe(formatDay("2026-12-15", locale));
     // 09:05 UTC is 14:05 in Tashkent.
-    expect(orderMoment("2026-12-13T09:05:00Z", locale), locale).toBe("13.12.2026, 14:05");
+    expect(orderMoment("2026-12-15T09:05:00Z", locale), locale).toBe(`${written[locale]}, 14:05`);
   }
-  expect(formatDateTime("2026-12-13T09:05:00Z")).toBe("13.12.2026, 14:05");
+  expect(formatDateTime("2026-12-15T09:05:00Z", "uz")).toBe("15 dek. 2026, 14:05");
   // Late evening UTC is already the next day in Tashkent.
-  expect(formatDate("2026-12-13T20:30:00Z")).toBe("14.12.2026");
-  expect(formatDate("2026-12-13")).toBe("13.12.2026");
+  expect(formatDate("2026-12-13T20:30:00Z", "ru")).toBe("14 дек. 2026");
+  expect(formatDate("2026-12-15", "uz", { year: false })).toBe("15 dek.");
+  expect(formatDayRange("2026-12-28", "2027-01-03", "uz")).toBe("28 dek. 2026 – 3 yan. 2027");
+  expect(formatMonth("2026-12", "ru")).toBe("Декабрь 2026");
 });
 
 test("a date field reads dd.mm.yyyy, never the browser's own form", async ({ page, adminURL }, info) => {

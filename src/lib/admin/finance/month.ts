@@ -1,4 +1,5 @@
-import { htmlLang, type Locale } from "@/i18n/config";
+import type { Locale } from "@/i18n/config";
+import { formatDay, formatDayRange as formatRange, formatMonth as monthLong, formatMonthShort as monthShort } from "@/lib/dates";
 import { FINANCE_LIMITS } from "./categories";
 
 /*
@@ -78,44 +79,24 @@ export function shiftMonth(key: string, months: number): string {
   return shift(key, months);
 }
 
-/** "1–25 ноября 2026 г.", "1–30 noyabr, 2026": a range of days as written (UTC, so the server's zone never shifts it). */
+/** "1–25 noy. 2026", "28 noy. – 3 dek. 2026": a range of days as written (lib/dates.ts). */
 export function formatDayRange(from: string, to: string, locale: Locale): string {
-  const date = (day: string) => {
-    const [y, m, d] = day.split("-").map(Number);
-    return new Date(Date.UTC(y, m - 1, d));
-  };
-  return new Intl.DateTimeFormat(htmlLang[locale], {
-    timeZone: "UTC",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).formatRange(date(from), date(to));
+  return formatRange(from, to, locale);
 }
 
-/** "нояб.", "noy": a month on a chart axis. */
+/** "noy.", "ноя.", "Nov": a month on a chart axis (lib/dates.ts). */
 export function formatMonthShort(key: string, locale: Locale): string {
-  const [y, m] = key.split("-").map(Number);
-  return new Intl.DateTimeFormat(htmlLang[locale], { timeZone: "UTC", month: "short" }).format(new Date(Date.UTC(y, m - 1, 1)));
+  return monthShort(key, locale);
 }
 
-/** "Ноябрь 2026 г.", "Noyabr, 2026": the month as a heading, first letter up. */
+/** "Noyabr 2026", "Ноябрь 2026": the month as a heading (lib/dates.ts). */
 export function formatMonth(key: string, locale: Locale): string {
-  const [y, m] = key.split("-").map(Number);
-  const text = new Intl.DateTimeFormat(htmlLang[locale], { timeZone: "UTC", month: "long", year: "numeric" }).format(
-    new Date(Date.UTC(y, m - 1, 1)),
-  );
-  return text.charAt(0).toLocaleUpperCase(htmlLang[locale]) + text.slice(1);
+  return monthLong(key, locale);
 }
 
-/** "ср, 25 ноября": a day of the history, as written (UTC, so the server's zone never shifts it). */
+/** "ср, 25 ноя. 2026": a day of the history (lib/dates.ts). */
 export function formatEntryDay(day: string, locale: Locale): string {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Intl.DateTimeFormat(htmlLang[locale], {
-    timeZone: "UTC",
-    weekday: "short",
-    day: "numeric",
-    month: "long",
-  }).format(new Date(Date.UTC(y, m - 1, d)));
+  return formatDay(day, locale);
 }
 
 /** Whether "YYYY-MM-DD" is a real calendar day (2026-02-30 is not). */

@@ -86,11 +86,11 @@ export async function pauseMyOrder(_prev: PauseState, form: FormData): Promise<P
 
   scheduleTelegramDrain();
   refresh();
-  const range = formatPauseRange(from, to, t.order.monthNames);
+  const range = formatPauseRange(from, to, locale);
   const end = endDateOf(data);
   return {
     ok: end
-      ? p.saved.replace("{range}", range).replace("{date}", formatShortDay(end, t.order.monthNames))
+      ? p.saved.replace("{range}", range).replace("{date}", formatShortDay(end, locale))
       : p.savedNoDate.replace("{range}", range),
   };
 }
@@ -114,5 +114,5 @@ export async function cancelMyPause(_prev: PauseState, form: FormData): Promise<
   scheduleTelegramDrain();
   refresh();
   const end = endDateOf(data);
-  return { ok: end ? p.removed.replace("{date}", formatShortDay(end, t.order.monthNames)) : p.removedNoDate };
+  return { ok: end ? p.removed.replace("{date}", formatShortDay(end, locale)) : p.removedNoDate };
 }

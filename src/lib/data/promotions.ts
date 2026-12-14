@@ -1,4 +1,5 @@
 import type { Locale } from "@/i18n/config";
+import { formatDate } from "@/lib/dates";
 
 /*
  * Promotions (docs/plans/promotions.md, migration 0045): a percent off the price per day, for chosen order lengths and
@@ -193,9 +194,9 @@ export function promotionsTurnSoon(list: readonly Promotion[], today: string): b
 
 // ---------- the site's words (src/i18n/*.ts, durations.promo*) ----------
 
-/** "31 дек": a day as the site writes a date (`monthNames`: the order form's short month names). */
-export function dealDayLabel(iso: string, monthNames: readonly string[]): string {
-  return `${Number(iso.slice(8, 10))} ${monthNames[Number(iso.slice(5, 7)) - 1] ?? ""}`.trim();
+/** "31 дек. 2026": a day as the site writes it (lib/dates.ts). */
+export function dealDayLabel(iso: string, locale: Locale): string {
+  return formatDate(iso, locale);
 }
 
 /** "New Year −15%": the order summary's line. */
@@ -208,11 +209,10 @@ export function promotionRule(
   p: Pick<Promotion, "names" | "percentOff" | "endsOn">,
   locale: Locale,
   words: { promoRule: string; promoRuleUntil: string },
-  monthNames: readonly string[],
 ): string {
   const text = p.endsOn === null ? words.promoRule : words.promoRuleUntil;
   return text
     .replace("{pct}", String(p.percentOff))
-    .replace("{until}", p.endsOn === null ? "" : dealDayLabel(p.endsOn, monthNames))
+    .replace("{until}", p.endsOn === null ? "" : dealDayLabel(p.endsOn, locale))
     .replace("{name}", () => p.names[locale]);
 }

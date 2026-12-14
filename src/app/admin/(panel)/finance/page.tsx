@@ -15,6 +15,7 @@ import Link from "next/link";
 import { createElement, Suspense, type ReactNode } from "react";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
 import { formatSum, htmlLang, type Locale } from "@/i18n/config";
+import { formatDay } from "@/lib/dates";
 import { requireOwner } from "@/lib/admin/auth";
 import { categoryIcon, isExpenseCategory } from "@/lib/admin/finance/categories";
 import {
@@ -81,12 +82,6 @@ function one(value: string | string[] | undefined): string | undefined {
 }
 
 const monthHref = (monthParam: string | null) => (monthParam ? `${BASE_PATH}?m=${monthParam}` : BASE_PATH);
-
-/** "YYYY-MM-DD" as a Date at UTC midnight, formatted in UTC: the calendar day as written, in any server zone. */
-function dayDate(day: string): Date {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d));
-}
 
 async function settle<T>(what: string, load: () => Promise<T>): Promise<T | null> {
   try {
@@ -528,14 +523,13 @@ function RevenueChart({
   t: AdminDictionary;
 }) {
   const f = t.finance.month;
-  const lang = htmlLang[locale];
-  const longDay = new Intl.DateTimeFormat(lang, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+  const longDay = (day: string) => formatDay(day, locale, { year: false });
   const last = period.byDay.length - 1;
   const bars: ChartBar[] = period.byDay.map((day, i) => ({
     key: day.day,
     value: day.revenue,
     display: sumText(day.revenue, t),
-    label: day.day === today ? `${f.today}, ${longDay.format(dayDate(day.day))}` : longDay.format(dayDate(day.day)),
+    label: day.day === today ? `${f.today}, ${longDay(day.day)}` : longDay(day.day),
     // The last day and every seventh day back from it.
     axis: (last - i) % 7 === 0 ? String(Number(day.day.slice(8, 10))) : undefined,
     current: day.day === today,

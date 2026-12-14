@@ -10,6 +10,7 @@ import "./alertFontConfig"; // must run before sharp loads
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { formatSum, isLocale, localeNameRu, plural } from "../../i18n/config";
+import { formatDay } from "../dates";
 import { ALERT_FONT_DIRECTORY, ALERT_FONT_FILES, ALERT_FONT_SANS, ALERT_FONT_SERIF } from "./alertFontConfig";
 
 /** The TQ monogram on a transparent background, cropped from the approved logo by scripts/build-brand-assets.mjs. */
@@ -71,12 +72,9 @@ function safeColor(value: string): string {
   return /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(value) ? value : GOLD;
 }
 
-/** "ср, 25 ноября" — the start date as a Tashkent calendar day. */
+/** "ср, 25 ноя." — the start date as a Tashkent calendar day (lib/dates.ts). */
 function startDay(date: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return date;
-  const day = new Date(`${date}T12:00:00+05:00`);
-  if (Number.isNaN(day.getTime())) return date;
-  return day.toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent", weekday: "short", day: "numeric", month: "long" });
+  return formatDay(date, "ru", { year: false });
 }
 
 function fact(x: number, y: number, label: string, value: string): string {

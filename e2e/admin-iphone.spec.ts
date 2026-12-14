@@ -438,8 +438,8 @@ test("admin iphone: the Year tab is 44 px, and the month note has one full stop"
   expect(year.width, "the Year tab").toBeGreaterThanOrEqual(TAP);
   expect(year.height).toBeGreaterThanOrEqual(TAP);
   const note = await page.locator(".adm-page .adm-intro-text").first().innerText();
-  // The year's "г." (after a no-break space) ends the sentence: one full stop, then the next sentence.
-  expect(note).toMatch(/\d{4}\sг\.\s\S/);
+  // The date's year ends the sentence (lib/dates.ts: "14 дек. 2026"): one full stop, then the next sentence.
+  expect(note).toMatch(/\d{4}\.\s\S/);
   expect(note).not.toContain("..");
 });
 
@@ -700,7 +700,7 @@ test("admin iphone: a long title wraps onto a second line, and a day page's titl
     // One line, or two beside a back arrow and a print button ("Список закупки · пн").
     expect(title.lines, `${path}: on one line or two`).toBeGreaterThanOrEqual(1);
     expect(title.lines, `${path}: on one line or two`).toBeLessThanOrEqual(2);
-    expect(title.text, `${path}: no date in the title`).not.toMatch(/\d{2}\.\d{2}\.\d{4}/);
+    expect(title.text, `${path}: no date in the title`).not.toMatch(/\d{4}/);
     // The date is in the switcher's field, right under the title.
     await expect(page.locator(".adm-topbar-tabs input[type=text]").first()).toHaveValue(/^\d{2}\.\d{2}\.\d{4}$/);
   }

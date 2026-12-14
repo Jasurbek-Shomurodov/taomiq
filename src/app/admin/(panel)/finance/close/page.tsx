@@ -276,7 +276,7 @@ function MonthsTable({ months, locale, t }: { months: CloseMonth[]; locale: Loca
       : month.status === "waiting" && firstOpen
         ? c.waitingHint(name(firstOpen))
         : month.closed
-          ? c.closedOn(formatDateTime(month.closed.closed_at), month.closed.closed_by_name)
+          ? c.closedOn(formatDateTime(month.closed.closed_at, locale), month.closed.closed_by_name)
           : null;
 
   return (
@@ -495,7 +495,7 @@ function History({ log, locale, t }: { log: CloseLogEntry[]; locale: Locale; t: 
                   ? c.historyClosed(name(entry.month_start), sumText(entry.result, t))
                   : c.historyReopened(name(entry.month_start))}
               </p>
-              <p className="adm-caption tabular-nums">{c.historyBy(formatDateTime(entry.at), entry.actor_name)}</p>
+              <p className="adm-caption tabular-nums">{c.historyBy(formatDateTime(entry.at, locale), entry.actor_name)}</p>
               {entry.reason && (
                 <p className="adm-caption mt-1 whitespace-pre-line break-words" data-ph-mask>
                   {entry.reason}

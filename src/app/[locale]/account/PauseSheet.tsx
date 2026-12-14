@@ -14,12 +14,12 @@ import {
   previewCustomerPause,
   type CustomerPause,
 } from "@/lib/account/pauses";
+import { formatMonthShort } from "@/lib/dates";
 import { isPausedDay, orderEndDate, type DayRange } from "@/lib/order/days";
 import { addDays, isWeekend } from "@/lib/order/rules";
 
 export type PauseSheetLabels = Dictionary["account"]["pause"] & {
   orderNumber: string;
-  monthNames: readonly string[];
   /** Sunday first, as the order form's. */
   weekdayNames: readonly string[];
   dayForms: Dictionary["order"]["dayForms"];
@@ -107,8 +107,8 @@ export function PauseSheet({
   }, {});
   const result = last === "pause" ? pauseState : last === "remove" ? removeState : {};
 
-  const short = (iso: string) => formatShortDay(iso, p.monthNames);
-  const range = (a: string, b: string) => formatPauseRange(a, b, p.monthNames);
+  const short = (iso: string) => formatShortDay(iso, locale);
+  const range = (a: string, b: string) => formatPauseRange(a, b, locale);
   const end = orderEndDate(order.start_date, order.weekdays_only, order.days, pauses);
   const first = order.start_date > firstDay ? order.start_date : firstDay;
   const weeks = end && end >= first ? calendarWeeks(order, pauses, first, end) : [];
@@ -221,7 +221,7 @@ export function PauseSheet({
                     const date = Number(cell.day.slice(8, 10));
                     // The month under the first shown day and under each 1st.
                     const showMonth = date === 1 || weeks.flat().findIndex((c) => c.kind !== "out") === index;
-                    const month = showMonth ? p.monthNames[Number(cell.day.slice(5, 7)) - 1] : null;
+                    const month = showMonth ? formatMonthShort(cell.day, locale) : null;
                     const selected = from !== null && to !== null && cell.day >= from && cell.day <= to;
                     if (cell.kind === "paused") {
                       return (

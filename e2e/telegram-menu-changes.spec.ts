@@ -120,7 +120,7 @@ test("change notices: a settings value, a fee rate and an unknown table still re
 
 test("menu row text: the fallback names the day, and an empty day says so", () => {
   const text = renderTelegramMessage("menu", { day: "2026-12-14", cycle_day: 14 }, "ru");
-  expect(text).toContain("14 декабря");
+  expect(text).toContain("14 дек.");
   expect(text).toContain("день цикла 14");
   const empty = renderTelegramMessage("menu", { day: "2026-12-14", cycle_day: 14, empty: true }, "ru");
   expect(empty).toContain("нет блюд");
@@ -189,7 +189,7 @@ test("menu card: rows in the day's order, grams per level, totals with the site'
   // BALANCE has a dish without numbers yet: no total rather than a wrong one.
   expect(card.levels[1].total).toBeNull();
 
-  expect(menuCardCaption(card)).toBe("Меню на завтра · 14 декабря · день 14");
+  expect(menuCardCaption(card)).toBe("Меню на завтра · 14 дек. · день 14");
   expect(buildMenuCard(SAMPLE, "2026-12-13").when).toBe("tomorrow");
   const text = plain(menuCardText(card));
   expect(text).toContain("Завтрак · Ролл с творогом и зеленью: 180 / 245 г");
@@ -233,7 +233,7 @@ test("menu card: the picture holds no customer data and escapes what it draws", 
   expect(svg).toContain("A&lt;B&gt;&amp;&quot;");
   expect(svg).not.toMatch(/so'm|₽|\+998/i);
   expect(svg).toContain("МЕНЮ НА ЗАВТРА");
-  expect(svg).toContain("пн, 14 декабря");
+  expect(svg).toContain("пн, 14 дек.");
 });
 
 test("menu card: sent late, the card says today, or the plain date", () => {
@@ -242,11 +242,11 @@ test("menu card: sent late, the card says today, or the plain date", () => {
   expect(menuWhen("2026-12-14", "2026-12-14")).toBe("today");
   expect(menuWhen("2026-12-16", "2026-12-14")).toBe("date");
   const late = buildMenuCard(SAMPLE, "2026-12-14");
-  expect(menuCardCaption(late)).toBe("Меню на сегодня · 14 декабря · день 14");
+  expect(menuCardCaption(late)).toBe("Меню на сегодня · 14 дек. · день 14");
   expect(menuCardText(late).startsWith("Меню на сегодня")).toBe(true);
   expect(menuCardSvg(late)).toContain("МЕНЮ НА СЕГОДНЯ");
   expect(menuCardSvg(late)).not.toContain("МЕНЮ НА ЗАВТРА");
-  expect(menuCardCaption(buildMenuCard(SAMPLE, "2026-12-12"))).toBe("Меню на 14 декабря · день 14");
+  expect(menuCardCaption(buildMenuCard(SAMPLE, "2026-12-12"))).toBe("Меню на 14 дек. · день 14");
 });
 
 test("menu card: long dish names wrap to two lines at most, short words stay with the next", () => {
@@ -383,7 +383,7 @@ test("prices card: grouped by category sort, then by name; prices with their uni
   expect(productsText(11)).toBe("11 продуктов");
   expect(productsText(112)).toBe("112 продуктов");
   expect(productsText(25)).toBe("25 продуктов");
-  expect(pricesCaption({ day: "2026-12-13", count: 72 })).toBe("Цены продуктов · 13 декабря · 72 продукта");
+  expect(pricesCaption({ day: "2026-12-13", count: 72 })).toBe("Цены продуктов · 13 дек. · 72 продукта");
 });
 
 test("prices card: about 72 products are one picture 1400 px wide, within Telegram's limits", () => {
@@ -396,7 +396,7 @@ test("prices card: about 72 products are one picture 1400 px wide, within Telegr
   expect(height).toBeLessThanOrEqual(PRICES_MAX_HEIGHT);
   expect(svg).toContain("ЦЕНЫ ПРОДУКТОВ<");
   expect(svg).toContain("для меню · 72 продукта");
-  expect(svg).toContain("13 декабря");
+  expect(svg).toContain("13 дек.");
   expect(svg).toContain(">нет цены<");
   expect(svg).toContain("МЯСО И ПТИЦА");
   expect(svg).toContain("Обычная цена закупки, из админки: Ингредиенты → Цены");
@@ -421,7 +421,7 @@ test("prices card: a long list is split into pictures marked 1/2, 2/2, each with
   // Each product once across the pictures, no category heading left alone at a column's foot.
   const all = svgs.join("");
   expect(all.match(/>Продукт 1</g)).toHaveLength(1);
-  expect(pricesCaption(card, 2, svgs.length)).toBe(`Цены продуктов · 13 декабря · 160 продуктов · 2/${svgs.length}`);
+  expect(pricesCaption(card, 2, svgs.length)).toBe(`Цены продуктов · 13 дек. · 160 продуктов · 2/${svgs.length}`);
 });
 
 test("prices card: the picture escapes what it draws and holds no customer data", () => {
@@ -439,7 +439,7 @@ test("prices card: the text fallback lists everything, in messages under Telegra
   const short = pricesCardTexts(buildPricesCard({ day: "2026-12-13", items: priceItems(72) }));
   expect(short).toHaveLength(1);
   const text = plain(short[0]);
-  expect(text.startsWith("Цены продуктов · 13 декабря · 72 продукта")).toBe(true);
+  expect(text.startsWith("Цены продуктов · 13 дек. · 72 продукта")).toBe(true);
   expect(text).toContain("Обычная цена закупки, из админки: Ингредиенты → Цены");
   expect(text).toContain("Мясо и птица");
   expect(text).toContain("· Продукт 1 — 2 500 сум/кг");

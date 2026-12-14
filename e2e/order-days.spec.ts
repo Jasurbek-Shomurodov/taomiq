@@ -9,7 +9,6 @@ import {
 } from "../src/lib/account/pauses";
 import { renderTelegramMessage } from "../src/lib/telegram/render";
 import { getAdminDictionary } from "../src/i18n/admin";
-import { getDictionary } from "../src/i18n";
 import { canCancelPause, parsePauseMax, previewPause } from "../src/lib/admin/pauses";
 import {
   daysBetween,
@@ -266,10 +265,10 @@ test("customer pauses: the cutoff rule, what can be removed, the preview from th
   expect(customerPauseErrorOf("too_many_changes")).toBe("too_many_changes");
   expect(customerPauseErrorOf("permission denied for function pause_my_order")).toBeNull();
 
-  const months = getDictionary("ru").order.monthNames;
-  expect(formatPauseRange("2026-12-03", "2026-12-03", months)).toBe("3 дек");
-  expect(formatPauseRange("2026-12-03", "2026-12-05", months)).toBe("3–5 дек");
-  expect(formatPauseRange("2026-11-30", "2026-12-02", months)).toBe("30 ноя – 2 дек");
+  expect(formatPauseRange("2026-12-03", "2026-12-03", "ru")).toBe("3 дек. 2026");
+  expect(formatPauseRange("2026-12-03", "2026-12-05", "ru")).toBe("3–5 дек. 2026");
+  expect(formatPauseRange("2026-11-30", "2026-12-02", "ru")).toBe("30 ноя. – 2 дек. 2026");
+  expect(formatPauseRange("2026-12-03", "2026-12-05", "uz")).toBe("3–5 dek. 2026");
 });
 
 test("the owner-group message of a pause names the days, the new end and a customer's own pause", () => {
@@ -287,8 +286,8 @@ test("the owner-group message of a pause names the days, the new end and a custo
   const ru = getAdminDictionary("ru").order.pauses.events;
   const text = renderTelegramMessage("order", payload, "ru");
   expect(text).toContain("1042");
-  expect(text).toContain(ru.added("03.12.2026 – 05.12.2026"));
-  expect(text).toContain(ru.end("17.12.2026"));
+  expect(text).toContain(ru.added("3 дек. 2026 – 5 дек. 2026"));
+  expect(text).toContain(ru.end("17 дек. 2026"));
   expect(text).toContain(ru.byCustomer);
 
   // Removed by staff: the staff name, not the customer line.
@@ -298,7 +297,7 @@ test("the owner-group message of a pause names the days, the new end and a custo
     "uz",
   );
   const uz = getAdminDictionary("uz").order.pauses.events;
-  expect(staff).toContain(uz.cancelled("03.12.2026 – 05.12.2026"));
+  expect(staff).toContain(uz.cancelled("3 dek. 2026 – 5 dek. 2026"));
   expect(staff).toContain("Dilnoza");
   expect(staff).not.toContain(uz.byCustomer);
 

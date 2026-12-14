@@ -111,7 +111,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         )
       : [];
     if (trialPromotions.length > 0) {
-      trialNote = trialPromotions.map((promo) => promotionRule(promo, locale, t.durations, t.order.monthNames)).join(" ");
+      trialNote = trialPromotions.map((promo) => promotionRule(promo, locale, t.durations)).join(" ");
     } else if (trialAtWeekPrice(durations)) trialNote = t.durations.trialSamePrice;
     if (trialDuration) {
       // The level a visitor pays least for on the trial (ties: the lower base price, then the first in catalogue

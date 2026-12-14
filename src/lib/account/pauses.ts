@@ -1,4 +1,6 @@
+import type { Locale } from "@/i18n/config";
 import type { OrderStatus } from "@/lib/admin/orders";
+import { formatDate, formatDayRange } from "@/lib/dates";
 import { canPause, previewPauseFrom, type PauseCheck } from "@/lib/admin/pauses";
 import { orderEndDate, type DayRange } from "@/lib/order/days";
 import { startDateRange } from "@/lib/order/rules";
@@ -59,16 +61,14 @@ export function previewCustomerPause(
   return previewPauseFrom(order, pauses, from, to, firstDay, max);
 }
 
-/** "9 dek" from "2026-12-09", with the dictionary's short month names (as the account's status line). */
-export function formatShortDay(iso: string, monthNames: readonly string[]): string {
-  return `${Number(iso.slice(8, 10))} ${monthNames[Number(iso.slice(5, 7)) - 1]}`;
+/** "9 dek. 2026" from "2026-12-09" (lib/dates.ts). */
+export function formatShortDay(iso: string, locale: Locale): string {
+  return formatDate(iso, locale);
 }
 
-/** "3 dek", "3–5 dek" or "30 noy – 2 dek". */
-export function formatPauseRange(from: string, to: string, monthNames: readonly string[]): string {
-  if (from === to) return formatShortDay(from, monthNames);
-  if (from.slice(0, 7) === to.slice(0, 7)) return `${Number(from.slice(8, 10))}–${formatShortDay(to, monthNames)}`;
-  return `${formatShortDay(from, monthNames)} – ${formatShortDay(to, monthNames)}`;
+/** "3 dek. 2026", "3–5 dek. 2026" or "30 noy. – 2 dek. 2026" (lib/dates.ts). */
+export function formatPauseRange(from: string, to: string, locale: Locale): string {
+  return formatDayRange(from, to, locale);
 }
 
 export const CUSTOMER_PAUSE_ERRORS = [

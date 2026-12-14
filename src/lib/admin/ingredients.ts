@@ -336,14 +336,9 @@ export function priceUnitLabel(
   return withPieces && unit === "pack" && pieces !== null ? `${units.pack} (${pieces} ${units.pcs})` : units[unit];
 }
 
-/**
- * The day of a price change in Tashkent, numeric ("03.12.2026" in ru) so the server and the browser print the same
- * string. "" when it does not parse. The price sheet uses it.
- */
-// The language no longer changes the form; the parameter stays for the callers.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function formatChangeDay(iso: string, _locale: Locale): string {
-  return formatDateOnly(iso);
+/** The day of a price change in Tashkent: "3 dek. 2026" (lib/dates.ts). "" when it does not parse. The price sheet uses it. */
+export function formatChangeDay(iso: string, locale: Locale): string {
+  return formatDateOnly(iso, locale);
 }
 
 /** How many changes the ingredient form shows; older ones are counted, not listed. */

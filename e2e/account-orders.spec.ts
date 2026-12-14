@@ -1,4 +1,5 @@
 import { getDictionary } from "../src/i18n";
+import { formatDate } from "../src/lib/dates";
 import { orderProgress, renewDue, type ProgressOrder } from "../src/lib/account/order-status";
 import { addDays } from "../src/lib/order/rules";
 import { tashkentToday } from "../src/lib/order/days";
@@ -13,7 +14,7 @@ import { expect, test } from "./fixtures";
  */
 const locale = "ru";
 const t = getDictionary(locale);
-const short = (iso: string) => `${Number(iso.slice(8, 10))} ${t.order.monthNames[Number(iso.slice(5, 7)) - 1]}`;
+const short = (iso: string) => formatDate(iso, locale);
 
 test.beforeEach(async ({ context, baseURL }) => {
   await context.addCookies([{ name: SESSION_COOKIE, value: sessionCookie(), url: baseURL! }]);

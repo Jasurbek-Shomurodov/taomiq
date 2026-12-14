@@ -21,7 +21,7 @@ export type EquipmentListItem = {
   count: number;
   note: string;
   photo: string | null;
-  /** "Counted 25.11.2026, 14:05 · Aziz", already worded. */
+  /** "Counted 25 Nov 2026, 14:05 · Aziz", already worded. */
   counted: string;
   /** Name and note, folded (foldSearchText). */
   search: string;

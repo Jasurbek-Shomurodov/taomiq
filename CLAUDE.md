@@ -56,6 +56,7 @@ Don't run the full pipeline for something a few tool calls settle.
 - **Addresses:** production is `taomiq.uz` and `admin.taomiq.uz` only; local is `http://localhost:5555` and `http://admin.localhost:5555`. No `*.vercel.app` address is used, linked or shown anywhere.
 - **Outside-the-repo actions that cost money or cannot be undone** (buying, plan upgrades, deleting a project, domain, DNS zone or data, rotating keys) need the user's explicit yes first.
 - Every table exposed to the client has RLS enabled with explicit policies.
+- **Dates go through `src/lib/dates.ts`, nowhere else.** Every date a person sees (site, admin, Telegram messages, print sheets, exports' labels) is written by its functions: `formatDate` ("15 dek. 2026" / "15 дек. 2026" / "15 Dec 2026", `{ year: false }` → "15 dek."), `formatDay` (with the weekday), `formatDateTime` (Tashkent time), `formatDayRange`, `formatDayMonth`, `formatMonth`, `formatMonthShort`, `formatWeekday`. Always pass the reader's locale. Never call `toLocaleDateString`, `Intl.DateTimeFormat` for a date, or build a date from `slice()`d parts or a month-name array in a component. A form that is missing goes into `dates.ts` first. The numeric "15.12.2026" is only what the typed date field (`DateInput`, `formatDayNumeric` / `parseDayInput`) shows; the label beside a date field still uses the formatter.
 - Commit messages: imperative, describe the change (match existing history).
 
 ## 4. Commit author and where work runs (the user's rule, 27 November 2026)

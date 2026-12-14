@@ -8,8 +8,9 @@ import { ShellLocaleContext } from "../shell/ShellLocale";
 
 /**
  * The back office's date field. A browser's own date field writes the day the way the computer is set up
- * ("13/12/2026", "12/13/2026"), so this one is a text field that always reads "13.12.2026", like every date on the
- * screens (lib/dates.ts), with a calendar button that opens the browser's picker.
+ * ("13/12/2026", "12/13/2026"), so this one is a text field that always reads "13.12.2026" (lib/dates.ts, the one
+ * numeric form, kept for typing; every date shown as text reads "13 dek. 2026"), with a calendar button that opens
+ * the browser's picker.
  *
  * The form gets the day as "YYYY-MM-DD" under `name` (a hidden field, so a plain GET form works before the scripts
  * load). A typed day is read when the field is left or on Enter: day first, with dots, slashes, dashes or spaces.

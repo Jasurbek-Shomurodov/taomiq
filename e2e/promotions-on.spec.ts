@@ -36,7 +36,7 @@ const twoWeeksRule = () =>
   ru.durations.promoRuleUntil
     .replace("{name}", "Две недели")
     .replace("{pct}", "15")
-    .replace("{until}", dealDayLabel(twoWeeksLastDay(), t.monthNames));
+    .replace("{until}", dealDayLabel(twoWeeksLastDay(), "ru"));
 
 test("the prices with the promotions are the database's", () => {
   // 255 000 × 1.10 = 280 500 → 281 000; × 0.90 → 252 000. 255 000 × 1.05 = 267 750 → 268 000; × 0.85 → 228 000

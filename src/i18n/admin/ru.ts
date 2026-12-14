@@ -1065,7 +1065,7 @@ const ru = {
   /** Kitchen → Production: what to cook on a day (docs/plans/kitchen-day-sheet.md). */
   kitchen: {
     title: "Производство",
-    /** The top-bar title and the printed header: "ср, 25.11.2026 · день цикла 25". */
+    /** The top-bar title and the printed header: "ср, 25 ноя. 2026 · день цикла 25". */
     heading: (day: string, cycleDay: number | null) => (cycleDay === null ? day : `${day} · день цикла ${cycleDay}`),
     sheetName: "Производственный лист",
     /** Before the print time on a printed sheet. */

@@ -131,7 +131,7 @@ export function hasEquipmentErrors(errors: EquipmentErrors): boolean {
   return Object.keys(errors).length > 0;
 }
 
-/** "Посчитано 25.11.2026, 14:05 · Азиз": when the count was last set and by whom (Tashkent time). */
+/** "Посчитано 25 ноя. 2026, 14:05 · Азиз": when the count was last set and by whom (Tashkent time). */
 export function countedLine(item: Pick<Equipment, "counted_at" | "counted_by_name">, t: AdminDictionary, locale: Locale): string {
   const when = item.counted_at ? formatDateTime(item.counted_at, locale) : "—";
   const who = item.counted_by_name.trim();

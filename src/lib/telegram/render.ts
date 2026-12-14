@@ -1,5 +1,6 @@
 import { getAdminDictionary } from "@/i18n/admin";
 import { formatSum, plural, type Locale } from "@/i18n/config";
+import { formatDate, formatDay, formatMonth } from "@/lib/dates";
 import type { OutboxKind } from "./rules";
 
 /*
@@ -30,16 +31,15 @@ const list = (value: unknown): string[] =>
 
 const DAY_RE = /^(\d{4})-(\d{2})-(\d{2})/;
 
-/** "25.11.2026" from "2026-11-25"; "—" for anything else. */
-export function formatMessageDay(value: unknown): string {
+/** "25 noy. 2026" from "2026-11-25" in the message's language (lib/dates.ts); "—" for anything else. */
+export function formatMessageDay(value: unknown, locale: Locale): string {
   const match = typeof value === "string" ? DAY_RE.exec(value) : null;
-  return match ? `${match[3]}.${match[2]}.${match[1]}` : "—";
+  return match ? formatDate(match[0], locale) : "—";
 }
 
 type Texts = {
   currency: string;
   kcal: string;
-  months: readonly string[];
   daysShort: (n: number) => string;
   by: (name: string) => string;
   join: (items: string[]) => string;
@@ -119,7 +119,6 @@ type Texts = {
 const ru: Texts = {
   currency: "сум",
   kcal: "ккал",
-  months: ["Январь", "Февраль", "Март", "Апрель", "Май", "Июнь", "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь"],
   daysShort: (n) => `${n} дн.`,
   by: (name) => `Кто: ${name}`,
   join: (items) => items.join(", "),
@@ -235,7 +234,6 @@ const ru: Texts = {
 const uz: Texts = {
   currency: "soʻm",
   kcal: "kkal",
-  months: ["Yanvar", "Fevral", "Mart", "Aprel", "May", "Iyun", "Iyul", "Avgust", "Sentabr", "Oktabr", "Noyabr", "Dekabr"],
   daysShort: (n) => `${n} kun`,
   by: (name) => `Kim: ${name}`,
   join: (items) => items.join(", "),
@@ -351,7 +349,6 @@ const uz: Texts = {
 const en: Texts = {
   currency: "sum",
   kcal: "kcal",
-  months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"],
   daysShort: (n) => `${n} d`,
   by: (name) => `By: ${name}`,
   join: (items) => items.join(", "),
@@ -499,10 +496,9 @@ function dot(...parts: (string | null | false | undefined)[]): string | null {
   return kept.length > 0 ? kept.join(" · ") : null;
 }
 
-function monthName(value: unknown, x: Texts): string {
+function monthName(value: unknown, locale: Locale): string {
   const match = typeof value === "string" ? DAY_RE.exec(value) : null;
-  if (!match) return "—";
-  return `${x.months[Number(match[2]) - 1] ?? match[2]} ${match[1]}`;
+  return match ? formatMonth(match[0], locale) : "—";
 }
 
 function renderFinance(p: Payload, locale: Locale, investor: boolean): string {
@@ -514,7 +510,7 @@ function renderFinance(p: Payload, locale: Locale, investor: boolean): string {
   if (investor) {
     return lines(
       `${x.investor[act]}: ${money(p.amount, x)}`,
-      dot(label(t.finance.methods, p.payment_method), formatMessageDay(p.entry_date)),
+      dot(label(t.finance.methods, p.payment_method), formatMessageDay(p.entry_date, locale)),
       fields && x.finance.changedFields(fields),
       actor && x.by(actor),
       x.seeInvestor,
@@ -523,7 +519,7 @@ function renderFinance(p: Payload, locale: Locale, investor: boolean): string {
   const heading = p.entry_type === "income" ? x.finance.income[act] : x.finance.expense[act];
   return lines(
     `${heading}: ${money(p.amount, x)}`,
-    dot(label(t.finance.categories, p.category), label(t.finance.methods, p.payment_method), formatMessageDay(p.entry_date)),
+    dot(label(t.finance.categories, p.category), label(t.finance.methods, p.payment_method), formatMessageDay(p.entry_date, locale)),
     fields && x.finance.changedFields(fields),
     actor && x.by(actor),
     x.seeFinance,
@@ -539,7 +535,7 @@ function renderPurchase(p: Payload, locale: Locale): string {
   const fields = fieldList(list(p.fields), x.purchase.fieldNames, x);
   return lines(
     `${x.purchase[action(p.action)]}: ${money(p.amount, x)}`,
-    dot(count !== null && x.purchase.lines(count), label(t.finance.methods, p.payment_method), formatMessageDay(p.day)),
+    dot(count !== null && x.purchase.lines(count), label(t.finance.methods, p.payment_method), formatMessageDay(p.day, locale)),
     buyer && x.purchase.buyer(buyer),
     fields && x.purchase.changedFields(fields),
     actor && x.by(actor),
@@ -576,12 +572,12 @@ function renderOrder(p: Payload, locale: Locale): string {
       const pause = p.pause && typeof p.pause === "object" ? (p.pause as Payload) : null;
       if (pause && str(pause.from) && str(pause.to)) {
         const e = t.order.pauses.events;
-        const range = t.order.pauses.range(formatMessageDay(pause.from), formatMessageDay(pause.to));
+        const range = t.order.pauses.range(formatMessageDay(pause.from, locale), formatMessageDay(pause.to, locale));
         const byCustomer = pause.source === "customer";
         return lines(
           `${x.order.edited(no)}: ${t.order.pauses.field.toLocaleLowerCase(locale)}`,
           pause.action === "cancelled" ? e.cancelled(range) : e.added(range),
-          str(pause.end) && e.end(formatMessageDay(pause.end)),
+          str(pause.end) && e.end(formatMessageDay(pause.end, locale)),
           plan,
           byCustomer ? e.byCustomer : actor && x.by(actor),
           x.seeOrders,
@@ -610,7 +606,7 @@ function renderPayroll(p: Payload, locale: Locale): string {
     const unit = label(x.payroll.perUnit, p.rate_unit) ?? "";
     return lines(
       name ? `${x.payroll.rate[act]}: ${name}` : x.payroll.rate[act],
-      x.payroll.rateFrom(money(p.amount, x), unit, formatMessageDay(p.effective_from)),
+      x.payroll.rateFrom(money(p.amount, x), unit, formatMessageDay(p.effective_from, locale)),
       fields && x.payroll.changedFields(fields),
       actor && x.by(actor),
     );
@@ -620,8 +616,8 @@ function renderPayroll(p: Payload, locale: Locale): string {
     const kind = typeof p.action === "string" && p.action in x.payroll.employee ? (p.action as keyof Texts["payroll"]["employee"]) : act;
     return lines(
       name ? `${x.payroll.employee[kind]}: ${name}` : x.payroll.employee[kind],
-      str(p.joined_at) && kind === "added" ? x.payroll.firstDay(formatMessageDay(p.joined_at)) : null,
-      str(p.ended_at) && (kind === "ended" || kind === "resumed") ? x.payroll.lastDay(formatMessageDay(p.ended_at)) : null,
+      str(p.joined_at) && kind === "added" ? x.payroll.firstDay(formatMessageDay(p.joined_at, locale)) : null,
+      str(p.ended_at) && (kind === "ended" || kind === "resumed") ? x.payroll.lastDay(formatMessageDay(p.ended_at, locale)) : null,
       fields && x.payroll.changedFields(fields),
       actor && x.by(actor),
     );
@@ -631,7 +627,7 @@ function renderPayroll(p: Payload, locale: Locale): string {
   const amount = num(p.amount) !== null ? money(p.amount, x) : null;
   return lines(
     `${x.payroll.event[act]}: ${dot(kind, name) ?? "—"}`,
-    dot(amount, label(t.finance.methods, p.payment_method), formatMessageDay(p.event_date)),
+    dot(amount, label(t.finance.methods, p.payment_method), formatMessageDay(p.event_date, locale)),
     fields && x.payroll.changedFields(fields),
     actor && x.by(actor),
     (p.event_kind === "bonus" || p.event_kind === "fine") && x.seePayroll,
@@ -640,7 +636,7 @@ function renderPayroll(p: Payload, locale: Locale): string {
 
 function renderClose(p: Payload, locale: Locale): string {
   const x = TEXTS[locale];
-  const month = monthName(p.month_start, x);
+  const month = monthName(p.month_start, locale);
   const actor = str(p.actor);
   return lines(
     p.action === "reopened" ? x.close.reopened(month) : x.close.closed(month),
@@ -694,7 +690,7 @@ function renderDigest(p: Payload, locale: Locale): string {
         ];
 
   return lines(
-    d.title(formatMessageDay(p.day)),
+    d.title(formatMessageDay(p.day, locale)),
     "",
     d.yesterday,
     d.placed(n(y.placed)),
@@ -707,7 +703,7 @@ function renderDigest(p: Payload, locale: Locale): string {
     d.today,
     ...todayLines,
     "",
-    d.ending(ending, ending > 0 && str(p.ending_next) ? formatMessageDay(p.ending_next) : null),
+    d.ending(ending, ending > 0 && str(p.ending_next) ? formatMessageDay(p.ending_next, locale) : null),
     d.newOrders(n(p.new_orders)),
     problems > 0 && d.problems(problems),
   );
@@ -847,7 +843,7 @@ function changeValue(field: string, value: unknown): string {
     if (field === "markup_pct") return `${decimal(n)} %`;
     return decimal(n);
   }
-  if (typeof value === "string" && field === "cycle_anchor") return formatMessageDay(value);
+  if (typeof value === "string" && field === "cycle_anchor") return formatMessageDay(value, "ru");
   return typeof value === "string" ? value : JSON.stringify(value);
 }
 
@@ -930,7 +926,7 @@ function renderChange(p: Payload): string {
     table === "finance_fee_rates"
       ? dot(
           num(detail.rate_bp) !== null ? `${decimal((num(detail.rate_bp) ?? 0) / 100)} %` : null,
-          str(detail.since) && `с ${formatMessageDay(detail.since)}`,
+          str(detail.since) && `с ${formatMessageDay(detail.since, "ru")}`,
         )
       : null;
   const shownItems =
@@ -949,12 +945,10 @@ function renderChange(p: Payload): string {
   );
 }
 
-/** "пн, 14 декабря" for a Tashkent calendar day "YYYY-MM-DD"; the day as given when it is not one. */
+/** "пн, 14 дек. 2026" for a Tashkent calendar day "YYYY-MM-DD" (lib/dates.ts); "—" when it is not one. */
 export function menuDayLabel(day: unknown): string {
-  if (typeof day !== "string" || !DAY_RE.test(day)) return "—";
-  const date = new Date(`${day.slice(0, 10)}T12:00:00+05:00`);
-  if (Number.isNaN(date.getTime())) return day;
-  return date.toLocaleDateString("ru-RU", { timeZone: "Asia/Tashkent", weekday: "short", day: "numeric", month: "long" });
+  const match = typeof day === "string" ? DAY_RE.exec(day) : null;
+  return match ? formatDay(match[0], "ru") : "—";
 }
 
 /**

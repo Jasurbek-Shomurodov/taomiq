@@ -547,7 +547,7 @@ function ArchivedLevel({
         </p>
         <p className="adm-caption tabular-nums">
           {l.mealsCount(level.meals)}
-          {level.archivedAt && ` · ${l.archivedOn(formatDate(level.archivedAt))}`}
+          {level.archivedAt && ` · ${l.archivedOn(formatDate(level.archivedAt, locale))}`}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-1">

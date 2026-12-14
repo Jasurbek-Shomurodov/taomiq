@@ -197,14 +197,12 @@ export function formatPhone(phone: string): string {
   return m ? `+998 ${m[1]} ${m[2]}-${m[3]}-${m[4]}` : phone;
 }
 
-/** Timestamp in Tashkent time: "23.11.2026, 14:05" in every language (lib/dates.ts, the one date formatter). */
-// The language no longer changes the form; the parameter stays for the callers.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function formatDateTime(iso: string, _locale: Locale = "ru"): string {
-  return formatMoment(iso);
+/** Timestamp in Tashkent time: "23 noy. 2026, 14:05" (lib/dates.ts, the one date formatter). */
+export function formatDateTime(iso: string, locale: Locale): string {
+  return formatMoment(iso, locale);
 }
 
-/** A calendar date (YYYY-MM-DD) with the weekday: "пн, 24.11.2026" (ru), "Dush, 24.11.2026" (uz). */
-export function formatDay(date: string, locale: Locale = "ru"): string {
+/** A calendar date (YYYY-MM-DD) with the weekday: "пн, 24 ноя. 2026" (ru), "Dush, 24 noy. 2026" (uz). */
+export function formatDay(date: string, locale: Locale): string {
   return formatWeekDay(date, locale);
 }

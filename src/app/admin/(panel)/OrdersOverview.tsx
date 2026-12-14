@@ -2,7 +2,7 @@ import { CalendarCheck, ChartColumn, Inbox, ShoppingBag, Wallet } from "lucide-r
 import type { ReactNode } from "react";
 import { RollingNumber } from "@/components/motion/RollingNumber";
 import { getAdminDictionary } from "@/i18n/admin";
-import { formatSum, htmlLang, type Locale } from "@/i18n/config";
+import { formatSum, type Locale } from "@/i18n/config";
 import { ORDER_STATUSES } from "@/lib/admin/orders";
 import {
   STATS_ROW_CAP,
@@ -22,17 +22,11 @@ import { ProgressRow, TONE_FILL } from "../kit/ProgressRow";
 import { Segmented } from "../kit/Segmented";
 import { StatTile } from "../kit/StatTile";
 import { ORDER_STATUS_TONES } from "./orders/StatusBadge";
-import { formatDayMonth } from "@/lib/dates";
+import { formatDay, formatDayMonth } from "@/lib/dates";
 
 export type ChartMode = "orders" | "value";
 
 const DASH = "—";
-
-/** "YYYY-MM-DD" as a Date at UTC midnight, formatted in UTC: the calendar day as written, in any server zone. */
-function dayDate(day: string): Date {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d));
-}
 
 /**
  * The owner's order figures: KPI tiles, the 30-day chart, status, program and source breakdowns. Rendered for owners
@@ -184,8 +178,7 @@ function OrderBreakdowns({
   side?: ReactNode;
 }) {
   const t = getAdminDictionary(locale);
-  const lang = htmlLang[locale];
-  const longDay = new Intl.DateTimeFormat(lang, { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+  const longDay = (day: string) => formatDay(day, locale, { year: false });
   const pick = (tally: Tally) => (chart === "value" ? tally.value : tally.orders);
   const show = (tally: Tally) => (chart === "value" ? sum(tally.value) : String(tally.orders));
   const last = summary.days.length - 1;
@@ -194,9 +187,9 @@ function OrderBreakdowns({
     key: day.day,
     value: pick(day),
     display: show(day),
-    label: day.isToday ? `${t.home.today}, ${longDay.format(dayDate(day.day))}` : longDay.format(dayDate(day.day)),
+    label: day.isToday ? `${t.home.today}, ${longDay(day.day)}` : longDay(day.day),
     // Today and every seventh day back from it.
-    axis: (last - i) % 7 === 0 ? formatDayMonth(day.day) : undefined,
+    axis: (last - i) % 7 === 0 ? formatDayMonth(day.day, locale) : undefined,
     current: day.isToday,
   }));
   const top = Math.max(0, ...bars.map((bar) => bar.value));
