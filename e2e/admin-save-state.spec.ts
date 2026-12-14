@@ -1,5 +1,6 @@
 import type { Locator, Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
+import { formatSum } from "../src/i18n/config";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { expect, test } from "./fixtures";
 
@@ -45,7 +46,7 @@ test("a program's Save stays off until a field changes, and off again when it is
   await expect(save).toBeDisabled();
   await expect(save).toHaveAttribute("aria-disabled", "true");
 
-  await price.fill(String(Number(original) + 1000));
+  await price.fill(String(Number(original.replace(/\D/g, "")) + 1000));
   await expect(save).toBeEnabled();
   await expect(save).not.toHaveAttribute("aria-disabled", "true");
   await price.fill(original);
@@ -67,7 +68,8 @@ test("a program's Save stays off until a field changes, and off again when it is
   await add.getByRole("button", { name: l.addButton }).click();
   await expect(page.getByText(l.added)).toBeVisible();
   const added = shown(page.getByLabel(p.priceAria(1700)));
-  await expect(added).toHaveValue("250000");
+  // A money field groups its digits as they are typed (kit/MoneyInput.tsx).
+  await expect(added).toHaveValue(formatSum(250000));
   await expect(save).toBeDisabled();
   await added.fill("260000");
   await expect(save).toBeEnabled();

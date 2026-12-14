@@ -33,7 +33,8 @@ import { isGrantableRole } from "./roles";
 export type FormState = { error?: string; ok?: string };
 
 const text = (form: FormData, key: string) => String(form.get(key) ?? "").trim();
-const num = (form: FormData, key: string) => Number(String(form.get(key) ?? "").replace(",", "."));
+// Spaces (also no-break ones, as a money field groups thousands: "245 000") are not part of a number.
+const num = (form: FormData, key: string) => Number(String(form.get(key) ?? "").replace(/\s/g, "").replace(",", "."));
 
 // ---------- session ----------
 

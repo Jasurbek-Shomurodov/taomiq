@@ -13,6 +13,7 @@ import { addLevel, archiveLevel, deleteLevel, restoreLevel, updateLevel, type Le
 import { ConfirmDialog } from "../../ConfirmDialog";
 import { SaveButton } from "../../kit/SaveButton";
 import { Panel } from "../../kit/Panel";
+import { MoneyInput } from "@/app/admin/kit/MoneyInput";
 
 /*
  * The calorie levels' own actions on the Programs page (docs/plans/calorie-levels.md, slice 1): change a level's
@@ -456,15 +457,7 @@ export function AddLevel({
             {withPrice && (
               <label className="adm-label w-40" htmlFor={`${idPrefix}-price`}>
                 <span className="adm-caption font-medium">{l.price}</span>
-                <input
-                  id={`${idPrefix}-price`}
-                  type="number"
-                  inputMode="numeric"
-                  step="1000"
-                  value={price}
-                  onChange={(event) => setPrice(event.target.value)}
-                  className="adm-input tabular-nums"
-                />
+                <MoneyInput id={`${idPrefix}-price`} value={price} onValueChange={setPrice} />
               </label>
             )}
           </div>

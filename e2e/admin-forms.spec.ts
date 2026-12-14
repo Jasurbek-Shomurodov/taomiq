@@ -1,7 +1,8 @@
 import type { Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
-import { formatSum } from "../src/i18n/config";
+import { formatSum, groupDigits } from "../src/i18n/config";
 import { formatDateTime as orderMoment, formatDay as orderDay } from "../src/lib/admin/orders";
+import { moneyDigits } from "../src/app/admin/kit/MoneyInput";
 import { formatDate, formatDateTime, formatDay, formatDayNumeric, formatDayRange, formatMonth, parseDayInput } from "../src/lib/dates";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { expect, test } from "./fixtures";
@@ -161,4 +162,23 @@ test("orders: what comes from the site is a request, on its own page, until it i
   await expect(page.locator("main")).toContainText(ru.requests.ordersLead);
   await page.goto(adminURL("/requests"));
   await expect(page.locator("main")).toContainText(ru.requests.lead);
+});
+
+test("a money field groups its digits as they are typed and keeps the caret after the same digit", async ({ page, adminURL }, info) => {
+  expect(groupDigits("23423423423")).toBe("23 423 423 423");
+  expect(moneyDigits("23 423,5 сум")).toBe("234235");
+  expect(moneyDigits("007")).toBe("7");
+  await signIn(page, adminURL, info.title, info.project.name);
+  await page.goto(adminURL("/purchases"));
+  const field = page.getByPlaceholder(ru.purchases.amount).first();
+  await field.pressSequentially("23423423423");
+  await expect(field).toHaveValue(groupDigits("23423423423"));
+  // A digit typed in the middle stays where it was typed.
+  await field.evaluate((node: HTMLInputElement) => node.setSelectionRange(2, 2));
+  await field.press("Backspace");
+  await expect(field).toHaveValue(groupDigits("2423423423"));
+  expect(await field.evaluate((node: HTMLInputElement) => node.selectionStart)).toBe(1);
+  // Letters do not get in.
+  await field.pressSequentially("abc");
+  await expect(field).toHaveValue(groupDigits("2423423423"));
 });

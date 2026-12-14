@@ -45,6 +45,7 @@ import { ingredientProblem } from "../ingredients/IngredientForm";
 import { formIngredient, type FormIngredient } from "./form-ingredient";
 import { IngredientPicker } from "./IngredientPicker";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
+import { MoneyInput } from "@/app/admin/kit/MoneyInput";
 
 /*
  * The purchase form (docs/plans/zarkebab-feature-port.md, slice 6): a new market receipt (/purchases, tab New) or the
@@ -555,16 +556,14 @@ function LineRow({
             <span className="sr-only">
               {tp.amount}, {tp.lineLabel(position)}
             </span>
-            <input
-              inputMode="numeric"
-              autoComplete="off"
+            <MoneyInput
               placeholder={tp.amount}
               maxLength={16}
               value={line.amount}
-              onChange={(event) => onChange({ amount: event.target.value })}
+              onValueChange={(amount) => onChange({ amount })}
               aria-invalid={show("amount") || undefined}
               aria-describedby={message.length ? errorId : undefined}
-              className="adm-input w-full tabular-nums max-sm:px-2"
+              className="adm-input w-full max-sm:px-2"
             />
           </label>
           {!readOnly && (
@@ -716,13 +715,12 @@ function QuickAdd({
           </label>
           <label className="adm-label">
             {ti.columns.price}
-            <input
+            <MoneyInput
               value={price}
-              onChange={(e) => setPrice(e.target.value)}
-              inputMode="numeric"
+              onValueChange={setPrice}
               maxLength={20}
               placeholder={tp.optional}
-              className="adm-input font-normal tabular-nums"
+              className="adm-input font-normal"
               aria-invalid={Boolean(fields.usual_price) || undefined}
             />
           </label>

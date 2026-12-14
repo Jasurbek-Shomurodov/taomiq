@@ -13,6 +13,7 @@ import { backdateEarliest } from "@/lib/admin/finance/settings";
 import { FormMessage } from "../FormMessage";
 import { DateInput } from "../../../../kit/DateInput";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
+import { MoneyInput } from "@/app/admin/kit/MoneyInput";
 
 /**
  * A payment, bonus, fine or absence for one person. A payment asks how it was paid, a fine for its reason (required),
@@ -119,19 +120,16 @@ export function EventForm({
         {kind !== "absence" && (
           <label className="adm-label" htmlFor={`${id}-amount`}>
             {p.amount}
-            <input
+            <MoneyInput
               id={`${id}-amount`}
               name="amount"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
               required
               maxLength={20}
               placeholder={p.amountPlaceholder}
               value={amount}
-              onChange={(event) => edit(setAmount)(event.currentTarget.value)}
+              onValueChange={edit(setAmount)}
               disabled={pending}
-              className="adm-input tabular-nums"
+              className="adm-input"
             />
           </label>
         )}

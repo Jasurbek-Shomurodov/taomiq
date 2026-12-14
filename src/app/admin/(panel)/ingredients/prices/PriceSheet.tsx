@@ -22,6 +22,7 @@ import { EmptyState } from "../../../kit/EmptyState";
 import { IngredientIconChip } from "../../../kit/IconPicker";
 import { Panel } from "../../../kit/Panel";
 import { TopBarActions } from "../../../shell/TopBarSlot";
+import { MoneyInput } from "@/app/admin/kit/MoneyInput";
 
 /** One ingredient in use, as the sheet needs it; the server page builds these. */
 export type PriceRow = {
@@ -342,20 +343,18 @@ export function PriceSheet({
                         )}
                       </div>
                       <label className="col-start-2 flex min-w-0 items-center gap-2 sm:shrink-0">
-                        <input
+                        <MoneyInput
                           data-price={row.id}
                           value={values[row.id] ?? ""}
-                          onChange={(event) => setValue(row.id, event.target.value)}
+                          onValueChange={(digits) => setValue(row.id, digits)}
                           onBlur={() => tidy(row.id)}
                           onKeyDown={onKeyDown}
-                          inputMode="numeric"
                           enterKeyHint="next"
-                          autoComplete="off"
                           maxLength={20}
                           aria-label={tp.fieldLabel(row.title, row.unit)}
                           aria-invalid={bad || undefined}
                           aria-describedby={bad ? errorId : undefined}
-                          className="adm-input min-h-11 min-w-0 flex-1 text-right font-normal tabular-nums sm:w-36 sm:flex-none"
+                          className="adm-input min-h-11 min-w-0 flex-1 text-right font-normal sm:w-36 sm:flex-none"
                         />
                         <span aria-hidden="true" className="text-[16px] leading-tight text-adm-muted max-sm:min-w-[6.5rem] max-sm:whitespace-nowrap sm:w-14">
                           {tp.perUnit(row.unit)}

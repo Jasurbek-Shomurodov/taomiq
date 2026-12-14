@@ -19,6 +19,7 @@ import { formatEntryDay } from "@/lib/admin/finance/month";
 import { backdateEarliest } from "@/lib/admin/finance/settings";
 import { DateInput } from "../../../kit/DateInput";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
+import { MoneyInput } from "@/app/admin/kit/MoneyInput";
 
 /**
  * One record of the ledger: what it is (expense, investor money, other income), the date, the category (expenses
@@ -177,20 +178,17 @@ export function EntryForm({
 
         <label className="adm-label" htmlFor={`${id}-amount`}>
           {r.amount}
-          <input
+          <MoneyInput
             ref={amountRef}
             id={`${id}-amount`}
             name="amount"
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
             required
             maxLength={20}
             placeholder={r.amountPlaceholder}
             value={amount}
-            onChange={(event) => edit(setAmount)(event.currentTarget.value)}
+            onValueChange={edit(setAmount)}
             disabled={pending}
-            className="adm-input tabular-nums"
+            className="adm-input"
           />
         </label>
 

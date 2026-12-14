@@ -20,6 +20,7 @@ import { EnglishField } from "../EnglishField";
 import { pct, resultClass, signed } from "../finance/figures";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 import { AddLevel, ArchivedLevels, LevelCard, Said, type LevelView } from "./Levels";
+import { MoneyInput } from "@/app/admin/kit/MoneyInput";
 
 /**
  * One settings row: the label (and a hint) on the left, the control on the right. On phones the control drops
@@ -321,10 +322,10 @@ export function ProgramForm({
               <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
                 <label className="adm-label w-40">
                   <span className="adm-caption font-medium">{p.pricePerDay}</span>
-                  <input
+                  <MoneyInput
                     aria-label={p.priceAria(variant.kcal)}
-                    name={`price_${variant.id}`} type="number" min="0" step="1000" required
-                    defaultValue={variant.price_per_day} className="adm-input tabular-nums"
+                    name={`price_${variant.id}`} required
+                    defaultValue={String(variant.price_per_day)}
                   />
                 </label>
                 <SwitchRow

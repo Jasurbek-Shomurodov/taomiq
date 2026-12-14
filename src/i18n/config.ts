@@ -67,7 +67,13 @@ export function plural(n: number, forms: readonly string[], locale?: Locale): st
  * Written as an escape so an editor cannot turn it into a plain space.
  */
 export function formatSum(amount: number): string {
-  return Math.round(amount)
-    .toString()
-    .replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+  return groupDigits(Math.round(amount).toString());
+}
+
+/**
+ * The same grouping on a string of digits, so a money field can show what is being typed ("23423423423" →
+ * "23 423 423 423") without turning it into a number first. A leading "-" stays in front.
+ */
+export function groupDigits(digits: string): string {
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }

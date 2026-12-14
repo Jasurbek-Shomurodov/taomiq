@@ -47,7 +47,7 @@ test("the catalogue groups ingredients by category and filters those without a p
   await expect(page.getByRole("link", { name: /Морковь/ })).toHaveCount(0);
 });
 
-test("the price sheet saves typed prices together and refuses a bad one", async ({ page, adminURL }, info) => {
+test("the price sheet saves typed prices together and takes only digits", async ({ page, adminURL }, info) => {
   await signIn(page, adminURL, info.title, info.project.name);
   await page.goto(adminURL("/ingredients/prices"));
 
@@ -58,16 +58,15 @@ test("the price sheet saves typed prices together and refuses a bad one", async 
   await expect(priceField(page, "Свёкла")).toHaveCount(0);
 
   await priceField(page, "Говядина").fill("45000");
+  await expect(priceField(page, "Говядина")).toHaveValue(formatSum(45000));
+  // A money field lets only digits in (kit/MoneyInput.tsx): no decimals, nothing to refuse later.
   await priceField(page, "Огурцы").fill("12,5");
+  await expect(priceField(page, "Огурцы")).toHaveValue("125");
   await expect(page.locator("li[data-changed]").filter({ hasText: "Говядина" })).toContainText(tp.changedMark);
-  await expect(page.getByText(tp.rowInvalid)).toBeVisible();
+  await expect(page.getByText(tp.rowInvalid)).toHaveCount(0);
 
   // The bottom bar's Save (the top bar's is hidden on a phone, where the bottom bar has its own).
   const save = page.getByRole("button", { name: new RegExp(`^${tp.save}`) }).filter({ visible: true }).last();
-  await save.click();
-  await expect(page.getByText(tp.invalid)).toBeVisible();
-  // Refused before anything was sent; the typed price is still there.
-  await expect(priceField(page, "Говядина")).toHaveValue(formatSum(45000));
   await priceField(page, "Огурцы").fill("");
   await save.click();
   await expect(page.getByText(tp.saved(1))).toBeVisible();

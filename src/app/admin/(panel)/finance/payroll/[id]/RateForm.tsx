@@ -10,6 +10,7 @@ import { FINANCE_LIMITS } from "@/lib/admin/finance/categories";
 import { PAYROLL_LIMITS, RATE_UNITS, type RateUnit } from "@/lib/admin/finance/payroll";
 import { FormMessage } from "../FormMessage";
 import { DateInput } from "../../../../kit/DateInput";
+import { MoneyInput } from "@/app/admin/kit/MoneyInput";
 
 /**
  * A new rate for one person from a day on (today by default; a later day for an agreed raise, an earlier one to
@@ -88,19 +89,16 @@ export function RateForm({
 
         <label className="adm-label" htmlFor={`${id}-amount`}>
           {p.rateAmount}
-          <input
+          <MoneyInput
             id={`${id}-amount`}
             name="amount"
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
             required
             maxLength={20}
             placeholder={p.ratePlaceholder}
             value={amount}
-            onChange={(event) => edit(setAmount)(event.currentTarget.value)}
+            onValueChange={edit(setAmount)}
             disabled={pending}
-            className="adm-input tabular-nums"
+            className="adm-input"
           />
         </label>
 

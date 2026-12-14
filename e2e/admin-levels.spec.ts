@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
+import { formatSum } from "../src/i18n/config";
 import {
   menuChanges,
   menuForNewLevel,
@@ -185,7 +186,7 @@ test("the owner adds a level, archives one and restores it; a level with a live 
   const added = level(page, 2000);
   await expect(added).toBeVisible();
   await expect(page.getByRole("checkbox", { name: t.programs.showAria(2000) })).not.toBeChecked();
-  await expect(page.getByLabel(t.programs.priceAria(2000))).toHaveValue("270000");
+  await expect(page.getByLabel(t.programs.priceAria(2000))).toHaveValue(formatSum(270000));
   const order = await page.getByRole("group", { name: /^\d+ ккал$/ }).allInnerTexts();
   const kcals = order.map((text) => Number(text.match(/^(\d+) ккал/)?.[1]));
   expect(kcals.slice(0, 3)).toEqual([1800, 2000, 2200]);

@@ -28,6 +28,7 @@ import { Notice } from "../../kit/Notice";
 import { Panel } from "../../kit/Panel";
 import { SwitchRow } from "../../kit/SwitchRow";
 import { TopBarActions } from "../../shell/TopBarSlot";
+import { MoneyInput } from "@/app/admin/kit/MoneyInput";
 
 const FORM_ID = "ingredient-form";
 
@@ -285,14 +286,12 @@ export function IngredientForm({
                 </select>
               </Field>
               <Field label={ti.usualPrice} hint={ti.usualPriceHint} error={problem("usual_price")}>
-                <input
+                <MoneyInput
                   name="usual_price"
-                  inputMode="numeric"
-                  autoComplete="off"
                   maxLength={20}
                   defaultValue={initial.usual_price}
                   aria-invalid={Boolean(errors.usual_price) || undefined}
-                  className="adm-input font-normal tabular-nums"
+                  className="adm-input font-normal"
                 />
               </Field>
               <Field label={ti.pieces} hint={ti.piecesHint} error={problem("pieces_per_unit")}>
