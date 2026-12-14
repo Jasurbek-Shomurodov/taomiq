@@ -61,20 +61,23 @@
 .bg-forest-soft,
 .surface-light {
   /* Warm paper (13 December 2026): a cream page, warm-white cards and sand panels instead of white and grey, the
-     brand's graphite for text instead of black, and forest for filled controls. Easier on the eyes, same ratios. */
-  --background: #f8f5ef;
+     brand's graphite for text instead of black, and forest for filled controls. Easier on the eyes, same ratios.
+     14 December 2026 (docs/plans/warm-wide-motion.md, slice 1): the neutrals are the same warm family as the back
+     office's (--adm-*), so both products share one page, panel, hairline and text colour. Ratios in
+     docs/01-brand-foundation.md, "Product surfaces". */
+  --background: #f7f3ec;
   --card: #fffdfa;
   --popover: #fffdfa;
-  --muted: #f1ece3;
-  --secondary: #f1ece3;
-  --accent: #ebe5da;
-  --foreground: #2b2a27;
-  --muted-foreground: #5f5d55;
+  --muted: #f1ebe2;
+  --secondary: #f1ebe2;
+  --accent: #ece5da;
+  --foreground: #22201c;
+  --muted-foreground: #68625a;
   --primary: #183c34;
   --primary-foreground: #fbf8f2;
   /* The primary button under the pointer: a step lighter than the forest. */
   --primary-hover: #23493f;
-  --border: #e7e0d4;
+  --border: #e7dfd3;
   --input: #d5cdbf;
   --ring: #183c34;
   --mark-bg: #183c34;
@@ -112,8 +115,10 @@
   --warm-tint: #fff1e8;
 
   /* Semantic tones, one definition for the public site and the back office: an ink (text and icons, 4.5:1 and up on
-     the page, card, panel and its own tint), a tint (a pale surface) and a line (a border, the ink at 30 %). */
-  --success: #1d7a52;
+     the page, card, panel and its own tint), a tint (a pale surface) and a line (a border, the ink at 30 %). The
+     success ink is a step darker than the protein mark (#1d7a52) since 14 December 2026: on the warm panel and the
+     hovered row #1d7a52 fell to 4.5 and 4.2:1. */
+  --success: #1b744e;
   --success-tint: #e7f4ec;
   --warning: #8a5100;
   --warning-tint: #fcf1dc;
@@ -188,37 +193,40 @@
 
 /* Dark theme. data-theme on <html> comes from an inline script before the first paint: components/theme.tsx on the
    public site (the person's choice in localStorage, else the device), admin/shell/theme.tsx in the back office (its
-   own cookie). Screens only, so paper prints light. The neutral near-black family of the back office: a black page,
-   surfaces raised by getting lighter (plus the hairline), near-white text and filled controls; accents and tones
-   lightened so every pair keeps its ratio (scripts/check-contrast.mjs). The forest bands and .surface-light keep the
-   light roles (above), so they look the same in both themes. */
+   own cookie). Screens only, so paper prints light. The warm charcoal family the back office shares: a brown-black
+   page, surfaces raised by getting lighter (plus the hairline), warm off-white text, ivory filled controls; accents
+   and tones lightened so every pair keeps its ratio (scripts/check-contrast.mjs). The forest bands and .surface-light
+   keep the light roles (above), so they look the same in both themes. */
 @media screen {
   :root[data-theme="dark"] {
     color-scheme: dark;
 
-    --background: #0a0a0a;
-    --card: #141414;
-    --popover: #141414;
-    --muted: #1c1c1f;
-    --secondary: #1c1c1f;
-    --accent: #232326;
-    --foreground: #fafafa;
-    --muted-foreground: #a1a1aa;
-    --primary: #fafafa;
-    --primary-foreground: #0a0a0a;
-    --primary-hover: #e4e4e7;
-    --border: #27272a;
-    --input: #3f3f46;
-    --ring: #d4d4d8;
-    --mark-bg: #fafafa;
-    --mark-fg: #0a0a0a;
+    /* Warm charcoal (14 December 2026, docs/plans/warm-wide-motion.md): the back office's dark family, a brown-black
+       page instead of neutral black, raised surfaces a step lighter, warm off-white text, ivory filled controls with
+       forest labels. */
+    --background: #13110f;
+    --card: #1c1916;
+    --popover: #1c1916;
+    --muted: #221e1a;
+    --secondary: #221e1a;
+    --accent: #2a2520;
+    --foreground: #f4efe8;
+    --muted-foreground: #aca296;
+    --primary: #f6f1e8;
+    --primary-foreground: #183c34;
+    --primary-hover: #e9e1d3;
+    --border: #352e28;
+    --input: #4a4139;
+    --ring: #d9d0c4;
+    --mark-bg: #f4efe8;
+    --mark-fg: #13110f;
     --brand-ink: #f6f1e8;
     --color-gold-ink: #d2b578;
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 30%), 0 20px 40px -20px rgb(0 0 0 / 70%);
-    --shadow-float: 0 2px 4px rgb(0 0 0 / 30%), 0 28px 48px -20px rgb(0 0 0 / 80%);
-    --scrim: rgb(0 0 0 / 0.6);
-    --selected: #fafafa;
-    --on-selected: #0a0a0a;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 34%), 0 20px 40px -20px rgb(0 0 0 / 75%);
+    --shadow-float: 0 2px 4px rgb(0 0 0 / 34%), 0 28px 48px -20px rgb(0 0 0 / 85%);
+    --scrim: rgb(8 6 4 / 0.62);
+    --selected: #f4efe8;
+    --on-selected: #13110f;
 
     --warm-ink: #f5a673;
     --warm-tint: #2b180d;
@@ -233,6 +241,14 @@
     --macro-protein: #4cc38a;
     --macro-fat: #e0b252;
     --macro-carbs: #f08a4b;
+  }
+}
+
+/* The first frame in the dark theme: the canvas is the page colour before the body paints (and under an overscroll),
+   never the browser's default dark grey. The back office repeats it in admin.css with its --adm-page (same value). */
+@media screen {
+  html[data-theme="dark"] {
+    background-color: var(--background);
   }
 }
 
@@ -304,28 +320,30 @@
 
 /* Back-office kit tokens (docs/plans/admin-portal-upgrade.md). Defined only under .admin (the admin <body>), so the
    public site never sees them. Every panel colour goes through these, so the dark theme is a variable swap.
-   Light values are the design language's roles (docs/plans/premium-minimal-redesign.md): neutral canvas, white
-   panels, black filled controls; gold survives only as the highlight. */
+   Warm neutrals (14 December 2026, docs/plans/warm-wide-motion.md, slice 1; measured ratios in
+   docs/01-brand-foundation.md, "Product surfaces"): a cream canvas, white panels, sand insets, graphite text, forest
+   filled controls with ivory labels, the apricot warm ink for the selected marker and links, gold for the highlight. */
 .admin {
-  --adm-page: #fafafa;
-  --adm-surface: #fff;
-  --adm-surface-muted: #f4f4f5;
-  --adm-hover: #f0f0f1;
-  --adm-border: #e5e5e5;
-  --adm-hairline: color-mix(in srgb, #e5e5e5 70%, transparent);
-  --adm-text: #0a0a0a;
-  --adm-text-muted: #5f5f66;
-  /* Ink: filled controls and the active marker. -ink is accent-coloured text, -tint a pale selected surface,
-     on-accent the text on an accent fill. */
-  --adm-accent: #0a0a0a;
-  --adm-accent-hover: #2a2a2d;
-  --adm-accent-ink: #0a0a0a;
-  --adm-accent-tint: #f0f0f1;
-  --adm-on-accent: #fff;
+  --adm-page: #f7f3ec;
+  --adm-surface: #ffffff;
+  --adm-surface-muted: #f1ebe2;
+  --adm-hover: #ece5da;
+  --adm-border: #e7dfd3;
+  --adm-hairline: color-mix(in srgb, #e7dfd3 70%, transparent);
+  --adm-text: #22201c;
+  --adm-text-muted: #68625a;
+  /* Forest: filled controls (--adm-accent, ivory label --adm-on-accent). -ink is the selected marker's colour (the
+     active tab and sidebar row, links, the toast's icon): the warm ink, 5.4:1 and up on every panel; -tint the pale
+     selected surface behind it. */
+  --adm-accent: #183c34;
+  --adm-accent-hover: #23493f;
+  --adm-accent-ink: #a63c0b;
+  --adm-accent-tint: #fbe9dc;
+  --adm-on-accent: #f6f1e8;
   /* Gold: the new-orders count. Too light for small text on white, so text on gold is forest. */
   --adm-highlight: var(--color-gold);
   --adm-on-highlight: var(--color-forest);
-  --adm-ring: #0a0a0a;
+  --adm-ring: #a63c0b;
   /* Status tones: the shared semantic inks (:root above), so the dark theme's values come from there too. */
   --adm-positive: var(--success);
   --adm-negative: var(--danger);
@@ -342,51 +360,52 @@
   --adm-radius-control: 10px;
   --adm-radius-card: 12px;
   --adm-radius-dialog: 20px;
-  /* A card: hairline plus a soft, wide, low shadow (--shadow-card). */
-  --adm-shadow: 0 1px 2px rgb(0 0 0 / 4%), 0 20px 40px -20px rgb(0 0 0 / 18%);
+  /* A card: hairline plus a soft, wide, low shadow (--shadow-card). Warm brown, not black, as on the public site. */
+  --adm-shadow: 0 1px 2px rgb(60 40 20 / 5%), 0 20px 40px -20px rgb(60 40 20 / 20%);
   /* The selected segment's lift, a hovered card (--shadow-float), and the drawer over the page. */
-  --adm-shadow-pill: 0 1px 2px rgb(0 0 0 / 12%), 0 1px 1px rgb(0 0 0 / 4%);
-  --adm-shadow-lift: 0 2px 6px rgb(0 0 0 / 5%), 0 28px 48px -20px rgb(0 0 0 / 26%);
-  --adm-shadow-pop: 0 24px 64px -16px rgb(0 0 0 / 28%);
-  /* Behind the drawer and dialogs. */
-  --adm-scrim: rgb(10 10 10 / 45%);
+  --adm-shadow-pill: 0 1px 2px rgb(60 40 20 / 12%), 0 1px 1px rgb(60 40 20 / 5%);
+  --adm-shadow-lift: 0 2px 6px rgb(60 40 20 / 6%), 0 28px 48px -20px rgb(60 40 20 / 28%);
+  --adm-shadow-pop: 0 24px 64px -16px rgb(60 40 20 / 30%);
+  /* Behind the drawer and dialogs: the public site's warm scrim. */
+  --adm-scrim: rgb(38 32 22 / 45%);
   /* The skeleton's moving highlight. */
   --adm-shimmer: color-mix(in srgb, #fff 65%, transparent);
-  /* Brand ink: ink here, near-white in the dark theme. The logo's TAOM and TQ (.adm-logo in admin.css) and the
-     sign-in screens' headings and labels. */
-  --adm-brand-ink: #0a0a0a;
+  /* Brand ink: the logo's TAOM and TQ (.adm-logo in admin.css) and the sign-in screens' headings and labels. Forest
+     here and ivory in the dark theme, as the brandbook's logo rules say. */
+  --adm-brand-ink: #183c34;
   --adm-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* Dark theme (shell/theme.tsx sets data-theme on <html>). Screens only: printed sheets keep the light tokens and
-   admin.css's print rules. The design language's neutral near-black: a black page, raised grey surfaces, near-white
-   text and near-white filled controls with black labels, gold highlight. The status tones (--adm-positive …) read the
-   shared semantic tokens, whose dark values (:root[data-theme="dark"]) keep text and controls at 4.5:1 and up. */
+   admin.css's print rules. Warm charcoal: a brown-black page, raised surfaces a step lighter, warm off-white text,
+   ivory filled controls with forest labels, the light warm ink for the selected marker, gold highlight. The status
+   tones (--adm-positive …) read the shared semantic tokens, whose dark values (:root[data-theme="dark"]) keep text
+   and controls at 4.5:1 and up. */
 @media screen {
   :root[data-theme="dark"] .admin {
-    --adm-page: #0a0a0a;
-    --adm-surface: #141414;
-    --adm-surface-muted: #1c1c1f;
-    --adm-hover: #232326;
-    --adm-border: #27272a;
-    --adm-hairline: color-mix(in srgb, #27272a 75%, transparent);
-    --adm-text: #fafafa;
-    --adm-text-muted: #a1a1aa;
-    --adm-accent: #fafafa;
-    --adm-accent-hover: #e4e4e7;
-    --adm-accent-ink: #fafafa;
-    --adm-accent-tint: #232326;
-    --adm-on-accent: #0a0a0a;
+    --adm-page: #13110f;
+    --adm-surface: #1c1916;
+    --adm-surface-muted: #221e1a;
+    --adm-hover: #2a2520;
+    --adm-border: #352e28;
+    --adm-hairline: color-mix(in srgb, #352e28 75%, transparent);
+    --adm-text: #f4efe8;
+    --adm-text-muted: #aca296;
+    --adm-accent: #f6f1e8;
+    --adm-accent-hover: #e9e1d3;
+    --adm-accent-ink: #f5a673;
+    --adm-accent-tint: #3a2416;
+    --adm-on-accent: #183c34;
     --adm-highlight: #d2b578;
     --adm-on-highlight: #13201b;
-    --adm-ring: #d4d4d8;
-    --adm-shadow: 0 1px 2px rgb(0 0 0 / 30%), 0 20px 40px -20px rgb(0 0 0 / 70%);
-    --adm-shadow-pill: 0 1px 2px rgb(0 0 0 / 45%);
-    --adm-shadow-lift: 0 2px 4px rgb(0 0 0 / 30%), 0 28px 48px -20px rgb(0 0 0 / 80%);
-    --adm-shadow-pop: 0 24px 64px -16px rgb(0 0 0 / 70%);
-    --adm-scrim: rgb(0 0 0 / 60%);
-    --adm-shimmer: rgb(255 255 255 / 5%);
-    --adm-brand-ink: #fafafa;
+    --adm-ring: #f5a673;
+    --adm-shadow: 0 1px 2px rgb(0 0 0 / 34%), 0 20px 40px -20px rgb(0 0 0 / 75%);
+    --adm-shadow-pill: 0 1px 2px rgb(0 0 0 / 50%);
+    --adm-shadow-lift: 0 2px 4px rgb(0 0 0 / 34%), 0 28px 48px -20px rgb(0 0 0 / 85%);
+    --adm-shadow-pop: 0 24px 64px -16px rgb(0 0 0 / 75%);
+    --adm-scrim: rgb(8 6 4 / 62%);
+    --adm-shimmer: rgb(255 244 230 / 5%);
+    --adm-brand-ink: #f6f1e8;
   }
 }
 
@@ -532,7 +551,7 @@ html[data-theme="dark"] .theme-sun {
   height: 1.125rem;
   border-radius: 999px;
   background: var(--card);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 20%);
+  box-shadow: 0 1px 2px rgb(60 40 20 / 20%);
   transition: translate var(--motion-base) var(--ease-spring);
 }
 html[data-theme="dark"] .theme-switch {
@@ -1609,7 +1628,7 @@ details.faq > summary::-webkit-details-marker {
 }
 .nav-sheet::backdrop,
 .dish-sheet::backdrop {
-  background-color: rgb(10 10 10 / 0);
+  background-color: rgb(38 32 22 / 0);
   transition:
     background-color var(--motion-exit) var(--ease-exit),
     overlay var(--duration-fast) allow-discrete,
@@ -1617,16 +1636,16 @@ details.faq > summary::-webkit-details-marker {
 }
 .nav-sheet[open]::backdrop,
 .dish-sheet[open]::backdrop {
-  /* rgb(10 10 10 / 0.45) in light, rgb(0 0 0 / 0.6) in dark. The fallback: browsers where ::backdrop does not yet
-     inherit from its dialog. */
-  background-color: var(--scrim, rgb(10 10 10 / 0.45));
+  /* --scrim: rgb(38 32 22 / 0.45) in light, rgb(8 6 4 / 0.62) in dark. The fallback: browsers where ::backdrop does
+     not yet inherit from its dialog. */
+  background-color: var(--scrim, rgb(38 32 22 / 0.45));
   transition-duration: var(--duration-base);
   transition-timing-function: var(--ease-out-calm);
 }
 @starting-style {
   .nav-sheet[open]::backdrop,
   .dish-sheet[open]::backdrop {
-    background-color: rgb(10 10 10 / 0);
+    background-color: rgb(38 32 22 / 0);
   }
 }
 /* From md the dish sheet is a centred modal: it fades in and rises 12 px (400 ms), fades out in 160 ms.
@@ -1653,7 +1672,7 @@ details.faq > summary::-webkit-details-marker {
     }
   }
 }
-/* Dark theme: the sheet (#141414) is barely lighter than the dimmed page under it, so a hairline draws its edge. */
+/* Dark theme: the sheet (--card, #1c1916) is barely lighter than the dimmed page under it, so a hairline draws its edge. */
 @media screen {
   :root[data-theme="dark"] :is(.nav-sheet, .dish-sheet) {
     border: 1px solid var(--border);
@@ -1778,7 +1797,7 @@ body {
   border-radius: 999px;
   background: var(--card);
   border: 2px solid var(--selected);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 4px 10px -4px rgb(0 0 0 / 30%);
+  box-shadow: 0 1px 2px rgb(60 40 20 / 8%), 0 4px 10px -4px rgb(60 40 20 / 30%);
   transition: scale var(--duration-fast) var(--ease-spring);
 }
 .range::-moz-range-thumb {
@@ -1787,7 +1806,7 @@ body {
   border-radius: 999px;
   background: var(--card);
   border: 2px solid var(--selected);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 8%), 0 4px 10px -4px rgb(0 0 0 / 30%);
+  box-shadow: 0 1px 2px rgb(60 40 20 / 8%), 0 4px 10px -4px rgb(60 40 20 / 30%);
 }
 /* The thumb grows a little under a finger; under reduced motion it keeps its size. */
 @media (prefers-reduced-motion: no-preference) {

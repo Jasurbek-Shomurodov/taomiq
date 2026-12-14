@@ -298,3 +298,14 @@ New role **`--selected` / `--on-selected`** (`bg-selected`, `text-on-selected`, 
 (selected chips, radio cards, the day disc, range and progress fills). Forest under ivory in light, near-white under
 ink in dark (as before), ivory under forest inside the forest bands. Selected states no longer read `--foreground`.
 The browser bar colour (`theme-config.ts`, `manifest.ts`) follows the page. `scripts/check-contrast.mjs` passes.
+
+## Update, 14 December 2026: warm neutrals in both products, warm charcoal dark
+
+Superseded by [warm-wide-motion.md](warm-wide-motion.md), slice 1. The neutral roles of the site (the "Neutrals"
+table and the 13 December table above) and the back office's `--adm-*` neutrals now share one warm family, and the
+dark theme is a warm charcoal instead of neutral black: page `#f7f3ec` / `#13110f`, panel `#f1ebe2` / `#221e1a`,
+hover `#ece5da` / `#2a2520`, hairline `#e7dfd3` / `#352e28`, text `#22201c` / `#f4efe8`, secondary text `#68625a` /
+`#aca296`, site card `#fffdfa` / `#1c1916`, dark filled control ivory under a forest label. The back office's filled
+control is forest (ivory in dark) and its selected marker the warm ink. The success ink moved from `#1d7a52` to
+`#1b744e` (the protein mark keeps `#1d7a52`). The other semantic, warm, macro and gold values in the tables above
+stand. The full token table with measured ratios is in `docs/01-brand-foundation.md`, "Product surfaces".

@@ -1869,7 +1869,7 @@ body.admin .nav-progress {
   /* Native controls follow the theme: scrollbars, select menus, date pickers, checkboxes, autofill. */
   html[data-theme="dark"] {
     color-scheme: dark;
-    background-color: #0a0a0a;
+    background-color: #13110f; /* --adm-page in the dark theme: the first frame before the body paints */
   }
 }
 

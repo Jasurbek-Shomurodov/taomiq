@@ -70,12 +70,32 @@ const PAIRS = [
 
   // Back office (the .admin tokens, slice 4). The warm ink as text (the new-orders hint, the current bar's axis label),
   // as the current bar of the kit's BarChart and as the .adm-tone-warm pill's text on its tint.
-  ...["--adm-page", "--adm-surface", "--adm-surface-muted"].flatMap((bg) => [
+  // Warm neutrals (docs/plans/warm-wide-motion.md, slice 1): text, the selected marker's ink and the status inks on
+  // the page, the panel, the inset and a hovered row.
+  ...["--adm-page", "--adm-surface", "--adm-surface-muted", "--adm-hover"].flatMap((bg) => [
     ["--adm-warm-ink", bg, "text"],
     ["--adm-text", bg, "text"],
     ["--adm-text-muted", bg, "text"],
+    ["--adm-accent-ink", bg, "text"],
+    ["--adm-positive", bg, "text"],
+    ["--adm-caution", bg, "text"],
+    ["--adm-negative", bg, "text"],
+    ["--adm-info", bg, "text"],
   ]),
   ["--adm-warm-ink", "--adm-warm-tint", "text"],
+  // Filled controls (forest, ivory in dark) and their labels; the selected tint with its ink and text; the focus ring.
+  ["--adm-on-accent", "--adm-accent", "text"],
+  ["--adm-on-accent", "--adm-accent-hover", "text"],
+  ["--adm-accent", "--adm-page", "ui"],
+  ["--adm-accent", "--adm-surface", "ui"],
+  ["--adm-accent-ink", "--adm-accent-tint", "text"],
+  ["--adm-text", "--adm-accent-tint", "text"],
+  ["--adm-ring", "--adm-page", "ui"],
+  ["--adm-ring", "--adm-surface", "ui"],
+  // Text on a hovered row of the public site (--accent) too.
+  ["--foreground", "--accent", "text"],
+  ["--muted-foreground", "--accent", "text"],
+  ["--success", "--accent", "text"],
   // The sidebar's new-orders count: forest figures on gold.
   ["--adm-on-highlight", "--adm-highlight", "text"],
   // Macro dots in the menu editor, the dish list and the dish form: on the panel, the page (the day total) and the

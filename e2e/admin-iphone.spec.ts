@@ -480,8 +480,8 @@ test("admin iphone: a switch flips from anywhere on its row", async ({ page, adm
   // The words, at the far end from the switch.
   await row.tap({ position: { x: 12, y: area.height / 2 } });
   await expect(verified).toBeChecked();
-  await expect(verified, "on is the accent: ink").toHaveCSS("background-color", "rgb(10, 10, 10)");
-  expect(off, "off is a grey, not the accent").not.toBe("rgb(10, 10, 10)");
+  await expect(verified, "on is the accent: forest").toHaveCSS("background-color", "rgb(24, 60, 52)");
+  expect(off, "off is a grey, not the accent").not.toBe("rgb(24, 60, 52)");
   await verified.tap();
   await expect(verified).not.toBeChecked();
 

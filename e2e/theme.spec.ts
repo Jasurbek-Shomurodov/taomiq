@@ -8,8 +8,9 @@ import { expect, test, watchPageProblems } from "./fixtures";
  * is on <html> before the page is painted.
  */
 
-const DARK_BODY = "rgb(10, 10, 10)";
-const LIGHT_BODY = "rgb(248, 245, 239)";
+/** The page colours (--background): warm charcoal #13110f and cream #f7f3ec (docs/plans/warm-wide-motion.md, slice 1). */
+const DARK_BODY = "rgb(19, 17, 15)";
+const LIGHT_BODY = "rgb(247, 243, 236)";
 
 /** Records data-theme on <html> when <body> is first parsed: before the first paint, before any app script ran. */
 async function recordThemeAtFirstBody(page: Page) {
@@ -58,7 +59,9 @@ test.describe("with a dark device theme", () => {
     expect(state.theme).toBe("dark");
     expect(state.body).toBe(DARK_BODY);
     // One tag, owned by the theme script (a second copy would mean React re-added one the script had changed).
-    expect(state.bar).toEqual(["#0a0a0a"]);
+    expect(state.bar).toEqual(["#13110f"]);
+    // The canvas under the body is the page colour too, so the first frame and an overscroll are never another grey.
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe(DARK_BODY);
 
     const toggle = await themeToggle(page, isMobile, "Тёмная тема", "Разделы");
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
@@ -73,7 +76,7 @@ test.describe("with a dark device theme", () => {
     state = await themeState(page);
     expect(state.atBody).toBe("light");
     expect(state.body).toBe(LIGHT_BODY);
-    expect(state.bar).toEqual(["#f8f5ef"]);
+    expect(state.bar).toEqual(["#f7f3ec"]);
 
     // Another page, loaded fresh, and one reached by a link inside the site.
     await page.goto("/ru/menu");

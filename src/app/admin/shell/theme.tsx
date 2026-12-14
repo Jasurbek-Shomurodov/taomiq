@@ -20,7 +20,7 @@ export const THEME_COOKIE = "admin_theme";
 const ATTRIBUTE = "data-theme";
 const EVENT = "taomiq-admin-theme";
 /** The browser bar per theme: the page colour (--adm-page). */
-const BAR_COLOR: Record<AdminTheme, string> = { light: "#fafafa", dark: "#0a0a0a" };
+const BAR_COLOR: Record<AdminTheme, string> = { light: "#f7f3ec", dark: "#13110f" };
 const SYSTEM_DARK = "(prefers-color-scheme: dark)";
 
 // One script for the first paint and for system changes later (it stays in the document across soft navigations:
