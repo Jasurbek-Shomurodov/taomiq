@@ -215,7 +215,7 @@ const en: Dictionary = {
     more: "Didn't find your answer?",
     topics: { delivery: "Delivery and pauses", food: "Food and calories", order: "Ordering and payment" },
     items: [
-      { id: "when", topic: "delivery", q: "When is my food delivered?", a: "Every morning in the two-hour window you choose. We send a reminder the evening before." },
+      { id: "when", topic: "delivery", q: "When is my food delivered?", a: "Every morning between 08:00 and 11:00. We send a reminder the evening before." },
       { id: "pause", topic: "delivery", q: "Can I pause my plan?", a: "Yes. Message us by 14:00 the day before and we will pause or move your days to dates that suit you. Paid days are kept." },
       { id: "halal", topic: "food", q: "Is the food halal?", a: "Yes. We use no pork or alcohol, and we buy from trusted suppliers." },
       { id: "kcal", topic: "food", q: "How do I choose my calorie level?", a: "Use the calculator on the site: it estimates your daily needs from sex, age, height, weight, activity and goal, and suggests a suitable plan. Not sure? Message us and we will help you choose." },
@@ -676,13 +676,13 @@ const en: Dictionary = {
   delivery: {
     metaTitle: "Meal delivery across Tashkent: area and times",
     metaDescription:
-      "We deliver a full day's food every morning in the two-hour window you choose, within the Tashkent Ring Road. Delivery is already in the price of the plan.",
+      "We deliver a full day's food every morning between 08:00 and 11:00, within the Tashkent Ring Road. Delivery is already in the price of the plan.",
     title: "Delivery",
     areaTitle: "Where",
     areaText:
       "Within the Tashkent Ring Road (TKAD). Live outside the ring road? Message us and we will check whether we can deliver.",
     windowsTitle: "When",
-    windowsText: "Every morning, 7 days a week or weekdays only. You choose the delivery window:",
+    windowsText: "Every morning, 7 days a week or weekdays only. Delivery time:",
     cutoffTitle: "Order deadline",
     cutoffText: "Order by {hour}:00 and your first delivery arrives the next morning. Later than that, the day after.",
     priceTitle: "What it costs",
@@ -723,7 +723,7 @@ const en: Dictionary = {
     menuSoon:
       "The {days}-day menu of {brand} programs, delivered across Tashkent, is published before launch — with the calories and macros of every dish.",
     delivery:
-      "{brand} delivers a full day's food every morning within the Tashkent Ring Road (TKAD) — in the two-hour window you choose, 7 days a week or weekdays only.",
+      "{brand} delivers a full day's food every morning within the Tashkent Ring Road (TKAD) — between 08:00 and 11:00, 7 days a week or weekdays only.",
     calculator:
       "The free {brand} calculator works out your daily calories and macros, water and BMI from sex, age, height, weight, activity and goal, and suggests the closest plan delivered across Tashkent.",
     goals: {

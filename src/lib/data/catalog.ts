@@ -224,7 +224,7 @@ export async function getDishesLastModified(): Promise<string | null> {
 }
 
 export type OrderSettings = {
-  /** Two-hour delivery windows offered on the order form, e.g. "07:00–09:00". */
+  /** Delivery windows offered on the order form, e.g. "08:00–11:00". */
   deliveryWindows: string[];
   /** Orders placed before this Tashkent hour can start tomorrow; a customer's pause follows the same rule. */
   cutoffHour: number;

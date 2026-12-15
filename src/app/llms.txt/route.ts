@@ -67,7 +67,7 @@ export async function GET() {
   const body = [
     `# ${site.name}`,
     "",
-    `> ${site.name} delivers ready daily meal plans in Tashkent, Uzbekistan: a full day of food, cooked at night and delivered every morning in a two-hour window the customer chooses. Every dish lists its ingredients, calories, protein, fat and carbohydrates. The site is in ${languages}.`,
+    `> ${site.name} delivers ready daily meal plans in Tashkent, Uzbekistan: a full day of food, cooked at night and delivered every morning between 08:00 and 11:00. Every dish lists its ingredients, calories, protein, fat and carbohydrates. The site is in ${languages}.`,
     "",
     `- Delivery: inside the Tashkent ring road, every morning, 7 days a week or weekdays only; delivery is included in the price.`,
     `- Order lengths: ${durationText}. Prices are per day, in Uzbek sum (UZS), and the price on the site is the price paid.`,

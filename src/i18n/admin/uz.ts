@@ -2018,7 +2018,7 @@ const uz: AdminDictionary = {
     },
     windows: {
       label: "Yetkazib berish vaqtlari",
-      hint: "Xaridor buyurtmada tanlaydigan ikki soatlik vaqtlar. Yetkazib berish varagʻida ham shu tartibda boradi.",
+      hint: "Xaridor buyurtmada tanlaydigan yetkazib berish vaqtlari. Yetkazib berish varagʻida ham shu tartibda boradi.",
       from: "Dan",
       to: "Gacha",
       window: (n) => `${n}-vaqt`,

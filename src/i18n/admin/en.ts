@@ -2029,7 +2029,7 @@ const en: AdminDictionary = {
     },
     windows: {
       label: "Delivery windows",
-      hint: "Two-hour windows the customer chooses from when ordering. They appear in the same order on the delivery sheet.",
+      hint: "Delivery windows the customer chooses from when ordering. They appear in the same order on the delivery sheet.",
       from: "From",
       to: "To",
       window: (n) => `Window ${n}`,

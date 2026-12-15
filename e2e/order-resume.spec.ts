@@ -85,7 +85,7 @@ test("the draft: only the plan fields are stored, checked on the way back in, an
     earliest: "2026-12-01",
     latest: "2027-01-30",
   };
-  const fallback = { days: 7, window: DEFAULT_DELIVERY_WINDOWS[1] };
+  const fallback = { days: 7, window: DEFAULT_DELIVERY_WINDOWS[0] };
   expect(resolveDraft(draft, form, fallback)).toEqual(choices);
   // A start date no longer allowed becomes the earliest allowed one (for weekdays only, the next weekday).
   const past = resolveDraft({ ...draft, startDate: "2026-11-20" }, { ...form, earliest: "2026-12-05" }, fallback)!;
@@ -95,7 +95,7 @@ test("the draft: only the plan fields are stored, checked on the way back in, an
   const moved = resolveDraft({ ...draft, variantId: "old-id", days: 21, window: "05:00–06:00" }, form, fallback)!;
   expect(moved.variantId).toBe("demo-light-1500");
   expect(moved.days).toBe(7);
-  expect(moved.window).toBe(DEFAULT_DELIVERY_WINDOWS[1]);
+  expect(moved.window).toBe(DEFAULT_DELIVERY_WINDOWS[0]);
   // A program that is gone: nothing to continue.
   expect(resolveDraft({ ...draft, program: "gone" }, form, fallback)).toBeNull();
 });

@@ -3,7 +3,7 @@
  * The database function submit_order() enforces the same rules; keep them in step.
  */
 
-export const DEFAULT_DELIVERY_WINDOWS = ["06:00–08:00", "07:00–09:00", "08:00–10:00"];
+export const DEFAULT_DELIVERY_WINDOWS = ["08:00–11:00"];
 export const DEFAULT_CUTOFF_HOUR = 14;
 /** How far ahead a start date may be chosen. */
 export const MAX_START_DAYS_AHEAD = 60;

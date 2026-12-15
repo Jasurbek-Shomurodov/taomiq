@@ -17,7 +17,7 @@ const t = getDictionary(locale);
 const d = t.account.delivery;
 const o = t.order;
 const saved = fixture.savedDelivery;
-const DEFAULT_WINDOW = DEFAULT_DELIVERY_WINDOWS[1];
+const DEFAULT_WINDOW = DEFAULT_DELIVERY_WINDOWS[0];
 
 /** A session of its own per project and test, so no other suite sees what this one saves or removes. */
 async function signIn(page: Page, baseURL: string, prefix: "saved" | "repeat", title: string, project: string) {
@@ -91,12 +91,12 @@ test("the account card changes, removes and adds the saved details", async ({ pa
 
   const next = "Mirobod tumani, Afrosiyob 7, 18-xonadon";
   await address.fill(next);
-  await card.getByLabel(d.window).selectOption("08:00–10:00");
+  await card.getByLabel(d.window).selectOption(DEFAULT_WINDOW);
   await card.getByLabel(d.note).fill("");
   await card.getByRole("button", { name: d.save, exact: true }).click();
   await expect(card.locator("[data-delivery-status]")).toHaveText(d.saved);
   await expect(card.locator("[data-delivery-address]")).toHaveText(next);
-  await expect(card.locator("[data-delivery-window]")).toHaveText("08:00–10:00");
+  await expect(card.locator("[data-delivery-window]")).toHaveText(DEFAULT_WINDOW);
   await expect(card).not.toContainText(saved.courier_note);
 
   await card.getByRole("button", { name: d.remove, exact: true }).click();

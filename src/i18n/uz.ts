@@ -218,7 +218,7 @@ const uz: Dictionary = {
     more: "Savolingizga javob topmadingizmi?",
     topics: { delivery: "Yetkazib berish va pauza", food: "Taomlar va kaloriya", order: "Buyurtma va toʻlov" },
     items: [
-      { id: "when", topic: "delivery", q: "Ratsion qachon yetkaziladi?", a: "Har kuni ertalab, siz tanlagan ikki soatlik oraliqda. Bir kun oldin kechqurun eslatib qoʻyamiz." },
+      { id: "when", topic: "delivery", q: "Ratsion qachon yetkaziladi?", a: "Har kuni ertalab soat 08:00 dan 11:00 gacha. Bir kun oldin kechqurun eslatib qoʻyamiz." },
       { id: "pause", topic: "delivery", q: "Ovqatlanishni pauzaga qoʻysa boʻladimi?", a: "Ha. Bir kun oldin soat 14:00 gacha bizga yozing — pauza qilamiz yoki kunlarni qulay sanalarga koʻchiramiz. Toʻlangan kunlar saqlanadi." },
       { id: "halal", topic: "food", q: "Taomlar halolmi?", a: "Ha. Choʻchqa goʻshti va alkogol ishlatmaymiz, mahsulotlarni ishonchli yetkazib beruvchilardan olamiz." },
       { id: "kcal", topic: "food", q: "Kaloriyani qanday tanlash kerak?", a: "Saytdagi kalkulyatordan foydalaning: u jins, yosh, boʻy, vazn, faollik va maqsad boʻyicha kunlik meʼyorni baholab, mos ratsionni koʻrsatadi. Ikkilansangiz — bizga yozing, tanlashga yordam beramiz." },
@@ -686,13 +686,13 @@ const uz: Dictionary = {
   delivery: {
     metaTitle: "Toshkent boʻylab ratsion yetkazib berish",
     metaDescription:
-      "Bir kunlik ratsionni har kuni ertalab siz tanlagan ikki soatlik oraliqda, Toshkent halqa yoʻli ichida yetkazamiz. Yetkazib berish narxga kiritilgan.",
+      "Bir kunlik ratsionni har kuni ertalab soat 08:00 dan 11:00 gacha, Toshkent halqa yoʻli ichida yetkazamiz. Yetkazib berish narxga kiritilgan.",
     title: "Yetkazib berish",
     areaTitle: "Qayerga",
     areaText:
       "Toshkent halqa avtomobil yoʻli ichida. Halqa yoʻlidan tashqarida yashasangiz — bizga yozing, yetkazib bera olishimizni tekshiramiz.",
     windowsTitle: "Qachon",
-    windowsText: "Har kuni ertalab, haftada 7 kun yoki faqat ish kunlari. Yetkazib berish vaqtini oʻzingiz tanlaysiz:",
+    windowsText: "Har kuni ertalab, haftada 7 kun yoki faqat ish kunlari. Yetkazib berish vaqti:",
     cutoffTitle: "Qachongacha buyurtma berish kerak",
     cutoffText: "Soat {hour}:00 gacha berilgan buyurtma ertasi kuni ertalab yetkaziladi. Keyinroq bersangiz — bir kundan keyin.",
     priceTitle: "Narxi",
@@ -733,7 +733,7 @@ const uz: Dictionary = {
     menuSoon:
       "Toshkent boʻylab yetkazib beriladigan {brand} dasturlarining {days} kunlik menyusini ishga tushirishdan oldin eʼlon qilamiz — har bir taomning kaloriyasi va OYU bilan.",
     delivery:
-      "{brand} bir kunlik ratsionni har kuni ertalab Toshkent halqa avtomobil yoʻli ichida — siz tanlagan ikki soatlik oraliqda, haftada 7 kun yoki faqat ish kunlari olib keladi.",
+      "{brand} bir kunlik ratsionni har kuni ertalab Toshkent halqa avtomobil yoʻli ichida — soat 08:00 dan 11:00 gacha, haftada 7 kun yoki faqat ish kunlari olib keladi.",
     calculator:
       "{brand} bepul kalkulyatori jins, yosh, boʻy, vazn, faollik va maqsadga qarab kunlik kaloriya va OYU meʼyorini, suv va TMIni hisoblaydi hamda Toshkent boʻylab yetkaziladigan eng yaqin ratsionni koʻrsatadi.",
     goals: {

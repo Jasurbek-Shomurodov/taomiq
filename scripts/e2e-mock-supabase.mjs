@@ -368,7 +368,7 @@ function sessionDelivery(sessionId) {
 }
 
 /** The delivery windows of the e2e build: the settings table is empty, so the app's defaults (src/lib/order/rules.ts). */
-const WINDOWS = ["06:00–08:00", "07:00–09:00", "08:00–10:00"];
+const WINDOWS = ["08:00–11:00"];
 
 /** save_my_delivery (0030) with its checks: blank is null, all null clears, address 5..300, a known window, note ≤ 500. */
 async function saveDeliveryRpc(req, session, send) {
@@ -453,7 +453,7 @@ function staffOrders(session) {
     start_date: tashkentDay(2),
     price_per_day: 255000,
     address: "E2E street 1",
-    delivery_window: "07:00–09:00",
+    delivery_window: "08:00–11:00",
     comment: "",
     exclusions: "",
     locale: "ru",
