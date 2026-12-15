@@ -115,10 +115,11 @@ async function readDishes(supabase: Client, ids: Iterable<string>): Promise<Map<
   const list = [...new Set(ids)];
   const dishes = new Map<string, LevelDish>();
   if (list.length === 0) return dishes;
-  const { data, error } = await supabase.from("dishes").select("id, kcal_100, default_weight_g").in("id", list);
+  const { data, error } = await supabase.from("dishes").select("id, kcal_100, default_weight_g, base_dish_id").in("id", list);
   if (error) throw new Error(error.message);
-  for (const row of (data ?? []) as { id: string; kcal_100: number | string; default_weight_g: number }[]) {
-    dishes.set(row.id, { kcal: Number(row.kcal_100), weight: Number(row.default_weight_g) });
+  for (const row of (data ?? []) as { id: string; kcal_100: number | string; default_weight_g: number; base_dish_id: string | null }[]) {
+    // A level's recipe copy (migration 0050) keeps its grams through a refit: they are its level's recipe.
+    dishes.set(row.id, { kcal: Number(row.kcal_100), weight: Number(row.default_weight_g), fixed: !!row.base_dish_id });
   }
   return dishes;
 }

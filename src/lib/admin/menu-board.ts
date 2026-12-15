@@ -12,6 +12,16 @@ import { DEFAULT_CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
 /** Grams move in steps of this many. */
 export const STEP_G = 5;
 
+/**
+ * The drinks every order carries: two 250 ml bottles a day, about 62 kcal (the kitchen PDF, page 12;
+ * docs/plans/kitchen-pdf-menu.md: each level's dishes are its target less these). The board counts them in a level's
+ * day against its target (levelTotals) and fits the dishes to the rest (dishKcal). The site and the costs leave them out.
+ */
+export const DRINKS_KCAL_PER_DAY = 62;
+
+/** The calories a level's dishes aim at: its day's target less the drinks. */
+export const dishKcal = (levelKcal: number): number => Math.max(0, levelKcal - DRINKS_KCAL_PER_DAY);
+
 /** Shares of the day's calories, in percent, of a five-meal day. */
 const SHARES_FIVE: Partial<Record<Slot, number>> = { breakfast: 25, snack1: 10, lunch: 30, snack2: 12, dinner: 23 };
 
@@ -145,8 +155,11 @@ export function sharePortion(slot: Slot, slots: Iterable<Slot>, targetKcal: numb
   return clamp(toStep((targetKcal * share) / kcal100), PORTION_LIMITS[slot]);
 }
 
-/** One meal of a day for fitDay: its slot, its dish's kcal per 100 g and its default portion. */
-export type FitMeal = { slot: Slot; kcal100: number; defaultWeight: number };
+/**
+ * One meal of a day for fitDay: its slot, its dish's kcal per 100 g and its default portion. `fixed`: the grams the
+ * meal keeps (a level's recipe copy): counted in the day, never moved.
+ */
+export type FitMeal = { slot: Slot; kcal100: number; defaultWeight: number; fixed?: number };
 
 /**
  * Grams for the filled meals of a day. `daySlots` are all the meals the day is served (default: the filled ones, a
@@ -154,14 +167,17 @@ export type FitMeal = { slot: Slot; kcal100: number; defaultWeight: number };
  * meals' shares ÷ the day's shares (the day's shares add up to 100), so a meal chosen later still fits without pushing
  * the day over. Each meal starts from its share of the whole day (sharePortion over `daySlots`), then single meals move
  * by 5 g, inside their limits, while a move brings the total closer to that part. The total ends within half a step of
- * it unless the limits stop it. Dishes without calories keep their default portion and are never moved.
+ * it unless the limits stop it. Dishes without calories keep their default portion and are never moved; a meal with
+ * `fixed` grams (a level's recipe copy) keeps them, its calories counted, and the other meals move around it.
  */
 export function fitDay(targetKcal: number, meals: FitMeal[], daySlots: Iterable<Slot> = meals.map((meal) => meal.slot)): Partial<Record<Slot, number>> {
   const slots = inOrder([...daySlots, ...meals.map((meal) => meal.slot)]);
   const shares = mealShares(slots);
   const filledShare = meals.reduce((sum, meal) => sum + (shares[meal.slot] ?? 0), 0);
   const target = (targetKcal * filledShare) / 100;
-  const grams = meals.map((meal) => sharePortion(meal.slot, slots, targetKcal, meal.kcal100, meal.defaultWeight));
+  const grams = meals.map((meal) =>
+    meal.fixed !== undefined ? meal.fixed : sharePortion(meal.slot, slots, targetKcal, meal.kcal100, meal.defaultWeight),
+  );
   let total = meals.reduce((sum, meal, i) => sum + (Math.max(0, meal.kcal100) * grams[i]) / 100, 0);
 
   // At most one step per gram of the widest range: always ends, long before this.
@@ -169,7 +185,7 @@ export function fitDay(targetKcal: number, meals: FitMeal[], daySlots: Iterable<
     const gap = Math.abs(total - target);
     let best: { i: number; step: number; gap: number } | null = null;
     meals.forEach((meal, i) => {
-      if (!(meal.kcal100 > 0)) return;
+      if (!(meal.kcal100 > 0) || meal.fixed !== undefined) return;
       for (const step of [STEP_G, -STEP_G]) {
         const next = grams[i] + step;
         const [low, high] = PORTION_LIMITS[meal.slot];
@@ -239,8 +255,14 @@ export type BoardCell = {
 /** The day: per program id, per meal. */
 export type Board = Record<string, Record<Slot, BoardCell>>;
 
-/** The dish numbers the board needs. */
-export type BoardDishFigures = { kcal: number; protein: number; fat: number; carbs: number; weight: number };
+/**
+ * The dish numbers the board needs. `base`: set on a calorie level's recipe copy (migration 0050), its main dish. A
+ * copy's grams are its level's recipe from the kitchen PDF (its card's yield): fitting never moves them (isFixedDish).
+ */
+export type BoardDishFigures = { kcal: number; protein: number; fat: number; carbs: number; weight: number; base?: string | null };
+
+/** Whether fitting leaves a dish's grams as they are: a level's recipe copy. Typing its grams by hand still works. */
+export const isFixedDish = (dish: Pick<BoardDishFigures, "base"> | undefined): boolean => !!dish?.base;
 
 /** An empty meal: no dish, no grams, and each level gets it as its meal count says. */
 const emptyCell = (program: BoardProgram, slot: Slot): BoardCell => ({
@@ -489,7 +511,8 @@ export function setServed(
     const id = cellDish(cell, levelId);
     const dish = id ? dishes.get(id) : undefined;
     const slots = levelSlots({ ...cells, [slot]: { ...cell, served } }, level);
-    if (dish) text = String(sharePortion(slot, slots, level.kcal, dish.kcal, dish.weight));
+    // A level's recipe copy comes back at its own portion (the kitchen PDF's), any other dish at the meal's share.
+    if (dish) text = String(isFixedDish(dish) ? Math.round(dish.weight) : sharePortion(slot, slots, level.kcal, dish.kcal, dish.weight));
   }
   return { ...board, [program.id]: { ...cells, [slot]: { ...cell, served, grams: { ...cell.grams, [levelId]: text } } } };
 }
@@ -534,21 +557,17 @@ export function setGrams(board: Board, program: BoardProgram, slot: Slot, levelI
 /**
  * "Fit grams" on a program: each level's meals that have a portion get grams from fitDay over the meals the level is
  * served, so a full day lands on its calorie target and a partly filled day on its filled meals' part of it. Meals a
- * level does not get stay without.
+ * level does not get stay without. The dishes aim at the target less the drinks (dishKcal); a level's recipe copy keeps
+ * its grams (isFixedDish) and the other meals of its day fit around it.
  */
 export function fitProgram(board: Board, program: BoardProgram, dishes: ReadonlyMap<string, BoardDishFigures>): Board {
   const cells = programCells(board, program);
   const next = { ...cells };
   for (const level of program.levels) {
-    const meals: FitMeal[] = [];
-    for (const slot of SLOTS) {
-      const id = cellDish(cells[slot], level.id);
-      const dish = id ? dishes.get(id) : undefined;
-      if (!dish || !hasPortion(cells[slot], level.id)) continue;
-      meals.push({ slot, kcal100: dish.kcal, defaultWeight: dish.weight });
-    }
-    const grams = fitDay(level.kcal, meals, levelSlots(cells, level));
+    const meals = levelMeals(cells, level.id, dishes);
+    const grams = fitDay(dishKcal(level.kcal), meals, levelSlots(cells, level));
     for (const meal of meals) {
+      if (meal.fixed !== undefined) continue;
       const cell = next[meal.slot];
       next[meal.slot] = { ...cell, grams: { ...cell.grams, [level.id]: String(grams[meal.slot]) } };
     }
@@ -580,18 +599,20 @@ export function chooseCycleDish(
   return isFitted(board, program, dishes) ? fitProgram(chosen, program, dishes) : chosen;
 }
 
-export type LevelTotals = { kcal: number; protein: number; fat: number; carbs: number; filled: number; meals: number };
+/** `drinks`: the drinks' kcal counted in `kcal` (DRINKS_KCAL_PER_DAY on a day with a dish, else 0). */
+export type LevelTotals = { kcal: number; protein: number; fat: number; carbs: number; filled: number; meals: number; drinks: number };
 
 /**
  * The day of one level: calories and macros (each portion rounded, as the ration print adds them), meals filled out of
- * the meals it gets.
+ * the meals it gets. A day with a dish counts the day's drinks too (DRINKS_KCAL_PER_DAY), so its kcal compares with the
+ * level's target as the kitchen PDF's days do.
  */
 export function levelTotals(
   cells: Record<Slot, BoardCell>,
   level: BoardLevel,
   dishes: ReadonlyMap<string, BoardDishFigures>,
 ): LevelTotals {
-  const totals: LevelTotals = { kcal: 0, protein: 0, fat: 0, carbs: 0, filled: 0, meals: levelSlots(cells, level).length };
+  const totals: LevelTotals = { kcal: 0, protein: 0, fat: 0, carbs: 0, filled: 0, meals: levelSlots(cells, level).length, drinks: 0 };
   for (const slot of SLOTS) {
     const portion = portionFigures(cells[slot], level.id, dishes);
     if (!portion) continue;
@@ -600,6 +621,10 @@ export function levelTotals(
     totals.fat += portion.fat;
     totals.carbs += portion.carbs;
     totals.filled += 1;
+  }
+  if (totals.filled > 0) {
+    totals.drinks = DRINKS_KCAL_PER_DAY;
+    totals.kcal += DRINKS_KCAL_PER_DAY;
   }
   return totals;
 }
@@ -794,19 +819,29 @@ export function stepPortion(
   const level = program.levels.find((one) => one.id === levelId);
   const id = cellDish(cell, levelId);
   const dish = id ? dishes.get(id) : undefined;
-  if (text.trim() === "" && level && dish) share = sharePortion(slot, levelSlots(cells, level), level.kcal, dish.kcal, dish.weight);
+  if (text.trim() === "" && level && dish) {
+    share = isFixedDish(dish) ? dish.weight : sharePortion(slot, levelSlots(cells, level), level.kcal, dish.kcal, dish.weight);
+  }
   const next = stepGrams(text, delta, BOARD_GRAMS[1], share);
   return next === text ? board : setGrams(board, program, slot, levelId, next);
 }
 
-/** A level's meals with a portion, for fitDay: the slot, the dish's kcal per 100 g and its default portion. */
+/**
+ * A level's meals with a portion, for fitDay: the slot, the dish's kcal per 100 g and its default portion; a level's
+ * recipe copy (isFixedDish) with its grams as `fixed` (unreadable grams count as 0).
+ */
 function levelMeals(cells: Record<Slot, BoardCell>, levelId: string, dishes: ReadonlyMap<string, BoardDishFigures>): FitMeal[] {
   const meals: FitMeal[] = [];
   for (const slot of SLOTS) {
     const id = cellDish(cells[slot], levelId);
     const dish = id ? dishes.get(id) : undefined;
     if (!dish || !hasPortion(cells[slot], levelId)) continue;
-    meals.push({ slot, kcal100: dish.kcal, defaultWeight: dish.weight });
+    const meal: FitMeal = { slot, kcal100: dish.kcal, defaultWeight: dish.weight };
+    if (isFixedDish(dish)) {
+      const grams = gramsOf(cells[slot].grams[levelId] ?? "");
+      meal.fixed = Number.isFinite(grams) ? Math.max(0, grams) : 0;
+    }
+    meals.push(meal);
   }
   return meals;
 }
@@ -817,10 +852,11 @@ export function fitLevel(board: Board, program: BoardProgram, levelId: string, d
   if (!level) return board;
   const cells = programCells(board, program);
   const meals = levelMeals(cells, levelId, dishes);
-  if (meals.length === 0) return board;
-  const grams = fitDay(level.kcal, meals, levelSlots(cells, level));
+  if (meals.every((meal) => meal.fixed !== undefined)) return board;
+  const grams = fitDay(dishKcal(level.kcal), meals, levelSlots(cells, level));
   const next = { ...cells };
   for (const meal of meals) {
+    if (meal.fixed !== undefined) continue;
     const cell = next[meal.slot];
     next[meal.slot] = { ...cell, grams: { ...cell.grams, [levelId]: String(grams[meal.slot]) } };
   }
@@ -830,7 +866,8 @@ export function fitLevel(board: Board, program: BoardProgram, levelId: string, d
 /**
  * Fits one meal of one level (its "…" menu): only this portion moves, so that the level's day lands as near its target
  * as 5 g steps and the meal's limits allow, the other meals keeping their grams. As fitDay, a partly filled day aims at
- * its filled meals' part of the target. A dish without calories, or a level without a portion here, changes nothing.
+ * its filled meals' part of the target (dishKcal: the target less the drinks). A dish without calories, a level's
+ * recipe copy (isFixedDish: its grams are the kitchen PDF's) or a level without a portion here changes nothing.
  */
 export function fitMeal(
   board: Board,
@@ -845,7 +882,7 @@ export function fitMeal(
   const cell = cells[slot];
   const id = cellDish(cell, levelId);
   const dish = id ? dishes.get(id) : undefined;
-  if (!dish || !(dish.kcal > 0) || !hasPortion(cell, levelId)) return board;
+  if (!dish || isFixedDish(dish) || !(dish.kcal > 0) || !hasPortion(cell, levelId)) return board;
   const shares = mealShares(levelSlots(cells, level));
   let filledShare = 0;
   let others = 0;
@@ -855,7 +892,7 @@ export function fitMeal(
     const grams = gramsOf(cells[meal.slot].grams[levelId] ?? "");
     if (Number.isFinite(grams)) others += (Math.max(0, meal.kcal100) * grams) / 100;
   }
-  const target = (level.kcal * filledShare) / 100;
+  const target = (dishKcal(level.kcal) * filledShare) / 100;
   const grams = clamp(toStep(((target - others) * 100) / dish.kcal), PORTION_LIMITS[slot]);
   return setGrams(board, program, slot, levelId, String(grams));
 }

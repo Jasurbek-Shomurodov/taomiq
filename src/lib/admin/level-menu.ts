@@ -1,5 +1,5 @@
 import { MAX_CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
-import { daySlots, fitDay, servedSlots, type FitMeal } from "./menu-board";
+import { daySlots, dishKcal, fitDay, servedSlots, type FitMeal } from "./menu-board";
 
 // Every day a menu row may be on (1..MAX_CYCLE_DAYS, migrations 0049 and 0052), not only the cycle's current length:
 // a level's refit or copy keeps the days a shortened cycle left out, so they come back as they were if the cycle is
@@ -17,8 +17,11 @@ const DAYS = MAX_CYCLE_DAYS;
 /** One menu row of one level. */
 export type LevelMenuRow = { cycle_day: number; slot: Slot; dish_id: string; weight_g: number };
 
-/** What fitting needs of a dish: kcal per 100 g and its default portion in grams. */
-export type LevelDish = { kcal: number; weight: number };
+/**
+ * What fitting needs of a dish: kcal per 100 g and its default portion in grams. `fixed`: a calorie level's recipe copy
+ * (migration 0050), whose grams are its level's recipe from the kitchen PDF: fitting keeps them.
+ */
+export type LevelDish = { kcal: number; weight: number; fixed?: boolean };
 
 /**
  * The level a new one copies its menu from: the one with the nearest calories (on a tie, the lower one). `exclude` is
@@ -51,10 +54,15 @@ function byDaySlot(rows: readonly LevelMenuRow[]): Map<string, LevelMenuRow> {
   return map;
 }
 
-/** fitDay's view of a row: an unknown dish (or one without calories) keeps the grams it has. */
+/**
+ * fitDay's view of a row: an unknown dish (or one without calories) keeps the grams it has, and so does a level's recipe
+ * copy (`fixed`), its calories counted.
+ */
 function fitMeal(row: LevelMenuRow, dishes: ReadonlyMap<string, LevelDish>): FitMeal {
   const dish = dishes.get(row.dish_id);
-  return { slot: row.slot, kcal100: dish?.kcal ?? 0, defaultWeight: dish && dish.kcal > 0 ? dish.weight : row.weight_g };
+  const meal: FitMeal = { slot: row.slot, kcal100: dish?.kcal ?? 0, defaultWeight: dish && dish.kcal > 0 ? dish.weight : row.weight_g };
+  if (dish?.fixed) meal.fixed = row.weight_g;
+  return meal;
 }
 
 /**
@@ -96,7 +104,8 @@ export function fitLevelMenu(
       .map((slot) => mine.get(key(day, slot)) ?? (reslot ? theirs.get(key(day, slot)) : undefined))
       .filter((row): row is LevelMenuRow => row !== undefined);
     if (rows.length === 0) continue;
-    const grams = fitDay(kcal, rows.map((row) => fitMeal(row, dishes)), slots);
+    // The dishes aim at the day's target less the drinks, as the board's "Fit grams" (dishKcal).
+    const grams = fitDay(dishKcal(kcal), rows.map((row) => fitMeal(row, dishes)), slots);
     for (const row of rows) {
       result.push({ cycle_day: day, slot: row.slot, dish_id: row.dish_id, weight_g: grams[row.slot] ?? row.weight_g });
     }

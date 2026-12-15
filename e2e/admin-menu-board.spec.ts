@@ -15,6 +15,8 @@ import {
   cycleDistance,
   dayComplete,
   daySlots,
+  dishKcal,
+  DRINKS_KCAL_PER_DAY,
   fitDay,
   fitProgram,
   isFitted,
@@ -225,7 +227,7 @@ test("a program or level the board was not built with reads as empty, and edits 
   expect(next.n.dinner.grams.n14).toBe(String(sharePortion("dinner", SLOTS, 1400, 120)));
   // The new level has no lunch until someone gives it grams.
   expect(boardRows(later, next).filter((row) => row.variant_id === "b25")).toEqual([]);
-  expect(next.b.lunch.grams.b18).toBe(String(fitDay(1800, [{ slot: "lunch", kcal100: 120, defaultWeight: 300 }], SLOTS).lunch));
+  expect(next.b.lunch.grams.b18).toBe(String(fitDay(dishKcal(1800), [{ slot: "lunch", kcal100: 120, defaultWeight: 300 }], SLOTS).lunch));
 });
 
 // ---------- per calorie level (docs/plans/calorie-levels.md, slice 3) ----------
@@ -280,11 +282,12 @@ test("the board reads a level's meals from its skips: a skipped meal is unticked
   expect(board.b.snack2.grams.b22).toBe("");
   expect(levelTotals(board.b, LEVELS.levels[1], DISHES)).toMatchObject({ filled: 4, meals: 4 });
   expect(boardSkips([LEVELS], board)).toEqual([{ variant_id: "b22", slot: "snack2" }]);
-  // Fit grams fits its four meals to its whole target (a four-meal day without the second snack: 27/13/35/25).
+  // Fit grams fits its four meals to its whole target (a four-meal day without the second snack: 27/13/35/25), the
+  // dishes to the target less the drinks, which the day's total counts.
   const fitted = fitProgram(board, LEVELS, DISHES);
   const four = ["breakfast", "snack1", "lunch", "dinner"] as const;
   const meals = four.map((slot) => ({ slot, kcal100: DISHES.get(rows.find((r) => r.slot === slot)!.dish_id)!.kcal, defaultWeight: 300 }));
-  const want = fitDay(2200, meals, four);
+  const want = fitDay(dishKcal(2200), meals, four);
   for (const slot of four) expect(fitted.b[slot].grams.b22).toBe(String(want[slot]));
   expect(Math.abs(levelTotals(fitted.b, LEVELS.levels[1], DISHES).kcal - 2200)).toBeLessThanOrEqual(5);
   expect(fitted.b.snack2.grams.b22).toBe("");
@@ -388,13 +391,13 @@ test("the 30 days and a level's re-fit count a day's meals per level with its sk
   // Day 2 has nothing: every meal of both levels is still to fill.
   expect(buildCycle(program, rows, skips).days[1]).toMatchObject({ filled: 0, needed: 10 });
 
-  // 2200's calories change: its four meals are fitted to the whole new target, not to four fifths of it.
+  // 2200's calories change: its four meals are fitted to the whole new target (less the drinks), not to four fifths of it.
   const own = rows.filter((row) => row.variant_id === "b22");
   const dishes = new Map([...DISHES].map(([id, d]) => [id, { kcal: d.kcal, weight: d.weight }]));
   const next = refitLevel(own, dishes, 2400, 5, { skips });
   const kcal = next.reduce((sum, row) => sum + (dishes.get(row.dish_id)!.kcal * row.weight_g) / 100, 0);
   expect(next.map((row) => row.slot)).toEqual(["breakfast", "snack1", "lunch", "dinner"]);
-  expect(Math.abs(kcal - 2400)).toBeLessThanOrEqual(5);
+  expect(Math.abs(kcal + DRINKS_KCAL_PER_DAY - 2400)).toBeLessThanOrEqual(5);
 });
 
 // ---------- the board in the browser ----------
@@ -512,18 +515,19 @@ test("choose a dish: the grams of every level come from the meal's share; breakf
 test("fit grams: three of five meals get their part of the day, a full day lands on target, and the print opens per level", async ({ page, adminURL }, info) => {
   await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=1");
   const balance = () => card(page, "BALANCE");
-  // Day 1 as saved: 200 / 350 / 300 g for 1800 is 1170 kcal, off the target.
-  await expect(await balance()).toContainText(m.offTarget("-630"));
+  // Day 1 as saved: 200 / 350 / 300 g for 1800 is 1170 kcal, 1232 with the drinks, off the target.
+  await expect(await balance()).toContainText(m.offTarget("-568"));
   await (await balance()).getByRole("button", { name: m.fitAria("BALANCE") }).click();
 
-  // Three of five meals: each keeps its share of the whole day (78 % of it), the snacks' part stays free.
+  // Three of five meals: each keeps its share of the whole day's dishes (78 % of the target less the drinks), the
+  // snacks' part stays free.
   const three: FitMeal[] = [
     { slot: "breakfast", kcal100: 150, defaultWeight: 300 },
     { slot: "lunch", kcal100: 120, defaultWeight: 300 },
     { slot: "dinner", kcal100: 150, defaultWeight: 300 },
   ];
   for (const kcal of [1800, 2200]) {
-    const fitted = fitDay(kcal, three, SLOTS);
+    const fitted = fitDay(dishKcal(kcal), three, SLOTS);
     for (const meal of three) await expect(await grams(page, "BALANCE", kcal, meal.slot)).toHaveValue(String(fitted[meal.slot]));
   }
   await expect((await balance()).getByText(m.withinTarget)).toHaveCount(0);
@@ -544,7 +548,7 @@ test("fit grams: three of five meals get their part of the day, a full day lands
     three[2],
   ];
   for (const kcal of [1800, 2200]) {
-    const fitted = fitDay(kcal, five);
+    const fitted = fitDay(dishKcal(kcal), five);
     for (const meal of five) await expect(await grams(page, "BALANCE", kcal, meal.slot)).toHaveValue(String(fitted[meal.slot]));
   }
   await expect((await balance()).getByText(m.withinTarget)).toHaveCount(2);
@@ -782,7 +786,7 @@ test("a level's meals are ticked per day: an unticked meal leaves its day, Fit g
     { slot: "lunch", kcal100: 120, defaultWeight: 300 },
     { slot: "dinner", kcal100: 150, defaultWeight: 300 },
   ];
-  const fitted = fitDay(2200, four, four.map((meal) => meal.slot));
+  const fitted = fitDay(dishKcal(2200), four, four.map((meal) => meal.slot));
   for (const meal of four) await expect(await grams(page, "BALANCE", 2200, meal.slot)).toHaveValue(String(fitted[meal.slot]));
   await expect((await balance()).getByText(m.withinTarget)).toHaveCount(2);
 
@@ -1144,7 +1148,7 @@ test("in the 30 days a manager chooses a dish for a meal: every level gets it, g
   await expect(saveButton(page)).toBeVisible();
   const lunch: FitMeal[] = [{ slot: "lunch", kcal100: 150, defaultWeight: 300 }];
   for (const kcal of [1800, 2200]) {
-    await expect(await grams(page, "BALANCE", kcal, "lunch")).toHaveValue(String(fitDay(kcal, lunch, SLOTS).lunch));
+    await expect(await grams(page, "BALANCE", kcal, "lunch")).toHaveValue(String(fitDay(dishKcal(kcal), lunch, SLOTS).lunch));
   }
   // LIGHT's day is its own.
   await expect(await cell(page, "LIGHT", "lunch")).toBeVisible();

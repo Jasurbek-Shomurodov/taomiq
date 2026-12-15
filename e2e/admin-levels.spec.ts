@@ -10,7 +10,7 @@ import {
   type LevelDish,
   type LevelMenuRow,
 } from "../src/lib/admin/level-menu";
-import { fitDay, servedSlots } from "../src/lib/admin/menu-board";
+import { dishKcal, fitDay, servedSlots } from "../src/lib/admin/menu-board";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { expect, test } from "./fixtures";
 
@@ -72,8 +72,9 @@ test("a new level copies the nearest level's dishes per day and meal, with grams
   expect(skips).toEqual([]);
   // Same dishes in the same places.
   expect(menu.map((r) => `${r.cycle_day}:${r.slot}:${r.dish_id}`)).toEqual(source.map((r) => `${r.cycle_day}:${r.slot}:${r.dish_id}`));
-  // Day 1's grams are the board's own rule for 2000 kcal, so a full day lands near its target.
-  const day1 = fitDay(2000, menu.filter((r) => r.cycle_day === 1).map((r) => ({ slot: r.slot, kcal100: dishes.get(r.dish_id)!.kcal, defaultWeight: dishes.get(r.dish_id)!.weight })), servedSlots(5));
+  // Day 1's grams are the board's own rule for 2000 kcal (its dishes: the target less the drinks), so a full day lands
+  // near its target.
+  const day1 = fitDay(dishKcal(2000), menu.filter((r) => r.cycle_day === 1).map((r) => ({ slot: r.slot, kcal100: dishes.get(r.dish_id)!.kcal, defaultWeight: dishes.get(r.dish_id)!.weight })), servedSlots(5));
   for (const r of menu.filter((m) => m.cycle_day === 1)) expect(r.weight_g).toBe(day1[r.slot]);
   expect(Math.abs(kcalOf(menu, 1) - 2000)).toBeLessThan(150);
   // A dish without calories keeps its default portion.
@@ -116,7 +117,7 @@ test("a meal count change keeps the skips its new count serves and drops the res
   // Calories alone: a skipped meal stays out, and the day is fitted over the meals it gets.
   const refit = refitLevel(own, dishes, 2000, 4, { skips: [{ cycle_day: 1, slot: "snack1" }] });
   expect(refit.map((r) => r.slot)).toEqual(["breakfast", "lunch", "dinner"]);
-  const fitted = fitDay(2000, own.map((r) => ({ slot: r.slot, kcal100: dishes.get(r.dish_id)!.kcal, defaultWeight: 0 })), ["breakfast", "lunch", "dinner"]);
+  const fitted = fitDay(dishKcal(2000), own.map((r) => ({ slot: r.slot, kcal100: dishes.get(r.dish_id)!.kcal, defaultWeight: 0 })), ["breakfast", "lunch", "dinner"]);
   for (const r of refit) expect(r.weight_g).toBe(fitted[r.slot]);
 });
 

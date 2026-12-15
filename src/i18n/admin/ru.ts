@@ -518,6 +518,12 @@ const ru = {
     notServed: "Не подаётся",
     awaitingDish: "Ждёт блюдо",
     ownDish: "своё блюдо",
+    /** A level's recipe copy (migration 0050) in a level's row: its grams are the kitchen PDF's, "Fit grams" leaves them. */
+    pdfRecipe: "рецепт PDF",
+    pdfRecipeHint: (code: string | null) =>
+      `${code ? `${code}: ` : ""}свой рецепт этого уровня из свода для кухни. «Подогнать граммы» его не меняет; граммы можно поправить вручную.`,
+    /** The day's drinks (two 250 ml bottles, counted in the level's day against its target). */
+    drinks: (kcal: number) => `Напитки 2×250 мл · ${kcal} ккал`,
     prevDay: (day: number) => `Предыдущий день: ${day}`,
     nextDay: (day: number) => `Следующий день: ${day}`,
     dayKeys: "Стрелки ← → на клавиатуре листают дни",
@@ -3446,6 +3452,20 @@ const ru = {
     openCard: "Техкарта блюда",
     verifiedHint: "У блюда стоит галочка «Техкарта проверена», но техкарта здесь не готова.",
     toDish: "Открыть блюдо",
+    /** A main dish's recipe per calorie level (its level copies, migration 0050), like the kitchen PDF's table. */
+    levelRecipes: {
+      title: "Рецепт по калорийности",
+      leadCard: "У каждого уровня свой рецепт из свода для кухни; столбец открывает техкарту уровня. Техкарта ниже — старая общая карта основного блюда.",
+      leadDish: "У каждого уровня свой рецепт из свода для кухни; столбец открывает техкарту уровня. Граммы и состав ниже — основного блюда.",
+      caption: (dish: string) => `Рецепт по калорийности: ${dish}`,
+      ingredient: "Ингредиент",
+      level: "Уровень, ккал",
+      openLevel: (program: string, kcal: number) => `Техкарта ${program} ${kcal}`,
+      portion: "Вес порции, г",
+      kcal: "Ккал в порции",
+      noLines: "В техкартах уровней пока нет ингредиентов.",
+      failed: "Не удалось загрузить рецепты по уровням. Обновите страницу через минуту.",
+    },
     saved: "Техкарта сохранена.",
     dishArchived: "Блюдо в архиве: на сайте и в меню его нет, техкарта сохранена.",
     noRecipeTitle: (name: string) => `У «${name}» ещё нет рецепта`,

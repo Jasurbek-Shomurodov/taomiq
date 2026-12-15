@@ -5,6 +5,7 @@ import { getAdminDictionary } from "@/i18n/admin";
 import { htmlLang } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
 import { isLevelCopy, readLevelCopyNote } from "@/lib/admin/level-copies";
+import { readLevelRecipes, type LevelRecipes as LevelRecipesData } from "@/lib/admin/level-recipes";
 import { listDishes } from "@/lib/admin/queries";
 import { canHandleStock } from "@/lib/admin/roles";
 import { listCategories, listIngredients } from "@/lib/admin/stock-queries";
@@ -29,6 +30,7 @@ import type { Dish } from "@/lib/data/types";
 import { Notice } from "../../../kit/Notice";
 import { TopBarBack, TopBarTitle } from "../../../shell/TopBarSlot";
 import { formIngredient, type FormIngredient } from "../../purchases/form-ingredient";
+import { LevelRecipes } from "./LevelRecipes";
 import { RecipeView } from "./RecipeView";
 import { TechCardEditor } from "./TechCardEditor";
 
@@ -98,8 +100,21 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
     return <Failed href={`/tech-cards/${id}`} message={tc.loadFailed} retry={t.common.retry} back={tc.back} />;
   }
 
-  // A calorie level's recipe copy (migration 0050) says which level it is and links to its main dish's card.
-  const copy = await readLevelCopyNote(supabase, dish);
+  // A calorie level's recipe copy (migration 0050) says which level it is and links to its main dish's card; a main
+  // dish with copies shows each level's recipe side by side above its own (old, single) card. A failed read of those
+  // says so in their place (undefined: none to show).
+  const [copy, levels] = await Promise.all([
+    readLevelCopyNote(supabase, dish),
+    isLevelCopy(dish)
+      ? undefined
+      : readLevelRecipes(supabase, dish.id).then(
+          (recipes): LevelRecipesData | null | undefined => recipes ?? undefined,
+          (error: unknown) => {
+            console.error("tech card: level recipes read failed", error instanceof Error ? error.message : error);
+            return null;
+          },
+        ),
+  ]);
   const head = (
     <>
       <TopBarBack href="/tech-cards" label={tc.back} />
@@ -114,6 +129,7 @@ export default async function TechCardPage({ params, searchParams }: PageProps<"
           </Link>
         </Notice>
       )}
+      {levels !== undefined && <LevelRecipes recipes={levels} dishName={name} lead={tc.levelRecipes.leadCard} locale={locale} />}
     </>
   );
 

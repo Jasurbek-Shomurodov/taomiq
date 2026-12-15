@@ -33,6 +33,8 @@ export type PickerDish = {
   base: string | null;
   /** A recipe copy's calorie level (it goes only on that level's menu); null on a main dish. */
   level: string | null;
+  /** The kitchen's dish code (З-31, Г-02; migration 0050): a recipe copy's is shown beside its grams on the board. */
+  code?: string | null;
   /** The cycle days the dish is on the saved menu, any program, sorted. */
   days: number[];
   /** The meals the dish is served at on the saved menu (a copy's for its main dish too): the quick search's "this meal". */

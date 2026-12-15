@@ -1026,7 +1026,10 @@ function ProgramCard({
   );
 }
 
-/** Each calorie level's day against its target: kcal of target with a bar (±5 % is on target), meals, macros, its print. */
+/**
+ * Each calorie level's day against its target: kcal of target with a bar (±5 % is on target), meals, macros, the day's
+ * drinks (counted in the total), its print.
+ */
 function LevelTotals({
   program,
   cells,
@@ -1110,6 +1113,8 @@ function LevelTotals({
               <span className="text-sm text-adm-muted tabular-nums max-lg:hidden">
                 <MacroLine protein={total.protein} fat={total.fat} carbs={total.carbs} labels={t.common} />
               </span>
+              {/* The day's drinks, counted in its total against the target (DRINKS_KCAL_PER_DAY, the kitchen PDF). */}
+              {total.drinks > 0 && <span className="text-sm text-adm-muted tabular-nums max-lg:text-xs">{m.drinks(total.drinks)}</span>}
             </div>
           </div>
         );
@@ -1364,6 +1369,18 @@ function LevelRow({
   const portion = served ? portionFigures(cell, level.id, figures) : null;
   const actions = m.levelActionsAria(program.name, level.kcal, meal);
   const portionKcal = portion ? `${portion.kcal} ${t.common.kcal}` : "—";
+  // A level's recipe copy (migration 0050): its grams are the kitchen PDF's, so "Fit grams" leaves them (menu-board.ts
+  // isFixedDish). Marked with its kitchen code; typing its grams by hand still works.
+  const copyDish = served && levelDish !== null ? dishById.get(levelDish) : undefined;
+  const recipe = copyDish?.base ? (
+    <span
+      title={m.pdfRecipeHint(copyDish.code ?? null)}
+      className="inline-flex h-6 shrink-0 items-center rounded-md border border-adm-border px-1.5 text-xs font-medium whitespace-nowrap text-adm-muted"
+    >
+      {copyDish.code || m.pdfRecipe}
+      <span className="sr-only">: {m.pdfRecipeHint(copyDish.code ?? null)}</span>
+    </span>
+  ) : null;
 
   let state: ReactNode;
   if (!served) {
@@ -1389,6 +1406,7 @@ function LevelRow({
           onDone={onGramsDone}
         />
         <span className="hidden text-sm whitespace-nowrap text-adm-muted tabular-nums @min-[24rem]:inline">{portionKcal}</span>
+        {recipe && <span className="hidden @min-[24rem]:inline-flex">{recipe}</span>}
       </span>
     );
   }
@@ -1423,7 +1441,8 @@ function LevelRow({
               </Menu.CheckboxItem>
               {/* Fit per meal and per level (besides the program's Fit). */}
               <Menu.Separator className="my-1 h-px bg-adm-border" />
-              <Menu.Item className={MENU_ITEM} disabled={portion === null} onClick={onFitMeal}>
+              {/* A recipe copy's grams are its level's recipe: fitting this meal would leave them (isFixedDish). */}
+              <Menu.Item className={MENU_ITEM} disabled={portion === null || !!copyDish?.base} onClick={onFitMeal}>
                 <Scale aria-hidden="true" />
                 {m.edit.fitMeal(level.kcal)}
               </Menu.Item>
@@ -1436,7 +1455,10 @@ function LevelRow({
         </Menu.Portal>
       </Menu.Root>
       {served && levelDish !== null && (
-        <p className="col-span-2 col-start-2 -mt-1 text-sm text-adm-muted tabular-nums @min-[24rem]:hidden">{portionKcal}</p>
+        <p className="col-span-2 col-start-2 -mt-1 flex items-center gap-2 text-sm text-adm-muted tabular-nums @min-[24rem]:hidden">
+          {portionKcal}
+          {recipe}
+        </p>
       )}
       {mixed && levelDish !== null && (
         <p className="col-span-2 col-start-2 -mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-adm-muted">

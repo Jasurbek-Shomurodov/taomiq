@@ -7,6 +7,7 @@ import {
   changedCells,
   copyFromProgram,
   copyIntoDay,
+  dishKcal,
   fitDay,
   fitLevel,
   fitMeal,
@@ -108,9 +109,9 @@ const DAY1: BoardRow[] = [
 test("fit one meal: only that portion moves, so the level's day lands nearest its target (its filled meals' part)", () => {
   const board = buildBoard([BAL], DAY1);
   const next = fitMeal(board, BAL, "lunch", "b18", DISHES);
-  // Three of five meals filled: 25 + 30 + 23 = 78 % of 1800 = 1404 kcal; breakfast and dinner keep 300 + 450 kcal, so
-  // lunch takes 654 kcal: 545 g of the fillet.
-  expect(programCells(next, BAL).lunch.grams).toEqual({ b18: "545", b22: "430" });
+  // Three of five meals filled: 25 + 30 + 23 = 78 % of the dishes' 1738 kcal (1800 less 62 for the drinks) = 1356 kcal;
+  // breakfast and dinner keep 300 + 450 kcal, so lunch takes 606 kcal: 505 g of the fillet.
+  expect(programCells(next, BAL).lunch.grams).toEqual({ b18: "505", b22: "430" });
   expect(programCells(next, BAL).breakfast.grams.b18).toBe("200");
   // Its limits hold: a target lunch cannot reach is capped.
   const big = fitMeal(setGrams(setGrams(board, BAL, "breakfast", "b18", "20"), BAL, "dinner", "b18", "20"), BAL, "lunch", "b18", DISHES);
@@ -133,7 +134,7 @@ test("fit one level: its day as the program's Fit gives it, the other levels unt
     { slot: "lunch", kcal100: 120, defaultWeight: 300 },
     { slot: "dinner", kcal100: 150, defaultWeight: 300 },
   ];
-  expect(programCells(one, BAL).lunch.grams.b22).toBe(String(fitDay(2200, meals, SLOTS).lunch));
+  expect(programCells(one, BAL).lunch.grams.b22).toBe(String(fitDay(dishKcal(2200), meals, SLOTS).lunch));
 });
 
 test("the changed meals of a board: those whose save differs from the saved day, a tick off counted too", () => {
@@ -317,14 +318,14 @@ test("grams: − and + move 5 g, the arrow keys 5 g and Shift 25 g, the portion 
   const field = await grams(page, "BALANCE", 1800, "breakfast");
   const balance = await card(page, "BALANCE");
   await expect(field).toHaveValue("200");
-  // 300 + 420 + 450 = 1170 kcal of 1800.
-  await expect(balance).toContainText(m.offTarget("-630"));
+  // 300 + 420 + 450 = 1170 kcal and 62 of drinks: 1232 of 1800.
+  await expect(balance).toContainText(m.offTarget("-568"));
 
   await stepper(page, "more", "BALANCE", 1800, "breakfast").click();
   await expect(field).toHaveValue("205");
-  // 205 g of the omelette is 308 kcal: the day is 1178.
+  // 205 g of the omelette is 308 kcal: the day is 1240 with the drinks.
   await expect(balance).toContainText("308 ккал");
-  await expect(balance).toContainText(m.offTarget("-622"));
+  await expect(balance).toContainText(m.offTarget("-560"));
 
   await field.focus();
   await page.keyboard.press("ArrowUp");
@@ -335,7 +336,7 @@ test("grams: − and + move 5 g, the arrow keys 5 g and Shift 25 g, the portion 
   await expect(field).toHaveValue("230");
   await stepper(page, "less", "BALANCE", 1800, "breakfast").click();
   await expect(field).toHaveValue("225");
-  await expect(balance).toContainText(m.offTarget("-592"));
+  await expect(balance).toContainText(m.offTarget("-530"));
   await expect(page.getByText(m.unsaved, { exact: true }).filter({ visible: true })).toBeVisible();
 
   // Enter goes on to the next level's field, never saves.
@@ -743,8 +744,8 @@ test("− on an empty grams field leaves it empty; + starts at the meal's share"
 test("fit one meal of one level, one level's day and one meal of every level, from the menus", async ({ page, adminURL }, info) => {
   await openBoard(page, adminURL, info.title, info.project.name);
   await (await levelMenu(page, "BALANCE", 1800, "lunch")).getByRole("menuitem", { name: e.fitMeal(1800) }).click();
-  // Breakfast and dinner keep 300 + 450 kcal of the filled meals' 1404: lunch 545 g.
-  await expect(await grams(page, "BALANCE", 1800, "lunch")).toHaveValue("545");
+  // Breakfast and dinner keep 300 + 450 kcal of the filled meals' 1356 (the dishes' 1738: 1800 less the drinks): lunch 505 g.
+  await expect(await grams(page, "BALANCE", 1800, "lunch")).toHaveValue("505");
   await expect(await grams(page, "BALANCE", 1800, "breakfast")).toHaveValue("200");
   await expect(await grams(page, "BALANCE", 2200, "lunch")).toHaveValue("430");
 
@@ -754,9 +755,9 @@ test("fit one meal of one level, one level's day and one meal of every level, fr
     { slot: "lunch", kcal100: 120, defaultWeight: 300 },
     { slot: "dinner", kcal100: 150, defaultWeight: 300 },
   ];
-  const fitted = fitDay(2200, three, SLOTS);
+  const fitted = fitDay(dishKcal(2200), three, SLOTS);
   for (const meal of three) await expect(await grams(page, "BALANCE", 2200, meal.slot)).toHaveValue(String(fitted[meal.slot]));
-  await expect(await grams(page, "BALANCE", 1800, "lunch")).toHaveValue("545");
+  await expect(await grams(page, "BALANCE", 1800, "lunch")).toHaveValue("505");
 
   // LIGHT's dinner for both its levels.
   await (await mealMenu(page, "LIGHT", "dinner")).getByRole("menuitem", { name: e.fitMealAll }).click();

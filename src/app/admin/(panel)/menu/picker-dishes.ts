@@ -52,6 +52,7 @@ export function pickerDishesOf(
         active: d.active && !d.archived_at,
         base: d.base_dish_id ?? null,
         level: d.level_variant_id ?? null,
+        code: d.code ?? null,
         slots: [...new Set([...(slotsOfDish.get(d.id) ?? []), ...(copySlots.get(d.id) ?? [])])],
         days: [...new Set([...(daysOfDish.get(d.id) ?? []), ...(copyDays.get(d.id) ?? [])])].sort((a, b) => a - b),
       };
