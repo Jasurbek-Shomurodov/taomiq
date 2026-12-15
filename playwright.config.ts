@@ -6,7 +6,7 @@ import { defineConfig, devices } from "@playwright/test";
  * real database, never Telegram. The `demo-mode` project runs first and stops the run if demo mode is off.
  *
  * The `account` project is the signed-in suite (e2e/account-signout.spec.ts, account-orders.spec.ts, account-pauses.spec.ts,
- * account-delivery.spec.ts), the back office (e2e/admin-prices.spec.ts, admin-nutrition.spec.ts, admin-ration-print.spec.ts, admin-cost-history.spec.ts, admin-food-cost.spec.ts, admin-layout.spec.ts, admin-forms.spec.ts, admin-menu-board.spec.ts, admin-promotions.spec.ts: a made-up owner or admin on admin.localhost)
+ * account-delivery.spec.ts), the back office (e2e/admin-prices.spec.ts, admin-nutrition.spec.ts, admin-ration-print.spec.ts, admin-cost-history.spec.ts, admin-food-cost.spec.ts, admin-layout.spec.ts, admin-forms.spec.ts, admin-menu-board.spec.ts, admin-promotions.spec.ts, admin-noor.spec.ts: a made-up owner or admin on admin.localhost)
  * the motion primitives (e2e/motion.spec.ts: rolling figures on the overview, reduced motion, the error shake),
  * the program page without ingredient data (e2e/program-ingredients-empty.spec.ts) and promotions on the site
  * (e2e/promotions-on.spec.ts; the mock holds them, the demo build has none: e2e/promotions-off.spec.ts):
@@ -35,7 +35,7 @@ const MOTION_SPEC = /(^|[\\/])motion\.spec\.ts$/;
 // The public site's iPhone pass only: e2e/admin-iphone.spec.ts ends in the same words and is the back office's.
 const IPHONE_SPEC = /(^|[\\/])iphone\.spec\.ts$/;
 const ADMIN_IPHONE_SPEC = /admin-iphone\.spec\.ts$/;
-const ACCOUNT_SPEC = /(account-(signout|orders|pauses|delivery)|admin-(save-state|prices|nutrition|ration-print|cost-history|food-cost|layout|forms|requests|menu-board|menu-cycle|menu-editing|promotions|levels|eight-meals)|program-ingredients-empty|promotions-on)\.spec\.ts$/;
+const ACCOUNT_SPEC = /(account-(signout|orders|pauses|delivery)|admin-(save-state|prices|nutrition|ration-print|cost-history|food-cost|layout|forms|requests|menu-board|menu-cycle|menu-editing|promotions|levels|eight-meals|noor)|program-ingredients-empty|promotions-on)\.spec\.ts$/;
 
 export default defineConfig({
   testDir: "e2e",

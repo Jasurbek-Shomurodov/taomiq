@@ -154,6 +154,55 @@ cancel (as other order edits, migration 0019). Settings rows: `courier_kitchen` 
 
 Slices 1 and 2 are independent and can ship in either order; 3 needs both.
 
+### Slice 1a: Noor test sender (15 Dec 2026, built first)
+
+Jasurbek asked to send one test request to Noor from the app. Defaults decided for him: delivery stays included in the
+price, sending is manual from the admin. No migration and no database writes: this slice only talks to Noor.
+
+- **Env:** `NOOR_API_TOKEN` (Sensitive) and `NOOR_API_BASE`, typed by Jasurbek in Vercel (Development and, for testing
+  from admin.taomiq.uz, Production too, both pointing at `https://tback.noor.uz/api/v1`). Missing token → the page says
+  "Noor is not connected" and every action refuses. `NOOR_API_BASE` must be an `https://` URL on `noor.uz`
+  (`*.noor.uz`), else treated as not connected. Add both, empty, with comments to `.env.example`.
+- **Client `src/lib/delivery/noor.ts`** (`server-only`): `evalOrder`, `createOrder`, `getOrder`, `cancelOrder`; JSON,
+  headers `X-Auth`, `Accept-Language` (the admin locale), 10 s timeout (AbortSignal.timeout); unwraps Noor's
+  `{valid, value}` / `{string, valid}` / `{int64, valid}` / `{time, valid}` shapes into plain values; returns a typed
+  result `{ ok: true, data } | { ok: false, code, message }` (codes: not_configured, unauthorized, bad_request,
+  not_found, timeout, network, server). Never logs the token, request bodies or customer data; a failure logs the
+  endpoint and HTTP status only. Stage numbers → names in `src/lib/delivery/noor-stages.ts` (pure, the 29 stages of
+  section 1, plus a coarse group: waiting, searching, assigned, picked_up, delivered, cancelled, failed).
+- **Body** built by a pure `buildNoorOrder(input)` (in a pure module so e2e unit tests can check it): one `origin`
+  point (the pickup: address, location, client {name, phone}, order 1) and one `destination` point (customer address,
+  location, client {name, phone}, comment, order 1, `products {type_id: 2 "Issiq ovqat", items: [{name: "TaomIQ
+  ratsion", quantity: 1}]}`), `payment_type` (BALANCE default; CARD and CASH selectable), `delivery {product_paid: true,
+  send_link: false, door_to_door: true, type: "EXPRESS" | "DELAYED", time}` (`time` only for DELAYED: the chosen
+  Tashkent date and time converted to UTC ISO, e.g. "2026-12-16T04:00:00Z" for 09:00; `type` is sent although the
+  create schema does not list it, as the response carries it; to confirm with Noor), `vendor_order_id`
+  (`taomiq-test-<order number or "manual">-<UTC yyyymmddHHMMss>`), `is_integration: true`. Coordinates checked with
+  `inTashkent` (lib/order/location.ts); phones `+998` and 9 digits.
+- **Page `/admin/deliveries/noor`** ("Noor test", owners and managers: `requireOrdersAccess`), linked from a small
+  "Noor" button on the delivery sheet's header. Admin kit and brand tokens only; uz, ru and en strings in
+  `src/i18n/admin/*.ts`. Sections:
+  1. Connection: connected or not, and "Test server" / "Production server" by the base host (`tback` = test).
+  2. Pickup (the kitchen): address, map point (lat, lng, or a pasted Yandex/Google map link parsed like the order
+     page does, if a parser exists; otherwise two fields), contact name and phone. Remembered in the browser's
+     localStorage (not personal data of customers) until slice 3 stores it in settings.
+  3. Destination: "From an order" (a day picker defaulting to tomorrow; lists that day's firm delivery rows that have a
+     map point, from `loadDeliveryDay`; choosing one fills the fields) or typed by hand (name, phone, address, map
+     point, comment).
+  4. When: "Now" or "At" (date and time, Tashkent; default tomorrow 08:00). Payment: Balance / Card / Cash.
+  5. Actions: "Get price" (eval) shows total price (formatSum), distance, ETAs (Tashkent time via dates.ts) and
+     out-of-zone points; "Send to Noor" asks to confirm ("Noor's test server will look for a courier") then creates
+     the order and shows Noor id, display id, stage name, price, tracking link.
+  6. Sent from this browser: a list (localStorage, Noor ids only) with "Check status" (getOrder: stage, courier name
+     and phone, ETA, link) and "Cancel" (confirm, reason text) per row.
+- **Server actions** in `src/lib/delivery/noor-actions.ts`: each calls `requireOrdersAccess()` first, validates input
+  on the server again, and returns plain serialisable results. Sending and cancelling write an audit entry only if the
+  audit log has a ready server-side helper for free-form staff actions; otherwise skip (slice 3 adds proper records).
+- **Tests:** unit tests (Playwright `test()` without a page, like other pure specs) for `buildNoorOrder` (UTC
+  conversion, required fields, product_paid, vendor id format) and the stage mapping. The page itself: a smoke test that
+  it renders "not connected" in e2e demo mode without a token.
+- **Not in this slice:** storing dispatches, status sync, automatic sending, the kitchen point in settings.
+
 ## 7. Open questions
 
 For Jasurbek:

@@ -1,4 +1,4 @@
-import { CalendarCheck, CalendarX, Hourglass, Truck } from "lucide-react";
+import { CalendarCheck, CalendarX, Hourglass, Send, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
@@ -79,6 +79,11 @@ export default async function DeliveriesPage({ searchParams }: PageProps<"/admin
         />
       </TopBarTabs>
       <TopBarActions>
+        {/* The Noor test sender (docs/plans/noor-delivery.md, slice 1a). */}
+        <Link href="/deliveries/noor" title={t.noor.openHint} className="adm-btn adm-btn-outline adm-no-print">
+          <Send aria-hidden="true" />
+          <span className="adm-bar-label">{t.noor.open}</span>
+        </Link>
         <PrintButton label={t.deliveries.print} />
       </TopBarActions>
 

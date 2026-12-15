@@ -50,6 +50,10 @@ const DEMO_ENV = {
   GOOGLE_SITE_VERIFICATION: "e2e-google-verification",
   YANDEX_VERIFICATION: "e2e-yandex-verification",
   BING_SITE_VERIFICATION: "",
+  // No Noor courier API: the back office's Noor page says "not connected" and nothing is ever sent
+  // (e2e/admin-noor.spec.ts), whatever .env.local holds.
+  NOOR_API_TOKEN: "",
+  NOOR_API_BASE: "",
 };
 
 const env = {

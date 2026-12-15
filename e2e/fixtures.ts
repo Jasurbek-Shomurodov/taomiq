@@ -3,14 +3,16 @@ import { ANALYTICS_PATH } from "../src/lib/analytics/config";
 
 /**
  * Requests the browser must never make while testing: the real database, Telegram, Cloudflare Turnstile (its keys
- * are unset in the e2e build, so no page may load the widget) and PostHog, directly or through the site's own
- * analytics path (no key in the e2e build, so nothing may load or send).
+ * are unset in the e2e build, so no page may load the widget), PostHog, directly or through the site's own
+ * analytics path (no key in the e2e build, so nothing may load or send), and the Noor courier service.
  */
 const FORBIDDEN = [
   /^https?:\/\/([a-z0-9-]+\.)*supabase\.co(:\d+)?\//i,
   /^https?:\/\/api\.telegram\.org(:\d+)?\//i,
   /^https?:\/\/challenges\.cloudflare\.com(:\d+)?\//i,
   /^https?:\/\/([a-z0-9-]+\.)*posthog\.com(:\d+)?\//i,
+  // The Noor courier API (and its panels): never from a test; the server has no token in e2e either.
+  /^https?:\/\/([a-z0-9-]+\.)*noor\.uz(:\d+)?\//i,
   new RegExp(`^https?://[^/]+${ANALYTICS_PATH}(/|$)`, "i"),
 ];
 
