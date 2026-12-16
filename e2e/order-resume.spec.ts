@@ -80,7 +80,6 @@ test("the draft: only the plan fields are stored, checked on the way back in, an
 
   const form = {
     programs: demoPrograms.map((p) => ({ slug: p.slug, variants: p.variants.map((v) => ({ id: v.id, kcal: v.kcal })) })),
-    days: [2, 7, 14, 30],
     windows: DEFAULT_DELIVERY_WINDOWS,
     earliest: "2026-12-01",
     latest: "2027-01-30",
@@ -91,8 +90,9 @@ test("the draft: only the plan fields are stored, checked on the way back in, an
   const past = resolveDraft({ ...draft, startDate: "2026-11-20" }, { ...form, earliest: "2026-12-05" }, fallback)!;
   expect(past.startDate).toBe(firstDeliveryDate("2026-12-05", true));
   expect(past.startDate).toBe("2026-12-07"); // Sat 5 Dec → Mon 7 Dec
-  // A level whose id changed is found by its calories; a length or window no longer offered falls back.
-  const moved = resolveDraft({ ...draft, variantId: "old-id", days: 21, window: "05:00–06:00" }, form, fallback)!;
+  // A level whose id changed is found by its calories; a length outside 1..60 or a window no longer offered falls back.
+  expect(resolveDraft({ ...draft, days: 21 }, form, fallback)!.days).toBe(21);
+  const moved = resolveDraft({ ...draft, variantId: "old-id", days: 61, window: "05:00–06:00" }, form, fallback)!;
   expect(moved.variantId).toBe("demo-light-1500");
   expect(moved.days).toBe(7);
   expect(moved.window).toBe(DEFAULT_DELIVERY_WINDOWS[0]);

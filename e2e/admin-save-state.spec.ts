@@ -77,7 +77,7 @@ test("a program's Save stays off until a field changes, and off again when it is
   await expect(save).toBeDisabled();
 });
 
-test("the markups' Save is off until a markup changes, and off again once saved", async ({ page, adminURL }, info) => {
+test("the length discounts' Save is off until a discount changes, and off again once saved", async ({ page, adminURL }, info) => {
   await signIn(page, adminURL, info.title, info.project.name);
   await page.goto(adminURL("/promotions"));
   const saveMarkups = shown(page.getByRole("button", { name: p.saveDurations }));

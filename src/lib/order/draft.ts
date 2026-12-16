@@ -1,5 +1,5 @@
 import { normalizeTags, type AllergenKey } from "@/lib/allergens";
-import { firstDeliveryDate, isWeekend } from "./rules";
+import { firstDeliveryDate, isOrderDays, isWeekend } from "./rules";
 
 /*
  * Resume an unfinished order (docs/plans/customer-site-improvements.md, round 1, item 8). The order form keeps the
@@ -92,7 +92,6 @@ export function toDraft(choices: DraftChoices, savedAt: number): OrderDraft {
 
 type Catalogue = {
   programs: { slug: string; variants: { id: string; kcal: number }[] }[];
-  days: number[];
   windows: string[];
   earliest: string;
   latest: string;
@@ -100,8 +99,9 @@ type Catalogue = {
 
 /**
  * A draft fitted to today's form: its program and level if they are still offered (the level found by id, else by
- * calories), its order length and window if still offered, and its start date if still allowed for its schedule,
- * otherwise the earliest allowed date. null when its program is gone: there is nothing to continue then.
+ * calories), its order length if it is still a length the form takes (1..60 days), its window if still offered, and
+ * its start date if still allowed for its schedule, otherwise the earliest allowed date. null when its program is
+ * gone: there is nothing to continue then.
  */
 export function resolveDraft(draft: OrderDraft, catalogue: Catalogue, fallback: { days: number; window: string }): DraftChoices | null {
   const program = catalogue.programs.find((p) => p.slug === draft.program);
@@ -120,7 +120,7 @@ export function resolveDraft(draft: OrderDraft, catalogue: Catalogue, fallback: 
     program: program.slug,
     variantId: variant.id,
     kcal: variant.kcal,
-    days: catalogue.days.includes(draft.days) ? draft.days : fallback.days,
+    days: isOrderDays(draft.days) ? draft.days : fallback.days,
     weekdaysOnly: draft.weekdaysOnly,
     startDate,
     window: catalogue.windows.includes(draft.window) ? draft.window : fallback.window,

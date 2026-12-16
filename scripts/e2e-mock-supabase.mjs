@@ -135,11 +135,13 @@ const program = {
   ],
 };
 
+// Length tiers as on production since migration 0053: the trial tier at the level's price, 5 % off from 7 days, 10 % off
+// from 14 days (the 30-day row too). Any length 1..60 is priced by its tier (lengthTier()).
 const durations = [
-  { days: 2, markup_pct: 10, is_trial: true },
-  { days: 7, markup_pct: 10, is_trial: false },
-  { days: 14, markup_pct: 5, is_trial: false },
-  { days: 30, markup_pct: 0, is_trial: false },
+  { days: 2, markup_pct: 0, is_trial: true },
+  { days: 7, markup_pct: -5, is_trial: false },
+  { days: 14, markup_pct: -10, is_trial: false },
+  { days: 30, markup_pct: -10, is_trial: false },
 ];
 
 /** public.settings rows: the old trial deal on (20 %, no last day), which nothing reads since promotions (0045). */

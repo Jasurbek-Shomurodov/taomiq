@@ -20,8 +20,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 /**
- * Programs and prices (owner): one flush panel per program, each saved on its own (the terms and their markups are on
- * the Promotions tab). The programs are cards in the wide kit (docs/plans/warm-wide-motion.md, slice 9): side by side
+ * Programs and prices (owner): one flush panel per program, each saved on its own (the length discounts are on the
+ * Promotions tab). The programs are cards in the wide kit (docs/plans/warm-wide-motion.md, slice 9): side by side
  * where the window has room for two (admin.css, .adm-program-grid; each still a form's readable 72 rem at most), one
  * above the other at 1440 and on a phone, rising in one after another when the page is painted. A manager, while
  * the owner lets managers work on calorie levels (docs/plans/calorie-levels.md, slice 2), sees only each program's

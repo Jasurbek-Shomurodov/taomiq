@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, type LucideIcon } from "lucide-react";
+import { Minus, Plus, type LucideIcon } from "lucide-react";
 import { useActionState, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
 import { formatSum, locales, type Locale } from "@/i18n/config";
@@ -20,8 +20,9 @@ import {
 import { orderWords, type OrderView } from "@/lib/admin/order-words";
 import { STAFF_NOTE_MAX, formatDay, formatPhone } from "@/lib/admin/orders";
 import { bestPromotion, type Promotion } from "@/lib/data/promotions";
-import { pricePerDay } from "@/lib/data/types";
-import { LIMITS, addDays } from "@/lib/order/rules";
+import { lengthDiscountStart } from "@/lib/data/length-words";
+import { lengthDiscountPct, lengthMarkup, pricePerDay, type Duration } from "@/lib/data/types";
+import { LIMITS, ORDER_DAYS_MAX, ORDER_DAYS_MIN, addDays, parseOrderDays } from "@/lib/order/rules";
 import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { Notice } from "../../kit/Notice";
@@ -43,7 +44,8 @@ import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
 export type NewOrderInitial = { name: string; phone: string; address: string; window?: string };
 
 export type FormProgram = { id: string; name: string; variants: { id: string; kcal: number; price: number }[] };
-export type FormDuration = { days: number; markup: number };
+/** The length tiers (public.durations, migration 0053): a length of any days 1..60 is priced by its tier. */
+export type FormDuration = Duration;
 
 type Schedule = "daily" | "weekdays";
 
@@ -436,8 +438,12 @@ export function NewOrderForm({
   const program = programs.find((p) => p.id === programId) ?? programs[0];
   const [variantId, setVariantId] = useState(program?.variants[0]?.id ?? "");
   const variant = program?.variants.find((v) => v.id === variantId) ?? program?.variants[0];
-  const [days, setDays] = useState(durations[0]?.days ?? 0);
-  const duration = durations.find((d) => d.days === days);
+  // The length as typed (digits only, 1..60): a week to start with, as the site's form.
+  const [daysText, setDaysText] = useState("7");
+  const days = parseOrderDays(daysText);
+  // The quick picks: the tiers that are not the trial (7, 14, 30).
+  const quickDays = durations.filter((d) => !d.is_trial).map((d) => d.days);
+  const daysProblemId = useId();
   const [schedule, setSchedule] = useState<Schedule>("daily");
   const [startDate, setStartDate] = useState(addDays(today, 1));
   const [contact, setContactState] = useState<Contact>({
@@ -458,7 +464,7 @@ export function NewOrderForm({
 
   const local: StaffOrderErrors = {
     ...(variant ? {} : { plan: "invalid" }),
-    ...(duration ? {} : { duration: "invalid" }),
+    ...(days !== null ? {} : { duration: "invalid" }),
     ...checkSchedule({ startDate, weekdaysOnly: schedule === "weekdays" }, today),
     ...checkContact(contactInput(contact), windows),
     ...checkNote(note),
@@ -470,10 +476,24 @@ export function NewOrderForm({
     clear(field);
   };
 
-  const applied = program && duration ? bestPromotion(promotions, { programId: program.id, days: duration.days }, today) : null;
+  // The price as staff_create_order charges it (migrations 0045, 0053): the level's price, the length's tier discount,
+  // then the promotion that applies today.
+  const applied = program && days !== null ? bestPromotion(promotions, { programId: program.id, days }, today) : null;
   const dealPct = applied?.pct ?? 0;
-  const perDay = variant && duration ? pricePerDay(variant.price, duration.markup, dealPct) : null;
-  const regularPerDay = variant && duration && dealPct > 0 ? pricePerDay(variant.price, duration.markup) : null;
+  const markup = days !== null ? lengthMarkup(durations, days) : 0;
+  const lengthPct = days !== null ? lengthDiscountPct(durations, days) : 0;
+  const discountFrom = days !== null ? (lengthDiscountStart(durations, days) ?? days) : 0;
+  const perDay = variant && days !== null ? pricePerDay(variant.price, markup, dealPct) : null;
+  const regularPerDay = variant && days !== null && dealPct > 0 ? pricePerDay(variant.price, markup) : null;
+  /** A new length from the field, a stepper or a quick pick. */
+  const chooseDays = (text: string) => {
+    setDaysText(text.replace(/\D/g, "").slice(0, 2));
+    clear("duration");
+  };
+  const stepDays = (delta: number) => {
+    const next = Math.min(ORDER_DAYS_MAX, Math.max(ORDER_DAYS_MIN, (days ?? 0) + delta));
+    chooseDays(String(next));
+  };
   const sum = (amount: number) => `${formatSum(amount)} ${t.common.currency}`;
   const planProblem = problem("plan");
   const durationProblem = problem("duration");
@@ -544,29 +564,66 @@ export function NewOrderForm({
                   ))}
                 </select>
               </Field>
-              <Field label={f.days} error={durationProblem.message} errorId={durationProblem.id}>
-                <select
-                  name="days"
-                  value={String(days)}
-                  onChange={(event) => {
-                    setDays(Number(event.target.value));
-                    clear("duration");
-                  }}
-                  disabled={pending}
-                  className="adm-input font-normal tabular-nums"
-                  aria-invalid={durationProblem.invalid || undefined}
-                >
-                  {durations.map((d) => {
-                    // The percent off this length for the chosen program today (0: none).
-                    const pct = program ? (bestPromotion(promotions, { programId: program.id, days: d.days }, today)?.pct ?? 0) : 0;
-                    return (
-                      <option key={d.days} value={d.days}>
-                        {`${f.daysOption(d.days)}${pct > 0 ? ` · −${pct}%` : ""}`}
-                      </option>
-                    );
-                  })}
-                </select>
-              </Field>
+              {/* The length: any whole number of days 1..60 (migration 0053), typed or stepped, with quick picks. */}
+              <div className="adm-label">
+                <label htmlFor={daysProblemId}>{f.days}</label>
+                <span className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-label={f.daysLess}
+                    title={f.daysLess}
+                    onClick={() => stepDays(-1)}
+                    disabled={pending || (days !== null && days <= ORDER_DAYS_MIN)}
+                    className="adm-btn adm-btn-outline adm-btn-sm adm-btn-icon shrink-0"
+                  >
+                    <Minus aria-hidden="true" />
+                  </button>
+                  <input
+                    id={daysProblemId}
+                    name="days"
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={2}
+                    value={daysText}
+                    onChange={(event) => chooseDays(event.target.value)}
+                    disabled={pending}
+                    className="adm-input w-20 text-center font-normal tabular-nums"
+                    aria-invalid={durationProblem.invalid || undefined}
+                    aria-describedby={[`${daysProblemId}-hint`, durationProblem.message ? durationProblem.id : null].filter(Boolean).join(" ")}
+                  />
+                  <button
+                    type="button"
+                    aria-label={f.daysMore}
+                    title={f.daysMore}
+                    onClick={() => stepDays(1)}
+                    disabled={pending || (days !== null && days >= ORDER_DAYS_MAX)}
+                    className="adm-btn adm-btn-outline adm-btn-sm adm-btn-icon shrink-0"
+                  >
+                    <Plus aria-hidden="true" />
+                  </button>
+                </span>
+                {quickDays.length > 0 && (
+                  <span role="group" aria-label={f.daysQuick} className="flex flex-wrap gap-1">
+                    {quickDays.map((d) => (
+                      <button
+                        key={d}
+                        type="button"
+                        aria-pressed={days === d}
+                        onClick={() => chooseDays(String(d))}
+                        disabled={pending}
+                        className={`adm-btn adm-btn-sm ${days === d ? "adm-btn-primary" : "adm-btn-outline"} tabular-nums`}
+                      >
+                        {f.daysOption(d)}
+                      </button>
+                    ))}
+                  </span>
+                )}
+                <span id={`${daysProblemId}-hint`} className="adm-caption font-normal">
+                  {f.daysHint(ORDER_DAYS_MIN, ORDER_DAYS_MAX)}
+                </span>
+                <FieldError id={durationProblem.id} message={durationProblem.message} />
+              </div>
             </div>
           </Panel>
 
@@ -641,6 +698,25 @@ export function NewOrderForm({
         <aside className="grid min-w-0 content-start gap-5 xl:sticky xl:top-6">
           <Panel title={t.order.programPayment}>
             <dl className="grid gap-2" aria-live="polite">
+              {/* The level's price as "Programs and prices" shows it, then what the length and a promotion take off. */}
+              <div className="flex items-baseline justify-between gap-3">
+                <dt className="text-sm text-adm-muted">{f.levelPrice}</dt>
+                <dd className="tabular-nums text-adm-text" data-order-level-price>
+                  {variant ? sum(variant.price) : "—"}
+                </dd>
+              </div>
+              {lengthPct > 0 && (
+                <div className="flex items-baseline justify-between gap-3" data-order-length-discount>
+                  <dt className="text-sm text-adm-muted">{f.lengthDiscount(discountFrom)}</dt>
+                  <dd className="tabular-nums text-adm-positive">−{lengthPct}%</dd>
+                </div>
+              )}
+              {applied && (
+                <div className="flex items-baseline justify-between gap-3">
+                  <dt className="text-sm font-medium text-adm-positive" data-order-promotion>{f.promotion(applied.names[locale], applied.pct)}</dt>
+                  <dd className="tabular-nums text-adm-positive">−{applied.pct}%</dd>
+                </div>
+              )}
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-sm text-adm-muted">{f.pricePerDay}</dt>
                 <dd className="tabular-nums text-adm-text">
@@ -657,16 +733,11 @@ export function NewOrderForm({
               </div>
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-sm text-adm-muted">{f.total}</dt>
-                <dd className="text-lg font-semibold tabular-nums text-adm-text">
-                  {perDay !== null && duration ? sum(perDay * duration.days) : "—"}
+                <dd className="text-lg font-semibold tabular-nums text-adm-text" data-order-total-sum>
+                  {perDay !== null && days !== null ? sum(perDay * days) : "—"}
                 </dd>
               </div>
             </dl>
-            {applied && (
-              <p className="mt-2 text-sm font-medium text-adm-positive" data-order-promotion>
-                {f.promotion(applied.names[locale], applied.pct)}
-              </p>
-            )}
             <p className="adm-caption mt-3">{f.priceHint}</p>
           </Panel>
         </aside>

@@ -28,9 +28,10 @@ const STATE_ORDER: PromotionState[] = ["running", "scheduled", "off", "ended"];
 /**
  * Promotions (owner only; docs/plans/promotions.md, slice 1): every promotion with its state on today's Tashkent day,
  * percent, lengths, programs and dates, a switch that turns it on or off at once, and a link to edit it. Below them,
- * the terms and their markups (moved here from Programs and prices on 14 Dec 2026): the regular price of each term.
+ * the length discounts (moved here from Programs and prices on 14 Dec 2026; discounts, not markups, since
+ * docs/plans/any-length-orders.md): the percent off the price per day from each tier's number of days.
  * The list takes the page's width as cards under state chips with "New promotion" at their right end
- * (docs/plans/warm-wide-motion.md, slice 7); the markups form keeps its 72 rem column.
+ * (docs/plans/warm-wide-motion.md, slice 7); the discounts form keeps its 72 rem column.
  */
 export default async function PromotionsPage() {
   const { supabase, staff } = await requireOwner();

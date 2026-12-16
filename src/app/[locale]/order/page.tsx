@@ -16,7 +16,7 @@ import { readRepeatOrder, readSavedDelivery, type RepeatOrder } from "@/lib/acco
 import { tashkentToday } from "@/lib/order/days";
 import { isAccountEnabled } from "@/lib/account/methods";
 import { pickRepeatVariant, repeatNumberOf } from "@/lib/order/repeat";
-import { SOURCE_KEYS, SOURCE_VALUE_MAX, phoneDigits, startDateRange } from "@/lib/order/rules";
+import { SOURCE_KEYS, SOURCE_VALUE_MAX, isOrderDays, parseOrderDays, phoneDigits, startDateRange } from "@/lib/order/rules";
 import { pageMetadata } from "@/lib/seo";
 import { contacts } from "@/lib/contacts";
 import { turnstileWidgetKey } from "@/lib/turnstile/config";
@@ -152,9 +152,9 @@ async function OrderLoader({
   if (delivery) {
     prefill = { address: delivery.address, window: validWindow(delivery.window), comment: delivery.note };
   }
-  // ?days=2 (the home page's trial link): that length is chosen, when it is one of the catalogue's. Anything else is
-  // ignored. A repeated order's days (below) win over it.
-  const linkDays = durations.find((d) => String(d.days) === pick("days"))?.days;
+  // ?days=2 (the home page's trial link), ?days=13: that length is chosen, when it is a length an order takes (1..60).
+  // Anything else is ignored. A repeated order's days (below) win over it.
+  const linkDays = parseOrderDays(pick("days")) ?? undefined;
   if (linkDays) prefill = { ...prefill, days: linkDays };
   if (repeatNumber) {
     if (repeat && repeat !== "failed") {
@@ -167,8 +167,8 @@ async function OrderLoader({
       // "Без: молоко, орехи. лук" back into the chips and the free text (an older order is all free text).
       const exclusions = parseExclusions(repeat.exclusions);
       prefill = {
-        // The order's length while the catalogue still has it, else the link's valid ?days=, else the default.
-        days: durations.some((d) => d.days === repeat.days) ? repeat.days : linkDays,
+        // The order's length while an order still takes it (1..60), else the link's valid ?days=, else the default.
+        days: isOrderDays(repeat.days) ? repeat.days : linkDays,
         weekdaysOnly: repeat.weekdaysOnly,
         address: own ? own.address : repeat.address,
         window: validWindow(repeat.window) ?? prefill?.window,
@@ -207,6 +207,14 @@ async function OrderLoader({
         promoRule: t.durations.promoRule,
         promoRuleUntil: t.durations.promoRuleUntil,
         regularPrice: t.durations.regularPrice,
+      }}
+      lengthWords={{
+        anyLength: t.durations.anyLength,
+        lengthRules: t.durations.lengthRules,
+        lengthRule: t.durations.lengthRule,
+        fromDayForms: t.durations.fromDayForms,
+        lengthLine: t.durations.lengthLine,
+        basePrice: t.durations.basePrice,
       }}
       prefill={prefill}
       canSaveDelivery={Boolean(customer)}

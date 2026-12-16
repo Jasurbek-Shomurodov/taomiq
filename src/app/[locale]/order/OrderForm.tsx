@@ -35,7 +35,8 @@ import {
 } from "@/lib/allergens";
 import { track } from "@/lib/analytics/client";
 import { activePromotions, bestPromotion, promotionCovers, promotionLine, promotionRule, type Promotion } from "@/lib/data/promotions";
-import { pricePerDay, type Duration } from "@/lib/data/types";
+import { lengthDiscountLine, lengthRulesText } from "@/lib/data/length-words";
+import { lengthMarkup, pricePerDay, type Duration } from "@/lib/data/types";
 import { haptic, invalidFeedback } from "@/lib/feedback";
 import { tashkentToday } from "@/lib/order/days";
 import { submitOrder, type OrderGeneralError, type OrderState } from "@/lib/order/actions";
@@ -51,6 +52,8 @@ import {
 import {
   FIELD_STEP,
   LIMITS,
+  ORDER_DAYS_MAX,
+  ORDER_DAYS_MIN,
   ORDER_FIELDS,
   ORDER_STEPS,
   addDays,
@@ -58,8 +61,10 @@ import {
   firstErrorField,
   formatPhone,
   fullPhone,
+  isOrderDays,
   isUzMobile,
   isWeekend,
+  parseOrderDays,
   phoneFromInput,
   validateOrder,
   weekday,
@@ -129,6 +134,18 @@ type Props = {
    * the screen readers' name of a struck-through price.
    */
   promoWords?: { promoLine: string; promoRule: string; promoRuleUntil: string; regularPrice: string };
+  /**
+   * Orders of any length 1..60 with length discounts (dictionary `durations`, docs/plans/any-length-orders.md): the rule
+   * under the lengths, the summary's discount line and its base price.
+   */
+  lengthWords?: {
+    anyLength: string;
+    lengthRules: string;
+    lengthRule: string;
+    fromDayForms: readonly string[];
+    lengthLine: string;
+    basePrice: string;
+  };
   prefill?: OrderPrefill;
   /** Signed in: the "Save for next time" checkbox is shown (unticked). */
   canSaveDelivery?: boolean;
@@ -154,14 +171,18 @@ type Props = {
   ti?: Pick<Dictionary["ingredients"], "title" | "stripAll" | "stripRegion">;
 };
 
-/** The order length chosen at first: a week, else the shortest one that is not a trial, else the first. */
+/** The order length chosen at first: a week, else the shortest tier that is not a trial, else the first. */
 function defaultDays(durations: Duration[]): number {
   return (durations.find((d) => d.days === 7) ?? durations.find((d) => !d.is_trial) ?? durations[0]).days;
 }
 
+/** A length typed in the "Other" field: digits only, at most two. */
+const daysDigits = (text: string) => text.replace(/\D/g, "").slice(0, 2);
+
 /** The defaults without promotions. */
 const NO_PROMOTIONS: readonly Promotion[] = [];
 const NO_PROMO_WORDS = { promoLine: "", promoRule: "", promoRuleUntil: "", regularPrice: "" };
+const NO_LENGTH_WORDS = { anyLength: "", lengthRules: "", lengthRule: "", fromDayForms: [], lengthLine: "", basePrice: "" };
 
 /** The clock, for the promotions' first and last days: checked every minute while the form is open. */
 function subscribeMinute(onChange: () => void) {
@@ -306,6 +327,7 @@ function OrderFormBody({
   today = "",
   promotions = NO_PROMOTIONS,
   promoWords = NO_PROMO_WORDS,
+  lengthWords = NO_LENGTH_WORDS,
   prefill,
   canSaveDelivery = false,
   pauseInAccount = false,
@@ -351,7 +373,26 @@ function OrderFormBody({
   // Every field is controlled, so nothing typed is lost when the server returns an error.
   const [programSlug, setProgramSlug] = useState(initialProgram);
   const [variantId, setVariantId] = useState(initialVariant);
-  const [days, setDays] = useState(() => durations.find((d) => d.days === prefill?.days)?.days ?? defaultDays(durations));
+  // The length (docs/plans/any-length-orders.md): one of the tier chips (`picked`), or any 1..60 typed under "Other"
+  // (`custom`, `daysText`). A prefilled length that is not a chip opens "Other" with it.
+  const isChip = (n: number) => durations.some((d) => d.days === n);
+  const prefillDays = prefill?.days;
+  const initialDays = isOrderDays(prefillDays) ? prefillDays : defaultDays(durations);
+  const [picked, setPicked] = useState(() => (isChip(initialDays) ? initialDays : defaultDays(durations)));
+  const [custom, setCustom] = useState(() => !isChip(initialDays));
+  const [daysText, setDaysText] = useState(String(initialDays));
+  /** The order's length; null while the "Other" field holds no length 1..60. */
+  const days: number | null = custom ? parseOrderDays(daysText) : picked;
+  /** Puts a length in the form: its chip, or "Other" with it typed in. */
+  const setLength = (n: number) => {
+    setDaysText(String(n));
+    if (isChip(n)) {
+      setCustom(false);
+      setPicked(n);
+    } else {
+      setCustom(true);
+    }
+  };
   const [weekdaysOnly, setWeekdaysOnly] = useState(prefill?.weekdaysOnly ?? false);
   // Allowed start dates. The server sends a fresh range when the cutoff passed while the page was open.
   const [range, setRange] = useState({ earliest, latest });
@@ -451,31 +492,35 @@ function OrderFormBody({
 
   const program = programs.find((p) => p.slug === programSlug) ?? programs[0];
   const variant = program.variants.find((v) => v.id === variantId) ?? program.variants[0];
-  const duration = durations.find((d) => d.days === days) ?? durations[0];
   // The promotions of today in Tashkent: a form left open past midnight stops (or starts) showing one as the database
   // stops (or starts) charging it. The server's day first (no hydration mismatch), then the clock.
   const todayNow = useSyncExternalStore(subscribeMinute, () => tashkentToday(new Date()), () => today);
   const running = activePromotions(promotions, todayNow);
   /** The percent off a length of the chosen program (0: none). */
   const pctOf = (d: Duration) => bestPromotion(running, { programId: program.id, days: d.days })?.pct ?? 0;
-  const applied = bestPromotion(running, { programId: program.id, days: duration.days });
+  // Priced as the database charges it (private.order_quote, migrations 0045, 0053): the level's price, the length's
+  // tier discount, then the best promotion. Without a length yet (an empty "Other" field), the level's price.
+  const applied = days !== null ? bestPromotion(running, { programId: program.id, days }) : null;
   const dealPct = applied?.pct ?? 0;
-  const perDay = pricePerDay(variant.price, duration.markup_pct, dealPct);
+  const perDay = pricePerDay(variant.price, days !== null ? lengthMarkup(durations, days) : 0, dealPct);
+  /** "Length discount, from 7 days" and its percent, when the length has one. */
+  const lengthLine = days !== null ? lengthDiscountLine(durations, days, lengthWords, locale) : null;
   // The rules under the lengths: each promotion of this program, then "the trial costs the same as a week" unless a
   // promotion covers the trial (then it would be wrong).
   const programPromotions = running.filter((p) => durations.some((d) => promotionCovers(p, { programId: program.id, days: d.days })));
   const trialDuration = durations.find((d) => d.is_trial);
   const daysRules = [
+    ...(lengthWords.anyLength ? [lengthRulesText(durations, lengthWords, locale)] : []),
     ...programPromotions.map((p) => promotionRule(p, locale, promoWords)),
     ...(trialNote && !(trialDuration && pctOf(trialDuration) > 0) ? [trialNote] : []),
   ];
-  const total = perDay * duration.days;
+  const total = perDay * (days ?? 0);
 
   const choices: DraftChoices = {
     program: program.slug,
     variantId: variant.id,
     kcal: variant.kcal,
-    days: duration.days,
+    days: days ?? picked,
     weekdaysOnly,
     startDate,
     window: deliveryWindow,
@@ -501,7 +546,7 @@ function OrderFormBody({
     if (!draft) return null;
     const fitted = resolveDraft(
       draft,
-      { programs, days: durations.map((d) => d.days), windows, ...range },
+      { programs, windows, ...range },
       { days: defaultDays(durations), window: defaultWindow },
     );
     return fitted && JSON.stringify(fitted) !== choicesKey ? fitted : null;
@@ -514,7 +559,7 @@ function OrderFormBody({
     setOfferClosed(true);
     setProgramSlug(draft.program);
     setVariantId(draft.variantId);
-    setDays(draft.days);
+    setLength(draft.days);
     setWeekdaysOnly(draft.weekdaysOnly);
     setStartDate(draft.startDate);
     setDeliveryWindow(draft.window);
@@ -676,7 +721,7 @@ function OrderFormBody({
     return validateOrder(
       {
         variantId: variant.id,
-        days: duration.days,
+        days: days ?? 0,
         weekdaysOnly,
         startDate,
         address,
@@ -689,7 +734,6 @@ function OrderFormBody({
       },
       {
         variantIds: programs.flatMap((p) => p.variants.map((v) => v.id)),
-        days: durations.map((d) => d.days),
         windows,
         ...range,
       },
@@ -840,7 +884,7 @@ function OrderFormBody({
     track("order_submitted", {
       program: program.slug,
       kcal: variant.kcal,
-      days: duration.days,
+      days: days ?? 0,
       weekdays_only: weekdaysOnly,
       locale,
     });
@@ -864,7 +908,13 @@ function OrderFormBody({
   // warm-wide-motion.md, slice 8); the first figures stand still (enter={false}).
   const totalLine = (
     <>
-      {duration.days} {daysWord(duration.days)} · <RollingNumber value={total} enter={false} /> {t.currency}
+      {days === null ? (
+        "—"
+      ) : (
+        <>
+          {days} {daysWord(days)} · <RollingNumber value={total} enter={false} /> {t.currency}
+        </>
+      )}
     </>
   );
   const stepLabel = (s: OrderStep) => t.step.replace("{n}", String(s + 1)).replace("{total}", String(ORDER_STEPS));
@@ -1025,9 +1075,9 @@ function OrderFormBody({
                       key={d.days}
                       name="days"
                       value={String(d.days)}
-                      checked={d.days === duration.days}
+                      checked={!custom && d.days === picked}
                       onChange={() => {
-                        setDays(d.days);
+                        setLength(d.days);
                         touch("duration");
                         remember();
                       }}
@@ -1051,7 +1101,78 @@ function OrderFormBody({
                       </span>
                     </Choice>
                   ))}
+                  {/* Any other length, 1..60 days (docs/plans/any-length-orders.md): the radio carries the typed number. */}
+                  <Choice
+                    name="days"
+                    value={custom && days !== null ? String(days) : ""}
+                    checked={custom}
+                    compact
+                    className="col-span-2 sm:col-span-4"
+                    onChange={() => {
+                      setCustom(true);
+                      setDaysText(String(days ?? picked));
+                      touch("duration");
+                      remember();
+                      // The field appears under the chip with this render: focus it once it is there.
+                      window.requestAnimationFrame(() => document.getElementById("order-days-input")?.focus());
+                    }}
+                  >
+                    <span className="font-semibold">{t.otherDays}</span>
+                    <span className="ml-2 text-sm opacity-70">{t.otherDaysHint}</span>
+                  </Choice>
                 </div>
+                {custom && (
+                  <div className="mt-3 flex flex-wrap items-center gap-3">
+                    <label htmlFor="order-days-input" className="text-sm font-medium text-foreground">
+                      {t.daysInput}
+                    </label>
+                    <span className="flex items-center gap-2">
+                      <StepDays
+                        label={t.daysLess}
+                        disabled={days !== null && days <= ORDER_DAYS_MIN}
+                        onClick={() => {
+                          setDaysText(String(Math.max(ORDER_DAYS_MIN, (days ?? picked) - 1)));
+                          touch("duration");
+                          remember();
+                        }}
+                      >
+                        −
+                      </StepDays>
+                      <input
+                        id="order-days-input"
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete="off"
+                        maxLength={2}
+                        value={daysText}
+                        onChange={(event) => {
+                          setDaysText(daysDigits(event.target.value));
+                          touch("duration");
+                          remember();
+                        }}
+                        aria-invalid={invalid("duration") || undefined}
+                        aria-describedby="order-days-note"
+                        className="field w-20 text-center text-lg font-semibold tabular-nums"
+                      />
+                      <StepDays
+                        label={t.daysMore}
+                        disabled={days !== null && days >= ORDER_DAYS_MAX}
+                        onClick={() => {
+                          setDaysText(String(Math.min(ORDER_DAYS_MAX, (days ?? picked) + 1)));
+                          touch("duration");
+                          remember();
+                        }}
+                      >
+                        +
+                      </StepDays>
+                    </span>
+                    {days !== null && (
+                      <span className="text-sm text-muted-foreground tabular-nums" data-order-custom-price>
+                        <RollingNumber value={perDay} enter={false} /> {t.currency} {t.perDay}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <p id="order-days-note" className="mt-2 text-sm text-muted-foreground">
                   {t.daysNote}
                   {daysRules.map((rule) => ` ${rule}`).join("")}
@@ -1461,7 +1582,7 @@ function OrderFormBody({
               <SummaryRow term={t.level} value={`${variant.kcal} ${t.kcal}`} />
               <SummaryRow
                 term={t.duration}
-                value={`${duration.days} ${daysWord(duration.days)}${weekdaysOnly ? ` · ${t.weekdaysShort}` : ""}`}
+                value={days === null ? "—" : `${days} ${daysWord(days)}${weekdaysOnly ? ` · ${t.weekdaysShort}` : ""}`}
               />
               <SummaryRow term={t.start} value={formatDay(startDate, locale)} />
               <SummaryRow term={t.window} value={deliveryWindow} />
@@ -1474,6 +1595,18 @@ function OrderFormBody({
             )}
             {/* The price per day is the big figure; the whole order's total stays right under it. */}
             <div className="mt-5 border-t border-border pt-4">
+              {/* With a discount: the level's price first (as on the price pages), then what the length takes off. */}
+              {(lengthLine || applied) && (
+                <dl className="mb-3 grid gap-1 text-sm">
+                  <SummaryRow term={lengthWords.basePrice} value={`${formatSum(variant.price)} ${t.currency}`} />
+                  {lengthLine && (
+                    <div className="flex justify-between gap-3" data-order-length-discount>
+                      <dt className="text-muted-foreground">{lengthLine.text}</dt>
+                      <dd className="text-right font-semibold text-warm-ink tabular-nums">−{lengthLine.pct}%</dd>
+                    </div>
+                  )}
+                </dl>
+              )}
               <PerDay amount={perDay} currency={t.currency} unit={t.dayForms[0]} label={t.perDay} className="text-3xl text-foreground" />
               <p className="mt-1 text-sm text-muted-foreground tabular-nums" data-order-total>
                 {totalLine}
@@ -1776,6 +1909,32 @@ function Choice({
         {children}
       </span>
     </label>
+  );
+}
+
+/** − or + beside the "Other" length field: one day a press. */
+function StepDays({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="grid size-11 shrink-0 place-items-center rounded-(--radius-control) border border-border bg-card text-xl font-semibold text-foreground transition-colors hover:border-foreground disabled:opacity-35"
+    >
+      <span aria-hidden>{children}</span>
+    </button>
   );
 }
 

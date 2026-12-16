@@ -242,12 +242,18 @@ function fieldValue(field: string, value: unknown, ctx: Ctx): string {
     case "active":
       return shown(value, ctx);
     case "markup_pct":
-      return num(value) === null ? d.empty : `${num(value)}%`;
+      // Since docs/plans/any-length-orders.md a length's change is a discount (−5%); the sign is always written.
+      return num(value) === null ? d.empty : signedPct(num(value)!);
     case "is_trial":
       return value === true ? t.order.yes : t.order.no;
     default:
       return typeof value === "string" ? value.trim() || d.empty : String(value);
   }
+}
+
+/** A length tier's price change with its sign: "−5%", "+10%", "0%" (durations.markup_pct; negative is a discount). */
+function signedPct(n: number): string {
+  return n < 0 ? `−${-n}%` : n > 0 ? `+${n}%` : "0%";
 }
 
 function fieldLabel(field: string, { t }: Ctx): string {
@@ -600,7 +606,7 @@ export function auditLine(item: AuditItem, t: AdminDictionary, locale: Locale): 
       if (item.action === "added" || item.action === "deleted") {
         return {
           title: item.action === "added" ? l.durationAdded(name) : l.durationDeleted(name),
-          facts: compact([markup !== null && `${d.markup}: ${markup}%`]),
+          facts: compact([markup !== null && `${d.markup}: ${signedPct(markup)}`]),
           notes: [],
         };
       }

@@ -28,6 +28,7 @@ import {
 } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
 import { withCycleDays } from "@/lib/data/cycle-copy";
+import { lengthRulesText } from "@/lib/data/length-words";
 import { lowestPricePerDay, sumNutrition } from "@/lib/data/types";
 import { brandWith, directAnswer, joinWords } from "@/lib/direct-answer";
 import { goalsForProgram } from "@/lib/goal-pages";
@@ -202,6 +203,12 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
         <div className="mt-6">
           <ProgramPrices program={program} durations={durations} promotions={promotions} locale={locale} t={t} />
         </div>
+        {/* Any length 1..60 days, and the length discounts the table's columns show (docs/plans/any-length-orders.md). */}
+        {durations.length > 0 && (
+          <p className="mt-4 max-w-2xl text-sm text-muted-foreground" data-length-rules>
+            {lengthRulesText(durations, t.durations, locale)}
+          </p>
+        )}
 
         {/* The goal pages this program serves */}
         <div className="mt-8 border-t border-border pt-6">

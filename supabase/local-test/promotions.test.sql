@@ -79,11 +79,14 @@ insert into public.program_variants (id, program_id, kcal, price_per_day) values
   ('00000000-0000-0000-0000-00000000e002', '00000000-0000-0000-0000-00000000e001', 1800, 255000),
   ('00000000-0000-0000-0000-00000000e012', '00000000-0000-0000-0000-00000000e011', 1200, 199000);
 
--- The durations as on production (0001): 2 days (trial, +10 %), 7 (+10 %), 14 (+5 %), 30 (0 %).
+-- The durations as seeded by 0001: 2 days (trial, +10 %), 7 (+10 %), 14 (+5 %), 30 (0 %). 0053 turned them into
+-- length discounts (0 %, −5 %, −10 %, −10 %); these checks were written for the 0001 markups and keep them, inside this
+-- rolled-back transaction. 0053's own prices are checked in any_length_orders.test.sql.
+update public.durations set markup_pct = case days when 2 then 10 when 7 then 10 when 14 then 5 else 0 end;
 select t.check(
   (select array_agg(array[d.days, d.markup_pct::int, d.is_trial::int] order by d.days) from public.durations d)
     = array[[2, 10, 1], [7, 10, 0], [14, 5, 0], [30, 0, 0]],
-  'the durations are the seeded ones'
+  'the durations are the 0001 ones'
 );
 
 -- ---------- 1. the seed: none here (the local trial deal is off), and the migration's statement copied ----------
@@ -198,26 +201,27 @@ select t.check(
 update public.promotions set code = null;
 select t.check(t.price(7) = 196000, 'back on');
 
--- The plan errors are unchanged.
-select t.expect_error('select * from private.order_quote(''00000000-0000-0000-0000-00000000e002'', 3)', 'invalid_days');
+-- The plan errors (since 0053 a length is any whole number 1..60, so 61 days is the one refused).
+select t.expect_error('select * from private.order_quote(''00000000-0000-0000-0000-00000000e002'', 61)', 'invalid_days');
 select t.expect_error('select * from private.order_quote(''00000000-0000-0000-0000-00000000efff'', 2)', 'invalid_variant');
-select t.expect_error('select * from private.order_plan_price(''00000000-0000-0000-0000-00000000e002'', 3)', 'invalid_days');
+select t.expect_error('select * from private.order_plan_price(''00000000-0000-0000-0000-00000000e002'', 61)', 'invalid_days');
 update public.programs set active = false where id = '00000000-0000-0000-0000-00000000e011';
 select t.expect_error('select * from private.order_quote(''00000000-0000-0000-0000-00000000e012'', 2)', 'invalid_variant');
 update public.programs set active = true where id = '00000000-0000-0000-0000-00000000e011';
 delete from public.promotions;
 
 -- ---------- 3. the same price as TypeScript (supabase/local-test/promotion_prices.json) ----------
--- One made-up level and length per case (days 101, 102, …), and a promotion on that level's program and length.
+-- One made-up level and length per case (days 41, 42, …: a row of their own, so each length is its own tier, and within
+-- 0053's 1..60), and a promotion on that level's program and length.
 insert into public.programs (id, slug, name) values ('00000000-0000-0000-0000-00000000e021', 't-cases', 'CASES');
 insert into public.durations (days, markup_pct)
-select 100 + c.n, (c.item ->> 'markup')::numeric
+select 40 + c.n, (c.item ->> 'markup')::numeric
 from jsonb_array_elements(:'cases'::jsonb) with ordinality as c(item, n);
 insert into public.program_variants (program_id, kcal, price_per_day)
 select '00000000-0000-0000-0000-00000000e021', 1000 + c.n * 10, (c.item ->> 'base')::int
 from jsonb_array_elements(:'cases'::jsonb) with ordinality as c(item, n);
 insert into public.promotions (name, name_ru, name_en, percent_off, durations, program_ids)
-select 'case ' || c.n, 'case ' || c.n, 'case ' || c.n, (c.item ->> 'pct')::int, array[100 + c.n::int],
+select 'case ' || c.n, 'case ' || c.n, 'case ' || c.n, (c.item ->> 'pct')::int, array[40 + c.n::int],
        array['00000000-0000-0000-0000-00000000e021'::uuid]
 from jsonb_array_elements(:'cases'::jsonb) with ordinality as c(item, n)
 where (c.item ->> 'pct')::int > 0;
@@ -234,7 +238,7 @@ begin
     from jsonb_array_elements(current_setting('t.cases')::jsonb) with ordinality as c(item, n)
   loop
     select q.* into v_quote
-    from public.program_variants v, private.order_quote(v.id, 100 + v_case.n::int) q
+    from public.program_variants v, private.order_quote(v.id, 40 + v_case.n::int) q
     where v.program_id = '00000000-0000-0000-0000-00000000e021' and v.kcal = 1000 + v_case.n * 10;
     if v_quote.price_per_day is distinct from v_case.price
        or v_quote.regular_price_per_day is distinct from v_case.regular

@@ -1,13 +1,15 @@
 import { formatSum } from "../src/i18n/config";
 import ru from "../src/i18n/ru";
 import { demoDurations, demoPrograms, demoPromotions } from "../src/lib/data/demo";
+import { lengthRulesText } from "../src/lib/data/length-words";
 import { pricePerDay } from "../src/lib/data/types";
 import { expect, test } from "./fixtures";
 
 /**
  * No promotion (docs/plans/promotions.md): the demo build has none (lib/data/demo.ts). The trial has no badge and no
- * struck-through price and costs its regular price, no summary line names a promotion, and the site still says the
- * trial costs the same per day as a week. Promotions switched on are checked against the Supabase mock
+ * struck-through price and costs its regular price, no summary line names a promotion, and the note under the lengths
+ * states the length rule (any length 1..60, the length discounts) and no "same price as a week" (the trial is at the
+ * level's price, a week 5 % off since migration 0053). Promotions switched on are checked against the Supabase mock
  * (e2e/promotions-on.spec.ts).
  */
 
@@ -26,7 +28,8 @@ test("order form: the trial at its regular price, no promotion", async ({ page }
   await expect(trial).toContainText(`${formatSum(regular)} ${t.perDay}`);
   await expect(page.locator("[data-deal-badge]")).toHaveCount(0);
   await expect(page.locator("[data-regular-price]")).toHaveCount(0);
-  await expect(page.locator("#order-days-note")).toContainText(ru.durations.trialSamePrice);
+  await expect(page.locator("#order-days-note")).toContainText(lengthRulesText(demoDurations, ru.durations, "ru"));
+  await expect(page.locator("#order-days-note")).not.toContainText(ru.durations.trialSamePrice);
 
   await trial.click();
   await expect(page.locator("[data-order-per-day]").filter({ visible: true })).toContainText(

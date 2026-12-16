@@ -66,7 +66,7 @@ const ru = {
     mealForms: ["приём пищи", "приёма пищи", "приёмов пищи"],
     viewMenu: "Меню программы",
     details: "Подробнее",
-    priceNote: "Цена за день при заказе на 30 дней",
+    priceNote: "Цена за один день. Чем дольше заказ, тем ниже цена дня.",
     kcal: "ккал",
     /** Name of the ration label figure in the hero (RationLabel), for screen readers. */
     rationLabel: "Этикетка рациона",
@@ -236,6 +236,20 @@ const ru = {
     promoRuleUntil: "Акция «{name}»: −{pct}% к цене за день — до {until} включительно.",
     /** Read before a struck-through price by screen readers. */
     regularPrice: "Обычная цена",
+    /**
+     * Orders of any length with length discounts (docs/plans/any-length-orders.md): the rule where prices are stated
+     * (anyLength, then lengthRules with one lengthRule per discount, lowest first), and the order summary's line (its
+     * percent is shown beside it).
+     * {min}, {max}: the shortest and longest length; {pct}: the percent off; {from}: "7 дней" with fromDayForms (after
+     * "от": 1 дня, 2 дней, 5 дней, 21 дня).
+     */
+    anyLength: "Любой срок — от {min} до {max} дней.",
+    lengthRules: "Скидка за срок: {list}.",
+    lengthRule: "−{pct}% от {from}",
+    fromDayForms: ["дня", "дней", "дней"],
+    lengthLine: "Скидка за срок от {from}",
+    /** The order summary: the level's price per day before any discount. */
+    basePrice: "Базовая цена в день",
     perDay: "в день",
     total: "всего",
   },
@@ -301,6 +315,12 @@ const ru = {
     weekdays: "Только будни",
     weekdaysHint: "Пн–Пт, без выходных",
     daysNote: "Срок — это количество дней с доставкой.",
+    /** The length chips' last choice: any number of days, typed in a field (docs/plans/any-length-orders.md). */
+    otherDays: "Другой",
+    otherDaysHint: "любое число дней",
+    daysInput: "Количество дней",
+    daysLess: "На день меньше",
+    daysMore: "На день больше",
     start: "Первая доставка",
     startHint: "Заказ до {hour}:00 — доставка уже со следующего утра.",
     weekdayNames: ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"],
@@ -373,7 +393,7 @@ const ru = {
     currency: "сум",
     errors: {
       plan: "Выберите программу и калорийность.",
-      duration: "Выберите срок.",
+      duration: "Выберите срок от 1 до 60 дней.",
       start: "Выберите дату из списка.",
       startMoved: "Пока страница была открыта, ближайшая дата доставки сдвинулась. Первая доставка теперь — {date}. Проверьте и отправьте заказ ещё раз.",
       address: "Укажите адрес: улицу, дом и квартиру.",

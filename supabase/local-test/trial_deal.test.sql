@@ -55,11 +55,14 @@ insert into public.programs (id, slug, name) values ('00000000-0000-0000-0000-00
 insert into public.program_variants (id, program_id, kcal, price_per_day)
 values ('00000000-0000-0000-0000-00000000d002', '00000000-0000-0000-0000-00000000d001', 1800, 255000);
 
--- The durations as on production (0001): 2 days (trial, +10 %), 7 (+10 %), 14 (+5 %), 30 (0 %).
+-- The durations as seeded by 0001: 2 days (trial, +10 %), 7 (+10 %), 14 (+5 %), 30 (0 %). 0053 turned them into
+-- length discounts (0 %, −5 %, −10 %, −10 %); these checks were written for the 0001 markups and keep them, inside this
+-- rolled-back transaction. 0053's own prices are checked in any_length_orders.test.sql.
+update public.durations set markup_pct = case days when 2 then 10 when 7 then 10 when 14 then 5 else 0 end;
 select t.check(
   (select array_agg(array[d.days, d.markup_pct::int, d.is_trial::int] order by d.days) from public.durations d)
     = array[[2, 10, 1], [7, 10, 0], [14, 5, 0], [30, 0, 0]],
-  'the durations are the seeded ones'
+  'the durations are the 0001 ones'
 );
 
 -- ---------- 1. the row: there, and off ----------
@@ -100,8 +103,8 @@ update public.settings set value = jsonb_build_object('enabled', true, 'percent_
 where key = 'trial_deal';
 select t.check(private.trial_deal_pct(true) = 0, 'ended yesterday: no percent');
 
--- ---------- 5. the plan errors are unchanged ----------
-select t.expect_error('select * from private.order_plan_price(''00000000-0000-0000-0000-00000000d002'', 3)', 'invalid_days');
+-- ---------- 5. the plan errors (since 0053 a length is any whole number 1..60: 61 is refused) ----------
+select t.expect_error('select * from private.order_plan_price(''00000000-0000-0000-0000-00000000d002'', 61)', 'invalid_days');
 select t.expect_error(
   'select * from private.order_plan_price(''00000000-0000-0000-0000-00000000dfff'', 2)', 'invalid_variant'
 );

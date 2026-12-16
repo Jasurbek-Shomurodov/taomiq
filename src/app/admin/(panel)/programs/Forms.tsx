@@ -369,6 +369,11 @@ export function ProgramForm({
   );
 }
 
+/**
+ * Length discounts (docs/plans/any-length-orders.md): each row is a tier, "from N days", with its discount off the
+ * price per day (0–90 %). Stored as a negative durations.markup_pct (−5 = 5 % off), so a markup can no longer be typed
+ * here; a stored markup above 0 (none since migration 0053) shows as no discount.
+ */
 export function DurationsForm({ durations, locale }: { durations: Duration[]; locale: Locale }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveDurations, {});
   const { changed, markEdited, markSubmitted } = useChangedSinceSubmit();
@@ -383,18 +388,19 @@ export function DurationsForm({ durations, locale }: { durations: Duration[]; lo
       <form ref={formRef} action={action} onChange={markEdited} onSubmit={markSubmitted}>
         <div>
           {durations.map((d) => {
-            const period = `${p.days(d.days)}${d.is_trial ? p.trial : ""}`;
+            const period = `${p.fromDays(d.days)}${d.is_trial ? p.trial : ""}`;
+            const discount = Number(d.markup_pct) < 0 ? -Number(d.markup_pct) : 0;
             return (
-              <Row key={d.days} label={period} htmlFor={`markup-${d.days}`}>
+              <Row key={d.days} label={period} htmlFor={`discount-${d.days}`}>
                 <input type="hidden" name="days" value={d.days} />
-                <span className="flex w-36 items-center gap-2 text-sm text-adm-muted">
+                <span className="flex items-center gap-2 text-sm text-adm-muted">
+                  <span aria-hidden>{p.discountLabel}</span>
                   <input
-                    id={`markup-${d.days}`}
-                    aria-label={p.markupAria(period)}
-                    name={`markup_${d.days}`} type="number" step="0.5" required
-                    defaultValue={d.markup_pct} className="adm-input tabular-nums"
+                    id={`discount-${d.days}`}
+                    aria-label={p.discountAria(period)}
+                    name={`discount_${d.days}`} type="number" min={0} max={90} step="0.5" required
+                    defaultValue={discount} className="adm-input w-24 tabular-nums"
                   />
-                  %
                 </span>
               </Row>
             );

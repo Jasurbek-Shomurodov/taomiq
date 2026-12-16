@@ -76,7 +76,7 @@ export default async function NewOrderPage({ searchParams }: PageProps<"/admin/o
             .map((v) => ({ id: v.id, kcal: v.kcal, price: v.price_per_day })),
         }))
         .filter((p) => p.variants.length > 0),
-      durations: durations.map((d) => ({ days: d.days, markup: Number(d.markup_pct) })),
+      durations: durations.map((d) => ({ days: d.days, markup_pct: Number(d.markup_pct), is_trial: d.is_trial })),
       windows: settings.deliveryWindows,
       // Not ended; the form picks the one that applies today, as staff_create_order does.
       promotions: promotions.filter((p) => p.endsOn === null || p.endsOn >= today),

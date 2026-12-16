@@ -12,6 +12,7 @@ import {
 import { GOAL_PAGES, GOAL_PROGRAM } from "../src/lib/goal-pages";
 import { demoDurations, demoPrograms } from "../src/lib/data/demo";
 import { withCycleDays } from "../src/lib/data/cycle-copy";
+import { lengthRulesText } from "../src/lib/data/length-words";
 import { DEFAULT_CYCLE_DAYS, pricePerDay, trialAtWeekPrice } from "../src/lib/data/types";
 import { defaultLocale, formatSum, htmlLang, localeLabel, localeName, locales, type Locale } from "../src/i18n/config";
 import { getDictionary } from "../src/i18n";
@@ -631,13 +632,15 @@ test("order form: every retry of one form round sends the same request id; a new
   expect(ids[4]).not.toBe(ids[2]);
 });
 
-test("the trial says it costs the same per day as a week, and 'included' promises only what is true", async ({ page }) => {
-  // The demo catalogue prices the 2-day trial like the 7-day order.
-  expect(trialAtWeekPrice(demoDurations)).toBe(true);
-  const note = uz.durations.trialSamePrice;
+test("the prices state the length rule, and 'included' promises only what is true", async ({ page }) => {
+  // The demo catalogue (migration 0053's tiers): the 2-day trial at the level's price, 5 % off from 7 days, 10 % off from
+  // 14, so the trial no longer "costs the same as a week" and that line is gone.
+  expect(trialAtWeekPrice(demoDurations)).toBe(false);
+  const rule = lengthRulesText(demoDurations, uz.durations, "uz");
+  expect(rule).toBe("Istalgan muddat: 1 kundan 60 kungacha. Muddat chegirmasi: 7 kundan boshlab −5%, 14 kundan boshlab −10%.");
 
   await page.goto("/uz");
-  await expect(page.getByText(note)).toBeVisible();
+  await expect(page.getByText(uz.durations.trialSamePrice)).toHaveCount(0);
   // The pause line names the order cutoff hour from the settings (demo: 14:00). Customer sign-in is off in the demo
   // build, so a pause is asked for by message, not made in the account.
   for (const item of [...uz.included.items, uz.included.pauseByMessage]) {
@@ -647,10 +650,13 @@ test("the trial says it costs the same per day as a week, and 'included' promise
   await expect(page.getByText(/\{hour\}/)).toHaveCount(0);
 
   await page.goto("/uz/prices");
-  await expect(page.getByText(note)).toBeVisible();
+  await expect(page.getByText(rule, { exact: true })).toBeVisible();
+
+  await page.goto("/uz/programs/balance");
+  await expect(page.locator("[data-length-rules]")).toHaveText(rule);
 
   await page.goto("/uz/order");
-  await expect(page.locator("#order-days-note")).toContainText(note);
+  await expect(page.locator("#order-days-note")).toContainText(rule);
   await expect(page.locator("#order-exclusions-hint")).toHaveText(`${uz.allergens.swapNote} ${uz.allergens.traces}`);
 });
 

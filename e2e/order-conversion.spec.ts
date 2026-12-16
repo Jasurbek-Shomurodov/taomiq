@@ -307,10 +307,11 @@ test("server field errors: each brings back its step, focuses the field and says
   await expect(page.getByText(t.errors.plan)).toBeVisible();
   await expect(page.locator("#order-plan")).toBeFocused();
 
-  // A length that is not offered: the duration, on the same step.
+  // A length outside 1..60 days (any length inside is taken since docs/plans/any-length-orders.md): the duration, on
+  // the same step.
   await page.reload();
   await fillOrder(page, t, isMobile);
-  await page.locator('input[name="days"]:checked').evaluate((input: HTMLInputElement) => (input.value = "5"));
+  await page.locator('input[name="days"]:checked').evaluate((input: HTMLInputElement) => (input.value = "61"));
   await orderButton(page).click();
   await expect(plan).toBeVisible();
   await expect(page.getByText(t.errors.duration)).toBeVisible();

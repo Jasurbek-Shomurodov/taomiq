@@ -11,6 +11,7 @@ import { isLocale } from "@/i18n/config";
 import { getActivePromotions, getDurations, getPrograms } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
 import { lengthHasPromotion, promotionCovers, promotionRule, type Promotion } from "@/lib/data/promotions";
+import { lengthRulesText } from "@/lib/data/length-words";
 import { lowestPricePerDay, trialAtWeekPrice, type Duration, type Program } from "@/lib/data/types";
 import { directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
@@ -56,6 +57,8 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
   const rules = [
     t.prices.perDayRule,
     t.order.daysNote,
+    // Any length 1..60 days, and the length discounts (docs/plans/any-length-orders.md).
+    ...(durations.length > 0 ? [lengthRulesText(durations, t.durations, locale)] : []),
     ...shown.map((promo) => promotionRule(promo, locale, t.durations)),
     ...(trialAtWeekPrice(durations, trial ? lengthHasPromotion(promotions, trial.days, programIds) : false)
       ? [t.durations.trialSamePrice]

@@ -327,9 +327,19 @@ export async function saveProgram(_prev: FormState, form: FormData): Promise<For
 export async function saveDurations(_prev: FormState, form: FormData): Promise<FormState> {
   const { supabase, staff } = await requireOwner();
   const t = getAdminDictionary(staff.locale);
+  // Length discounts (docs/plans/any-length-orders.md): a discount 0..90 % per tier, stored as a negative markup
+  // (durations.markup_pct, checked −90..100 by migration 0053). Every row is checked before any is written.
+  const rows: { days: number; markup: number }[] = [];
   for (const days of form.getAll("days").map(Number)) {
-    const markup = num(form, `markup_${days}`);
-    if (!Number.isFinite(markup)) return { error: t.programs.markupNumber };
+    if (!Number.isSafeInteger(days) || days <= 0) return { error: t.programs.discountRange };
+    const raw = String(form.get(`discount_${days}`) ?? "").trim();
+    const discount = num(form, `discount_${days}`);
+    if (raw === "" || !Number.isFinite(discount) || discount < 0 || discount > 90) return { error: t.programs.discountRange };
+    // Two decimals, as the column keeps; 0 stays 0 (never −0).
+    const markup = discount === 0 ? 0 : -Math.round(discount * 100) / 100;
+    rows.push({ days, markup });
+  }
+  for (const { days, markup } of rows) {
     const { error } = await supabase.from("durations").update({ markup_pct: markup }).eq("days", days);
     if (error) return { error: t.common.saveFailed(error.message) };
   }

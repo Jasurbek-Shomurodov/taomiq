@@ -4,6 +4,7 @@ import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
 import { isLocale } from "@/i18n/config";
+import { parseOrderDays } from "@/lib/order/rules";
 import { scheduleTelegramDrain } from "@/lib/telegram/drain";
 import type { FormState } from "./actions";
 import { requireOrdersAccess } from "./auth";
@@ -71,7 +72,7 @@ export async function createOrder(_prev: StaffOrderState, form: FormData): Promi
   const today = tashkentDay(new Date())!;
 
   const variantId = text(form, "variant_id");
-  const days = Number(text(form, "days"));
+  const days = parseOrderDays(text(form, "days"));
   const contact = readContact(form);
   const schedule = readSchedule(form);
   const note = text(form, "staff_note");
@@ -79,12 +80,13 @@ export async function createOrder(_prev: StaffOrderState, form: FormData): Promi
 
   const fields: StaffOrderErrors = {
     ...(UUID_RE.test(variantId) ? {} : { plan: "invalid" }),
-    ...(Number.isSafeInteger(days) && days > 0 ? {} : { duration: "invalid" }),
+    // Any whole number of days 1..60 (migration 0053); the database refuses others with invalid_days too.
+    ...(days !== null ? {} : { duration: "invalid" }),
     ...checkSchedule(schedule, today),
     ...checkContactShape(contact),
     ...checkNote(note),
   };
-  if (hasErrors(fields)) return { fields };
+  if (days === null || hasErrors(fields)) return { fields };
   if (!isLocale(locale)) return { error: t.errors.failed };
 
   const { data, error } = await supabase.rpc("staff_create_order", {

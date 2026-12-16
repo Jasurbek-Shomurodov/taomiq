@@ -8,6 +8,27 @@ export const DEFAULT_CUTOFF_HOUR = 14;
 /** How far ahead a start date may be chosen. */
 export const MAX_START_DAYS_AHEAD = 60;
 
+/**
+ * An order's length: any whole number of days from ORDER_DAYS_MIN to ORDER_DAYS_MAX (private.order_quote() refuses
+ * others with invalid_days, migration 0053). The price comes from the length's tier (lengthTier() in
+ * src/lib/data/types.ts).
+ */
+export const ORDER_DAYS_MIN = 1;
+export const ORDER_DAYS_MAX = 60;
+
+/** Whether `days` is an order length the database takes (a whole number 1..60). */
+export function isOrderDays(days: unknown): days is number {
+  return typeof days === "number" && Number.isInteger(days) && days >= ORDER_DAYS_MIN && days <= ORDER_DAYS_MAX;
+}
+
+/** A length typed or read from a link ("13", " 7 ") as a number, or null when it is not a length 1..60. */
+export function parseOrderDays(raw: unknown): number | null {
+  if (typeof raw === "number") return isOrderDays(raw) ? raw : null;
+  if (typeof raw !== "string" || !/^\s*\d{1,3}\s*$/.test(raw)) return null;
+  const days = Number(raw);
+  return isOrderDays(days) ? days : null;
+}
+
 export const LIMITS = {
   name: { min: 2, max: 80 },
   address: { min: 5, max: 300 },
@@ -71,7 +92,6 @@ export type OrderInput = {
 
 export type OrderContext = {
   variantIds: string[];
-  days: number[];
   windows: string[];
   earliest: string;
   latest: string;
@@ -172,7 +192,7 @@ export function validateOrder(input: OrderInput, ctx: OrderContext): FieldErrors
   const errors: FieldErrors = {};
 
   if (!ctx.variantIds.includes(input.variantId)) errors.plan = "invalid";
-  if (!ctx.days.includes(input.days)) errors.duration = "invalid";
+  if (!isOrderDays(input.days)) errors.duration = "invalid";
 
   if (
     !DATE_RE.test(input.startDate) ||

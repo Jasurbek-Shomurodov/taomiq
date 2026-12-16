@@ -7,7 +7,8 @@ import { expect, test } from "./fixtures";
 /**
  * Promotions on the site (docs/plans/promotions.md, slice 1): runs only in the `account` projects, against the local
  * Supabase mock (scripts/e2e-mock-supabase.mjs). Its one public level (BALANCE 1800, 255 000) has the production
- * durations (2 days trial +10 %, 7 +10 %, 14 +5 %, 30 0 %), and its promotions are: the trial's 10 % for every program
+ * length tiers of migration 0053 (2 days trial 0 %, from 7 days −5 %, from 14 days −10 %, 30 −10 %), and its
+ * promotions are: the trial's 10 % for every program
  * (what migration 0045 seeds from production's trial deal), 15 % on two weeks of BALANCE only until 20 days from now,
  * 25 % on a month of LIGHT only, 50 % from tomorrow, 40 % that ended yesterday, 60 % switched off and 70 % behind a
  * code. So: the trial −10 %, two weeks −15 % with its last day, a week and a month at their regular prices. The old
@@ -17,12 +18,12 @@ import { expect, test } from "./fixtures";
 
 const BASE = 255_000;
 const t = ru.order;
-const trialRegular = pricePerDay(BASE, 10);
-const trialPrice = pricePerDay(BASE, 10, 10);
-const twoWeeksRegular = pricePerDay(BASE, 5);
-const twoWeeksPrice = pricePerDay(BASE, 5, 15);
-const weekPrice = pricePerDay(BASE, 10);
-const monthPrice = pricePerDay(BASE, 0);
+const trialRegular = pricePerDay(BASE, 0);
+const trialPrice = pricePerDay(BASE, 0, 10);
+const twoWeeksRegular = pricePerDay(BASE, -10);
+const twoWeeksPrice = pricePerDay(BASE, -10, 15);
+const weekPrice = pricePerDay(BASE, -5);
+const monthPrice = pricePerDay(BASE, -10);
 
 /** The mock's last day of the two-weeks promotion: 20 days after today in Tashkent. */
 function twoWeeksLastDay(): string {
@@ -39,10 +40,12 @@ const twoWeeksRule = () =>
     .replace("{until}", dealDayLabel(twoWeeksLastDay(), "ru"));
 
 test("the prices with the promotions are the database's", () => {
-  // 255 000 × 1.10 = 280 500 → 281 000; × 0.90 → 252 000. 255 000 × 1.05 = 267 750 → 268 000; × 0.85 → 228 000
-  // (supabase/local-test/promotion_prices.json, checked against private.order_quote by promotions.test.sql).
-  expect([trialRegular, trialPrice]).toEqual([281_000, 252_000]);
-  expect([twoWeeksRegular, twoWeeksPrice]).toEqual([268_000, 228_000]);
+  // 255 000; × 0.90 = 229 500 → 230 000. 255 000 × 0.90 = 229 500 → 230 000; × 0.85 = 195 075 → 195 000; a week
+  // 255 000 × 0.95 = 242 250 → 242 000 (supabase/local-test/promotion_prices.json, checked against private.order_quote by
+  // promotions.test.sql).
+  expect([trialRegular, trialPrice]).toEqual([255_000, 230_000]);
+  expect([twoWeeksRegular, twoWeeksPrice]).toEqual([230_000, 195_000]);
+  expect(weekPrice).toBe(242_000);
 });
 
 const lengthLabel = (days: number) => `${days} ${plural(days, t.dayForms)}`;

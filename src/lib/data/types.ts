@@ -64,11 +64,38 @@ export type Program = {
   variants: Variant[];
 };
 
+/**
+ * A length tier (public.durations, migration 0053): orders of `days` days or more, up to the next tier, are priced with
+ * `markup_pct` (negative: a length discount, −5 = 5 % off). The trial tier (`is_trial`) is the shortest one listed.
+ */
 export type Duration = {
   days: number;
   markup_pct: number;
   is_trial: boolean;
 };
+
+/**
+ * The tier a length falls in: the tier with the greatest days not above it; null when the length is shorter than every
+ * tier (a 1-day order). Same rule as private.length_tier_markup() in the database (migration 0053).
+ */
+export function lengthTier(durations: readonly Duration[], days: number): Duration | null {
+  let tier: Duration | null = null;
+  for (const d of durations) {
+    if (d.days <= days && (!tier || d.days > tier.days)) tier = d;
+  }
+  return tier;
+}
+
+/** The markup of a length (its tier's; 0 without a tier). Negative: a length discount. */
+export function lengthMarkup(durations: readonly Duration[], days: number): number {
+  return Number(lengthTier(durations, days)?.markup_pct ?? 0);
+}
+
+/** The length discount of a length in percent (5 for a −5 % markup); 0 when its tier has none (or a markup). */
+export function lengthDiscountPct(durations: readonly Duration[], days: number): number {
+  const markup = lengthMarkup(durations, days);
+  return markup < 0 ? -markup : 0;
+}
 
 export type Dish = {
   id: string;
@@ -149,9 +176,10 @@ export function sumNutrition(entries: { dish: Dish; weight_g: number }[]): Nutri
 
 /**
  * Price per day for a duration, rounded half up to the nearest 1,000 UZS: base × (100 + markup) × (100 − deal) / 10 000,
- * where `dealPct` is the percent off of the promotion that applies (promotionPct() in ./promotions.ts; 0 for none).
+ * where `markup` is the length's tier markup (lengthMarkup(); negative for a length discount) and `dealPct` the percent
+ * off of the promotion that applies (promotionPct() in ./promotions.ts; 0 for none).
  * Integer arithmetic (markup has two decimals, the percent is whole), so a value that is exactly …500 is never
- * nudged below the half by floating point. `private.order_quote()` in the database (migration 0045), which
+ * nudged below the half by floating point. `private.order_quote()` in the database (migrations 0045, 0053), which
  * `submit_order()` and `staff_create_order()` price orders with, uses the same rule.
  */
 export function pricePerDay(basePrice: number, markupPct: number, dealPct = 0): number {

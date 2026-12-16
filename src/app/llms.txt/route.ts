@@ -1,5 +1,7 @@
+import { getDictionary } from "@/i18n";
 import { localeNameEn, locales } from "@/i18n/config";
 import { getActivePromotions, getDurations, getMenuCycle, getPrograms } from "@/lib/data/catalog";
+import { lengthRulesText } from "@/lib/data/length-words";
 import { localized } from "@/lib/data/localized";
 import { promotionCovers, promotionPct } from "@/lib/data/promotions";
 import { pricePerDay } from "@/lib/data/types";
@@ -47,7 +49,11 @@ export async function GET() {
   const languages =
     languageList.length > 1 ? `${languageList.slice(0, -1).join(", ")} and ${languageList.at(-1)}` : languageList[0];
 
-  const durationText = durations.map((d) => `${d.days} days${d.is_trial ? " (trial)" : ""}`).join(", ");
+  // Any length 1..60 days with its length discounts (docs/plans/any-length-orders.md), in the English site's words.
+  const trial = durations.find((d) => d.is_trial);
+  const durationText = `${lengthRulesText(durations, getDictionary("en").durations, "en")}${
+    trial ? ` Trial: ${trial.days} days.` : ""
+  }`;
   // The promotions that apply today to a listed price (as the price pages state them): name, percent, what they cover,
   // last day.
   const listed = programs.filter((p) => p.variants.length > 0);
@@ -70,7 +76,7 @@ export async function GET() {
     `> ${site.name} delivers ready daily meal plans in Tashkent, Uzbekistan: a full day of food, cooked at night and delivered every morning between 08:00 and 11:00. Every dish lists its ingredients, calories, protein, fat and carbohydrates. The site is in ${languages}.`,
     "",
     `- Delivery: inside the Tashkent ring road, every morning, 7 days a week or weekdays only; delivery is included in the price.`,
-    `- Order lengths: ${durationText}. Prices are per day, in Uzbek sum (UZS), and the price on the site is the price paid.`,
+    `- Order lengths: ${durationText} Prices are per day, in Uzbek sum (UZS), and the price on the site is the price paid.`,
     ...offerLines,
     `- Menu: a ${cycle.days}-day cycle without repeats, published on the site before ordering.`,
     `- Halal: no pork and no alcohol.`,

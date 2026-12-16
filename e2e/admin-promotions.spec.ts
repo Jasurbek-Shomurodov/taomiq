@@ -237,26 +237,52 @@ test("the dialog is a bottom sheet on a phone and centred on a wide screen", asy
   await expect(save).toBeInViewport();
 });
 
-test("a new order by hand is priced with the promotion that applies today", async ({ page, adminURL }, info) => {
+test("a new order by hand takes any length, priced with its length discount and the promotion that applies today", async ({
+  page,
+  adminURL,
+}, info) => {
   await signIn(page, adminURL, info.title, info.project.name);
   await page.goto(adminURL("/orders/new"));
   const f = ru.orderForm;
   const line = page.locator("[data-order-promotion]");
-  const days = page.locator("select[name=days]");
+  const lengthLine = page.locator("[data-order-length-discount]");
+  const days = page.locator("input[name=days]");
+  const sum = (amount: number) => page.getByText(`${formatSum(amount)} ${ru.common.currency}`, { exact: true });
   // While the page streams in, the form can briefly be in the document twice: wait for the one.
   await expect(days).toHaveCount(1);
 
-  // The first length is the trial: its 10 %, never the 20 % of the old setting, the 60 % switched off or the 70 % code.
-  await expect(days).toHaveValue("2");
-  await expect(days.locator("option", { hasText: f.daysOption(2) })).toHaveText(`${f.daysOption(2)} · −10%`);
-  await expect(line).toHaveText(f.promotion("Скидка на пробные дни", 10));
-  await expect(page.getByText(`${formatSum(pricePerDay(255_000, 10, 10) * 2)} ${ru.common.currency}`)).toBeVisible();
-
-  await days.selectOption("14");
-  await expect(line).toHaveText(f.promotion("Две недели", 15));
-  await expect(page.getByText(`${formatSum(pricePerDay(255_000, 5, 15) * 14)} ${ru.common.currency}`)).toBeVisible();
-
-  await days.selectOption("7");
+  // A week to start with: the level's price as on "Programs and prices", 5 % off for the length, no promotion.
+  await expect(days).toHaveValue("7");
+  await expect(page.locator("[data-order-level-price]")).toHaveText(`${formatSum(255_000)} ${ru.common.currency}`);
+  await expect(lengthLine).toContainText(f.lengthDiscount(7));
   await expect(line).toHaveCount(0);
-  await expect(page.getByText(`${formatSum(pricePerDay(255_000, 10) * 7)} ${ru.common.currency}`)).toBeVisible();
+  await expect(sum(pricePerDay(255_000, -5) * 7)).toBeVisible();
+
+  // The trial's 2 days: its 10 %, never the 20 % of the old setting, the 60 % switched off or the 70 % code; no length
+  // discount.
+  await days.fill("2");
+  await expect(line).toHaveText(f.promotion("Скидка на пробные дни", 10));
+  await expect(lengthLine).toHaveCount(0);
+  await expect(sum(pricePerDay(255_000, 0, 10) * 2)).toBeVisible();
+
+  // Two weeks from the quick picks: 10 % off for the length, and the two weeks' 15 % on top.
+  await page.getByRole("button", { name: f.daysOption(14), exact: true }).click();
+  await expect(days).toHaveValue("14");
+  await expect(lengthLine).toContainText(f.lengthDiscount(14));
+  await expect(line).toHaveText(f.promotion("Две недели", 15));
+  await expect(sum(pricePerDay(255_000, -10, 15) * 14)).toBeVisible();
+
+  // Any length: 13 days is in the 7-day tier (5 % off), no promotion; + makes it 14.
+  await days.fill("13");
+  await expect(lengthLine).toContainText(f.lengthDiscount(7));
+  await expect(line).toHaveCount(0);
+  await expect(sum(pricePerDay(255_000, -5) * 13)).toBeVisible();
+  await page.getByRole("button", { name: f.daysMore }).click();
+  await expect(days).toHaveValue("14");
+
+  // Outside 1..60: no length, so no discount and no total (the form refuses to send it, as the database would).
+  await days.fill("61");
+  await expect(page.locator("[data-order-level-price]")).toHaveText(`${formatSum(255_000)} ${ru.common.currency}`);
+  await expect(lengthLine).toHaveCount(0);
+  await expect(page.locator("[data-order-total-sum]")).toHaveText("—");
 });

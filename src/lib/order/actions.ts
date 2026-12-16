@@ -12,7 +12,7 @@ import { captureServerEvent } from "@/lib/analytics/server";
 import type { ServerEventProperties } from "@/lib/analytics/events";
 import { getDurations, getOrderSettings, getPrograms, getPromotions } from "@/lib/data/catalog";
 import { promotionPct } from "@/lib/data/promotions";
-import { pricePerDay } from "@/lib/data/types";
+import { lengthMarkup, pricePerDay } from "@/lib/data/types";
 import { createSecretClient, isOrderingConfigured, supabaseSecretKey } from "@/lib/supabase/secret";
 import { TURNSTILE_FIELD } from "@/lib/turnstile/shared";
 import { verifyTurnstile } from "@/lib/turnstile/verify";
@@ -242,7 +242,6 @@ async function placeOrder(form: FormData): Promise<OrderState | number> {
     const startRange = startDateRange(new Date(), settings.cutoffHour);
     const fields = validateOrder(input, {
       variantIds: programs.flatMap((p) => p.variants.map((v) => v.id)),
-      days: durations.map((d) => d.days),
       windows: settings.deliveryWindows,
       ...startRange,
     });
@@ -328,7 +327,6 @@ async function placeOrder(form: FormData): Promise<OrderState | number> {
       window: input.window,
       locale,
     });
-    const duration = durations.find((d) => d.days === input.days);
     // The promotions as the form showed them (none when they cannot be read: only the analytics total is off).
     const promotions = await getPromotions();
     scheduleOrderPlaced(
@@ -338,11 +336,11 @@ async function placeOrder(form: FormData): Promise<OrderState | number> {
         days: input.days,
         // The price the form showed, by the same formula as submit_order() (with the promotion that applies today).
         total_uzs:
-          variant && duration && program
+          variant && program
             ? pricePerDay(
                 variant.price_per_day,
-                duration.markup_pct,
-                promotionPct(promotions, program.id, duration.days, tashkentToday()),
+                lengthMarkup(durations, input.days),
+                promotionPct(promotions, program.id, input.days, tashkentToday()),
               ) * input.days
             : 0,
         order_number: number,

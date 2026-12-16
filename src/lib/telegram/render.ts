@@ -815,7 +815,7 @@ const CHANGE_FIELDS: Record<string, string> = {
   price_per_day: "цена в день",
   meals_per_day: "приёмов пищи",
   kcal: "калорийность",
-  markup_pct: "наценка",
+  markup_pct: "цена за срок",
   is_trial: "пробный срок",
   days: "дней",
   status: "статус",
@@ -840,7 +840,8 @@ function changeValue(field: string, value: unknown): string {
     if (MONEY_FIELDS.has(field)) return `${formatSum(n)} сум`;
     if (GRAM_FIELDS.has(field)) return `${formatSum(n)} г`;
     if (field === "kcal") return `${formatSum(n)} ккал`;
-    if (field === "markup_pct") return `${decimal(n)} %`;
+    // A length tier's change since docs/plans/any-length-orders.md: negative is a discount ("−5 %").
+    if (field === "markup_pct") return `${n < 0 ? "−" : n > 0 ? "+" : ""}${decimal(Math.abs(n))} %`;
     return decimal(n);
   }
   if (typeof value === "string" && field === "cycle_anchor") return formatMessageDay(value, "ru");
