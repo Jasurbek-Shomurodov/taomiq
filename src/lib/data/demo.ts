@@ -71,13 +71,13 @@ export const demoPrograms: Program[] = [
   ),
 ];
 
-// Length tiers as on production since migration 0053: the trial tier at the level's price, 5 % off from 7 days, 10 % off
-// from 14 days (the 30-day row too). Any length 1..60 is priced by its tier (lengthTier()).
+// Length discount ranges as on production since migration 0054: the trial's 2–6 days at the level's price, 7–13 days
+// 5 % off, 14–29 and 30+ days 10 % off. Any length 1..60 is priced by the range that holds it (lengthTier()).
 export const demoDurations: Duration[] = [
-  { days: 2, markup_pct: 0, is_trial: true },
-  { days: 7, markup_pct: -5, is_trial: false },
-  { days: 14, markup_pct: -10, is_trial: false },
-  { days: 30, markup_pct: -10, is_trial: false },
+  { days: 2, max_days: 6, markup_pct: 0, is_trial: true },
+  { days: 7, max_days: 13, markup_pct: -5, is_trial: false },
+  { days: 14, max_days: 29, markup_pct: -10, is_trial: false },
+  { days: 30, max_days: null, markup_pct: -10, is_trial: false },
 ];
 
 /**

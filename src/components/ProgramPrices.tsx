@@ -4,6 +4,7 @@ import type { Dictionary } from "@/i18n";
 import { formatSum, plural, type Locale } from "@/i18n/config";
 import { DealBadge } from "./DealBadge";
 import { promotionPct, type Promotion } from "@/lib/data/promotions";
+import { rangeWords } from "@/lib/data/length-words";
 import { pricePerDay, type Duration, type Program } from "@/lib/data/types";
 
 /**
@@ -29,9 +30,15 @@ export function ProgramPrices({
   t: Dictionary;
 }) {
   const orderHref = (kcal: number) => `/${locale}/order?program=${program.slug}&kcal=${kcal}`;
-  // "2 дня", "7 дней": Russian agrees the noun with the number; both Uzbek dictionaries repeat one form.
+  // One column per length discount range (docs/plans/any-length-orders.md, slice 3): "2–6 дней", "14+ дней"; Russian
+  // agrees the noun with the last number, Uzbek repeats one form. Its prices are those of the range's first length.
   const durationLabel = (d: Duration) =>
-    `${d.is_trial ? `${t.durations.trial} · ` : ""}${d.days} ${plural(d.days, t.durations.dayForms, locale)}`;
+    `${d.is_trial ? `${t.durations.trial} · ` : ""}${rangeWords(d.days, d.max_days, t.durations.dayForms, locale)}`;
+  /** "1 197 000 за 7 дней", "7 kun uchun: 1 197 000": a range's total is for its first length. */
+  const totalFor = (perDay: number, d: Duration) =>
+    t.durations.totalFor
+      .replace("{sum}", formatSum(perDay * d.days))
+      .replace("{days}", `${d.days} ${plural(d.days, t.durations.dayForms, locale)}`);
   // The percent off each length for this program (0: none).
   const pctOf = (d: Duration) => promotionPct(promotions, program.id, d.days);
   const dealBadge = (d: Duration) => {
@@ -72,7 +79,7 @@ export function ProgramPrices({
                       {wasPrice(variant, d)}
                       <span className="font-semibold text-foreground">{formatSum(perDay)}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {t.durations.perDay} · {formatSum(perDay * d.days)} {t.durations.total}
+                        {t.durations.perDay} · {totalFor(perDay, d)}
                       </span>
                     </dd>
                   </div>
@@ -123,7 +130,7 @@ export function ProgramPrices({
                       {wasPrice(variant, d)}
                       <span className="font-semibold text-foreground">{formatSum(perDay)}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {t.durations.perDay} · {formatSum(perDay * d.days)} {t.durations.total}
+                        {t.durations.perDay} · {totalFor(perDay, d)}
                       </span>
                     </td>
                   );

@@ -633,11 +633,11 @@ test("order form: every retry of one form round sends the same request id; a new
 });
 
 test("the prices state the length rule, and 'included' promises only what is true", async ({ page }) => {
-  // The demo catalogue (migration 0053's tiers): the 2-day trial at the level's price, 5 % off from 7 days, 10 % off from
-  // 14, so the trial no longer "costs the same as a week" and that line is gone.
+  // The demo catalogue (migration 0054's ranges): the trial's 2–6 days at the level's price, 7–13 days 5 % off, 14+
+  // days 10 % off, so the trial no longer "costs the same as a week" and that line is gone.
   expect(trialAtWeekPrice(demoDurations)).toBe(false);
   const rule = lengthRulesText(demoDurations, uz.durations, "uz");
-  expect(rule).toBe("Istalgan muddat: 1 kundan 60 kungacha. Muddat chegirmasi: 7 kundan boshlab −5%, 14 kundan boshlab −10%.");
+  expect(rule).toBe("Istalgan muddat: 1 kundan 60 kungacha. Muddat chegirmasi: 7–13 kun uchun −5%, 14+ kun uchun −10%.");
 
   await page.goto("/uz");
   await expect(page.getByText(uz.durations.trialSamePrice)).toHaveCount(0);

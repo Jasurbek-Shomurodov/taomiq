@@ -22,6 +22,7 @@ import {
   SLOTS,
   cycleDayFor,
   readCycleDays,
+  toDurations,
   type Dish,
   type Duration,
   type MenuCycle,
@@ -66,7 +67,7 @@ export async function getDurations(): Promise<Duration[]> {
 
   const { data, error } = await createPublicClient().from("durations").select("*").order("days");
   if (error) throw new Error(`durations: ${error.message}`);
-  return data as Duration[];
+  return toDurations(data);
 }
 
 export async function getMenuDay(variantId: string, cycleDay: number): Promise<MenuEntry[]> {

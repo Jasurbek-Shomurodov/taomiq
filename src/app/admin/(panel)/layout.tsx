@@ -20,16 +20,19 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const { staff } = await requireStaff();
   const t = getAdminDictionary(staff.locale);
   const isOwner = staff.role === "owner";
-  // A manager sees Programs (its calorie levels only) while the owner lets managers work on them (migration 0046).
-  const levelsManager = staff.role === "manager" && (await levelsManagersOn());
+  // A manager always sees Programs: the length discounts there (docs/plans/any-length-orders.md, slice 3), and the
+  // calorie levels too while the owner lets managers work on them (migration 0046). The row is named for what is there.
+  const manager = staff.role === "manager";
+  const levelsManager = manager && (await levelsManagersOn());
+  const managerPrograms = levelsManager ? t.levels.navManager : t.programs.durations;
 
   return (
     <AdminShell
       lang={htmlLang[staff.locale]}
       locale={staff.locale}
-      items={navFor(staff.role, levelsManager ? ["programs"] : []).map((item) => ({
+      items={navFor(staff.role, manager ? ["programs"] : []).map((item) => ({
         key: item.key,
-        label: item.key === "programs" && levelsManager ? t.levels.navManager : t.nav[item.key],
+        label: item.key === "programs" && manager ? managerPrograms : t.nav[item.key],
       }))}
       badges={{
         // The requests waiting for a call, on the Requests row (docs/plans/requests-and-save-state.md, slice 2). They

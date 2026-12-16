@@ -688,8 +688,34 @@ const ru = {
     showAria: (kcal: number) => `Показывать ${kcal} ккал`,
     days: (days: number) => `${days} ${plural(days, ["день", "дня", "дней"])}`,
     trial: " (пробные)",
-    /** A length-discount row (migration 0053): it applies from this many days up to the next row. */
-    fromDays: (days: number) => `от ${days} ${plural(days, ["дня", "дней", "дней"])}`,
+    /**
+     * A length-discount range (migration 0054): "1–3 дня", "5 дней", "14+ дней". The noun agrees with the last number;
+     * after "+" it is "дней". Same words as the site's (lib/data/length-words.ts rangeWords).
+     */
+    range: (from: number, to: number | null) =>
+      to === null
+        ? `${from}+ дней`
+        : to === from
+          ? `${from} ${plural(from, ["день", "дня", "дней"])}`
+          : `${from}–${to} ${plural(to, ["день", "дня", "дней"])}`,
+    /** The length-discounts card (docs/plans/any-length-orders.md, slice 3): one row per range. */
+    rowN: (n: number) => `Строка ${n}`,
+    rangeFrom: "С дня",
+    rangeTo: "По какой день",
+    rangeFromAria: (row: string) => `С дня, ${row}`,
+    rangeToAria: (row: string) => `По какой день, ${row}`,
+    /** The empty "to day" field: the range has no end. */
+    rangeOpen: "и дольше",
+    addRange: "Добавить диапазон",
+    removeRange: (row: string) => `Удалить ${row}`,
+    rangesEmpty: "Оставьте хотя бы один диапазон.",
+    rangesTooMany: (max: number) => `Не больше ${max} диапазонов.`,
+    rangeFromBad: (row: string) => `${row}: «с дня» — целое число от 1 до 60.`,
+    rangeToBad: (row: string, from: number) => `${row}: «по какой день» — пусто или целое число от ${from} до 60.`,
+    rangeDiscountBad: (row: string) => `${row}: скидка — число от 0 до 90.`,
+    rangeOverlap: (a: string, b: string) => `${a} и ${b} пересекаются: у одного срока может быть только одна скидка.`,
+    rangesTrial: "Пробным может быть только один диапазон.",
+    rangesRefused: "Диапазоны не сохранены: проверьте дни и скидки, обновите страницу и повторите.",
     loadFailed: "Не удалось загрузить программы и цены. Обновите страницу через минуту.",
     empty: "Программ пока нет.",
     noDurations: "Сроков пока нет.",
@@ -705,7 +731,7 @@ const ru = {
     },
     variantsTitle: "Калорийность и цены",
     showOnSiteHint: "Выключите, чтобы скрыть программу с сайта.",
-    durationsHint: "Скидка с цены за день для заказа от этого числа дней и до следующей строки. Заказ короче первой строки — по полной цене. Срок заказа — любой, от 1 до 60 дней. 0 — без скидки.",
+    durationsHint: "Каждая строка — диапазон сроков заказа (с какого дня по какой; пусто — и дольше) и его скидка с цены за день. Диапазоны не пересекаются; срок, который не попал ни в один, — по полной цене. Срок заказа — любой, от 1 до 60 дней. 0 — без скидки.",
     /** The length-discount field: always a discount (0–90), never a markup. */
     discountLabel: "Скидка, %",
     discountAria: (period: string) => `Скидка, %, ${period}`,
@@ -979,7 +1005,8 @@ const ru = {
     daysQuick: "Быстрый выбор срока",
     /** The summary: the level's price per day as on “Programs and prices”, then the length discount, if any. */
     levelPrice: "Цена уровня за день",
-    lengthDiscount: (days: number) => `Скидка за срок ${days}+ дней`,
+    /** {range}: programs.range ("7–13 дней", "14+ дней"). */
+    lengthDiscount: (range: string) => `Скидка за срок ${range}`,
     daysOption: (days: number) => `${days} ${plural(days, ["день", "дня", "дней"])}`,
     schedule: "График",
     everyDay: "Каждый день",
@@ -2865,6 +2892,9 @@ const ru = {
       rateFrom: "Действует с",
       unit: "Ставка за",
       daysLabel: "Дней",
+      /** A length-discount range's last day (durations.max_days, migration 0054); none: "и дольше". */
+      maxDays: "По какой день",
+      noEnd: "и дольше",
       valueHidden: "Значение не записано",
       empty: "пусто",
       notSet: "не задано",

@@ -20,8 +20,8 @@ import {
 import { orderWords, type OrderView } from "@/lib/admin/order-words";
 import { STAFF_NOTE_MAX, formatDay, formatPhone } from "@/lib/admin/orders";
 import { bestPromotion, type Promotion } from "@/lib/data/promotions";
-import { lengthDiscountStart } from "@/lib/data/length-words";
-import { lengthDiscountPct, lengthMarkup, pricePerDay, type Duration } from "@/lib/data/types";
+import { lengthDiscountRange, pctText } from "@/lib/data/length-words";
+import { lengthMarkup, pricePerDay, type Duration } from "@/lib/data/types";
 import { LIMITS, ORDER_DAYS_MAX, ORDER_DAYS_MIN, addDays, parseOrderDays } from "@/lib/order/rules";
 import { BarLabel } from "../../kit/BarLabel";
 import { BeforeHydration } from "../../kit/BeforeHydration";
@@ -481,8 +481,8 @@ export function NewOrderForm({
   const applied = program && days !== null ? bestPromotion(promotions, { programId: program.id, days }, today) : null;
   const dealPct = applied?.pct ?? 0;
   const markup = days !== null ? lengthMarkup(durations, days) : 0;
-  const lengthPct = days !== null ? lengthDiscountPct(durations, days) : 0;
-  const discountFrom = days !== null ? (lengthDiscountStart(durations, days) ?? days) : 0;
+  // The length discount's range ("7–13 дней", "14+ дней"; docs/plans/any-length-orders.md, slice 3), when it has one.
+  const lengthRange = days !== null ? lengthDiscountRange(durations, days) : null;
   const perDay = variant && days !== null ? pricePerDay(variant.price, markup, dealPct) : null;
   const regularPerDay = variant && days !== null && dealPct > 0 ? pricePerDay(variant.price, markup) : null;
   /** A new length from the field, a stepper or a quick pick. */
@@ -705,10 +705,10 @@ export function NewOrderForm({
                   {variant ? sum(variant.price) : "—"}
                 </dd>
               </div>
-              {lengthPct > 0 && (
+              {lengthRange && (
                 <div className="flex items-baseline justify-between gap-3" data-order-length-discount>
-                  <dt className="text-sm text-adm-muted">{f.lengthDiscount(discountFrom)}</dt>
-                  <dd className="tabular-nums text-adm-positive">−{lengthPct}%</dd>
+                  <dt className="text-sm text-adm-muted">{f.lengthDiscount(t.programs.range(lengthRange.from, lengthRange.to))}</dt>
+                  <dd className="tabular-nums text-adm-positive">−{pctText(lengthRange.pct, locale)}%</dd>
                 </div>
               )}
               {applied && (

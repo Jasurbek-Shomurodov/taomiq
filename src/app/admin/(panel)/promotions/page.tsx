@@ -29,7 +29,8 @@ const STATE_ORDER: PromotionState[] = ["running", "scheduled", "off", "ended"];
  * Promotions (owner only; docs/plans/promotions.md, slice 1): every promotion with its state on today's Tashkent day,
  * percent, lengths, programs and dates, a switch that turns it on or off at once, and a link to edit it. Below them,
  * the length discounts (moved here from Programs and prices on 14 Dec 2026; discounts, not markups, since
- * docs/plans/any-length-orders.md): the percent off the price per day from each tier's number of days.
+ * docs/plans/any-length-orders.md): ranges of order lengths, each with its percent off the price per day (slice 3;
+ * managers edit them on their Programs page).
  * The list takes the page's width as cards under state chips with "New promotion" at their right end
  * (docs/plans/warm-wide-motion.md, slice 7); the discounts form keeps its 72 rem column.
  */
@@ -101,11 +102,9 @@ export default async function PromotionsPage() {
       ) : (
         <PromotionsList cards={cards} states={STATE_ORDER} locale={locale} />
       )}
-      {durations.length > 0 && (
-        <div className="grid w-full max-w-[72rem]">
-          <DurationsForm durations={durations.map((d) => ({ ...d, markup_pct: Number(d.markup_pct) }))} locale={locale} />
-        </div>
-      )}
+      <div className="grid w-full max-w-[72rem]">
+        <DurationsForm durations={durations} locale={locale} />
+      </div>
     </div>
   );
 }

@@ -74,3 +74,46 @@ Copy in uz / ru / en for every new string. Money through `formatSum` / `MoneyInp
 - Order pricing = money: cold review required.
 - Telegram cost/margin card reads `markup_pct`: check it still means "price after length".
 - Any code that does `durations.find(d => d.days === days)` for pricing must switch to `lengthTier`.
+
+---
+
+# Slice 3 — length discounts as editable ranges (asked 16 Dec 2026, 14:38)
+
+The owner: "from 1 day to 3 days 10%, from 3 days to 7 days different; a range, selectable and editable by the manager."
+
+## Model
+
+- `public.durations` gains `max_days int null` ("to", inclusive; null = no upper end). A row is now a **range**
+  `days`..`max_days` (`days` stays the primary key and means "from"). Check: `max_days is null or max_days >= days`;
+  both within 1..60 (existing rows: 2, 7, 14, 30 are fine).
+- Ranges may not overlap (two rows covering one length). Enforced in the database (a constraint trigger or an
+  exclusion constraint on `int4range(days, coalesce(max_days, 60), '[]')` with btree_gist if available; a trigger is
+  fine) and in the save action, with a clear message. Gaps are allowed: a length in no range gets no discount.
+- `private.length_tier_markup(p_days)`: the markup of the row whose range contains `p_days`; none → 0.
+  `lengthTier` / `lengthMarkup` / `lengthDiscountPct` in `src/lib/data/types.ts`: same rule. Rounding unchanged.
+- Migration data (additive, new column only): 2→6, 7→13, 14→29, 30→null. Same prices as today for every length.
+- `is_trial` stays on its row; the trial promotion still matches exact lengths.
+- Who edits: **owners and managers** (the owner said "manager"). Change the write policy on `public.durations` to
+  owner or manager (use the role helper from 0012_manager_role.sql), and the save action's guard to match. Managers
+  see this card on their Programs page (the rest of the owner's prices stay hidden from them).
+- Audit trigger (0019) must keep logging insert / update / delete including `max_days`.
+
+## Settings card "Length discounts" (programs/Forms.tsx DurationsForm, saveDurations)
+
+- A list of rows, each: **From day** (1–60), **To day** (1–60, empty = "and more"), **Discount, %** (0–90), a
+  delete button. An "Add range" button adds an empty row. One Save writes the whole list (insert / update / delete
+  in one call: a security-definer-free plain upsert/delete under RLS is fine, or a small `save_length_discounts(jsonb)`
+  function so it is atomic; prefer the function so a half-saved list is impossible).
+- Validation before saving (client and server, same rule): whole numbers, from ≤ to, no overlaps, 0–90 %, at most
+  ~12 rows. Errors name the row ("1–3 days overlaps 3–7 days").
+- Row labels show the range: "1–3 days", "14+ days"; uz/ru/en (Russian plural forms as already done).
+- Trial row: keep its "(trial)" mark; deleting it is allowed.
+- Hint text: lengths in no range are full price.
+
+## Everywhere else
+
+- Order forms' discount line says the range ("Length discount 7–13 days −5%" / "14+ days").
+- Customer quick-pick chips: the range starts (as now). Site price tables list one column per range labelled with
+  the range. llms.txt / price-page rule text built from the rows, not hardcoded 5/10 % (check `length-words.ts`).
+- Demo data, e2e mock and local SQL tests updated; new SQL test for overlaps refused, gaps = 0, edits by manager
+  allowed and by anon / other staff refused.

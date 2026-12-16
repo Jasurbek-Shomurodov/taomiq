@@ -35,7 +35,7 @@ import {
 } from "@/lib/allergens";
 import { track } from "@/lib/analytics/client";
 import { activePromotions, bestPromotion, promotionCovers, promotionLine, promotionRule, type Promotion } from "@/lib/data/promotions";
-import { lengthDiscountLine, lengthRulesText } from "@/lib/data/length-words";
+import { lengthDiscountLine, lengthRulesText, pctText } from "@/lib/data/length-words";
 import { lengthMarkup, pricePerDay, type Duration } from "@/lib/data/types";
 import { haptic, invalidFeedback } from "@/lib/feedback";
 import { tashkentToday } from "@/lib/order/days";
@@ -142,7 +142,7 @@ type Props = {
     anyLength: string;
     lengthRules: string;
     lengthRule: string;
-    fromDayForms: readonly string[];
+    dayForms: readonly string[];
     lengthLine: string;
     basePrice: string;
   };
@@ -182,7 +182,7 @@ const daysDigits = (text: string) => text.replace(/\D/g, "").slice(0, 2);
 /** The defaults without promotions. */
 const NO_PROMOTIONS: readonly Promotion[] = [];
 const NO_PROMO_WORDS = { promoLine: "", promoRule: "", promoRuleUntil: "", regularPrice: "" };
-const NO_LENGTH_WORDS = { anyLength: "", lengthRules: "", lengthRule: "", fromDayForms: [], lengthLine: "", basePrice: "" };
+const NO_LENGTH_WORDS = { anyLength: "", lengthRules: "", lengthRule: "", dayForms: [], lengthLine: "", basePrice: "" };
 
 /** The clock, for the promotions' first and last days: checked every minute while the form is open. */
 function subscribeMinute(onChange: () => void) {
@@ -503,7 +503,7 @@ function OrderFormBody({
   const applied = days !== null ? bestPromotion(running, { programId: program.id, days }) : null;
   const dealPct = applied?.pct ?? 0;
   const perDay = pricePerDay(variant.price, days !== null ? lengthMarkup(durations, days) : 0, dealPct);
-  /** "Length discount, from 7 days" and its percent, when the length has one. */
+  /** "Length discount, 7–13 days" and its percent, when the length has one. */
   const lengthLine = days !== null ? lengthDiscountLine(durations, days, lengthWords, locale) : null;
   // The rules under the lengths: each promotion of this program, then "the trial costs the same as a week" unless a
   // promotion covers the trial (then it would be wrong).
@@ -1602,7 +1602,7 @@ function OrderFormBody({
                   {lengthLine && (
                     <div className="flex justify-between gap-3" data-order-length-discount>
                       <dt className="text-muted-foreground">{lengthLine.text}</dt>
-                      <dd className="text-right font-semibold text-warm-ink tabular-nums">−{lengthLine.pct}%</dd>
+                      <dd className="text-right font-semibold text-warm-ink tabular-nums">−{pctText(lengthLine.pct, locale)}%</dd>
                     </div>
                   )}
                 </dl>

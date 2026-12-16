@@ -817,6 +817,7 @@ const CHANGE_FIELDS: Record<string, string> = {
   kcal: "калорийность",
   markup_pct: "цена за срок",
   is_trial: "пробный срок",
+  max_days: "по какой день",
   days: "дней",
   status: "статус",
   value: "значение",
@@ -830,6 +831,8 @@ const decimal = (n: number) => String(n).replace(".", ",");
 
 /** One quoted value, as the back office shows it; "—" for none. */
 function changeValue(field: string, value: unknown): string {
+  // A length-discount range with no last day (durations.max_days, migration 0054): logged as 0 (the outbox strips nulls).
+  if (field === "max_days" && (value === null || value === 0)) return "и дольше";
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "да" : "нет";
   if (field === "status") return label(getAdminDictionary("ru").orders.statuses, value) ?? String(value);

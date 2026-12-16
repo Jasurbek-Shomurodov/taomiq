@@ -1,8 +1,8 @@
 import { Layers } from "lucide-react";
 import type { Metadata } from "next";
 import { getAdminDictionary } from "@/i18n/admin";
-import { requireLevelsAccess } from "@/lib/admin/auth";
-import { listPrograms } from "@/lib/admin/queries";
+import { requireProgramsPage } from "@/lib/admin/auth";
+import { listDurations, listPrograms } from "@/lib/admin/queries";
 import { loadRationCosts } from "@/lib/admin/tech-card-queries";
 import type { AdminProgram } from "@/lib/admin/queries";
 import type { Locale } from "@/i18n/config";
@@ -10,13 +10,14 @@ import { EmptyState } from "../../kit/EmptyState";
 import { Notice } from "../../kit/Notice";
 import { PageIntro } from "../../kit/PageIntro";
 import { Panel } from "../../kit/Panel";
-import { ProgramForm, type LevelCost, type LevelUsage } from "./Forms";
+import type { Duration } from "@/lib/data/types";
+import { DurationsForm, ProgramForm, type LevelCost, type LevelUsage } from "./Forms";
 import { ProgramLevels } from "./Levels";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { staff, isOwner } = await requireLevelsAccess();
+  const { staff, isOwner, levels } = await requireProgramsPage();
   const t = getAdminDictionary(staff.locale);
-  return { title: isOwner ? t.programs.title : t.levels.navManager };
+  return { title: isOwner ? t.programs.title : levels ? t.levels.navManager : t.programs.durations };
 }
 
 /**
@@ -24,13 +25,14 @@ export async function generateMetadata(): Promise<Metadata> {
  * Promotions tab). The programs are cards in the wide kit (docs/plans/warm-wide-motion.md, slice 9): side by side
  * where the window has room for two (admin.css, .adm-program-grid; each still a form's readable 72 rem at most), one
  * above the other at 1440 and on a phone, rising in one after another when the page is painted. A manager, while
- * the owner lets managers work on calorie levels (docs/plans/calorie-levels.md, slice 2), sees only each program's
- * levels: no prices, costs, "On the site", program texts, photo or durations (ManagerPrograms).
+ * the owner lets managers work on calorie levels (docs/plans/calorie-levels.md, slice 2), sees each program's levels: no
+ * prices, costs, "On the site", program texts or photo (ManagerPrograms). Every manager sees the length discounts here
+ * and edits them (docs/plans/any-length-orders.md, slice 3); the owner has them on the Promotions tab.
  */
 export default async function ProgramsAdminPage() {
-  const { supabase, staff, isOwner } = await requireLevelsAccess();
+  const { supabase, staff, isOwner, levels } = await requireProgramsPage();
   const t = getAdminDictionary(staff.locale);
-  if (!isOwner) return <ManagerPrograms supabase={supabase} locale={staff.locale} />;
+  if (!isOwner) return <ManagerPrograms supabase={supabase} locale={staff.locale} levels={levels} />;
 
   let programs: AdminProgram[];
   // What refers to each level (live orders, any order, cost history: migration 0046): whether Archive and Delete are
@@ -97,15 +99,39 @@ export default async function ProgramsAdminPage() {
   );
 }
 
-type Client = Awaited<ReturnType<typeof requireLevelsAccess>>["supabase"];
+type Client = Awaited<ReturnType<typeof requireProgramsPage>>["supabase"];
 
 /**
- * The manager's page: each program's calorie levels with their actions, nothing else. The program reads only what it
- * shows (name, colour, slug, levels' calories and meals); prices are in the rows the database returns to staff, but never
- * leave the server here.
+ * The manager's page: the length discounts (every manager; docs/plans/any-length-orders.md, slice 3), and while the
+ * owner lets managers work on calorie levels (`levels`), each program's levels with their actions above them. The
+ * program reads only what it shows (name, colour, slug, levels' calories and meals); prices are in the rows the
+ * database returns to staff, but never leave the server here.
  */
-async function ManagerPrograms({ supabase, locale }: { supabase: Client; locale: Locale }) {
+async function ManagerPrograms({ supabase, locale, levels }: { supabase: Client; locale: Locale; levels: boolean }) {
   const t = getAdminDictionary(locale);
+  const durationsRead = listDurations(supabase).then(
+    (rows): Duration[] | null => rows,
+    (error: unknown) => {
+      console.error("programs: durations failed", error instanceof Error ? error.message : error);
+      return null;
+    },
+  );
+  const discounts = (durations: Duration[] | null) =>
+    durations === null ? (
+      <Notice tone="negative" retry={{ href: "/programs", label: t.common.retry }}>
+        {t.programs.loadFailed}
+      </Notice>
+    ) : (
+      <div className="grid w-full max-w-[72rem]">
+        <DurationsForm durations={durations} locale={locale} />
+      </div>
+    );
+
+  if (!levels) {
+    const durations = await durationsRead;
+    return <div className="adm-page">{discounts(durations)}</div>;
+  }
+
   const usageRead = loadLevelUsage(supabase);
   let programs: AdminProgram[];
   try {
@@ -120,7 +146,7 @@ async function ManagerPrograms({ supabase, locale }: { supabase: Client; locale:
       </div>
     );
   }
-  const usage = await usageRead;
+  const [usage, durations] = await Promise.all([usageRead, durationsRead]);
   return (
     <div className="adm-page">
       <div className="grid w-full gap-5">
@@ -154,6 +180,7 @@ async function ManagerPrograms({ supabase, locale }: { supabase: Client; locale:
             ))}
           </div>
         )}
+        {discounts(durations)}
       </div>
     </div>
   );

@@ -211,11 +211,13 @@ update public.programs set active = true where id = '00000000-0000-0000-0000-000
 delete from public.promotions;
 
 -- ---------- 3. the same price as TypeScript (supabase/local-test/promotion_prices.json) ----------
--- One made-up level and length per case (days 41, 42, …: a row of their own, so each length is its own tier, and within
--- 0053's 1..60), and a promotion on that level's program and length.
+-- One made-up level and length per case (days 41, 42, …: a one-day range of their own, so each length is its own tier,
+-- and within 0053's 1..60; the 30-day range ends at 40 so they do not overlap it, 0054), and a promotion on that level's
+-- program and length.
 insert into public.programs (id, slug, name) values ('00000000-0000-0000-0000-00000000e021', 't-cases', 'CASES');
-insert into public.durations (days, markup_pct)
-select 40 + c.n, (c.item ->> 'markup')::numeric
+update public.durations set max_days = 40 where days = 30;
+insert into public.durations (days, max_days, markup_pct)
+select 40 + c.n, 40 + c.n, (c.item ->> 'markup')::numeric
 from jsonb_array_elements(:'cases'::jsonb) with ordinality as c(item, n);
 insert into public.program_variants (program_id, kcal, price_per_day)
 select '00000000-0000-0000-0000-00000000e021', 1000 + c.n * 10, (c.item ->> 'base')::int

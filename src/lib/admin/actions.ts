@@ -6,13 +6,15 @@ import { RedirectType, redirect } from "next/navigation";
 import { getAdminDictionary } from "@/i18n/admin";
 import { isLocale } from "@/i18n/config";
 import { CATALOG_TAG } from "@/lib/data/catalog";
+import { checkLengthRanges } from "@/lib/data/length-ranges";
+import { lengthRangeMessage } from "./length-range-words";
 import { notifySiteChange } from "@/lib/indexnow/ping";
 import { isSupabaseConfigured, supabaseUrl } from "@/lib/supabase/env";
 import { createSessionClient } from "@/lib/supabase/server";
 import { scheduleTelegramDrain } from "@/lib/telegram/drain";
 import { TURNSTILE_FIELD } from "@/lib/turnstile/shared";
 import { recordAccessRequest } from "./access";
-import { requireOrdersAccess, requireOwner, requireStaff } from "./auth";
+import { requireLengthDiscountsAccess, requireOrdersAccess, requireOwner, requireStaff } from "./auth";
 import { adminGoogleCallbackUrl, isAdminGoogleLoginOn } from "./google";
 import { ADMIN_LOCALE_COOKIE, ADMIN_LOCALE_COOKIE_OPTIONS, cookieLocale, rememberStaffLocale } from "./locale";
 import {
@@ -324,24 +326,35 @@ export async function saveProgram(_prev: FormState, form: FormData): Promise<For
   return { ok: t.common.saved };
 }
 
+/**
+ * The length discounts card (docs/plans/any-length-orders.md, slice 3): owners and managers save the whole list of
+ * ranges at once. The fields come as parallel lists in the rows' order (`from`, `to`, `discount`, `trial` "1"/"0"),
+ * are checked as the card checks them (checkLengthRanges) and go to public.save_length_discounts (migration 0054),
+ * which checks them again and replaces the table in one transaction: a half-saved list is impossible.
+ */
 export async function saveDurations(_prev: FormState, form: FormData): Promise<FormState> {
-  const { supabase, staff } = await requireOwner();
+  const { supabase, staff } = await requireLengthDiscountsAccess();
   const t = getAdminDictionary(staff.locale);
-  // Length discounts (docs/plans/any-length-orders.md): a discount 0..90 % per tier, stored as a negative markup
-  // (durations.markup_pct, checked −90..100 by migration 0053). Every row is checked before any is written.
-  const rows: { days: number; markup: number }[] = [];
-  for (const days of form.getAll("days").map(Number)) {
-    if (!Number.isSafeInteger(days) || days <= 0) return { error: t.programs.discountRange };
-    const raw = String(form.get(`discount_${days}`) ?? "").trim();
-    const discount = num(form, `discount_${days}`);
-    if (raw === "" || !Number.isFinite(discount) || discount < 0 || discount > 90) return { error: t.programs.discountRange };
-    // Two decimals, as the column keeps; 0 stays 0 (never −0).
-    const markup = discount === 0 ? 0 : -Math.round(discount * 100) / 100;
-    rows.push({ days, markup });
+  const list = (key: string) => form.getAll(key).map((value) => String(value));
+  const from = list("from");
+  const to = list("to");
+  const discount = list("discount");
+  const trial = list("trial");
+  if (to.length !== from.length || discount.length !== from.length || trial.length !== from.length) {
+    return { error: t.programs.rangesRefused };
   }
-  for (const { days, markup } of rows) {
-    const { error } = await supabase.from("durations").update({ markup_pct: markup }).eq("days", days);
-    if (error) return { error: t.common.saveFailed(error.message) };
+  const checked = checkLengthRanges(
+    from.map((value, i) => ({ from: value, to: to[i], discount: discount[i], trial: trial[i] === "1" })),
+  );
+  if (!checked.ok) return { error: lengthRangeMessage(checked.problem, t) };
+
+  const { error } = await supabase.rpc("save_length_discounts", { p_rows: checked.ranges });
+  if (error) {
+    // The same rules as checkLengthRanges, so these only follow a change made meanwhile in another window.
+    if (/length_ranges_overlap|durations_no_overlap|bad_length_ranges/.test(error.message)) {
+      return { error: t.programs.rangesRefused };
+    }
+    return { error: t.common.saveFailed(error.message) };
   }
   updateTag(CATALOG_TAG);
   notifySiteChange({ kind: "durations" });

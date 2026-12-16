@@ -240,18 +240,19 @@ const ru = {
      * Orders of any length with length discounts (docs/plans/any-length-orders.md): the rule where prices are stated
      * (anyLength, then lengthRules with one lengthRule per discount, lowest first), and the order summary's line (its
      * percent is shown beside it).
-     * {min}, {max}: the shortest and longest length; {pct}: the percent off; {from}: "7 дней" with fromDayForms (after
-     * "от": 1 дня, 2 дней, 5 дней, 21 дня).
+     * {min}, {max}: the shortest and longest length; {pct}: the percent off; {range}: the lengths it covers, built from
+     * the ranges the owner set with dayForms ("7–13 дней", "14+ дней"; lib/data/length-words.ts rangeWords).
      */
     anyLength: "Любой срок — от {min} до {max} дней.",
     lengthRules: "Скидка за срок: {list}.",
-    lengthRule: "−{pct}% от {from}",
-    fromDayForms: ["дня", "дней", "дней"],
-    lengthLine: "Скидка за срок от {from}",
+    lengthRule: "−{pct}% за {range}",
+    lengthLine: "Скидка за срок {range}",
     /** The order summary: the level's price per day before any discount. */
     basePrice: "Базовая цена в день",
     perDay: "в день",
     total: "всего",
+    /** The price tables: a range's total, for the range's first length. {sum}: "1 197 000"; {days}: "7 дней". */
+    totalFor: "{sum} за {days}",
   },
   /** /prices: every program, calorie level and order length. */
   prices: {

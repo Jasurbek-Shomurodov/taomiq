@@ -88,6 +88,10 @@
 //    the settings rows cycle_days and cycle_anchor (GET /rest/v1/settings, with eq. and in. filters). The public site
 //    reads one shared cycle, changed only by sessions whose id contains "-cycle-"; every other session leaves it at the
 //    defaults (no rows: 30 days from 2026-12-01).
+//  - Length discount ranges (e2e/admin-length-discounts.spec.ts, migration 0054): GET /rest/v1/durations answers the
+//    ranges a staff session saved through POST /rest/v1/rpc/save_length_discounts (the database's rules: owners and
+//    managers, whole days 1..60, no overlaps), kept per session; the public site and every other session read the
+//    production ranges.
 // The customer is made up (e2e/account-fixture.json). Nothing here is a real key or a real person.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -135,14 +139,49 @@ const program = {
   ],
 };
 
-// Length tiers as on production since migration 0053: the trial tier at the level's price, 5 % off from 7 days, 10 % off
-// from 14 days (the 30-day row too). Any length 1..60 is priced by its tier (lengthTier()).
+// Length discount ranges as on production since migration 0054: the trial's 2–6 days at the level's price, 7–13 days
+// 5 % off, 14–29 and 30+ days 10 % off. Any length 1..60 is priced by the range that holds it (lengthTier()).
 const durations = [
-  { days: 2, markup_pct: 0, is_trial: true },
-  { days: 7, markup_pct: -5, is_trial: false },
-  { days: 14, markup_pct: -10, is_trial: false },
-  { days: 30, markup_pct: -10, is_trial: false },
+  { days: 2, max_days: 6, markup_pct: 0, is_trial: true },
+  { days: 7, max_days: 13, markup_pct: -5, is_trial: false },
+  { days: 14, max_days: 29, markup_pct: -10, is_trial: false },
+  { days: 30, max_days: null, markup_pct: -10, is_trial: false },
 ];
+
+/** The ranges each staff session saved (absent: the ones above); the public site always reads the ones above. */
+const sessionDurations = new Map();
+const durationsOf = (session) => sessionDurations.get(session) ?? durations;
+
+/**
+ * public.save_length_discounts (migration 0054) with the database's rules: owners and managers (not_allowed, 42501,
+ * else); 1..12 rows of whole days 1..60 with from ≤ to (or no end) and a discount 0..90, at most one trial
+ * (bad_length_ranges, 22023); no two rows over one day (length_ranges_overlap, 23P01). The list replaces the session's.
+ */
+async function saveLengthDiscountsRpc(req, session, send) {
+  const body = await readBody(req);
+  const fail = (status, code, message) => send(status, { code, details: null, hint: null, message });
+  if (!["owner", "manager"].includes(staffRowOf(session).role)) return fail(403, "42501", "not_allowed");
+  const list = body?.p_rows;
+  if (!Array.isArray(list) || list.length < 1 || list.length > 12) return fail(400, "22023", "bad_length_ranges");
+  const whole = (n) => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= 60;
+  const saved = [];
+  for (const row of list) {
+    const to = row?.max_days ?? null;
+    const discount = row?.discount;
+    if (!whole(row?.days) || (to !== null && (!whole(to) || to < row.days))) return fail(400, "22023", "bad_length_ranges");
+    if (typeof discount !== "number" || discount < 0 || discount > 90) return fail(400, "22023", "bad_length_ranges");
+    const pct = Math.round(discount * 100) / 100;
+    saved.push({ days: row.days, max_days: to, markup_pct: pct === 0 ? 0 : -pct, is_trial: row.is_trial === true });
+  }
+  if (saved.filter((d) => d.is_trial).length > 1) return fail(400, "22023", "bad_length_ranges");
+  for (const [i, a] of saved.entries()) {
+    for (const b of saved.slice(i + 1)) {
+      if (a.days <= (b.max_days ?? 60) && b.days <= (a.max_days ?? 60)) return fail(409, "23P01", "length_ranges_overlap");
+    }
+  }
+  sessionDurations.set(session, saved.sort((a, b) => a.days - b.days));
+  return send(204);
+}
 
 /** public.settings rows: the old trial deal on (20 %, no last day), which nothing reads since promotions (0045). */
 const SETTINGS = [{ key: "trial_deal", value: { enabled: true, percent_off: 20, ends_on: null } }];
@@ -1935,7 +1974,10 @@ export function startMockSupabase(port) {
         if (!isLevelsSession(sessionOf(token))) return send(200, url.pathname.endsWith("/program_level_usage") ? [] : null);
         return levelsRpc(req, url.pathname.slice("/rest/v1/rpc/".length), sessionOf(token), send);
       case "/rest/v1/durations":
-        return rows(durations);
+        return rows(signedIn && isStaffSession(sessionOf(token)) ? durationsOf(sessionOf(token)) : durations);
+      case "/rest/v1/rpc/save_length_discounts":
+        if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
+        return saveLengthDiscountsRpc(req, sessionOf(token), send);
       case "/rest/v1/menu_items":
         if (signedIn && isLevelsSession(sessionOf(token))) {
           const state = levelState(sessionOf(token));

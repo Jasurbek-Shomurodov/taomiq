@@ -1,17 +1,19 @@
 import en from "../src/i18n/en";
 import { formatSum, plural } from "../src/i18n/config";
 import ru from "../src/i18n/ru";
+import uz from "../src/i18n/uz";
 import { demoDurations, demoPrograms } from "../src/lib/data/demo";
-import { lengthDiscountLine, lengthDiscountStart, lengthRulesText } from "../src/lib/data/length-words";
-import { lengthDiscountPct, lengthMarkup, lengthTier, pricePerDay } from "../src/lib/data/types";
+import { lengthDiscountLine, lengthDiscountRange, lengthDiscountRanges, lengthRulesText, rangeWords } from "../src/lib/data/length-words";
+import { lengthDiscountPct, lengthMarkup, lengthTier, pricePerDay, type Duration } from "../src/lib/data/types";
 import { isOrderDays, parseOrderDays } from "../src/lib/order/rules";
 import { expect, test } from "./fixtures";
 
 /**
  * Orders of any length with length discounts (docs/plans/any-length-orders.md): a length is any whole number of days
- * 1..60, priced by its tier (the durations row with the greatest days not above it, as private.length_tier_markup in
- * migration 0053). The demo catalogue has the production tiers: the 2-day trial at the level's price, 5 % off from 7
- * days, 10 % off from 14 (and 30). The order form's chips stay as quick picks, "Other" takes any length.
+ * 1..60, priced by the range that holds it (a durations row's days..max_days, as private.length_tier_markup in
+ * migration 0054; a length in no range is full price). The demo catalogue has the production ranges: the trial's 2–6
+ * days at the level's price, 7–13 days 5 % off, 14–29 and 30+ days 10 % off. The order form's chips stay as quick picks
+ * (the ranges' first days), "Other" takes any length.
  */
 
 test("a length's tier, markup and discount, as the database prices it", () => {
@@ -19,8 +21,12 @@ test("a length's tier, markup and discount, as the database prices it", () => {
   expect([1, 2, 6, 7, 13, 14, 29, 30, 45, 60].map(tierOf)).toEqual([null, 2, 2, 7, 7, 14, 14, 30, 30, 30]);
   expect([1, 6, 7, 13, 14, 45].map((d) => lengthMarkup(demoDurations, d))).toEqual([0, 0, -5, -5, -10, -10]);
   expect([1, 7, 13, 14, 45].map((d) => lengthDiscountPct(demoDurations, d))).toEqual([0, 5, 5, 10, 10]);
-  // A 30-day order's discount starts at 14 days (the 30-day tier repeats it).
-  expect([6, 7, 13, 14, 30, 45].map((d) => lengthDiscountStart(demoDurations, d))).toEqual([null, 7, 7, 14, 14, 14]);
+  // A 30-day order's discount is "14+ days": 14–29 and 30+ take the same 10 % and join.
+  expect(lengthDiscountRanges(demoDurations)).toEqual([
+    { from: 7, to: 13, pct: 5 },
+    { from: 14, to: null, pct: 10 },
+  ]);
+  expect([6, 7, 13, 14, 30, 45].map((d) => lengthDiscountRange(demoDurations, d)?.from ?? null)).toEqual([null, 7, 7, 14, 14, 14]);
   // The owner's screenshot: BALANCE 1800 at 180 000 a day is 180 000 for up to 6 days, 171 000 from 7, 162 000 from 14.
   expect([1, 6, 7, 13, 14, 45].map((d) => pricePerDay(180_000, lengthMarkup(demoDurations, d)))).toEqual([
     180_000, 180_000, 171_000, 171_000, 162_000, 162_000,
@@ -32,18 +38,52 @@ test("a length's tier, markup and discount, as the database prices it", () => {
 
 test("the length rule and the summary's line, in words", () => {
   expect(lengthRulesText(demoDurations, ru.durations, "ru")).toBe(
-    "Любой срок — от 1 до 60 дней. Скидка за срок: −5% от 7 дней, −10% от 14 дней.",
+    "Любой срок — от 1 до 60 дней. Скидка за срок: −5% за 7–13 дней, −10% за 14+ дней.",
   );
   expect(lengthRulesText(demoDurations, en.durations, "en")).toBe(
-    "Any length from 1 to 60 days. Length discounts: 5% off from 7 days, 10% off from 14 days.",
+    "Any length from 1 to 60 days. Length discounts: 5% off for 7–13 days, 10% off for 14+ days.",
   );
   // No discount at all: the first sentence only.
-  expect(lengthRulesText([{ days: 2, markup_pct: 0, is_trial: true }], en.durations, "en")).toBe(
+  expect(lengthRulesText([{ days: 2, max_days: 6, markup_pct: 0, is_trial: true }], en.durations, "en")).toBe(
     "Any length from 1 to 60 days.",
   );
-  expect(lengthDiscountLine(demoDurations, 30, ru.durations, "ru")).toEqual({ pct: 10, text: "Скидка за срок от 14 дней" });
-  expect(lengthDiscountLine(demoDurations, 21, ru.durations, "ru")?.text).toBe("Скидка за срок от 14 дней");
+  expect(lengthDiscountLine(demoDurations, 30, ru.durations, "ru")).toEqual({ pct: 10, text: "Скидка за срок 14+ дней" });
+  expect(lengthDiscountLine(demoDurations, 21, ru.durations, "ru")?.text).toBe("Скидка за срок 14+ дней");
+  expect(lengthDiscountLine(demoDurations, 13, ru.durations, "ru")?.text).toBe("Скидка за срок 7–13 дней");
   expect(lengthDiscountLine(demoDurations, 6, ru.durations, "ru")).toBeNull();
+});
+
+test("ranges the owner or a manager set: a gap is full price, joined ranges read as one, the words agree", () => {
+  // 1–3 days 10 %, 4 days nothing (a gap), 5 days alone 5 %, 8–20 and 21+ both 12 %.
+  const ranges: Duration[] = [
+    { days: 1, max_days: 3, markup_pct: -10, is_trial: false },
+    { days: 5, max_days: 5, markup_pct: -5, is_trial: false },
+    { days: 8, max_days: 20, markup_pct: -12, is_trial: false },
+    { days: 21, max_days: null, markup_pct: -12, is_trial: false },
+  ];
+  expect([1, 3, 4, 5, 6, 7, 8, 20, 21, 60].map((d) => lengthMarkup(ranges, d))).toEqual([-10, -10, 0, -5, 0, 0, -12, -12, -12, -12]);
+  expect([1, 4, 5, 6].map((d) => lengthTier(ranges, d)?.days ?? null)).toEqual([1, null, 5, null]);
+  expect([2, 4, 6].map((d) => pricePerDay(180_000, lengthMarkup(ranges, d)))).toEqual([162_000, 180_000, 180_000]);
+  expect(lengthRulesText(ranges, ru.durations, "ru")).toBe(
+    "Любой срок — от 1 до 60 дней. Скидка за срок: −10% за 1–3 дня, −5% за 5 дней, −12% за 8+ дней.",
+  );
+  expect(lengthRulesText(ranges, uz.durations, "uz")).toBe(
+    "Istalgan muddat: 1 kundan 60 kungacha. Muddat chegirmasi: 1–3 kun uchun −10%, 5 kun uchun −5%, 8+ kun uchun −12%.",
+  );
+  expect(lengthDiscountLine(ranges, 2, en.durations, "en")).toEqual({ pct: 10, text: "Length discount, 1–3 days" });
+  expect(lengthDiscountLine(ranges, 4, en.durations, "en")).toBeNull();
+  // A decimal discount is written with the reader's decimal mark.
+  const half: Duration[] = [{ days: 7, max_days: null, markup_pct: -12.5, is_trial: false }];
+  expect(lengthRulesText(half, ru.durations, "ru")).toBe("Любой срок — от 1 до 60 дней. Скидка за срок: −12,5% за 7+ дней.");
+  expect(lengthRulesText(half, en.durations, "en")).toBe("Any length from 1 to 60 days. Length discounts: 12.5% off for 7+ days.");
+  // Russian agrees the noun with the last number; after "+" it is the form for many.
+  expect(["1–3 дня", "2–21 день", "7–13 дней", "1+ дней", "1 день"]).toEqual([
+    rangeWords(1, 3, ru.durations.dayForms, "ru"),
+    rangeWords(2, 21, ru.durations.dayForms, "ru"),
+    rangeWords(7, 13, ru.durations.dayForms, "ru"),
+    rangeWords(1, null, ru.durations.dayForms, "ru"),
+    rangeWords(1, 1, ru.durations.dayForms, "ru"),
+  ]);
 });
 
 test("order form: ?days=13 opens Other with 13 days at the week's discount; the stepper and the chips follow", async ({
@@ -68,7 +108,7 @@ test("order form: ?days=13 opens Other with 13 days at the week's discount; the 
   await expect(small).toContainText(`${daysLabel(13)} · ${formatSum(week * 13)} ${t.currency}`);
   if (!isMobile) {
     const line = page.locator("aside [data-order-length-discount]");
-    await expect(line).toContainText("Скидка за срок от 7 дней");
+    await expect(line).toContainText("Скидка за срок 7–13 дней");
     await expect(line).toContainText("−5%");
     // The level's price before the discount, as the price pages show it.
     const base = page.locator("aside dl").filter({ hasText: ru.durations.basePrice });

@@ -65,33 +65,55 @@ export type Program = {
 };
 
 /**
- * A length tier (public.durations, migration 0053): orders of `days` days or more, up to the next tier, are priced with
- * `markup_pct` (negative: a length discount, −5 = 5 % off). The trial tier (`is_trial`) is the shortest one listed.
+ * A length discount range (public.durations, migrations 0053, 0054): orders of `days` to `max_days` days (inclusive;
+ * null = no upper end) are priced with `markup_pct` (negative: a length discount, −5 = 5 % off). Ranges never overlap;
+ * a length in no range is full price. `is_trial` marks the trial's range (a label: promotions list exact lengths).
  */
 export type Duration = {
   days: number;
+  max_days: number | null;
   markup_pct: number;
   is_trial: boolean;
 };
 
 /**
- * The tier a length falls in: the tier with the greatest days not above it; null when the length is shorter than every
- * tier (a 1-day order). Same rule as private.length_tier_markup() in the database (migration 0053).
+ * The durations rows as read from the database, as Duration: markup_pct a number (numeric comes as one, but a string is
+ * taken too), max_days null when missing.
+ */
+export function toDurations(rows: unknown): Duration[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.map((row: { days: number; max_days?: number | null; markup_pct: number | string; is_trial: boolean }) => ({
+    days: Number(row.days),
+    max_days: row.max_days === null || row.max_days === undefined ? null : Number(row.max_days),
+    markup_pct: Number(row.markup_pct),
+    is_trial: row.is_trial === true,
+  }));
+}
+
+/** Whether a range holds a length. */
+export function rangeHolds(d: Pick<Duration, "days" | "max_days">, days: number): boolean {
+  return d.days <= days && (d.max_days === null || days <= d.max_days);
+}
+
+/**
+ * The range a length falls in; null when no range holds it (a gap, or a length shorter than every range). Should two
+ * ranges hold it (the database forbids it), the one that starts later wins. Same rule as private.length_tier_markup()
+ * in the database (migration 0054).
  */
 export function lengthTier(durations: readonly Duration[], days: number): Duration | null {
   let tier: Duration | null = null;
   for (const d of durations) {
-    if (d.days <= days && (!tier || d.days > tier.days)) tier = d;
+    if (rangeHolds(d, days) && (!tier || d.days > tier.days)) tier = d;
   }
   return tier;
 }
 
-/** The markup of a length (its tier's; 0 without a tier). Negative: a length discount. */
+/** The markup of a length (its range's; 0 without one). Negative: a length discount. */
 export function lengthMarkup(durations: readonly Duration[], days: number): number {
   return Number(lengthTier(durations, days)?.markup_pct ?? 0);
 }
 
-/** The length discount of a length in percent (5 for a −5 % markup); 0 when its tier has none (or a markup). */
+/** The length discount of a length in percent (5 for a −5 % markup); 0 when its range has none (or a markup). */
 export function lengthDiscountPct(durations: readonly Duration[], days: number): number {
   const markup = lengthMarkup(durations, days);
   return markup < 0 ? -markup : 0;

@@ -212,7 +212,7 @@ async function OrderLoader({
         anyLength: t.durations.anyLength,
         lengthRules: t.durations.lengthRules,
         lengthRule: t.durations.lengthRule,
-        fromDayForms: t.durations.fromDayForms,
+        dayForms: t.durations.dayForms,
         lengthLine: t.durations.lengthLine,
         basePrice: t.durations.basePrice,
       }}

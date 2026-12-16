@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarRange, CircleCheck, TriangleAlert } from "lucide-react";
+import { CalendarRange, CircleCheck, Plus, Trash2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { RollingNumber } from "@/components/motion/RollingNumber";
 import { useActionState, useId, useRef, useState, type ReactNode } from "react";
@@ -10,6 +10,8 @@ import { saveDurations, saveProgram, type FormState } from "@/lib/admin/actions"
 import { cycleHref } from "@/lib/admin/menu-board";
 import type { LevelState } from "@/lib/admin/levels";
 import type { AdminProgram } from "@/lib/admin/queries";
+import { LENGTH_RANGES_MAX, checkLengthRanges, rangeText, type LengthRangeText } from "@/lib/data/length-ranges";
+import { lengthRangeMessage } from "@/lib/admin/length-range-words";
 import type { Duration } from "@/lib/data/types";
 import { Panel } from "../../kit/Panel";
 import { PhotoField } from "../../kit/PhotoField";
@@ -369,10 +371,17 @@ export function ProgramForm({
   );
 }
 
+/** One range of the card as typed, with a key that stays with it while rows are added and removed. */
+type RangeRow = LengthRangeText & { id: number };
+
 /**
- * Length discounts (docs/plans/any-length-orders.md): each row is a tier, "from N days", with its discount off the
- * price per day (0–90 %). Stored as a negative durations.markup_pct (−5 = 5 % off), so a markup can no longer be typed
- * here; a stored markup above 0 (none since migration 0053) shows as no discount.
+ * Length discounts (docs/plans/any-length-orders.md, slice 3): a list of ranges of order lengths, each "from day",
+ * "to day" (empty: no end) and its discount off the price per day (0–90 %, stored as a negative
+ * durations.markup_pct). Rows are added and removed here and the whole list is saved at once
+ * (public.save_length_discounts, migration 0054). The list is checked before it is sent, as the server and the
+ * database check it (lib/data/length-ranges.ts): whole days 1..60, from ≤ to, no two ranges over one day, at most
+ * twelve rows, at least one. The trial's range keeps its "(trial)" mark; it can be deleted. Owners (on the Promotions
+ * tab) and managers (on their Programs page) see it.
  */
 export function DurationsForm({ durations, locale }: { durations: Duration[]; locale: Locale }) {
   const [state, action, pending] = useActionState<FormState, FormData>(saveDurations, {});
@@ -382,30 +391,134 @@ export function DurationsForm({ durations, locale }: { durations: Duration[]; lo
   const t = getAdminDictionary(locale);
   const p = t.programs;
 
+  const [rows, setRows] = useState<RangeRow[]>(() =>
+    [...durations].sort((a, b) => a.days - b.days).map((d, id) => ({ ...rangeText(d), id })),
+  );
+  const [nextId, setNextId] = useState(durations.length);
+  // The list's problem shows once a save was tried with it, and follows the edits from then on.
+  const [tried, setTried] = useState(false);
+  const checked = checkLengthRanges(rows);
+  const problem = tried && !checked.ok ? checked.problem : null;
+  const badRows = new Set(
+    problem === null
+      ? []
+      : problem.kind === "overlap"
+        ? [problem.row, problem.other]
+        : "row" in problem
+          ? [problem.row]
+          : [],
+  );
+
+  const edit = (update: (list: RangeRow[]) => RangeRow[]) => {
+    setRows(update);
+    markEdited();
+  };
+  const setField = (id: number, field: "from" | "to" | "discount", value: string) =>
+    edit((list) => list.map((row) => (row.id === id ? { ...row, [field]: value } : row)));
+  const digits = (value: string) => value.replace(/\D/g, "").slice(0, 2);
+  /** "7–13 дней (пробные)" once its days are right, else "Строка 2". */
+  const rowName = (row: RangeRow, index: number) => {
+    const from = /^\d+$/.test(row.from) ? Number(row.from) : null;
+    const to = row.to === "" ? null : /^\d+$/.test(row.to) ? Number(row.to) : NaN;
+    if (from === null || from < 1 || from > 60 || Number.isNaN(to) || (to !== null && (to < from || to > 60))) {
+      return p.rowN(index + 1);
+    }
+    return `${p.range(from, to)}${row.trial ? p.trial : ""}`;
+  };
+
   return (
     <Panel flush title={p.durations} description={p.durationsHint}>
-
-      <form ref={formRef} action={action} onChange={markEdited} onSubmit={markSubmitted}>
-        <div>
-          {durations.map((d) => {
-            const period = `${p.fromDays(d.days)}${d.is_trial ? p.trial : ""}`;
-            const discount = Number(d.markup_pct) < 0 ? -Number(d.markup_pct) : 0;
+      <form
+        ref={formRef}
+        action={action}
+        onChange={markEdited}
+        onSubmit={(event) => {
+          if (!checked.ok) {
+            event.preventDefault();
+            setTried(true);
+            return;
+          }
+          markSubmitted();
+        }}
+        noValidate
+        data-length-discounts
+      >
+        <ol className="m-0 list-none p-0">
+          {rows.map((row, index) => {
+            const name = rowName(row, index);
+            const position = p.rowN(index + 1);
+            const bad = badRows.has(index) || undefined;
             return (
-              <Row key={d.days} label={period} htmlFor={`discount-${d.days}`}>
-                <input type="hidden" name="days" value={d.days} />
-                <span className="flex items-center gap-2 text-sm text-adm-muted">
-                  <span aria-hidden>{p.discountLabel}</span>
-                  <input
-                    id={`discount-${d.days}`}
-                    aria-label={p.discountAria(period)}
-                    name={`discount_${d.days}`} type="number" min={0} max={90} step="0.5" required
-                    defaultValue={discount} className="adm-input w-24 tabular-nums"
-                  />
-                </span>
-              </Row>
+              <li key={row.id} data-length-range>
+                <Row label={name}>
+                  <input type="hidden" name="trial" value={row.trial ? "1" : "0"} />
+                  <div className="flex flex-wrap items-end gap-2">
+                    <label className="adm-label w-28 text-[16px] font-medium">
+                      {p.rangeFrom}
+                      <input
+                        name="from" type="text" inputMode="numeric" autoComplete="off" maxLength={2}
+                        value={row.from}
+                        onChange={(event) => setField(row.id, "from", digits(event.currentTarget.value))}
+                        aria-label={p.rangeFromAria(position)} aria-invalid={bad}
+                        className="adm-input tabular-nums"
+                      />
+                    </label>
+                    <label className="adm-label w-40 text-[16px] font-medium">
+                      {p.rangeTo}
+                      <input
+                        name="to" type="text" inputMode="numeric" autoComplete="off" maxLength={2}
+                        value={row.to} placeholder={p.rangeOpen}
+                        onChange={(event) => setField(row.id, "to", digits(event.currentTarget.value))}
+                        aria-label={p.rangeToAria(position)} aria-invalid={bad}
+                        className="adm-input tabular-nums"
+                      />
+                    </label>
+                    <label className="adm-label w-28 text-[16px] font-medium">
+                      {p.discountLabel}
+                      <input
+                        name="discount" type="number" min={0} max={90} step="0.5"
+                        value={row.discount}
+                        onChange={(event) => setField(row.id, "discount", event.currentTarget.value)}
+                        aria-label={p.discountAria(position)} aria-invalid={bad}
+                        className="adm-input tabular-nums"
+                      />
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => edit((list) => list.filter((entry) => entry.id !== row.id))}
+                      disabled={pending || rows.length <= 1}
+                      aria-label={p.removeRange(name)}
+                      title={rows.length <= 1 ? p.rangesEmpty : p.removeRange(name)}
+                      className="adm-btn adm-btn-ghost adm-btn-icon adm-as-field hover:text-adm-negative"
+                    >
+                      <Trash2 aria-hidden="true" />
+                    </button>
+                  </div>
+                </Row>
+              </li>
             );
           })}
+        </ol>
+        <div className="border-t border-adm-border px-4 py-3 sm:px-5">
+          <button
+            type="button"
+            onClick={() => {
+              edit((list) => [...list, { id: nextId, from: "", to: "", discount: "0", trial: false }]);
+              setNextId((id) => id + 1);
+            }}
+            disabled={pending || rows.length >= LENGTH_RANGES_MAX}
+            className="adm-btn adm-btn-ghost adm-btn-sm"
+          >
+            <Plus aria-hidden="true" />
+            {p.addRange}
+          </button>
         </div>
+        {problem && (
+          <p role="alert" className="flex items-center gap-1.5 px-4 pb-3 text-[16px] font-medium text-adm-negative sm:px-5" data-length-problem>
+            <TriangleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+            {lengthRangeMessage(problem, t)}
+          </p>
+        )}
 
         <SaveFoot state={state} pending={pending} changed={changed} dirty={dirty} label={p.saveDurations} savingLabel={t.common.saving} />
       </form>

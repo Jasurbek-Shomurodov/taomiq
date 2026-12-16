@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEMO_ANCHOR } from "@/lib/data/demo";
-import type { Dish, Duration, MenuCycle, MenuItem, Program, Variant } from "@/lib/data/types";
+import { toDurations, type Dish, type Duration, type MenuCycle, type MenuItem, type Program, type Variant } from "@/lib/data/types";
 import { CYCLE_KEYS, menuCycleOf } from "./menu-cycle";
 import { parseLocation } from "@/lib/order/location";
 import {
@@ -45,7 +45,7 @@ export async function listDishes(supabase: SupabaseClient): Promise<Dish[]> {
 export async function listDurations(supabase: SupabaseClient): Promise<Duration[]> {
   const { data, error } = await supabase.from("durations").select("*").order("days");
   if (error) throw new Error(error.message);
-  return data as Duration[];
+  return toDurations(data);
 }
 
 /** Every menu entry of one calorie level (at most 150 rows). */

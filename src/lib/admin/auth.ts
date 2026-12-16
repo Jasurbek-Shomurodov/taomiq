@@ -5,7 +5,14 @@ import { storedLocale, type Locale } from "@/i18n/config";
 import { defaultAdminLocale } from "@/i18n/admin";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSessionClient } from "@/lib/supabase/server";
-import { LEVELS_MANAGERS_KEY, canEditLevels, canHandleOrders, canHandleStock, type StaffRole } from "./roles";
+import {
+  LEVELS_MANAGERS_KEY,
+  canEditLengthDiscounts,
+  canEditLevels,
+  canHandleOrders,
+  canHandleStock,
+  type StaffRole,
+} from "./roles";
 
 type SessionClient = Awaited<ReturnType<typeof createSessionClient>>;
 
@@ -99,6 +106,17 @@ export async function requireOrdersAccess() {
 }
 
 /**
+ * Length discounts gate (docs/plans/any-length-orders.md, slice 3): owners and managers (canEditLengthDiscounts,
+ * lib/admin/roles.ts). Admins are sent back to the overview. The database holds the same rule
+ * (public.save_length_discounts, migration 0054).
+ */
+export async function requireLengthDiscountsAccess() {
+  const session = await requireStaff();
+  if (!canEditLengthDiscounts(session.staff.role)) redirect("/");
+  return session;
+}
+
+/**
  * Ingredients and purchases gate (docs/plans/zarkebab-feature-port.md, slice 6): owners and managers (canHandleStock,
  * lib/admin/roles.ts). Admins are sent back to the overview. The database holds the same rule
  * (private.can_handle_stock(), migration 0022: the stock tables' policies and the purchase functions).
@@ -142,4 +160,17 @@ export async function requireLevelsAccess() {
   const isOwner = session.staff.role === "owner";
   if (!isOwner && !canEditLevels(session.staff.role, await levelsManagersOn())) redirect("/");
   return { ...session, isOwner };
+}
+
+/**
+ * The Programs page's gate: the owner (programs and prices), and every manager, who always sees the length discounts
+ * there (slice 3 of docs/plans/any-length-orders.md) and the calorie levels too while the owner's switch is on
+ * (`levels`). Admins are sent back to the overview.
+ */
+export async function requireProgramsPage() {
+  const session = await requireStaff();
+  const isOwner = session.staff.role === "owner";
+  if (!isOwner && !canEditLengthDiscounts(session.staff.role)) redirect("/");
+  const levels = isOwner || canEditLevels(session.staff.role, await levelsManagersOn());
+  return { ...session, isOwner, levels };
 }

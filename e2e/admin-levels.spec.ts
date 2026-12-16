@@ -314,18 +314,24 @@ async function sidebarNav(page: Page, isMobile: boolean) {
   return page.locator(isMobile ? ".adm-drawer" : ".adm-rail").getByRole("navigation", { name: t.shell.mainNav });
 }
 
-test("a manager without the owner's switch has no Programs row and is sent away from the page", async ({ page, adminURL, isMobile }, info) => {
+test("a manager without the owner's switch has the Programs row for the length discounts only: no levels", async ({ page, adminURL, isMobile }, info) => {
   await signInAs(page, adminURL, `staff-manager-${info.project.name}-levels-off-${Date.now()}`);
   const response = await page.goto(adminURL("/programs"));
   expect(response?.status()).toBe(200);
-  await expect(page).toHaveURL(adminURL("/"));
+  // Every manager edits the length discounts there (docs/plans/any-length-orders.md, slice 3); the levels wait for the
+  // owner's switch.
+  await expect(page).toHaveURL(adminURL("/programs"));
+  await expect(page.locator("[data-length-discounts]").filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(l.managerLead)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: l.addAria("BALANCE") })).toHaveCount(0);
   const nav = await sidebarNav(page, isMobile);
   await expect(nav.getByRole("link", { name: t.nav.orders, exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: t.programs.durations, exact: true })).toHaveAttribute("aria-current", "page");
   await expect(nav.getByRole("link", { name: t.levels.navManager })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: t.nav.programs })).toHaveCount(0);
 });
 
-test("with the switch on, a manager sees only the levels: no price, no cost, no site switch, adds a level without a price and deletes it", async ({ page, adminURL, isMobile }, info) => {
+test("with the switch on, a manager sees the levels and the length discounts: no price, no cost, no site switch, adds a level without a price and deletes it", async ({ page, adminURL, isMobile }, info) => {
   await signInAs(page, adminURL, `staff-manager-${info.project.name}-levels-lvon-${Date.now()}`);
   const response = await page.goto(adminURL("/programs"));
   expect(response?.status()).toBe(200);
@@ -348,7 +354,8 @@ test("with the switch on, a manager sees only the levels: no price, no cost, no 
   await expect(page.getByLabel(t.programs.priceAria(1800))).toHaveCount(0);
   await expect(page.getByRole("checkbox", { name: t.programs.showAria(1800) })).toHaveCount(0);
   await expect(page.getByTestId("level-cost")).toHaveCount(0);
-  await expect(page.getByText(t.programs.durations)).toHaveCount(0);
+  // The length discounts are the managers' too (docs/plans/any-length-orders.md, slice 3); the program forms are not.
+  await expect(page.locator("[data-length-discounts]").filter({ visible: true })).toBeVisible();
   await expect(page.getByRole("button", { name: t.programs.saveProgram })).toHaveCount(0);
   await expect(page.getByRole("link", { name: t.programs.menuAria("BALANCE") })).toHaveAttribute("href", "/menu/cycle?program=balance");
 

@@ -254,7 +254,7 @@ test("a new order by hand takes any length, priced with its length discount and 
   // A week to start with: the level's price as on "Programs and prices", 5 % off for the length, no promotion.
   await expect(days).toHaveValue("7");
   await expect(page.locator("[data-order-level-price]")).toHaveText(`${formatSum(255_000)} ${ru.common.currency}`);
-  await expect(lengthLine).toContainText(f.lengthDiscount(7));
+  await expect(lengthLine).toContainText(f.lengthDiscount(ru.programs.range(7, 13)));
   await expect(line).toHaveCount(0);
   await expect(sum(pricePerDay(255_000, -5) * 7)).toBeVisible();
 
@@ -268,13 +268,13 @@ test("a new order by hand takes any length, priced with its length discount and 
   // Two weeks from the quick picks: 10 % off for the length, and the two weeks' 15 % on top.
   await page.getByRole("button", { name: f.daysOption(14), exact: true }).click();
   await expect(days).toHaveValue("14");
-  await expect(lengthLine).toContainText(f.lengthDiscount(14));
+  await expect(lengthLine).toContainText(f.lengthDiscount(ru.programs.range(14, null)));
   await expect(line).toHaveText(f.promotion("Две недели", 15));
   await expect(sum(pricePerDay(255_000, -10, 15) * 14)).toBeVisible();
 
   // Any length: 13 days is in the 7-day tier (5 % off), no promotion; + makes it 14.
   await days.fill("13");
-  await expect(lengthLine).toContainText(f.lengthDiscount(7));
+  await expect(lengthLine).toContainText(f.lengthDiscount(ru.programs.range(7, 13)));
   await expect(line).toHaveCount(0);
   await expect(sum(pricePerDay(255_000, -5) * 13)).toBeVisible();
   await page.getByRole("button", { name: f.daysMore }).click();

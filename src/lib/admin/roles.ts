@@ -54,3 +54,15 @@ export const LEVELS_MANAGERS_KEY = "levels_managers";
 export function canEditLevels(role: unknown, managersOn: boolean): boolean {
   return role === "owner" || (role === "manager" && managersOn);
 }
+
+/**
+ * Who edits the length discounts (docs/plans/any-length-orders.md, slice 3): owners and managers ("editable by the
+ * manager", the owner, 16 Dec 2026). Same rule as public.save_length_discounts (private.can_handle_orders(), migration
+ * 0054), the only way a manager changes them: the durations table itself stays the owner's. Managers see only that card
+ * of the owner's prices.
+ */
+export const LENGTH_DISCOUNT_ROLES = ["owner", "manager"] as const satisfies readonly StaffRole[];
+
+export function canEditLengthDiscounts(role: unknown): boolean {
+  return typeof role === "string" && (LENGTH_DISCOUNT_ROLES as readonly string[]).includes(role);
+}

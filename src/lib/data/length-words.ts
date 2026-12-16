@@ -1,84 +1,97 @@
 import { plural, type Locale } from "@/i18n/config";
 import { ORDER_DAYS_MAX, ORDER_DAYS_MIN } from "@/lib/order/rules";
-import { lengthDiscountPct, lengthTier, type Duration } from "./types";
+import { lengthDiscountPct, type Duration } from "./types";
 
 /*
  * Orders of any length with length discounts (docs/plans/any-length-orders.md), in words: where the site states its
- * price rules (the order form, /prices, the program pages) and on the order summary. The site dictionaries' `durations`
- * hold the words.
+ * price rules (the order form, /prices, the program pages, llms.txt), on the price tables and on the order summary.
+ * Since slice 3 each discount is a range of lengths ("7–13 дней", "14+ дней"), built from the durations rows, never
+ * from fixed numbers. The site dictionaries' `durations` hold the words.
  */
 
 type Words = {
   anyLength: string;
   lengthRules: string;
   lengthRule: string;
-  fromDayForms: readonly string[];
+  /** plural(): "день", "дня", "дней". */
+  dayForms: readonly string[];
   lengthLine: string;
 };
 
-/** "7 дней" after "от" (fromDayForms), "7 kundan", "7 days". */
-function fromDays(days: number, words: Pick<Words, "fromDayForms">, locale: Locale): string {
-  return `${days} ${plural(days, words.fromDayForms, locale)}`;
+/** A length discount's percent as written in the reader's language: "5", "12,5" (ru, uz), "12.5" (en). */
+export function pctText(pct: number, locale: Locale): string {
+  const text = String(pct);
+  return locale === "en" ? text : text.replace(".", ",");
+}
+
+/** A length discount as the site states it: its first and last day (null: no end) and its percent. */
+export type LengthDiscountRange = { from: number; to: number | null; pct: number };
+
+/**
+ * A range of lengths in words: "7–13 дней", "14+ дней", one day alone "5 дней". The noun agrees with the last number
+ * ("1–3 дня", "2–21 день"); after "+" it is the form for many ("1+ дней", "14+ days", "14+ kun").
+ */
+export function rangeWords(from: number, to: number | null, dayForms: readonly string[], locale: Locale): string {
+  if (to === null) return `${from}+ ${dayForms[2] ?? dayForms[dayForms.length - 1]}`;
+  if (to === from) return `${from} ${plural(from, dayForms, locale)}`;
+  return `${from}–${to} ${plural(to, dayForms, locale)}`;
 }
 
 /**
- * Where each length discount starts, shortest first: a tier whose discount is the same as the one before it (the
- * 30-day tier after the 14-day one) is left out, and so is a tier without a discount.
+ * Each length discount, shortest first: the rows with a discount, where a row that carries on the one before it (it
+ * starts the day after it ends, with the same percent: 14–29 and 30+ at 10 %) joins it ("14+ дней"). A row without
+ * a discount, and a gap, start a new one.
  */
-export function lengthDiscountSteps(durations: readonly Duration[]): { days: number; pct: number }[] {
-  const steps: { days: number; pct: number }[] = [];
-  let previous = 0;
+export function lengthDiscountRanges(durations: readonly Duration[]): LengthDiscountRange[] {
+  const ranges: LengthDiscountRange[] = [];
   for (const d of [...durations].sort((a, b) => a.days - b.days)) {
-    const pct = lengthDiscountPct(durations, d.days);
-    if (pct !== previous && pct > 0) steps.push({ days: d.days, pct });
-    previous = pct;
+    const markup = Number(d.markup_pct);
+    const pct = markup < 0 ? -markup : 0;
+    if (pct <= 0) continue;
+    const last = ranges.at(-1);
+    if (last && last.pct === pct && last.to !== null && last.to + 1 === d.days) {
+      last.to = d.max_days;
+    } else {
+      ranges.push({ from: d.days, to: d.max_days, pct });
+    }
   }
-  return steps;
+  return ranges;
 }
 
-/**
- * Where the discount of a length starts: the first day of the run of tiers with its percent (14 for a 30-day order when
- * both 14 and 30 days take 10 % off); null without a discount.
- */
-export function lengthDiscountStart(durations: readonly Duration[], days: number): number | null {
+/** The length discount a length gets, as a range of lengths with its percent; null without one. */
+export function lengthDiscountRange(durations: readonly Duration[], days: number): LengthDiscountRange | null {
   const pct = lengthDiscountPct(durations, days);
   if (pct <= 0) return null;
-  const step = lengthDiscountSteps(durations)
-    .filter((s) => s.days <= days && s.pct === pct)
-    .at(-1);
-  return step?.days ?? lengthTier(durations, days)?.days ?? days;
+  return lengthDiscountRanges(durations).find((r) => r.from <= days && (r.to === null || days <= r.to)) ?? null;
 }
 
 /**
- * The length rule where prices are stated: "Any length from 1 to 60 days. Length discounts: 5% off from 7 days, 10% off
- * from 14 days." Without a discount, the first sentence only.
+ * The length rule where prices are stated: "Any length from 1 to 60 days. Length discounts: 5% off for 7–13 days, 10%
+ * off for 14+ days." Without a discount, the first sentence only.
  */
 export function lengthRulesText(durations: readonly Duration[], words: Words, locale: Locale): string {
   const any = words.anyLength.replace("{min}", String(ORDER_DAYS_MIN)).replace("{max}", String(ORDER_DAYS_MAX));
-  const steps = lengthDiscountSteps(durations);
-  if (steps.length === 0) return any;
-  const list = steps
-    .map((s) => words.lengthRule.replace("{pct}", String(s.pct)).replace("{from}", fromDays(s.days, words, locale)))
+  const ranges = lengthDiscountRanges(durations);
+  if (ranges.length === 0) return any;
+  const list = ranges
+    .map((r) =>
+      words.lengthRule.replace("{pct}", pctText(r.pct, locale)).replace("{range}", rangeWords(r.from, r.to, words.dayForms, locale)),
+    )
     .join(", ");
   return `${any} ${words.lengthRules.replace("{list}", list)}`;
 }
 
 /**
- * The order summary's line for a length with a discount: "Length discount, from 7 days" and its percent (5, shown
- * beside it as "−5%"); null without one. The
- * "from" is where its discount starts (the 14-day tier for a 30-day order, as both take 10 % off).
+ * The order summary's line for a length with a discount: "Length discount, 7–13 days" and its percent (5, shown beside
+ * it as "−5%"); null without one. A 30-day order's line reads "14+ days" when 14–29 and 30+ take the same 10 % off.
  */
 export function lengthDiscountLine(
   durations: readonly Duration[],
   days: number,
-  words: Pick<Words, "lengthLine" | "fromDayForms">,
+  words: Pick<Words, "lengthLine" | "dayForms">,
   locale: Locale,
 ): { pct: number; text: string } | null {
-  const pct = lengthDiscountPct(durations, days);
-  const start = lengthDiscountStart(durations, days);
-  if (pct <= 0 || start === null) return null;
-  return {
-    pct,
-    text: words.lengthLine.replace("{from}", fromDays(start, words, locale)),
-  };
+  const range = lengthDiscountRange(durations, days);
+  if (!range) return null;
+  return { pct: range.pct, text: words.lengthLine.replace("{range}", rangeWords(range.from, range.to, words.dayForms, locale)) };
 }

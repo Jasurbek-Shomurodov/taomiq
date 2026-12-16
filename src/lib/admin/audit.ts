@@ -6,6 +6,7 @@ import { formatFeeRate, isFeeMethod } from "./finance/fees";
 import { isRateUnit, isSalaryEventKind } from "./finance/payroll";
 import { EDITED_FIELDS, formatDay, formatPhone, type EditedField } from "./orders";
 import { isStaffRole } from "./roles";
+import { pctText } from "@/lib/data/length-words";
 
 /*
  * The audit page (/audit, owner only; docs/plans/zarkebab-feature-port.md, slice 3). The rows come from
@@ -219,6 +220,8 @@ function shown(value: unknown, { t }: Ctx): string {
 function fieldValue(field: string, value: unknown, ctx: Ctx): string {
   const { t } = ctx;
   const d = t.audit.details;
+  // A length-discount range with no last day (durations.max_days, migration 0054): logged as 0 (the log strips nulls).
+  if (field === "max_days" && (value === null || num(value) === 0)) return d.noEnd;
   if (value === undefined || value === null) return d.empty;
   switch (field) {
     case "amount":
@@ -243,7 +246,7 @@ function fieldValue(field: string, value: unknown, ctx: Ctx): string {
       return shown(value, ctx);
     case "markup_pct":
       // Since docs/plans/any-length-orders.md a length's change is a discount (−5%); the sign is always written.
-      return num(value) === null ? d.empty : signedPct(num(value)!);
+      return num(value) === null ? d.empty : signedPct(num(value)!, ctx.locale);
     case "is_trial":
       return value === true ? t.order.yes : t.order.no;
     default:
@@ -252,8 +255,8 @@ function fieldValue(field: string, value: unknown, ctx: Ctx): string {
 }
 
 /** A length tier's price change with its sign: "−5%", "+10%", "0%" (durations.markup_pct; negative is a discount). */
-function signedPct(n: number): string {
-  return n < 0 ? `−${-n}%` : n > 0 ? `+${n}%` : "0%";
+function signedPct(n: number, locale: Locale): string {
+  return n < 0 ? `−${pctText(-n, locale)}%` : n > 0 ? `+${pctText(n, locale)}%` : "0%";
 }
 
 function fieldLabel(field: string, { t }: Ctx): string {
@@ -274,6 +277,7 @@ function fieldLabel(field: string, { t }: Ctx): string {
     active: d.visibility,
     markup_pct: d.markup,
     is_trial: d.trial,
+    max_days: d.maxDays,
     name: d.name,
     job_title: d.jobTitle,
     days: d.daysLabel,
@@ -601,12 +605,16 @@ export function auditLine(item: AuditItem, t: AdminDictionary, locale: Locale): 
 
     case "durations": {
       const days = num(s.days);
-      const name = days === null ? "—" : t.audit.days(days);
+      // Since migration 0054 a row is a range and its summary carries max_days (0: no end, "30+ дней"); older rows name
+      // the days.
+      const end = num(s.max_days);
+      const name =
+        days === null ? "—" : "max_days" in s ? t.programs.range(days, end === null || end === 0 ? null : end) : t.audit.days(days);
       const markup = num(s.markup_pct);
       if (item.action === "added" || item.action === "deleted") {
         return {
           title: item.action === "added" ? l.durationAdded(name) : l.durationDeleted(name),
-          facts: compact([markup !== null && `${d.markup}: ${signedPct(markup)}`]),
+          facts: compact([markup !== null && `${d.markup}: ${signedPct(markup, locale)}`]),
           notes: [],
         };
       }
