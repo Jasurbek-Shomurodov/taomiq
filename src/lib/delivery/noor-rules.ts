@@ -376,11 +376,40 @@ export type NoorOrder = {
   reason: string | null;
 };
 
-/** GET /orders/{id} and POST /orders's answer (types.Order); null without a numeric id. */
+/** A whole number Noor sent as a number or as digits ("501"), positive and safe; else null. */
+function asWhole(value: unknown): number | null {
+  const n = typeof value === "string" && /^\s*\d{1,15}\s*$/.test(value) ? Number(value) : value;
+  return typeof n === "number" && Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+/** The order's own id: `id`, or `order_id` when `id` is missing. */
+const orderId = (data: Json): number | null => asWhole(data.id) ?? (data.id === undefined || data.id === null ? asWhole(data.order_id) : null);
+
+/** Where an order may sit in an answer: the answer itself, or one of these wrappers. */
+const ORDER_WRAPPERS = ["order", "data", "result"] as const;
+
+/** The object in an answer that carries the order's id: the answer itself, else its `order`, `data` or `result`. */
+function orderRecord(raw: unknown): { data: Json; id: number } | null {
+  const top = obj(raw);
+  if (!top) return null;
+  const own = orderId(top);
+  if (own !== null) return { data: top, id: own };
+  for (const key of ORDER_WRAPPERS) {
+    const inner = obj(top[key]);
+    const id = inner ? orderId(inner) : null;
+    if (inner && id !== null) return { data: inner, id };
+  }
+  return null;
+}
+
+/**
+ * GET /orders/{id} and POST /orders's answer (types.Order); null without an id. The order may come as it is or wrapped
+ * as `order`, `data` or `result`; its id as a number or as digits, as `id` or (without one) `order_id`.
+ */
 export function parseNoorOrder(raw: unknown): NoorOrder | null {
-  const data = obj(raw);
-  const id = asInt(data?.id);
-  if (!data || id === null) return null;
+  const found = orderRecord(raw);
+  if (!found) return null;
+  const { data, id } = found;
   const pricing = obj(data.pricing);
   const delivery = obj(data.delivery);
   const courierValue = obj(unwrapNoor(data.courier, "value"));
@@ -393,7 +422,7 @@ export function parseNoorOrder(raw: unknown): NoorOrder | null {
   const drop = Array.isArray(data.destination) ? obj(data.destination[0]) : null;
   return {
     id,
-    displayId: asInt(data.display_id),
+    displayId: asWhole(data.display_id),
     stage: asInt(data.stage),
     price: asInt(pricing?.total),
     link: safeLink(unwrapNoor(data.link, "string")),
@@ -405,6 +434,114 @@ export function parseNoorOrder(raw: unknown): NoorOrder | null {
     type: asText(delivery?.type),
     reason: asText(unwrapNoor(data.reason, "string")),
   };
+}
+
+function jsonType(value: unknown): string {
+  if (value === null) return "null";
+  if (Array.isArray(value)) return "array";
+  return typeof value;
+}
+
+/** A key as it goes into a log line: a plain identifier, else "?" (a key is never a value, but stay safe). */
+const keyName = (key: string) => (/^[A-Za-z0-9_]{1,40}$/.test(key) ? key : "?");
+
+/**
+ * The shape of an answer for a log line, never its values: each top-level key with its JSON type ("id:string,
+ * stage:number"), and for an `order`, `data` or `result` object its own keys in brackets ("data:object(id:string)").
+ * At most 30 keys at each level. Not an object: its type alone ("(array)").
+ */
+export function noorShape(raw: unknown): string {
+  const describe = (value: Json, nested: boolean): string => {
+    const keys = Object.keys(value);
+    const parts = keys.slice(0, 30).map((key) => {
+      const type = jsonType(value[key]);
+      const inner = obj(value[key]);
+      const deeper = nested && inner && (ORDER_WRAPPERS as readonly string[]).includes(key) ? `(${describe(inner, false)})` : "";
+      return `${keyName(key)}:${type}${deeper}`;
+    });
+    if (keys.length > 30) parts.push(`+${keys.length - 30}`);
+    return parts.join(",");
+  };
+  const top = obj(raw);
+  return top ? describe(top, true) || "(empty object)" : `(${jsonType(raw)})`;
+}
+
+/** How many orders "Recent orders at Noor" asks for (GET /orders?limit=…&skip=0). */
+export const NOOR_RECENT_LIMIT = 10;
+
+/**
+ * One order of GET /orders as the back office lists it: numbers, our id, stage, times and price only. Noor's list
+ * carries the customer and the courier too; they stay on the server.
+ */
+export type NoorListedOrder = {
+  id: number;
+  displayId: number | null;
+  /** Our vendor_order_id ("taomiq-test-…"), as Noor has it. */
+  vendorId: string | null;
+  stage: number | null;
+  price: number | null;
+  /** When Noor created it, as sent (UTC). */
+  createdAt: string | null;
+  /** The scheduled time as sent (UTC), for a DELAYED order. */
+  time: string | null;
+};
+
+export type NoorOrderList = {
+  /** Noor's total count of orders, when it sent one. */
+  count: number | null;
+  /** Newest first; at most NOOR_RECENT_LIMIT. */
+  orders: NoorListedOrder[];
+  /** Entries dropped for want of an id (logged by shape on the server). */
+  skipped: number;
+  /** The shape of the first dropped entry, for the log line. */
+  skippedShape: string | null;
+};
+
+/** One entry of GET /orders → its listed form; null without an id. */
+export function parseNoorListedOrder(raw: unknown): NoorListedOrder | null {
+  const order = parseNoorOrder(raw);
+  const found = orderRecord(raw);
+  if (!order || !found) return null;
+  const vendorId = asText(unwrapNoor(found.data.vendor_order_id, "string"));
+  return {
+    id: order.id,
+    displayId: order.displayId,
+    vendorId: vendorId ? vendorId.slice(0, 255) : null,
+    stage: order.stage,
+    price: order.price,
+    createdAt: asText(unwrapNoor(found.data.created_at, "time")),
+    time: order.time,
+  };
+}
+
+const timeOf = (value: string | null) => {
+  const ms = value ? Date.parse(value) : NaN;
+  return Number.isNaN(ms) ? -Infinity : ms;
+};
+
+/**
+ * GET /orders's answer ({count, current_page, data: Order[] | null, last_page, page_size}; a bare array is taken too)
+ * → its orders newest first (by created_at, then by id), at most NOOR_RECENT_LIMIT; null when it is neither.
+ */
+export function parseNoorOrderList(raw: unknown): NoorOrderList | null {
+  const top = obj(raw);
+  const items: unknown = Array.isArray(raw) ? raw : top ? top.data : undefined;
+  if (items !== null && !Array.isArray(items)) return null;
+  const list = items ?? [];
+  const orders: NoorListedOrder[] = [];
+  let skipped = 0;
+  let skippedShape: string | null = null;
+  for (const item of list) {
+    const order = parseNoorListedOrder(item);
+    if (order) orders.push(order);
+    else {
+      skipped++;
+      skippedShape ??= noorShape(item);
+    }
+  }
+  orders.sort((a, b) => timeOf(b.createdAt) - timeOf(a.createdAt) || b.id - a.id);
+  const count = top ? asWhole(top.count) ?? (top.count === 0 ? 0 : null) : null;
+  return { count, orders: orders.slice(0, NOOR_RECENT_LIMIT), skipped, skippedShape };
 }
 
 /** A Noor id typed or kept in the browser: a positive whole number. */

@@ -1,14 +1,18 @@
 import "server-only";
 import type { Locale } from "@/i18n/config";
 import {
+  NOOR_RECENT_LIMIT,
+  noorShape,
   parseNoorEval,
   parseNoorOrder,
+  parseNoorOrderList,
   readNoorConfig,
   type NoorConfig,
   type NoorErrorCode,
   type NoorEval,
   type NoorOrder,
   type NoorOrderBody,
+  type NoorOrderList,
   type NoorServer,
 } from "./noor-rules";
 
@@ -23,7 +27,8 @@ export type { NoorErrorCode };
  * nothing is sent.
  *
  * Each call waits at most 10 s. A failure logs the endpoint and the HTTP status only: never the token, the body sent
- * (names, phones, addresses, points) or Noor's answer.
+ * (names, phones, addresses, points) or Noor's answer. An answer we cannot read logs its shape (key names and JSON
+ * types, noorShape), never a value.
  */
 
 const TIMEOUT_MS = 10_000;
@@ -120,7 +125,7 @@ function orderResult(endpoint: string, method: string, result: NoorResult<unknow
   if (!result.ok) return result;
   const order = parseNoorOrder(result.data);
   if (order) return { ok: true, data: order };
-  console.error(`noor: ${method} ${endpoint} answered without an order id`);
+  console.error(`noor: ${method} ${endpoint} answered without an order id; keys: ${noorShape(result.data)}`);
   return { ok: false, code: "server", message: "" };
 }
 
@@ -147,4 +152,22 @@ export async function getOrder(id: number, locale: Locale): Promise<NoorResult<N
 export async function cancelOrder(id: number, reason: string, locale: Locale): Promise<NoorResult<null>> {
   const result = await call("PATCH", "/orders/{id}/cancel", `/orders/${id}/cancel`, locale, { id, reason });
   return result.ok ? { ok: true, data: null } : result;
+}
+
+/**
+ * GET /orders: the latest orders Noor has for this token, newest first. Only `limit` and `skip` are sent (the format
+ * of Noor's fromDate is not documented), so the order and the cut are ours (parseNoorOrderList).
+ */
+export async function listOrders(locale: Locale): Promise<NoorResult<NoorOrderList>> {
+  const result = await call("GET", "/orders", `/orders?limit=${NOOR_RECENT_LIMIT}&skip=0`, locale);
+  if (!result.ok) return result;
+  const list = parseNoorOrderList(result.data);
+  if (!list) {
+    console.error(`noor: GET /orders answered without an order list; keys: ${noorShape(result.data)}`);
+    return { ok: false, code: "server", message: "" };
+  }
+  if (list.skipped > 0) {
+    console.error(`noor: GET /orders: ${list.skipped} order(s) without an id; keys: ${list.skippedShape ?? ""}`);
+  }
+  return { ok: true, data: list };
 }

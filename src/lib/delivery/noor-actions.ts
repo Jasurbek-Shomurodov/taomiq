@@ -3,7 +3,7 @@
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
 import { requireOrdersAccess } from "@/lib/admin/auth";
 import { sheetDate } from "@/lib/admin/kitchen";
-import { cancelOrder, createOrder, evalOrder, getOrder, noorConnection, type NoorErrorCode } from "./noor";
+import { cancelOrder, createOrder, evalOrder, getOrder, listOrders, noorConnection, type NoorErrorCode } from "./noor";
 import { readNoorDay, type NoorDay } from "./noor-day";
 import {
   NOOR_LIMITS,
@@ -15,11 +15,12 @@ import {
   type NoorEval,
   type NoorActionResult,
   type NoorOrder,
+  type NoorOrderList,
 } from "./noor-rules";
 
 /*
  * The Noor test sender's server actions (docs/plans/noor-delivery.md, slice 1a): price, send, check and cancel one
- * test order, and the delivery rows of a day to pick a destination from. Owners and managers only, like the delivery
+ * test order, list the latest orders Noor has, and the delivery rows of a day to pick a destination from. Owners and managers only, like the delivery
  * sheet (requireOrdersAccess redirects anyone else). Each action checks its input again here, whatever the browser
  * checked, and answers plain values. Nothing is written to the database: the orders live at Noor, and the browser
  * keeps only their Noor ids. No audit entry yet: the audit log has no helper for a free-form staff action (slice 3
@@ -90,6 +91,21 @@ export async function noorCancel(id: unknown, reason: unknown, server: unknown):
   if (why === "" || why.length > NOOR_LIMITS.reason) return { ok: false, error: t.noor.cancelReasonRequired(NOOR_LIMITS.reason) };
   const result = await cancelOrder(id, why, staff.locale);
   return result.ok ? result : failure(t, result.code, result.message);
+}
+
+/**
+ * "Recent orders at Noor": GET /orders on the server connected now (the browser says which one it shows). Numbers,
+ * our ids, stages, times and prices only: the customers and couriers in Noor's list never leave the server.
+ */
+export async function noorRecent(server: unknown): Promise<NoorActionResult<NoorOrderList>> {
+  const { staff } = await requireOrdersAccess();
+  const t = getAdminDictionary(staff.locale);
+  const mismatch = sameServer(server);
+  if (mismatch) return failure(t, mismatch, "");
+  const result = await listOrders(staff.locale);
+  if (!result.ok) return failure(t, result.code, result.message);
+  const { count, orders, skipped } = result.data;
+  return { ok: true, data: { count, orders, skipped, skippedShape: null } };
 }
 
 /**

@@ -1,13 +1,13 @@
 "use client";
 
-import { ExternalLink, LoaderCircle } from "lucide-react";
+import { ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
 import { useId, useMemo, useRef, useState, useSyncExternalStore, useTransition, type InputHTMLAttributes, type ReactNode } from "react";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
 import { formatSum, htmlLang, type Locale } from "@/i18n/config";
 import { formatPhone } from "@/lib/admin/orders";
 import { formatDateTime, formatDay } from "@/lib/dates";
-import { noorCancel, noorCheck, noorDayRows, noorPrice, noorSend } from "@/lib/delivery/noor-actions";
+import { noorCancel, noorCheck, noorDayRows, noorPrice, noorRecent, noorSend } from "@/lib/delivery/noor-actions";
 import type { NoorDay, NoorDayRow } from "@/lib/delivery/noor-day";
 import {
   EMPTY_NOOR_POINT,
@@ -23,7 +23,9 @@ import {
   type NoorEval,
   type NoorField,
   type NoorFormInput,
+  type NoorListedOrder,
   type NoorOrder,
+  type NoorOrderList,
   type NoorPaymentType,
   type NoorPointInput,
   type NoorServer,
@@ -291,6 +293,13 @@ export function NoorTester({
   function saveSent(list: SentEntry[]) {
     setSentEdited(list);
     writeStored(SENT_KEY, JSON.stringify(list));
+  }
+
+  /** An order found at Noor joins this browser's list, as if sent from here (its Noor numbers only). */
+  function addToList(order: NoorListedOrder) {
+    const sentAt = order.createdAt && !Number.isNaN(Date.parse(order.createdAt)) ? new Date(order.createdAt).toISOString() : new Date().toISOString();
+    const entry: SentEntry = { id: order.id, displayId: order.displayId, sentAt, server };
+    saveSent([entry, ...sent.filter((e) => e.id !== entry.id)].slice(0, SENT_MAX));
   }
 
   /** Anything changed: the price on screen no longer fits, and the field's problem is gone. */
@@ -669,6 +678,14 @@ export function NoorTester({
           </ul>
         )}
       </Panel>
+
+      <RecentOrders
+        server={server}
+        t={t}
+        locale={locale}
+        inList={(orderId) => sent.some((e) => e.id === orderId && e.server === server)}
+        onAdd={addToList}
+      />
     </>
   );
 }
@@ -745,35 +762,21 @@ function PointFields({
   );
 }
 
-/** One order sent from this browser: its Noor numbers, "Check status" and "Cancel at Noor". */
-function SentRow({
-  entry,
-  current,
-  t,
-  locale,
-  onForget,
-}: {
-  entry: SentEntry;
-  /** The server connected now: an order sent to the other one cannot be checked or cancelled from here. */
-  current: NoorServer;
-  t: AdminDictionary;
-  locale: Locale;
-  onForget: () => void;
-}) {
+/**
+ * "Check status" and "Cancel at Noor" for one order at Noor: the order as last checked, the message to show, and the
+ * cancel reason typed. A cancel that went through checks the order again.
+ */
+function useOrderControls(id: number, server: NoorServer, t: AdminDictionary) {
   const n = t.noor;
-  const reasonId = useId();
   const [order, setOrder] = useState<NoorOrder | null>(null);
   const [message, setMessage] = useState<{ tone: "positive" | "negative"; text: string } | null>(null);
   const [reason, setReason] = useState(n.cancelReasonDefault);
   const [checking, startCheck] = useTransition();
   const [cancelling, startCancel] = useTransition();
-  const busy = checking || cancelling;
-  const label = `#${entry.displayId ?? entry.id}`;
-  const elsewhere = entry.server !== current;
 
   async function refresh() {
     try {
-      const result = await noorCheck(entry.id, entry.server);
+      const result = await noorCheck(id, server);
       if (result.ok) setOrder(result.data);
       else setMessage({ tone: "negative", text: result.error });
     } catch {
@@ -790,7 +793,7 @@ function SentRow({
     setMessage(null);
     startCancel(async () => {
       try {
-        const result = await noorCancel(entry.id, reason, entry.server);
+        const result = await noorCancel(id, reason, server);
         if (!result.ok) return setMessage({ tone: "negative", text: result.error });
         setMessage({ tone: "positive", text: n.cancelSent });
         await refresh();
@@ -799,6 +802,89 @@ function SentRow({
       }
     });
   }
+
+  return { order, message, reason, setReason, checking, cancelling, busy: checking || cancelling, check, cancel };
+}
+
+type OrderControls = ReturnType<typeof useOrderControls>;
+
+function CheckButton({ controls, disabled, t }: { controls: OrderControls; disabled?: boolean; t: AdminDictionary }) {
+  const n = t.noor;
+  return (
+    <button
+      type="button"
+      className="adm-btn adm-btn-outline adm-btn-sm"
+      onClick={controls.check}
+      disabled={controls.busy || disabled}
+      aria-busy={controls.checking || undefined}
+    >
+      {controls.checking && <LoaderCircle aria-hidden="true" className="animate-spin" />}
+      {controls.checking ? n.checking : n.check}
+    </button>
+  );
+}
+
+/** "Cancel at Noor" with its dialog, which asks for the reason. */
+function CancelButton({ controls, label, t }: { controls: OrderControls; label: string; t: AdminDictionary }) {
+  const n = t.noor;
+  const reasonId = useId();
+  const { reason, setReason, cancelling } = controls;
+  return (
+    <ConfirmDialog
+      trigger={
+        <>
+          {cancelling && <LoaderCircle aria-hidden="true" className="animate-spin" />}
+          {cancelling ? n.cancelling : n.cancel}
+        </>
+      }
+      triggerClassName="adm-btn adm-btn-ghost adm-btn-danger adm-btn-sm"
+      disabled={controls.busy}
+      title={n.cancelTitle(label)}
+      description={n.cancelText}
+      confirmLabel={n.cancel}
+      pendingLabel={n.cancelling}
+      cancelLabel={n.keep}
+      destructive
+      pending={cancelling}
+      onConfirm={controls.cancel}
+      onOpen={() => setReason(n.cancelReasonDefault)}
+      confirmDisabled={reason.trim() === "" || reason.trim().length > NOOR_LIMITS.reason}
+    >
+      <label htmlFor={reasonId} className="adm-label">
+        {n.cancelReason}
+        <input
+          id={reasonId}
+          value={reason}
+          onChange={(event) => setReason(event.currentTarget.value)}
+          maxLength={NOOR_LIMITS.reason}
+          autoComplete="off"
+          className="adm-input font-normal"
+        />
+      </label>
+    </ConfirmDialog>
+  );
+}
+
+/** One order sent from this browser: its Noor numbers, "Check status" and "Cancel at Noor". */
+function SentRow({
+  entry,
+  current,
+  t,
+  locale,
+  onForget,
+}: {
+  entry: SentEntry;
+  /** The server connected now: an order sent to the other one cannot be checked or cancelled from here. */
+  current: NoorServer;
+  t: AdminDictionary;
+  locale: Locale;
+  onForget: () => void;
+}) {
+  const n = t.noor;
+  const controls = useOrderControls(entry.id, entry.server, t);
+  const { order, message, busy } = controls;
+  const label = `#${entry.displayId ?? entry.id}`;
+  const elsewhere = entry.server !== current;
 
   // Before a check the stage is unknown: cancelling is offered; Noor refuses a cancel it does not allow.
   const canCancel = !elsewhere && (order === null || noorStageOpen(order.stage));
@@ -813,50 +899,154 @@ function SentRow({
           <span className="adm-caption">{n.sentAt(formatDateTime(entry.sentAt, locale))}</span>
         </span>
         <span className="flex flex-wrap items-center gap-2">
-          <button type="button" className="adm-btn adm-btn-outline adm-btn-sm" onClick={check} disabled={busy || elsewhere} aria-busy={checking || undefined}>
-            {checking && <LoaderCircle aria-hidden="true" className="animate-spin" />}
-            {checking ? n.checking : n.check}
-          </button>
-          {canCancel && (
-            <ConfirmDialog
-              trigger={
-                <>
-                  {cancelling && <LoaderCircle aria-hidden="true" className="animate-spin" />}
-                  {cancelling ? n.cancelling : n.cancel}
-                </>
-              }
-              triggerClassName="adm-btn adm-btn-ghost adm-btn-danger adm-btn-sm"
-              disabled={busy}
-              title={n.cancelTitle(label)}
-              description={n.cancelText}
-              confirmLabel={n.cancel}
-              pendingLabel={n.cancelling}
-              cancelLabel={n.keep}
-              destructive
-              pending={cancelling}
-              onConfirm={cancel}
-              onOpen={() => setReason(n.cancelReasonDefault)}
-              confirmDisabled={reason.trim() === "" || reason.trim().length > NOOR_LIMITS.reason}
-            >
-              <label htmlFor={reasonId} className="adm-label">
-                {n.cancelReason}
-                <input
-                  id={reasonId}
-                  value={reason}
-                  onChange={(event) => setReason(event.currentTarget.value)}
-                  maxLength={NOOR_LIMITS.reason}
-                  autoComplete="off"
-                  className="adm-input font-normal"
-                />
-              </label>
-            </ConfirmDialog>
-          )}
+          <CheckButton controls={controls} disabled={elsewhere} t={t} />
+          {canCancel && <CancelButton controls={controls} label={label} t={t} />}
           <button type="button" className="adm-btn adm-btn-ghost adm-btn-sm" onClick={onForget} disabled={busy}>
             {n.forget}
           </button>
         </span>
       </div>
       {elsewhere && <p className="adm-caption">{n.otherServerNote(n.server[entry.server])}</p>}
+      {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      {order && <OrderFacts order={order} t={t} locale={locale} />}
+    </li>
+  );
+}
+
+// ---------- recent orders at Noor ----------
+
+/**
+ * "Recent orders at Noor": the latest orders Noor has for the connected server, loaded on "Refresh" (never on its own),
+ * with numbers, our ids, stages, times and prices only. An open one can be checked, cancelled or added to this
+ * browser's list.
+ */
+function RecentOrders({
+  server,
+  t,
+  locale,
+  inList,
+  onAdd,
+}: {
+  server: NoorServer;
+  t: AdminDictionary;
+  locale: Locale;
+  inList: (id: number) => boolean;
+  onAdd: (order: NoorListedOrder) => void;
+}) {
+  const n = t.noor;
+  const [recent, setRecent] = useState<NoorActionResult<NoorOrderList> | null>(null);
+  const [loading, startLoad] = useTransition();
+
+  function load() {
+    startLoad(async () => {
+      try {
+        setRecent(await noorRecent(server));
+      } catch {
+        setRecent({ ok: false, error: n.errors.failed });
+      }
+    });
+  }
+
+  const list = recent?.ok ? recent.data : null;
+
+  return (
+    <Panel
+      flush
+      title={n.recentTitle}
+      description={n.recentLead}
+      actions={
+        <button type="button" className="adm-btn adm-btn-outline adm-btn-sm" onClick={load} disabled={loading} aria-busy={loading || undefined}>
+          {loading ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : <RefreshCw aria-hidden="true" />}
+          {loading ? n.refreshing : n.refresh}
+        </button>
+      }
+    >
+      {recent === null && !loading && <p className="adm-caption px-4 py-4 sm:px-5">{n.recentIdle}</p>}
+      {recent === null && loading && (
+        <p className="adm-caption inline-flex items-center gap-2 px-4 py-4 sm:px-5" role="status">
+          <LoaderCircle aria-hidden="true" className="size-4 animate-spin" />
+          {n.refreshing}
+        </p>
+      )}
+      {recent && !recent.ok && (
+        <div className="px-4 py-4 sm:px-5">
+          <Notice tone="negative">{recent.error}</Notice>
+        </div>
+      )}
+      {list && list.orders.length === 0 && <p className="adm-caption px-4 py-4 sm:px-5">{n.recentEmpty}</p>}
+      {list && list.orders.length > 0 && (
+        <ul aria-busy={loading || undefined}>
+          {list.orders.map((order) => (
+            <RecentRow key={order.id} order={order} server={server} t={t} locale={locale} added={inList(order.id)} onAdd={() => onAdd(order)} />
+          ))}
+        </ul>
+      )}
+      {list && (list.skipped > 0 || (list.count !== null && list.count > list.orders.length)) && (
+        <p className="adm-caption border-t border-(--adm-hairline) px-4 py-3 sm:px-5">
+          {list.count !== null && list.count > list.orders.length && n.recentShown(list.orders.length, list.count)}
+          {list.skipped > 0 && ` ${n.recentSkipped(list.skipped)}`}
+        </p>
+      )}
+    </Panel>
+  );
+}
+
+function RecentRow({
+  order: listed,
+  server,
+  t,
+  locale,
+  added,
+  onAdd,
+}: {
+  order: NoorListedOrder;
+  server: NoorServer;
+  t: AdminDictionary;
+  locale: Locale;
+  added: boolean;
+  onAdd: () => void;
+}) {
+  const n = t.noor;
+  const controls = useOrderControls(listed.id, server, t);
+  const { order, message } = controls;
+  const label = `#${listed.displayId ?? listed.id}`;
+  // A check here is newer than the list.
+  const stage = order ? order.stage : listed.stage;
+  const price = order ? order.price : listed.price;
+  const open = noorStageOpen(stage);
+
+  return (
+    <li className="adm-row grid gap-3 px-4 py-3.5 sm:px-5">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <span className="grid min-w-0 gap-1">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-semibold tabular-nums text-adm-text">{label}</span>
+            <StageBadge stage={stage} t={t} />
+          </span>
+          <span className="adm-caption tabular-nums [overflow-wrap:anywhere]">
+            {n.noorId}: {listed.id}
+            {listed.vendorId && ` · ${n.vendorOrderId}: ${listed.vendorId}`}
+          </span>
+          <span className="adm-caption tabular-nums">
+            {n.created}: {moment(listed.createdAt, locale)}
+            {listed.time && ` · ${n.scheduled}: ${moment(listed.time, locale)}`}
+            {price !== null && ` · ${formatSum(price)} ${t.common.currency}`}
+          </span>
+        </span>
+        {open && (
+          <span className="flex flex-wrap items-center gap-2">
+            <CheckButton controls={controls} t={t} />
+            <CancelButton controls={controls} label={label} t={t} />
+            {added ? (
+              <span className="adm-caption">{n.inList}</span>
+            ) : (
+              <button type="button" className="adm-btn adm-btn-ghost adm-btn-sm" onClick={onAdd}>
+                {n.addToList}
+              </button>
+            )}
+          </span>
+        )}
+      </div>
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       {order && <OrderFacts order={order} t={t} locale={locale} />}
     </li>

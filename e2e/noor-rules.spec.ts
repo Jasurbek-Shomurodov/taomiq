@@ -5,8 +5,12 @@ import {
   checkNoorInput,
   isNoorTestVendorId,
   noorTestVendorId,
+  NOOR_RECENT_LIMIT,
+  noorShape,
   parseNoorEval,
+  parseNoorListedOrder,
   parseNoorOrder,
+  parseNoorOrderList,
   readNoorConfig,
   readNoorInput,
   splitLatLng,
@@ -219,6 +223,90 @@ test("Noor's answers: wrapped nullable fields become plain values", () => {
   expect(waiting?.courier).toBeNull();
   expect(waiting?.link).toBeNull();
   expect(parseNoorOrder({ display_id: 1 }), "no id").toBeNull();
+});
+
+test("Noor's order: wrapped as order, data or result, with the id as digits or as order_id", () => {
+  for (const key of ["order", "data", "result"]) {
+    const order = parseNoorOrder({ [key]: { id: "501", display_id: "90017", stage: 4 }, message: "ok" });
+    expect(order, key).toMatchObject({ id: 501, displayId: 90017, stage: 4 });
+  }
+  expect(parseNoorOrder({ order_id: 77, stage: 1 })?.id).toBe(77);
+  expect(parseNoorOrder({ data: { order_id: "78" } })?.id).toBe(78);
+  // An id is preferred to order_id; a bad id is not replaced by order_id.
+  expect(parseNoorOrder({ id: 5, order_id: 6 })?.id).toBe(5);
+  expect(parseNoorOrder({ id: "abc", order_id: 6 })).toBeNull();
+  // The answer's own id wins over a wrapper's.
+  expect(parseNoorOrder({ id: 9, data: { id: 10 } })?.id).toBe(9);
+  for (const bad of [{ id: "12a" }, { id: "-3" }, { id: 0 }, { id: 1.5 }, { id: "" }, { data: [{ id: 1 }] }, { data: null }, "501", 501, null, []]) {
+    expect(parseNoorOrder(bad), JSON.stringify(bad)).toBeNull();
+  }
+});
+
+test("the shape of an unreadable answer: key names and JSON types, never a value", () => {
+  const shape = noorShape({
+    a: 1,
+    b: { x: 1 },
+    data: { name: "Ali Valiyev", phone: "+998901112233", ok: true },
+    list: [1],
+    none: null,
+    "a key with spaces": "secret",
+  });
+  expect(shape).toBe("a:number,b:object,data:object(name:string,phone:string,ok:boolean),list:array,none:null,?:string");
+  expect(shape).not.toContain("Ali");
+  expect(shape).not.toContain("998");
+  expect(noorShape({})).toBe("(empty object)");
+  expect(noorShape([1, 2])).toBe("(array)");
+  expect(noorShape("text")).toBe("(string)");
+  expect(noorShape(null)).toBe("(null)");
+  const many = Object.fromEntries(Array.from({ length: 35 }, (_, i) => [`k${i}`, i]));
+  expect(noorShape(many).endsWith(",+5")).toBe(true);
+});
+
+test("Noor's order list: ids, our id, stage, times and price only, newest first", () => {
+  const customer = { name: "Ali Valiyev", phone: "+998901112233" };
+  const list = parseNoorOrderList({
+    count: 34,
+    current_page: 1,
+    page_size: 10,
+    last_page: 4,
+    data: [
+      { id: 10, display_id: 9010, stage: 22, created_at: "2026-12-15T09:00:00Z", vendor_order_id: { string: "taomiq-test-manual-20261215090000", valid: true }, destination: [{ client: customer }] },
+      { id: "12", display_id: 9012, stage: 5, created_at: { time: "2026-12-16T04:00:00Z", valid: true }, vendor_order_id: "taomiq-test-1042-20261216040000", pricing: { total: 18000 }, delivery: { time: { time: "2026-12-17T03:00:00Z", valid: true } } },
+      { id: 11, stage: 14, created_at: { time: "", valid: false }, vendor_order_id: { string: "", valid: false } },
+      { display_id: 1, stage: 1 },
+    ],
+  });
+  expect(list).not.toBeNull();
+  expect(list!.count).toBe(34);
+  expect(list!.skipped).toBe(1);
+  expect(list!.skippedShape).toBe("display_id:number,stage:number");
+  expect(list!.orders.map((o) => o.id)).toEqual([12, 10, 11]);
+  expect(list!.orders[0]).toEqual({
+    id: 12,
+    displayId: 9012,
+    vendorId: "taomiq-test-1042-20261216040000",
+    stage: 5,
+    price: 18000,
+    createdAt: "2026-12-16T04:00:00Z",
+    time: "2026-12-17T03:00:00Z",
+  });
+  expect(list!.orders[2]).toMatchObject({ vendorId: null, createdAt: null });
+  // Nothing of the customer or the courier is carried.
+  expect(JSON.stringify(list)).not.toContain("Ali");
+  expect(Object.keys(parseNoorListedOrder({ id: 1, courier: { valid: true, value: { first_name: "A" } } })!).sort()).toEqual(
+    ["createdAt", "displayId", "id", "price", "stage", "time", "vendorId"],
+  );
+
+  // data: null is an empty list; a bare array is taken; anything else is not a list.
+  expect(parseNoorOrderList({ count: 0, data: null })).toEqual({ count: 0, orders: [], skipped: 0, skippedShape: null });
+  expect(parseNoorOrderList([{ id: 1 }])?.orders.map((o) => o.id)).toEqual([1]);
+  expect(parseNoorOrderList({ data: { id: 1 } })).toBeNull();
+  expect(parseNoorOrderList({ orders: [] })).toBeNull();
+  expect(parseNoorOrderList("x")).toBeNull();
+  // At most NOOR_RECENT_LIMIT, the newest kept.
+  const long = parseNoorOrderList({ data: Array.from({ length: 15 }, (_, i) => ({ id: i + 1, created_at: `2026-12-${String(i + 1).padStart(2, "0")}T00:00:00Z` })) });
+  expect(long!.orders).toHaveLength(NOOR_RECENT_LIMIT);
+  expect(long!.orders[0].id).toBe(15);
 });
 
 test("stages: all 29 named, grouped, and which can still be cancelled", () => {
