@@ -109,6 +109,8 @@ export type MenuCardRow = {
    * the dish or the dish's cost is unknown.
    */
   costs: (number | null)[];
+  /** The slots the dish is served in at each level, in the order of MenuCard.levels (empty where the level skips it). */
+  levelSlots: Slot[][];
 };
 
 /** Whose menu it is, seen from the day it is sent: the usual tomorrow, today (a late send), or a plain date. */
@@ -155,14 +157,28 @@ export function buildMenuCard(input: MenuDayInput, today: string | null = null):
   const dishes = new Map(input.dishes.map((dish) => [dish.id, dish]));
   const levels = input.levels.filter((level) => level.items.length > 0);
 
-  type Acc = { id: string; firstSlot: number; firstLevel: number; slots: Set<Slot>; grams: (number | null)[] };
+  type Acc = {
+    id: string;
+    firstSlot: number;
+    firstLevel: number;
+    slots: Set<Slot>;
+    levelSlots: Set<Slot>[];
+    grams: (number | null)[];
+  };
   const rows = new Map<string, Acc>();
   levels.forEach((level, levelIndex) => {
     for (const item of level.items) {
       const slotIndex = SLOTS.indexOf(item.slot);
       let row = rows.get(item.dishId);
       if (!row) {
-        row = { id: item.dishId, firstSlot: slotIndex, firstLevel: levelIndex, slots: new Set(), grams: levels.map(() => null) };
+        row = {
+          id: item.dishId,
+          firstSlot: slotIndex,
+          firstLevel: levelIndex,
+          slots: new Set(),
+          levelSlots: levels.map(() => new Set<Slot>()),
+          grams: levels.map(() => null),
+        };
         rows.set(item.dishId, row);
       }
       if (slotIndex < row.firstSlot || (slotIndex === row.firstSlot && levelIndex < row.firstLevel)) {
@@ -170,6 +186,7 @@ export function buildMenuCard(input: MenuDayInput, today: string | null = null):
         row.firstLevel = levelIndex;
       }
       row.slots.add(item.slot);
+      row.levelSlots[levelIndex].add(item.slot);
       // The same dish twice in one level's day (two slots): its grams together.
       row.grams[levelIndex] = (row.grams[levelIndex] ?? 0) + Math.round(item.weightG);
     }
@@ -208,6 +225,7 @@ export function buildMenuCard(input: MenuDayInput, today: string | null = null):
         slots: SLOTS.filter((slot) => row.slots.has(slot)),
         grams: row.grams,
         costs: row.grams.map((value) => (value === null ? null : portionCost(dish?.batchCost, dish?.batchOutputG, value))),
+        levelSlots: row.levelSlots.map((set) => SLOTS.filter((slot) => set.has(slot))),
       };
     }),
   };
@@ -282,34 +300,50 @@ export const missingText = (cost: MenuLevelCost | null) => {
   return cost.full ? null : "день не полный";
 };
 
-/** The same card as plain text, for when the picture cannot be drawn or is refused. */
+/**
+ * The menu as the group gets it: one short text, readable on a phone (Jasurbek, 17 Dec 2026: the tall picture with 13
+ * levels was unreadable). One block per program: its levels' kcal, then each meal with its dish and the grams per level
+ * in that order, then the margin per level when any is known. Nothing else (no P/F/C, no per-portion costs).
+ *
+ *   Меню на завтра · пт, 18 дек. · день 5
+ *
+ *   BALANCE · 1200 / 1500 / 1800 ккал
+ *   Завтрак — Ролл с творогом: 180 / 215 / 245 г
+ *   Обед — Пита с курицей: 260 / 290 / 325 г
+ *   Маржа: 75 % / 72 % / —
+ */
 export function menuCardText(card: MenuCard): string {
-  const header = card.levels.map((level) => `${level.program} ${level.kcal}`).join(" / ");
-  const rows = card.rows.map(
-    (row) =>
-      `${row.slots.map((slot) => SLOT_LABELS[slot]).join(", ")} · ${row.name}: ${row.grams.map(grams).join(" / ")} г · ` +
-      `${row.grams.map((value, i) => (value === null ? "—" : sumOrDash(row.costs[i]))).join(" / ")} сум`,
-  );
-  return [
-    `${menuCardTitle(card)} · ${menuWeekday(card.day)} · день цикла ${card.cycleDay}`,
-    `Граммы по уровням: ${header}`,
-    "",
-    ...rows,
-    "",
-    `ккал: ${card.levels.map((level) => (level.total ? String(level.total.kcal) : "—")).join(" / ")}`,
-    `Б/Ж/У, г: ${card.levels.map((level) => (level.total ? bju(level.total) : "—")).join(" · ")}`,
-    `Себестоимость, сум: ${card.levels
-      .map((level) => {
-        const missing = missingText(level.cost);
-        return missing ? `${sumOrDash(level.cost?.cost)} (${missing})` : sumOrDash(level.cost?.cost);
+  const programs: { program: string; indexes: number[] }[] = [];
+  card.levels.forEach((level, index) => {
+    const last = programs[programs.length - 1];
+    if (last && last.program === level.program) last.indexes.push(index);
+    else programs.push({ program: level.program, indexes: [index] });
+  });
+
+  const blocks = programs.map(({ program, indexes }) => {
+    const rows = card.rows
+      .map((row) => {
+        const slots = SLOTS.filter((slot) => indexes.some((i) => row.levelSlots[i].includes(slot)));
+        return { row, slots, first: slots.length > 0 ? SLOTS.indexOf(slots[0]) : SLOTS.length };
       })
-      .join(" / ")}`,
-    `Цена продажи, сум: ${card.levels.map((level) => sumOrDash(level.price)).join(" / ")}`,
-    `Маржа, сум: ${card.levels
-      .map((level) => {
-        const pct = percentText(level.cost?.marginPct);
-        return pct ? `${sumOrDash(level.cost?.margin)} (${pct})` : sumOrDash(level.cost?.margin);
-      })
-      .join(" / ")}`,
-  ].join("\n");
+      .filter(({ row }) => indexes.some((i) => row.grams[i] !== null))
+      .sort((a, b) => a.first - b.first);
+    const levels = indexes.map((i) => card.levels[i]);
+    const margins = levels.map((level) => {
+      const pct = level.cost?.marginPct;
+      return pct === null || pct === undefined || !Number.isFinite(pct) ? null : `${Math.round(pct)} %`;
+    });
+    return [
+      `${program} · ${levels.map((level) => level.kcal).join(" / ")} ккал`,
+      ...rows.map(
+        ({ row, slots }) =>
+          `${slots.map((slot) => SLOT_LABELS[slot]).join(", ")} — ${row.name}: ${indexes.map((i) => grams(row.grams[i])).join(" / ")} г`,
+      ),
+      margins.some((value) => value !== null) && `Маржа: ${margins.map((value) => value ?? "—").join(" / ")}`,
+    ]
+      .filter((line): line is string => typeof line === "string")
+      .join("\n");
+  });
+
+  return [`${menuCardTitle(card)} · ${menuWeekday(card.day)} · день ${card.cycleDay}`, ...blocks].join("\n\n");
 }

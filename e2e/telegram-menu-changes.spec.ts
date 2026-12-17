@@ -118,6 +118,47 @@ test("change notices: a settings value, a fee rate and an unknown table still re
   expect(renderTelegramMessage("change", null, "ru").length).toBeGreaterThan(0);
 });
 
+test("morning digest: today's work first, no zero lines, yesterday in one line", () => {
+  const text = plain(
+    renderTelegramMessage(
+      "digest",
+      {
+        day: "2026-12-17",
+        yesterday: { placed: 3, paid: 1, paid_sum: 245000, cancelled: 2, expenses: 0, expenses_sum: 0, purchases: 0, purchases_sum: 0 },
+        today: {
+          levels: [
+            { program: "BALANCE", kcal: 1200, rations: 1 },
+            { program: "BALANCE", kcal: 1500, rations: 2 },
+            { program: "PROTEIN", kcal: 1800, rations: 0 },
+          ],
+          windows: [{ window: "08:00–11:00", count: 3 }],
+          deliveries: 3,
+        },
+        ending: 0,
+        new_orders: 3,
+        outbox_problems: 1,
+      },
+      "ru",
+    ),
+  );
+  expect(text).toBe(
+    [
+      "Сводка на 17 дек. 2026",
+      "",
+      "Готовим: 3 рациона",
+      "  BALANCE: 1200 × 1, 1500 × 2",
+      "Доставок: 3 (08:00–11:00)",
+      "",
+      "Ждут звонка: 3",
+      "",
+      "Вчера: заказов 3, оплачено 1 на 245 000 сум, отменено 2",
+    ].join("\n"),
+  );
+
+  const quiet = renderTelegramMessage("digest", { day: "2026-12-17", yesterday: {}, today: {} }, "ru");
+  expect(quiet).toBe("Сводка на 17 дек. 2026\n\nСегодня рационов нет.");
+});
+
 test("menu row text: the fallback names the day, and an empty day says so", () => {
   const text = renderTelegramMessage("menu", { day: "2026-12-14", cycle_day: 14 }, "ru");
   expect(text).toContain("14 дек.");
@@ -191,12 +232,43 @@ test("menu card: rows in the day's order, grams per level, totals with the site'
 
   expect(menuCardCaption(card)).toBe("Меню на завтра · 14 дек. · день 14");
   expect(buildMenuCard(SAMPLE, "2026-12-13").when).toBe("tomorrow");
+  // The group's message: one short block per program, meals in its order, grams per level, the margin when known.
+  expect(plain(menuCardText(card))).toBe(
+    [
+      "Меню на завтра · пн, 14 дек. · день 14",
+      "",
+      "LIGHT · 1200 ккал",
+      "Завтрак — Ролл с творогом и зеленью: 180 г",
+      "Перекус — Салат из свёклы с орехом и йогуртом: 160 г",
+      "Обед — Пита с курицей и овощами: 260 г",
+      "Ужин — Индейка с булгуром и брокколи: 245 г",
+      "Маржа: 75 %",
+      "",
+      "BALANCE · 1800 ккал",
+      "Завтрак — Ролл с творогом и зеленью: 245 г",
+      "Перекус — Салат с нутом, огурцом и фетой: 140 г",
+      "Обед — Пита с курицей и овощами: 325 г",
+      "Перекус 2 — Салат из свёклы с орехом и йогуртом: 225 г",
+      "Ужин — Индейка с булгуром и брокколи: 315 г",
+    ].join("\n"),
+  );
+});
+
+test("menu text: levels of one program share a block, grams in level order, «—» where a level skips the dish", () => {
+  const card = buildMenuCard({
+    ...SAMPLE,
+    levels: [
+      { ...SAMPLE.levels[0], program: "BALANCE" },
+      { ...SAMPLE.levels[1], cost: { cost: 50000, margin: 205000, marginPct: 80.4, missing: 0, full: true } },
+    ],
+  });
   const text = plain(menuCardText(card));
-  expect(text).toContain("Завтрак · Ролл с творогом и зеленью: 180 / 245 г");
-  expect(text).toContain("ккал: 1234 / —");
-  expect(text).toContain("Себестоимость, сум: 48 200 / — (нет цены: 1)");
-  expect(text).toContain("Цена продажи, сум: 195 000 / 255 000");
-  expect(text).toContain("Маржа, сум: 146 800 (75,3 %) / —");
+  expect(text).toContain("BALANCE · 1200 / 1800 ккал");
+  expect(text).toContain("Завтрак — Ролл с творогом и зеленью: 180 / 245 г");
+  expect(text).toContain("Перекус — Салат с нутом, огурцом и фетой: — / 140 г");
+  expect(text).toContain("Перекус, Перекус 2 — Салат из свёклы с орехом и йогуртом: 160 / 225 г");
+  expect(text).toContain("Маржа: 75 % / 80 %");
+  expect(text).not.toMatch(/Себестоимость|Б\/Ж\/У|сум/);
 });
 
 test("menu card: cost price, selling price and margin per level, «—» while a cost is unknown", () => {
@@ -211,9 +283,7 @@ test("menu card: cost price, selling price and margin per level, «—» while a
 
   // The cost read failed: the price still shows, cost and margin are "—", with no reason line.
   const unread = buildMenuCard({ ...SAMPLE, levels: SAMPLE.levels.map((level) => ({ ...level, cost: null })) });
-  expect(plain(menuCardText(unread))).toContain("Себестоимость, сум: — / —");
-  expect(plain(menuCardText(unread))).toContain("Цена продажи, сум: 195 000 / 255 000");
-  expect(plain(menuCardText(unread))).toContain("Маржа, сум: — / —");
+  expect(menuCardText(unread)).not.toContain("Маржа");
   expect(menuCardSvg(unread)).not.toContain(">нет цены:");
 
   // A day with fewer dishes than meals: no cost, and the card says why.
@@ -317,9 +387,6 @@ test("menu card: each cell shows the portion's cost under its grams, «—» whi
   const svg = plain(menuCardSvg(card));
   expect(svg).toContain(">10 800 сум<");
   expect(svg).toContain(">14 700 сум<");
-  const text = plain(menuCardText(card));
-  expect(text).toContain("Завтрак · Ролл с творогом и зеленью: 180 / 245 г · 10 800 / 14 700 сум");
-  expect(text).toContain("Перекус · Салат с нутом, огурцом и фетой: — / 140 г · — / — сум");
 });
 
 // ---------- the ingredient price card ----------

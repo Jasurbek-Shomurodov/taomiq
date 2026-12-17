@@ -98,20 +98,18 @@ type Texts = {
   };
   digest: {
     title: (day: string) => string;
+    rations: (n: number) => string;
+    deliveries: (n: number) => string;
+    nothingToday: string;
+    newOrders: (n: number) => string;
+    ending: (n: number, next: string | null) => string;
     yesterday: string;
     placed: (n: number) => string;
     paid: (n: number, sum: string) => string;
     cancelled: (n: number) => string;
-    expenses: (n: number, sum: string) => string;
-    purchases: (n: number, sum: string) => string;
+    expenses: (sum: string) => string;
+    purchases: (sum: string) => string;
     investor: (sum: string) => string;
-    today: string;
-    rations: (n: number) => string;
-    deliveries: (n: number) => string;
-    nothingToday: string;
-    ending: (n: number, next: string | null) => string;
-    newOrders: (n: number) => string;
-    problems: (n: number) => string;
   };
   test: string;
 };
@@ -212,21 +210,19 @@ const ru: Texts = {
     unnamed: "сотрудник без имени",
   },
   digest: {
-    title: (day) => `Утренняя сводка · ${day}`,
-    yesterday: "Вчера",
-    placed: (n) => `Новых заказов: ${n}`,
-    paid: (n, sum) => `Оплачено заказов: ${n} на ${sum}`,
-    cancelled: (n) => `Отменено заказов: ${n}`,
-    expenses: (n, sum) => `Расходов записано: ${n} на ${sum}`,
-    purchases: (n, sum) => `Закупок: ${n} на ${sum}`,
-    investor: (sum) => `Деньги инвестора: ${sum}`,
-    today: "Сегодня",
-    rations: (n) => `Рационов готовить: ${n}`,
+    title: (day) => `Сводка на ${day}`,
+    rations: (n) => `Готовим: ${n} ${plural(n, ["рацион", "рациона", "рационов"])}`,
     deliveries: (n) => `Доставок: ${n}`,
-    nothingToday: "Сегодня доставок нет.",
-    ending: (n, next) => `Планы заканчиваются (3 дня): ${n}${next ? `, ближайший ${next}` : ""}`,
-    newOrders: (n) => `Ждут звонка (новые): ${n}`,
-    problems: (n) => `Сообщений с ошибкой за неделю: ${n}. Повторить можно в Настройках.`,
+    nothingToday: "Сегодня рационов нет.",
+    newOrders: (n) => `Ждут звонка: ${n}`,
+    ending: (n, next) => `Заканчиваются за 3 дня: ${n}${next ? ` (первый ${next})` : ""}`,
+    yesterday: "Вчера",
+    placed: (n) => `заказов ${n}`,
+    paid: (n, sum) => `оплачено ${n} на ${sum}`,
+    cancelled: (n) => `отменено ${n}`,
+    expenses: (sum) => `расходы ${sum}`,
+    purchases: (sum) => `закупки ${sum}`,
+    investor: (sum) => `инвестор ${sum}`,
   },
   test: "Проверка связи: сюда будут приходить сообщения Taomiq. Какие сообщения присылать — в админке, «Настройки» → «Telegram».",
 };
@@ -327,21 +323,19 @@ const uz: Texts = {
     unnamed: "ismsiz xodim",
   },
   digest: {
-    title: (day) => `Ertalabki hisobot · ${day}`,
-    yesterday: "Kecha",
-    placed: (n) => `Yangi buyurtmalar: ${n}`,
-    paid: (n, sum) => `Toʻlangan buyurtmalar: ${n}, jami ${sum}`,
-    cancelled: (n) => `Bekor qilingan buyurtmalar: ${n}`,
-    expenses: (n, sum) => `Yozilgan xarajatlar: ${n}, jami ${sum}`,
-    purchases: (n, sum) => `Xaridlar: ${n}, jami ${sum}`,
-    investor: (sum) => `Investor puli: ${sum}`,
-    today: "Bugun",
-    rations: (n) => `Tayyorlanadigan ratsionlar: ${n}`,
+    title: (day) => `Hisobot · ${day}`,
+    rations: (n) => `Tayyorlaymiz: ${n} ta ratsion`,
     deliveries: (n) => `Yetkazishlar: ${n}`,
-    nothingToday: "Bugun yetkazish yoʻq.",
-    ending: (n, next) => `Rejasi tugayotganlar (3 kun): ${n}${next ? `, eng yaqini ${next}` : ""}`,
-    newOrders: (n) => `Qoʻngʻiroq kutmoqda (yangi): ${n}`,
-    problems: (n) => `Bir haftada xato bilan xabarlar: ${n}. Qayta yuborish — Sozlamalarda.`,
+    nothingToday: "Bugun ratsion yoʻq.",
+    newOrders: (n) => `Qoʻngʻiroq kutmoqda: ${n}`,
+    ending: (n, next) => `3 kunda tugaydi: ${n}${next ? ` (birinchisi ${next})` : ""}`,
+    yesterday: "Kecha",
+    placed: (n) => `buyurtmalar ${n}`,
+    paid: (n, sum) => `toʻlandi ${n}, ${sum}`,
+    cancelled: (n) => `bekor ${n}`,
+    expenses: (sum) => `xarajatlar ${sum}`,
+    purchases: (sum) => `xaridlar ${sum}`,
+    investor: (sum) => `investor ${sum}`,
   },
   test: "Aloqa tekshiruvi: Taomiq xabarlari shu yerga keladi. Til va qaysi xabarlar kelishi — panelda, «Sozlamalar» → «Telegram».",
 };
@@ -442,21 +436,19 @@ const en: Texts = {
     unnamed: "unnamed staff member",
   },
   digest: {
-    title: (day) => `Morning summary · ${day}`,
-    yesterday: "Yesterday",
-    placed: (n) => `New orders: ${n}`,
-    paid: (n, sum) => `Orders paid: ${n}, ${sum}`,
-    cancelled: (n) => `Orders cancelled: ${n}`,
-    expenses: (n, sum) => `Expenses recorded: ${n}, ${sum}`,
-    purchases: (n, sum) => `Purchases: ${n}, ${sum}`,
-    investor: (sum) => `Investor money: ${sum}`,
-    today: "Today",
-    rations: (n) => `Rations to cook: ${n}`,
+    title: (day) => `Summary for ${day}`,
+    rations: (n) => `To cook: ${n} ${plural(n, ["ration", "rations"], "en")}`,
     deliveries: (n) => `Deliveries: ${n}`,
-    nothingToday: "No deliveries today.",
-    ending: (n, next) => `Plans ending (3 days): ${n}${next ? `, next ${next}` : ""}`,
-    newOrders: (n) => `Waiting for a call (new): ${n}`,
-    problems: (n) => `Messages with an error this week: ${n}. You can retry them in Settings.`,
+    nothingToday: "No rations today.",
+    newOrders: (n) => `Waiting for a call: ${n}`,
+    ending: (n, next) => `Ending within 3 days: ${n}${next ? ` (first ${next})` : ""}`,
+    yesterday: "Yesterday",
+    placed: (n) => `orders ${n}`,
+    paid: (n, sum) => `paid ${n}, ${sum}`,
+    cancelled: (n) => `cancelled ${n}`,
+    expenses: (sum) => `expenses ${sum}`,
+    purchases: (sum) => `purchases ${sum}`,
+    investor: (sum) => `investor ${sum}`,
   },
   test: "Connection check: Taomiq messages will arrive here. Which messages to send: in the admin, Settings → Telegram.",
 };
@@ -672,40 +664,47 @@ function renderDigest(p: Payload, locale: Locale): string {
   const today = (p.today && typeof p.today === "object" ? p.today : {}) as Payload;
   const n = (value: unknown) => num(value) ?? 0;
 
+  // Only what someone acts on today, then yesterday in one line; a zero is never written (Jasurbek, 17 Dec 2026).
   const levels = Array.isArray(today.levels) ? (today.levels as Payload[]) : [];
-  const windows = Array.isArray(today.windows) ? (today.windows as Payload[]) : [];
+  const windows = (Array.isArray(today.windows) ? (today.windows as Payload[]) : []).filter((w) => n(w?.count) > 0);
   const rations = levels.reduce((sum, level) => sum + n(level?.rations), 0);
   const deliveries = n(today.deliveries);
   const ending = n(p.ending);
-  const problems = n(p.outbox_problems);
+  const waiting = n(p.new_orders);
 
-  const todayLines =
-    rations === 0 && deliveries === 0
-      ? [d.nothingToday]
-      : [
-          d.rations(rations),
-          ...levels.map((level) => `  ${str(level?.program) ?? "—"} / ${n(level?.kcal)} ${x.kcal}: ${n(level?.rations)}`),
-          d.deliveries(deliveries),
-          ...windows.map((w) => `  ${str(w?.window) ?? "—"}: ${n(w?.count)}`),
-        ];
+  // "BALANCE: 1200 × 1, 1500 × 2", one line per program, in the payload's order.
+  const programs = new Map<string, string[]>();
+  for (const level of levels) {
+    if (n(level?.rations) <= 0) continue;
+    const program = str(level?.program) ?? "—";
+    programs.set(program, [...(programs.get(program) ?? []), `${n(level?.kcal)} × ${n(level?.rations)}`]);
+  }
+  const deliveryLine =
+    deliveries > 0 &&
+    (windows.length === 1
+      ? `${d.deliveries(deliveries)} (${str(windows[0]?.window) ?? "—"})`
+      : [d.deliveries(deliveries), ...windows.map((w) => `  ${str(w?.window) ?? "—"}: ${n(w?.count)}`)].join("\n"));
+
+  const yesterday = [
+    n(y.placed) > 0 && d.placed(n(y.placed)),
+    n(y.paid) > 0 && d.paid(n(y.paid), money(n(y.paid_sum), x)),
+    n(y.cancelled) > 0 && d.cancelled(n(y.cancelled)),
+    n(y.expenses_sum) > 0 && d.expenses(money(n(y.expenses_sum), x)),
+    n(y.purchases_sum) > 0 && d.purchases(money(n(y.purchases_sum), x)),
+    n(y.investor_sum) > 0 && d.investor(money(n(y.investor_sum), x)),
+  ].filter((part): part is string => typeof part === "string");
 
   return lines(
     d.title(formatMessageDay(p.day, locale)),
     "",
-    d.yesterday,
-    d.placed(n(y.placed)),
-    d.paid(n(y.paid), money(n(y.paid_sum), x)),
-    d.cancelled(n(y.cancelled)),
-    d.expenses(n(y.expenses), money(n(y.expenses_sum), x)),
-    d.purchases(n(y.purchases), money(n(y.purchases_sum), x)),
-    n(y.investor_sum) > 0 && d.investor(money(n(y.investor_sum), x)),
-    "",
-    d.today,
-    ...todayLines,
-    "",
-    d.ending(ending, ending > 0 && str(p.ending_next) ? formatMessageDay(p.ending_next, locale) : null),
-    d.newOrders(n(p.new_orders)),
-    problems > 0 && d.problems(problems),
+    rations > 0 ? d.rations(rations) : deliveries === 0 && d.nothingToday,
+    ...[...programs].map(([program, items]) => `  ${program}: ${items.join(", ")}`),
+    deliveryLine,
+    (waiting > 0 || ending > 0) && "",
+    waiting > 0 && d.newOrders(waiting),
+    ending > 0 && d.ending(ending, str(p.ending_next) ? formatMessageDay(p.ending_next, locale) : null),
+    yesterday.length > 0 && "",
+    yesterday.length > 0 && `${d.yesterday}: ${yesterday.join(", ")}`,
   );
 }
 

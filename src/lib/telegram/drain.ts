@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { createSecretClient } from "@/lib/supabase/secret";
 import { isOwnerTelegramConfigured, telegramBotToken, telegramOwnerChatId } from "./config";
-import { buildMenuCard, menuCardCaption, menuCardText, type MenuCard } from "./menuCard";
+import { buildMenuCard, menuCardText, type MenuCard } from "./menuCard";
 import { loadMenuDay } from "./menuDay";
 import { buildPricesCard, pricesCaption, pricesCardTexts, pricesUnavailableText, type PricesCard } from "./pricesCard";
 import { loadPricesDay } from "./pricesDay";
@@ -46,12 +46,11 @@ import {
  * Language: every message is rendered in Russian (docs/plans/telegram-menu-and-changes.md: the owner asked for Russian
  * always), whatever the stored telegram_owner_locale says.
  *
- * The menu row (kind 'menu', migration 0042) is a picture: tomorrow's menu is read when the row is sent (menuDay.ts,
- * one deadline for the whole read), drawn (menuImage.ts, a dynamic import, so its font configuration is set before sharp
- * loads; not waited for past its own deadline) and sent as a photo.
+ * The menu row (kind 'menu', migration 0042) is one short text: tomorrow's menu is read when the row is sent (menuDay.ts,
+ * one deadline for the whole read) and written per program (menuCardText). It was a picture until 17 Dec 2026, which
+ * was unreadable on a phone with 13 levels.
  *   - The read fails: the row is tried again later (retry, menu_read); on its last attempt a short text says so.
  *   - The day has no dishes: a short text says so.
- *   - The drawing fails or Telegram refuses the photo: the same menu as text.
  *   - The row is sent late, on its own day: "Меню на сегодня"; after its day it is skipped (menu_past), as the kitchen
  *     has cooked it.
  * A run starts a menu row only with room for its worst case (MENU_ROW_RESERVE_MS); otherwise it leaves the row pending
@@ -269,30 +268,8 @@ async function sendMenu(supabase: SupabaseClient, row: ClaimedRow, fetchImpl?: t
     return sendText(renderTelegramMessage("menu", payload, MESSAGE_LOCALE));
   }
 
-  let png: Buffer;
-  try {
-    png = await withTimeout(
-      import("./menuImage").then((image) => image.renderMenuPng(card)),
-      MENU_RENDER_TIMEOUT_MS,
-    );
-  } catch (error) {
-    console.error("telegram drain: menu image failed", errorName(error));
-    return sendText(menuCardText(card));
-  }
-  const outcome = await sendTelegramPhoto(
-    telegramBotToken,
-    telegramOwnerChatId,
-    png,
-    menuCardCaption(card),
-    `menu-${day}.png`,
-    fetchImpl,
-  );
-  // Surely not delivered and a retry would not help (Telegram refused the picture): the same menu as text.
-  if (outcome.result === "failed") {
-    console.error("telegram drain: menu photo refused", outcome.code);
-    return sendText(menuCardText(card));
-  }
-  return outcome;
+  // One short text (no picture since 17 Dec 2026: the tall card was unreadable on a phone).
+  return sendText(menuCardText(card));
 }
 
 async function rpc(supabase: SupabaseClient, fn: string, args: Record<string, unknown>) {
