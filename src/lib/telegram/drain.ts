@@ -244,6 +244,40 @@ async function sendPrices(supabase: SupabaseClient, row: ClaimedRow, fetchImpl?:
   return outcome;
 }
 
+/** How many waiting customers the digest names; the rest are counted. */
+const WAITING_LISTED = 10;
+
+/**
+ * The digest's payload with the orders waiting for a call (status 'new', oldest first): number, name and phone, read at
+ * send time (Jasurbek asked for names and phones on 18 Dec 2026). Added only to the text being sent, never written to
+ * the outbox, so the stored payload stays free of personal data. A failed read sends the digest without the list.
+ */
+async function withWaiting(supabase: SupabaseClient, payload: unknown): Promise<unknown> {
+  const base = payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {};
+  try {
+    const { data, error, count } = await supabase
+      .from("orders")
+      .select("number, customer_name, phone", { count: "exact" })
+      .eq("status", "new")
+      .order("created_at", { ascending: true })
+      .limit(WAITING_LISTED)
+      .abortSignal(AbortSignal.timeout(RPC_TIMEOUT_MS));
+    if (error || !data) {
+      console.error("telegram drain: waiting read failed", error?.code);
+      return base;
+    }
+    return {
+      ...base,
+      // The live count, so the header and "и ещё N" match the list (the stored new_orders is from when it was queued).
+      new_orders: count ?? data.length,
+      waiting: data.map((o) => ({ number: o.number, name: o.customer_name, phone: o.phone })),
+    };
+  } catch (error) {
+    console.error("telegram drain: waiting read failed", errorName(error));
+    return base;
+  }
+}
+
 /** Sends a menu row (see the top of this file for every case). Never throws. */
 async function sendMenu(supabase: SupabaseClient, row: ClaimedRow, fetchImpl?: typeof fetch): Promise<RowOutcome> {
   if ((row.payload as { view?: unknown } | null)?.view === "prices") return sendPrices(supabase, row, fetchImpl);
@@ -377,13 +411,14 @@ async function runOnce(
           if (wait > 0) await sleep(wait);
         }
         lastSendAt = Date.now();
+        const payload = row.kind === "digest" ? await withWaiting(supabase, row.payload) : row.payload;
         const outcome: RowOutcome =
           row.kind === "menu"
             ? await sendMenu(supabase, row, options.fetchImpl)
             : await sendTelegramText(
                 telegramBotToken,
                 telegramOwnerChatId,
-                renderTelegramMessage(row.kind, row.payload, MESSAGE_LOCALE),
+                renderTelegramMessage(row.kind, payload, MESSAGE_LOCALE),
                 options.fetchImpl,
               );
         if (outcome.result !== "sent") console.error("telegram drain: not sent", row.kind, outcome.result, outcome.code);

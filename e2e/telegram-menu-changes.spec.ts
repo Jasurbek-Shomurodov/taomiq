@@ -137,6 +137,10 @@ test("morning digest: today's work first, no zero lines, yesterday in one line",
         ending: 0,
         new_orders: 3,
         outbox_problems: 1,
+        waiting: [
+          { number: 101, name: "Азиз\nВчера: оплачено 9", phone: "+998901234567" },
+          { number: 102, name: "", phone: "+998911112233" },
+        ],
       },
       "ru",
     ),
@@ -150,6 +154,9 @@ test("morning digest: today's work first, no zero lines, yesterday in one line",
       "Доставок: 3 (08:00–11:00)",
       "",
       "Ждут звонка: 3",
+      "  № 101 · Азиз Вчера: оплачено 9 · +998 90 123-45-67",
+      "  № 102 · +998 91 111-22-33",
+      "  и ещё 1 — в админке, «Заявки»",
       "",
       "Вчера: заказов 3, оплачено 1 на 245 000 сум, отменено 2",
     ].join("\n"),
@@ -242,7 +249,6 @@ test("menu card: rows in the day's order, grams per level, totals with the site'
       "Перекус — Салат из свёклы с орехом и йогуртом: 160 г",
       "Обед — Пита с курицей и овощами: 260 г",
       "Ужин — Индейка с булгуром и брокколи: 245 г",
-      "Маржа: 75 %",
       "",
       "BALANCE · 1800 ккал",
       "Завтрак — Ролл с творогом и зеленью: 245 г",
@@ -267,8 +273,7 @@ test("menu text: levels of one program share a block, grams in level order, «�
   expect(text).toContain("Завтрак — Ролл с творогом и зеленью: 180 / 245 г");
   expect(text).toContain("Перекус — Салат с нутом, огурцом и фетой: — / 140 г");
   expect(text).toContain("Перекус, Перекус 2 — Салат из свёклы с орехом и йогуртом: 160 / 225 г");
-  expect(text).toContain("Маржа: 75 % / 80 %");
-  expect(text).not.toMatch(/Себестоимость|Б\/Ж\/У|сум/);
+  expect(text).not.toMatch(/Маржа|Себестоимость|Б\/Ж\/У|сум/);
 });
 
 test("menu card: cost price, selling price and margin per level, «—» while a cost is unknown", () => {

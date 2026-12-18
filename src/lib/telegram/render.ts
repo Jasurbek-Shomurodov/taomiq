@@ -1,6 +1,7 @@
 import { getAdminDictionary } from "@/i18n/admin";
 import { formatSum, plural, type Locale } from "@/i18n/config";
 import { formatDate, formatDay, formatMonth } from "@/lib/dates";
+import { formatPhone } from "@/lib/admin/orders";
 import type { OutboxKind } from "./rules";
 
 /*
@@ -102,6 +103,7 @@ type Texts = {
     deliveries: (n: number) => string;
     nothingToday: string;
     newOrders: (n: number) => string;
+    more: (n: number) => string;
     ending: (n: number, next: string | null) => string;
     yesterday: string;
     placed: (n: number) => string;
@@ -215,6 +217,7 @@ const ru: Texts = {
     deliveries: (n) => `Доставок: ${n}`,
     nothingToday: "Сегодня рационов нет.",
     newOrders: (n) => `Ждут звонка: ${n}`,
+    more: (n) => `  и ещё ${n} — в админке, «Заявки»`,
     ending: (n, next) => `Заканчиваются за 3 дня: ${n}${next ? ` (первый ${next})` : ""}`,
     yesterday: "Вчера",
     placed: (n) => `заказов ${n}`,
@@ -328,6 +331,7 @@ const uz: Texts = {
     deliveries: (n) => `Yetkazishlar: ${n}`,
     nothingToday: "Bugun ratsion yoʻq.",
     newOrders: (n) => `Qoʻngʻiroq kutmoqda: ${n}`,
+    more: (n) => `  yana ${n} ta — panelda, «Arizalar»`,
     ending: (n, next) => `3 kunda tugaydi: ${n}${next ? ` (birinchisi ${next})` : ""}`,
     yesterday: "Kecha",
     placed: (n) => `buyurtmalar ${n}`,
@@ -441,6 +445,7 @@ const en: Texts = {
     deliveries: (n) => `Deliveries: ${n}`,
     nothingToday: "No rations today.",
     newOrders: (n) => `Waiting for a call: ${n}`,
+    more: (n) => `  and ${n} more: in the admin, Requests`,
     ending: (n, next) => `Ending within 3 days: ${n}${next ? ` (first ${next})` : ""}`,
     yesterday: "Yesterday",
     placed: (n) => `orders ${n}`,
@@ -671,6 +676,10 @@ function renderDigest(p: Payload, locale: Locale): string {
   const deliveries = n(today.deliveries);
   const ending = n(p.ending);
   const waiting = n(p.new_orders);
+  // Who is waiting (read by the drain at send time and never stored in the outbox: see drain.ts): "№ 123 · Имя · +998 …".
+  const callList = (Array.isArray(p.waiting) ? (p.waiting as Payload[]) : []).map((order) =>
+    dot(`  № ${n(order?.number)}`, str(order?.name)?.replace(/\s+/g, " "), str(order?.phone) && formatPhone(str(order?.phone)!)),
+  );
 
   // "BALANCE: 1200 × 1, 1500 × 2", one line per program, in the payload's order.
   const programs = new Map<string, string[]>();
@@ -702,6 +711,8 @@ function renderDigest(p: Payload, locale: Locale): string {
     deliveryLine,
     (waiting > 0 || ending > 0) && "",
     waiting > 0 && d.newOrders(waiting),
+    ...(waiting > 0 ? callList : []),
+    waiting > callList.length && callList.length > 0 && d.more(waiting - callList.length),
     ending > 0 && d.ending(ending, str(p.ending_next) ? formatMessageDay(p.ending_next, locale) : null),
     yesterday.length > 0 && "",
     yesterday.length > 0 && `${d.yesterday}: ${yesterday.join(", ")}`,

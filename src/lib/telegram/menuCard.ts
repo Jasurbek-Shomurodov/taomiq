@@ -303,14 +303,13 @@ export const missingText = (cost: MenuLevelCost | null) => {
 /**
  * The menu as the group gets it: one short text, readable on a phone (Jasurbek, 17 Dec 2026: the tall picture with 13
  * levels was unreadable). One block per program: its levels' kcal, then each meal with its dish and the grams per level
- * in that order, then the margin per level when any is known. Nothing else (no P/F/C, no per-portion costs).
+ * in that order. Nothing else (no P/F/C, no costs or margin: Jasurbek, 18 Dec 2026).
  *
  *   Меню на завтра · пт, 18 дек. · день 5
  *
  *   BALANCE · 1200 / 1500 / 1800 ккал
  *   Завтрак — Ролл с творогом: 180 / 215 / 245 г
  *   Обед — Пита с курицей: 260 / 290 / 325 г
- *   Маржа: 75 % / 72 % / —
  */
 export function menuCardText(card: MenuCard): string {
   const programs: { program: string; indexes: number[] }[] = [];
@@ -329,20 +328,13 @@ export function menuCardText(card: MenuCard): string {
       .filter(({ row }) => indexes.some((i) => row.grams[i] !== null))
       .sort((a, b) => a.first - b.first);
     const levels = indexes.map((i) => card.levels[i]);
-    const margins = levels.map((level) => {
-      const pct = level.cost?.marginPct;
-      return pct === null || pct === undefined || !Number.isFinite(pct) ? null : `${Math.round(pct)} %`;
-    });
     return [
       `${program} · ${levels.map((level) => level.kcal).join(" / ")} ккал`,
       ...rows.map(
         ({ row, slots }) =>
           `${slots.map((slot) => SLOT_LABELS[slot]).join(", ")} — ${row.name}: ${indexes.map((i) => grams(row.grams[i])).join(" / ")} г`,
       ),
-      margins.some((value) => value !== null) && `Маржа: ${margins.map((value) => value ?? "—").join(" / ")}`,
-    ]
-      .filter((line): line is string => typeof line === "string")
-      .join("\n");
+    ].join("\n");
   });
 
   return [`${menuCardTitle(card)} · ${menuWeekday(card.day)} · день ${card.cycleDay}`, ...blocks].join("\n\n");
