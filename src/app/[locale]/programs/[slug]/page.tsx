@@ -29,7 +29,7 @@ import {
 import { localized } from "@/lib/data/localized";
 import { withCycleDays } from "@/lib/data/cycle-copy";
 import { lengthRulesText } from "@/lib/data/length-words";
-import { lowestPricePerDay, sumNutrition } from "@/lib/data/types";
+import { dayNutrition, lowestPricePerDay } from "@/lib/data/types";
 import { brandWith, directAnswer, joinWords } from "@/lib/direct-answer";
 import { goalsForProgram } from "@/lib/goal-pages";
 import { notFoundMetadata, pageMetadata } from "@/lib/seo";
@@ -82,7 +82,7 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
   const sample = firstVariant ? await getMenuDay(firstVariant.id, 1) : [];
   const tagline = localized(program, "tagline", locale);
   // The ration label prints the sample day's totals only when that day is complete (every meal of the level).
-  const sampleTotals = firstVariant && (await menuDayComplete(firstVariant, 1, sample)) ? sumNutrition(sample) : undefined;
+  const sampleTotals = firstVariant && (await menuDayComplete(firstVariant, 1, sample)) ? dayNutrition(sample) : undefined;
 
   const intro = (
     <>

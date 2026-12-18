@@ -1,4 +1,6 @@
-import { DEFAULT_CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
+import { DEFAULT_CYCLE_DAYS, DRINKS_KCAL_PER_DAY, SLOTS, withDrinks, type Slot } from "@/lib/data/types";
+
+export { DRINKS_KCAL_PER_DAY };
 
 /*
  * The menu day board (docs/plans/menu-day-board.md, slice 1): one dish per program and meal, grams per calorie level.
@@ -11,13 +13,6 @@ import { DEFAULT_CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
 
 /** Grams move in steps of this many. */
 export const STEP_G = 5;
-
-/**
- * The drinks every order carries: two 250 ml bottles a day, about 62 kcal (the kitchen PDF, page 12;
- * docs/plans/kitchen-pdf-menu.md: each level's dishes are its target less these). The board counts them in a level's
- * day against its target (levelTotals) and fits the dishes to the rest (dishKcal). The site and the costs leave them out.
- */
-export const DRINKS_KCAL_PER_DAY = 62;
 
 /** The calories a level's dishes aim at: its day's target less the drinks. */
 export const dishKcal = (levelKcal: number): number => Math.max(0, levelKcal - DRINKS_KCAL_PER_DAY);
@@ -622,11 +617,8 @@ export function levelTotals(
     totals.carbs += portion.carbs;
     totals.filled += 1;
   }
-  if (totals.filled > 0) {
-    totals.drinks = DRINKS_KCAL_PER_DAY;
-    totals.kcal += DRINKS_KCAL_PER_DAY;
-  }
-  return totals;
+  // The same rule as the site's day total (dayNutrition): the drinks count on a day with a dish.
+  return { ...totals, ...withDrinks(totals, totals.filled > 0) };
 }
 
 /** One level's portion in a cell: rounded calories and macros, or null when it has none (or the grams are not a number). */

@@ -125,6 +125,7 @@ const uz: Dictionary = {
     level: "Kaloriya",
     total: "Kunlik jami",
     target: "maqsad",
+    drinksIncluded: "ichimliklar bilan: 2×250 ml · {kcal} kkal",
     empty: "Bu kunning menyusi tayyorlanmoqda. Tez orada shu yerda paydo boʻladi.",
     weight: "g",
     protein: "O",

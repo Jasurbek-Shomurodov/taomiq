@@ -125,6 +125,7 @@ const en: Dictionary = {
     level: "Calorie level",
     total: "Daily total",
     target: "target",
+    drinksIncluded: "incl. drinks 2×250 ml · {kcal} kcal",
     empty: "The menu for this day is being prepared. It will appear here soon.",
     weight: "g",
     protein: "P",

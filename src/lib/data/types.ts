@@ -181,6 +181,24 @@ export function portionNutrition(
   };
 }
 
+/**
+ * The drinks every order carries: two 250 ml bottles a day, about 62 kcal (the kitchen PDF, page 12;
+ * docs/plans/kitchen-pdf-menu.md: each level's dishes are its target less these). A day with a dish counts them in its
+ * calories, on the site (dayNutrition) and on the admin menu board (levelTotals) alike, so both show the same day total.
+ */
+export const DRINKS_KCAL_PER_DAY = 62;
+
+/** A day's totals with the drinks: their calories added when the day has a dish (`drinks`: what was added, else 0). */
+export function withDrinks(n: Nutrition, hasDish: boolean): Nutrition & { drinks: number } {
+  const drinks = hasDish ? DRINKS_KCAL_PER_DAY : 0;
+  return { ...n, kcal: n.kcal + drinks, drinks };
+}
+
+/** A menu day's totals as the customer gets them: its dishes (each portion rounded) plus the day's drinks. */
+export function dayNutrition(entries: { dish: Dish; weight_g: number }[]): Nutrition & { drinks: number } {
+  return withDrinks(sumNutrition(entries), entries.length > 0);
+}
+
 export function sumNutrition(entries: { dish: Dish; weight_g: number }[]): Nutrition {
   return entries.reduce<Nutrition>(
     (total, entry) => {

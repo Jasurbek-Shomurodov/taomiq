@@ -144,6 +144,8 @@ const ru = {
     level: "Калорийность",
     total: "Итого за день",
     target: "цель",
+    /** After the day total's target: the drinks counted in it. {kcal}: their calories. */
+    drinksIncluded: "вкл. напитки 2×250 мл · {kcal} ккал",
     empty: "Меню на этот день готовится. Скоро оно появится здесь.",
     weight: "г",
     protein: "Б",

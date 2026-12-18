@@ -5,7 +5,7 @@ import type { Dictionary } from "@/i18n";
 import { allergenName, allergenWords, allergensIn, type AllergenKey } from "@/lib/allergens";
 import { LIGHT_MAX_KCAL, dishBadges } from "@/lib/data/badges";
 import { localized } from "@/lib/data/localized";
-import { portionNutrition, sumNutrition, type MenuEntry } from "@/lib/data/types";
+import { dayNutrition, portionNutrition, type MenuEntry } from "@/lib/data/types";
 import { DishButton, DishSheet, type DishDetail, type DishSheetLabels } from "./DishSheet";
 import { InViewGrow } from "./InViewGrow";
 import { DishBadges, DishDataLine, MACRO_FILL, MacroDot, type Macro, type NutritionLabels } from "./dish-parts";
@@ -87,7 +87,8 @@ export function MenuDay({
   const withPhoto = details.filter((dish) => dish.photoUrl).length;
   const mixedPhotos = withPhoto > 0 && withPhoto < details.length;
 
-  const total = sumNutrition(entries);
+  // The day's totals count the drinks, as the admin menu board does (dayNutrition); the macros are the dishes'.
+  const total = dayNutrition(entries);
   // Share of the day's energy from each macro (4 / 9 / 4 kcal per gram).
   const energy = total.protein * 4 + total.fat * 9 + total.carbs * 4;
   const share = (kcal: number) => (energy > 0 ? kcal / energy : 0);
@@ -98,7 +99,7 @@ export function MenuDay({
       macro: "kcal",
       label: t.menu.total,
       value: `${total.kcal} ${t.programs.kcal}`,
-      hint: `${t.menu.target} ${targetKcal}`,
+      hint: `${t.menu.target} ${targetKcal} · ${t.menu.drinksIncluded.replace("{kcal}", String(total.drinks))}`,
       ratio: targetKcal > 0 ? Math.min(total.kcal / targetKcal, 1) : 0,
     },
     ...(

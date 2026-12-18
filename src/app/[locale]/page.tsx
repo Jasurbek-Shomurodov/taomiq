@@ -27,7 +27,7 @@ import { promotionCovers, promotionPct, promotionRule } from "@/lib/data/promoti
 import { localized } from "@/lib/data/localized";
 import { withCycleDays } from "@/lib/data/cycle-copy";
 import { getMenuWeek } from "@/lib/data/menu-week";
-import { lowestPricePerDay, pricePerDay, sumNutrition, trialAtWeekPrice } from "@/lib/data/types";
+import { lowestPricePerDay, pricePerDay, dayNutrition, trialAtWeekPrice } from "@/lib/data/types";
 import { directAnswer } from "@/lib/direct-answer";
 import { pageMetadata } from "@/lib/seo";
 import { contacts } from "@/lib/contacts";
@@ -68,7 +68,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   // on the menu): a half-filled day would print a total the customer never gets.
   const previewTotals =
     featuredVariant && (await menuDayComplete(featuredVariant, preview === todayMenu ? today : 1, preview))
-      ? sumNutrition(preview)
+      ? dayNutrition(preview)
       : undefined;
 
   // The week on a curve (docs/plans/menu-week-carousel.md): the next menu days of the same level, from today on. With
@@ -79,7 +79,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       ? week.map(({ day, entries }) => ({
           day,
           label: `${t.menu.day} ${day}`,
-          kcal: `${formatSum(sumNutrition(entries).kcal)} ${t.programs.kcal}`,
+          kcal: `${formatSum(dayNutrition(entries).kcal)} ${t.programs.kcal}`,
           today: day === today ? t.menu.todayMark : undefined,
           href: `/${locale}/menu?program=${featured.slug}&kcal=${featuredVariant.kcal}&day=${day}`,
           meals: entries.map((entry) => ({ slot: t.slots[entry.slot], name: localized(entry.dish, "name", locale) })),
