@@ -1,6 +1,5 @@
 // Renders a sample of the owner group's daily menu card (src/lib/telegram/menuImage.ts) to a PNG, so the design can be
-// checked without the database or Telegram. The menu is made up: day 1 of the dietitian's menu
-// (docs/plans/dietitian-menu.md) at the six calorie levels, with made-up grams, nutrition and costs.
+// checked without the database or Telegram. The menu is the real one of 19 Dec 2026 (grams as sent that day).
 // Usage: node scripts/preview-menu-image.mjs <output.png>
 // Sends nothing and reads no environment variables. Needs Node 22.18+ (runs the TypeScript renderer directly).
 import { writeFileSync } from "node:fs";
@@ -31,76 +30,57 @@ register(
 );
 
 const { buildMenuCard, menuCardCaption, menuCardText } = await import("../src/lib/telegram/menuCard.ts");
-const { renderMenuPng } = await import("../src/lib/telegram/menuImage.ts");
+const { renderMenuPngs } = await import("../src/lib/telegram/menuImage.ts");
 
-// Each dish's tech card: the batch's cost (UZS) and cooked weight (g), made up; the meat salad has an ingredient
-// without a price yet, so its cost is unknown.
-const dish = (id, name, kcal_100, protein_100, fat_100, carbs_100, batchCost, batchOutputG) => ({
-  id,
-  name,
-  kcal_100,
-  protein_100,
-  fat_100,
-  carbs_100,
-  batchCost,
-  batchOutputG,
-});
-const dishes = [
-  dish("roll", "Ролл с творогом и зеленью", 182, 13.5, 6.2, 18.4, 312000, 5000),
-  dish("beet", "Салат из свёклы с орехом и йогуртом", 96, 3.1, 5.2, 9.8, 118500, 4000),
-  dish("chickpea", "Салат с нутом, огурцом и фетой", 128, 6.8, 5.4, 13.6, 141600, 4000),
-  dish("beef", "Салат из говядины с огурцом и зеленью", 118, 13.2, 6.1, 3.2, null, 3500),
-  dish("pita", "Пита с курицей и овощами", 165, 14.8, 4.6, 16.1, 402500, 7000),
-  dish("turkey", "Индейка с булгуром и брокколи", 132, 13.9, 3.1, 12.4, 588000, 8000),
+// The menu of 19 Dec 2026 (cycle day 6) as it was in the back office: each calorie level has its own copy of every
+// recipe (the kitchen PDF import), so the same dish comes with a different id per level, as in production.
+const MEALS = [
+  ["breakfast", "Овсяноблин с курицей и томатами"],
+  ["snack1", "Салат из чечевицы с овощами и зеленью"],
+  ["lunch", "Плов с говядиной"],
+  ["snack2", "Лимонный пирог"],
+  ["dinner", "Карп с гречкой и капустным салатом"],
 ];
-const byId = new Map(dishes.map((d) => [d.id, d]));
+const PROGRAMS = [
+  ["BALANCE", "#C7A86B", [1200, 1500, 1800, 2200, 2500, 3000], [
+    [265, 260, 280, 340, 390, 455],
+    [null, 295, 325, 380, 415, 450],
+    [320, 340, 370, 465, 530, 645],
+    [null, null, 50, 60, 65, 80],
+    [405, 380, 425, 515, 565, 655],
+  ]],
+  ["PROTEIN", "#B8704F", [1200, 1500, 1800, 2000, 2500, 3000, 3500], [
+    [315, 290, 315, 350, 435, 525, 615],
+    [null, 340, 380, 410, 445, 450, 505],
+    [330, 325, 365, 420, 535, 660, 760],
+    [null, null, 40, 45, 55, 65, 70],
+    [545, 430, 485, 525, 640, 745, 820],
+  ]],
+];
+const dishes = [];
+const levels = [];
+for (const [program, tagColor, kcals, grams] of PROGRAMS) {
+  kcals.forEach((kcal, l) => {
+    const items = [];
+    MEALS.forEach(([slot, name], m) => {
+      if (grams[m][l] === null) return;
+      const id = `${program}-${kcal}-${slot}`;
+      dishes.push({ id, name, kcal_100: 150, protein_100: 10, fat_100: 5, carbs_100: 15 });
+      items.push({ slot, dishId: id, weightG: grams[m][l] });
+    });
+    levels.push({ program, tagColor, kcal, items });
+  });
+}
+const sample = { day: "2026-12-19", cycleDay: 6, levels, dishes };
 
-// The slots of docs/plans/dietitian-menu.md: LIGHT takes the light salad as snack 1 and the meat salad as snack 2 (not
-// at 1200: four meals); BALANCE the grain salad and the light salad; PROTEIN the grain salad and the meat salad.
-// Money: price per day (made up), and the day's cost price as public.telegram_menu_costs works it out from the same
-// portions (the unrounded sum, rounded once), unknown while a dish of the day has no cost.
-const level = (program, tagColor, kcal, price, items) => {
-  let cost = 0;
-  let missing = 0;
-  for (const [, dishId, grams] of items) {
-    const d = byId.get(dishId);
-    if (d.batchCost === null) missing++;
-    else cost += (d.batchCost * grams) / d.batchOutputG;
-  }
-  const known = missing === 0 ? Math.round(cost) : null;
-  return {
-    program,
-    tagColor,
-    kcal,
-    price,
-    cost: {
-      cost: known,
-      margin: known === null ? null : price - known,
-      marginPct: known === null ? null : Math.round(((price - known) * 1000) / price) / 10,
-      missing,
-      full: true,
-    },
-    items: items.map(([slot, dishId, weightG]) => ({ slot, dishId, weightG })),
-  };
-};
-const sample = {
-  day: "2026-12-14",
-  cycleDay: 14,
-  levels: [
-    level("LIGHT", "#8FB996", 1200, 195000, [["breakfast", "roll", 180], ["snack1", "beet", 160], ["lunch", "pita", 260], ["dinner", "turkey", 245]]),
-    level("LIGHT", "#8FB996", 1500, 215000, [["breakfast", "roll", 205], ["snack1", "beet", 155], ["lunch", "pita", 275], ["snack2", "beef", 150], ["dinner", "turkey", 260]]),
-    level("BALANCE", "#C7A86B", 1800, 255000, [["breakfast", "roll", 245], ["snack1", "chickpea", 140], ["lunch", "pita", 325], ["snack2", "beet", 225], ["dinner", "turkey", 315]]),
-    level("BALANCE", "#C7A86B", 2200, 285000, [["breakfast", "roll", 300], ["snack1", "chickpea", 170], ["lunch", "pita", 400], ["snack2", "beet", 275], ["dinner", "turkey", 385]]),
-    level("PROTEIN", "#B8704F", 2000, 275000, [["breakfast", "roll", 270], ["snack1", "chickpea", 155], ["lunch", "pita", 365], ["snack2", "beef", 205], ["dinner", "turkey", 350]]),
-    level("PROTEIN", "#B8704F", 2500, 315000, [["breakfast", "roll", 340], ["snack1", "chickpea", 195], ["lunch", "pita", 455], ["snack2", "beef", 255], ["dinner", "turkey", 435]]),
-  ],
-  dishes,
-};
-
-// Sent the day before, as the daily run does.
-const card = buildMenuCard(sample, "2026-12-13");
-writeFileSync(target, await renderMenuPng(card));
-console.log(`Wrote ${target}`);
+// Sent the day before, as the daily run does: one picture per program.
+const card = buildMenuCard(sample, "2026-12-18");
+const pngs = await renderMenuPngs(card);
+pngs.forEach((png, i) => {
+  const file = pngs.length === 1 ? target : target.replace(/(\.png)?$/, `-${i + 1}.png`);
+  writeFileSync(file, png);
+  console.log(`Wrote ${file}`);
+});
 console.log(`Caption: ${menuCardCaption(card)}`);
 console.log("");
 console.log(menuCardText(card));

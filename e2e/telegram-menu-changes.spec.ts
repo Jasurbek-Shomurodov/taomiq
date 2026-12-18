@@ -2,6 +2,7 @@ import { renderTelegramMessage } from "../src/lib/telegram/render";
 import {
   buildMenuCard,
   menuCardCaption,
+  menuCardsByProgram,
   menuCardText,
   menuWhen,
   portionCost,
@@ -9,7 +10,7 @@ import {
   toPurchaseQty,
   type MenuDayInput,
 } from "../src/lib/telegram/menuCard";
-import { menuCardSvg, renderMenuPng, wrapText } from "../src/lib/telegram/menuImage";
+import { menuCardSvg, renderMenuPngs, wrapText } from "../src/lib/telegram/menuImage";
 import {
   buildPricesCard,
   priceText,
@@ -276,27 +277,44 @@ test("menu text: levels of one program share a block, grams in level order, «�
   expect(text).not.toMatch(/Маржа|Себестоимость|Б\/Ж\/У|сум/);
 });
 
-test("menu card: cost price, selling price and margin per level, «—» while a cost is unknown", () => {
-  const svg = plain(menuCardSvg(buildMenuCard(SAMPLE)));
-  for (const label of ["Себестоимость, сум", "Цена продажи, сум", "Маржа, сум"]) expect(svg).toContain(label);
-  expect(svg).toContain(">48 200<");
-  expect(svg).toContain(">195 000<");
-  expect(svg).toContain(">146 800<");
-  expect(svg).toContain(">75,3 %<");
-  expect(svg).toContain(">нет цены: 1<");
-  expect(svg).toContain(">255 000<");
+test("menu picture: one per program, grams only, no money or totals", () => {
+  const parts = menuCardsByProgram(buildMenuCard(SAMPLE));
+  expect(parts.map((part) => part.levels.map((level) => `${level.program} ${level.kcal}`))).toEqual([["LIGHT 1200"], ["BALANCE 1800"]]);
+  // LIGHT does not take the chickpea salad: not on its picture.
+  expect(parts[0].rows.map((row) => row.name)).not.toContain("Салат с нутом, огурцом и фетой");
+  const svg = plain(menuCardSvg(parts[1]));
+  expect(svg).toContain(">BALANCE<");
+  expect(svg).toContain(">1800<");
+  expect(svg).toContain(">245<");
+  expect(svg).toContain(">ПЕРЕКУС 2<");
+  expect(svg).not.toMatch(/сум|Маржа|Себестоимость|Итого|ккал<\/text>/);
+});
 
-  // The cost read failed: the price still shows, cost and margin are "—", with no reason line.
-  const unread = buildMenuCard({ ...SAMPLE, levels: SAMPLE.levels.map((level) => ({ ...level, cost: null })) });
-  expect(menuCardText(unread)).not.toContain("Маржа");
-  expect(menuCardSvg(unread)).not.toContain(">нет цены:");
-
-  // A day with fewer dishes than meals: no cost, and the card says why.
-  const short = buildMenuCard({
-    ...SAMPLE,
-    levels: [{ ...SAMPLE.levels[0], cost: { cost: null, margin: null, marginPct: null, missing: 0, full: false } }],
-  });
-  expect(menuCardSvg(short)).toContain(">день не полный<");
+test("menu card: each level's copy of a recipe is one row, not one per level", () => {
+  const copies: MenuDayInput = {
+    day: "2026-12-19",
+    cycleDay: 6,
+    levels: [1200, 1500, 1800].map((kcal, i) => ({
+      program: "BALANCE",
+      kcal,
+      items: [
+        { slot: "breakfast" as const, dishId: `pancake-${kcal}`, weightG: [265, 260, 280][i] },
+        ...(i > 0 ? [{ slot: "snack1" as const, dishId: `lentil-${kcal}`, weightG: [0, 295, 325][i] }] : []),
+      ],
+    })),
+    dishes: [1200, 1500, 1800].flatMap((kcal) => [
+      { id: `pancake-${kcal}`, name: "Овсяноблин с курицей и томатами", kcal_100: 150, protein_100: 10, fat_100: 5, carbs_100: 15, batchCost: 100000, batchOutputG: 1000 },
+      { id: `lentil-${kcal}`, name: "Салат из чечевицы ", kcal_100: 90, protein_100: 5, fat_100: 3, carbs_100: 10 },
+    ]),
+  };
+  const card = buildMenuCard(copies);
+  expect(card.rows.map((row) => [row.name, row.grams])).toEqual([
+    ["Овсяноблин с курицей и томатами", [265, 260, 280]],
+    ["Салат из чечевицы", [null, 295, 325]],
+  ]);
+  // Each level's cost from its own copy.
+  expect(card.rows[0].costs).toEqual([26500, 26000, 28000]);
+  expect(plain(menuCardText(card))).toContain("Перекус — Салат из чечевицы: — / 295 / 325 г");
 });
 
 test("menu card: the picture holds no customer data and escapes what it draws", () => {
@@ -334,11 +352,14 @@ test("menu card: long dish names wrap to two lines at most, short words stay wit
   expect(long[1].endsWith("…")).toBe(true);
 });
 
-test("menu card: renders to a PNG with the bundled fonts", async () => {
-  const png = await renderMenuPng(buildMenuCard(SAMPLE));
-  expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
-  // Width from the IHDR chunk.
-  expect(png.readUInt32BE(16)).toBe(1400);
+test("menu card: renders one PNG per program with the bundled fonts", async () => {
+  const pngs = await renderMenuPngs(buildMenuCard(SAMPLE));
+  expect(pngs).toHaveLength(2);
+  for (const png of pngs) {
+    expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
+    // Width from the IHDR chunk.
+    expect(png.readUInt32BE(16)).toBe(1280);
+  }
 });
 
 // ---------- the cost of each portion (the menu card's cells) ----------
@@ -388,10 +409,6 @@ test("menu card: each cell shows the portion's cost under its grams, «—» whi
   // The cells of a level add up to its day cost, as telegram_menu_costs sums the same portions.
   const lightCells = card.rows.reduce((sum, row) => sum + (row.costs[0] ?? 0), 0);
   expect(lightCells).toBe(Math.round((180 + 160 + 260 + 245) * 60));
-
-  const svg = plain(menuCardSvg(card));
-  expect(svg).toContain(">10 800 сум<");
-  expect(svg).toContain(">14 700 сум<");
 });
 
 // ---------- the ingredient price card ----------

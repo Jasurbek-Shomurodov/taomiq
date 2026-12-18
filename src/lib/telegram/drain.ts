@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
 import { createSecretClient } from "@/lib/supabase/secret";
 import { isOwnerTelegramConfigured, telegramBotToken, telegramOwnerChatId } from "./config";
-import { buildMenuCard, menuCardText, type MenuCard } from "./menuCard";
+import { buildMenuCard, menuCardCaption, menuCardText, type MenuCard } from "./menuCard";
 import { loadMenuDay } from "./menuDay";
 import { buildPricesCard, pricesCaption, pricesCardTexts, pricesUnavailableText, type PricesCard } from "./pricesCard";
 import { loadPricesDay } from "./pricesDay";
@@ -46,9 +46,10 @@ import {
  * Language: every message is rendered in Russian (docs/plans/telegram-menu-and-changes.md: the owner asked for Russian
  * always), whatever the stored telegram_owner_locale says.
  *
- * The menu row (kind 'menu', migration 0042) is one short text: tomorrow's menu is read when the row is sent (menuDay.ts,
- * one deadline for the whole read) and written per program (menuCardText). It was a picture until 17 Dec 2026, which
- * was unreadable on a phone with 13 levels.
+ * The menu row (kind 'menu', migration 0042) is one picture per program, sent as an album when there are several:
+ * tomorrow's menu is read when the row is sent (menuDay.ts, one deadline for the whole read), drawn (menuImage.ts, a
+ * dynamic import, so its font configuration is set before sharp loads; not waited for past its own deadline) and sent.
+ *   - The drawing fails or Telegram refuses the pictures: the same menu as text (menuCardText).
  *   - The read fails: the row is tried again later (retry, menu_read); on its last attempt a short text says so.
  *   - The day has no dishes: a short text says so.
  *   - The row is sent late, on its own day: "Меню на сегодня"; after its day it is skipped (menu_past), as the kitchen
@@ -302,8 +303,35 @@ async function sendMenu(supabase: SupabaseClient, row: ClaimedRow, fetchImpl?: t
     return sendText(renderTelegramMessage("menu", payload, MESSAGE_LOCALE));
   }
 
-  // One short text (no picture since 17 Dec 2026: the tall card was unreadable on a phone).
-  return sendText(menuCardText(card));
+  // One picture per program (an album when there are several); the same menu as text when drawing fails.
+  let pngs: Buffer[];
+  try {
+    pngs = await withTimeout(
+      import("./menuImage").then((image) => image.renderMenuPngs(card)),
+      MENU_RENDER_TIMEOUT_MS,
+    );
+  } catch (error) {
+    console.error("telegram drain: menu image failed", errorName(error));
+    return sendText(menuCardText(card));
+  }
+  if (pngs.length === 0) return sendText(menuCardText(card));
+  const outcome =
+    pngs.length === 1
+      ? await sendTelegramPhoto(telegramBotToken, telegramOwnerChatId, pngs[0], menuCardCaption(card), `menu-${day}.png`, fetchImpl)
+      : await sendTelegramMediaGroup(
+          telegramBotToken,
+          telegramOwnerChatId,
+          pngs,
+          menuCardCaption(card),
+          (i) => `menu-${day}-${i + 1}.png`,
+          fetchImpl,
+        );
+  // Surely not delivered and a retry would not help (Telegram refused the pictures): the same menu as text.
+  if (outcome.result === "failed") {
+    console.error("telegram drain: menu photo refused", outcome.code);
+    return sendText(menuCardText(card));
+  }
+  return outcome;
 }
 
 async function rpc(supabase: SupabaseClient, fn: string, args: Record<string, unknown>) {

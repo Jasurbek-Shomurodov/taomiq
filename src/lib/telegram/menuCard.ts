@@ -158,28 +158,36 @@ export function buildMenuCard(input: MenuDayInput, today: string | null = null):
   const levels = input.levels.filter((level) => level.items.length > 0);
 
   type Acc = {
-    id: string;
+    name: string;
     firstSlot: number;
     firstLevel: number;
     slots: Set<Slot>;
     levelSlots: Set<Slot>[];
     grams: (number | null)[];
+    /** The portion's cost per level, from that level's own dish; undefined until the level takes the dish. */
+    costs: (number | null | undefined)[];
   };
+  // One row per dish name: each calorie level has its own copy of a recipe (the kitchen PDF import), so the same dish
+  // comes with a different id at every level (Jasurbek, 18 Dec 2026: the dish repeated once per level).
   const rows = new Map<string, Acc>();
   levels.forEach((level, levelIndex) => {
     for (const item of level.items) {
       const slotIndex = SLOTS.indexOf(item.slot);
-      let row = rows.get(item.dishId);
+      const dish = dishes.get(item.dishId);
+      const name = dish?.name.trim() || "—";
+      const key = dish ? name.toLocaleLowerCase("ru").replace(/\s+/g, " ") : `id:${item.dishId}`;
+      let row = rows.get(key);
       if (!row) {
         row = {
-          id: item.dishId,
+          name,
           firstSlot: slotIndex,
           firstLevel: levelIndex,
           slots: new Set(),
           levelSlots: levels.map(() => new Set<Slot>()),
           grams: levels.map(() => null),
+          costs: levels.map(() => undefined),
         };
-        rows.set(item.dishId, row);
+        rows.set(key, row);
       }
       if (slotIndex < row.firstSlot || (slotIndex === row.firstSlot && levelIndex < row.firstLevel)) {
         row.firstSlot = slotIndex;
@@ -188,7 +196,11 @@ export function buildMenuCard(input: MenuDayInput, today: string | null = null):
       row.slots.add(item.slot);
       row.levelSlots[levelIndex].add(item.slot);
       // The same dish twice in one level's day (two slots): its grams together.
-      row.grams[levelIndex] = (row.grams[levelIndex] ?? 0) + Math.round(item.weightG);
+      const grams = Math.round(item.weightG);
+      row.grams[levelIndex] = (row.grams[levelIndex] ?? 0) + grams;
+      const cost = portionCost(dish?.batchCost, dish?.batchOutputG, grams);
+      const before = row.costs[levelIndex];
+      row.costs[levelIndex] = before === undefined ? cost : before === null || cost === null ? null : before + cost;
     }
   });
 
@@ -218,17 +230,41 @@ export function buildMenuCard(input: MenuDayInput, today: string | null = null):
         cost: level.cost ?? null,
       };
     }),
-    rows: ordered.map((row) => {
-      const dish = dishes.get(row.id);
-      return {
-        name: dish?.name ?? "—",
-        slots: SLOTS.filter((slot) => row.slots.has(slot)),
-        grams: row.grams,
-        costs: row.grams.map((value) => (value === null ? null : portionCost(dish?.batchCost, dish?.batchOutputG, value))),
-        levelSlots: row.levelSlots.map((set) => SLOTS.filter((slot) => set.has(slot))),
-      };
-    }),
+    rows: ordered.map((row) => ({
+      name: row.name,
+      slots: SLOTS.filter((slot) => row.slots.has(slot)),
+      grams: row.grams,
+      costs: row.costs.map((value) => value ?? null),
+      levelSlots: row.levelSlots.map((set) => SLOTS.filter((slot) => set.has(slot))),
+    })),
   };
+}
+
+/** The card cut into one card per program (consecutive levels of the same program), each with only its own dishes. */
+export function menuCardsByProgram(card: MenuCard): MenuCard[] {
+  const groups: number[][] = [];
+  card.levels.forEach((level, index) => {
+    const last = groups[groups.length - 1];
+    if (last && card.levels[last[0]].program === level.program) last.push(index);
+    else groups.push([index]);
+  });
+  return groups.map((indexes) => ({
+    ...card,
+    levels: indexes.map((i) => card.levels[i]),
+    rows: card.rows
+      .filter((row) => indexes.some((i) => row.grams[i] !== null))
+      .map((row) => {
+        const levelSlots = indexes.map((i) => row.levelSlots[i]);
+        return {
+          name: row.name,
+          slots: SLOTS.filter((slot) => levelSlots.some((slots) => slots.includes(slot))),
+          grams: indexes.map((i) => row.grams[i]),
+          costs: indexes.map((i) => row.costs[i]),
+          levelSlots,
+        };
+      })
+      .sort((a, b) => SLOTS.indexOf(a.slots[0]) - SLOTS.indexOf(b.slots[0])),
+  }));
 }
 
 // ---------- dates ----------
@@ -301,7 +337,7 @@ export const missingText = (cost: MenuLevelCost | null) => {
 };
 
 /**
- * The menu as the group gets it: one short text, readable on a phone (Jasurbek, 17 Dec 2026: the tall picture with 13
+ * The menu as text, when the pictures cannot be drawn or are refused: one short text, readable on a phone (Jasurbek, 17 Dec 2026: the tall picture with 13
  * levels was unreadable). One block per program: its levels' kcal, then each meal with its dish and the grams per level
  * in that order. Nothing else (no P/F/C, no costs or margin: Jasurbek, 18 Dec 2026).
  *
@@ -312,30 +348,14 @@ export const missingText = (cost: MenuLevelCost | null) => {
  *   Обед — Пита с курицей: 260 / 290 / 325 г
  */
 export function menuCardText(card: MenuCard): string {
-  const programs: { program: string; indexes: number[] }[] = [];
-  card.levels.forEach((level, index) => {
-    const last = programs[programs.length - 1];
-    if (last && last.program === level.program) last.indexes.push(index);
-    else programs.push({ program: level.program, indexes: [index] });
-  });
-
-  const blocks = programs.map(({ program, indexes }) => {
-    const rows = card.rows
-      .map((row) => {
-        const slots = SLOTS.filter((slot) => indexes.some((i) => row.levelSlots[i].includes(slot)));
-        return { row, slots, first: slots.length > 0 ? SLOTS.indexOf(slots[0]) : SLOTS.length };
-      })
-      .filter(({ row }) => indexes.some((i) => row.grams[i] !== null))
-      .sort((a, b) => a.first - b.first);
-    const levels = indexes.map((i) => card.levels[i]);
-    return [
-      `${program} · ${levels.map((level) => level.kcal).join(" / ")} ккал`,
-      ...rows.map(
-        ({ row, slots }) =>
-          `${slots.map((slot) => SLOT_LABELS[slot]).join(", ")} — ${row.name}: ${indexes.map((i) => grams(row.grams[i])).join(" / ")} г`,
+  const blocks = menuCardsByProgram(card).map((part) =>
+    [
+      `${part.levels[0]?.program ?? "—"} · ${part.levels.map((level) => level.kcal).join(" / ")} ккал`,
+      ...part.rows.map(
+        (row) =>
+          `${row.slots.map((slot) => SLOT_LABELS[slot]).join(", ")} — ${row.name}: ${row.grams.map(grams).join(" / ")} г`,
       ),
-    ].join("\n");
-  });
-
+    ].join("\n"),
+  );
   return [`${menuCardTitle(card)} · ${menuWeekday(card.day)} · день ${card.cycleDay}`, ...blocks].join("\n\n");
 }
