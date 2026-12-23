@@ -89,9 +89,13 @@ export function ProgramCards({
             </div>
 
             <p className="mt-6 text-sm text-muted-foreground">
-              {t.hero.from}{" "}
-              <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">{formatSum(from)}</span>{" "}
-              {t.hero.perDay}
+              {/* Two unbreakable halves: in a narrow card (a tablet's three columns) the unit drops to its own line
+                  whole, never "сум в" / "день". */}
+              <span className="whitespace-nowrap">
+                {t.hero.from}{" "}
+                <span className="text-2xl font-bold tracking-tight text-foreground tabular-nums">{formatSum(from)}</span>
+              </span>{" "}
+              <span className="whitespace-nowrap">{t.hero.perDay}</span>
             </p>
             <div className="mt-auto flex flex-wrap gap-2 pt-6">
               {/* Looks like a button; the tap target is the whole card (the link on the name). */}

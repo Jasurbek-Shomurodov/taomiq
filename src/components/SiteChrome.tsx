@@ -93,6 +93,8 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
  * same rhythm (gap 0 instead of 8 px); from md the compact 20 px lines with an 8 px gap as before.
  */
 const FOOTER_LIST = "flex flex-col max-md:gap-0 md:gap-2";
+/** A column's heading: every column has one, so the columns start level on phones and on wide screens alike. */
+const FOOTER_HEADING = "label text-foreground max-md:flex max-md:min-h-11 max-md:items-center";
 const FOOTER_LINK = "link self-start hover:text-foreground max-md:min-h-11 max-md:min-w-11 max-md:py-3";
 
 export function Footer({
@@ -128,7 +130,7 @@ export function Footer({
             ))}
           </nav>
           <nav aria-label={t.goals.label} className={FOOTER_LIST}>
-            <p className="label text-foreground max-md:flex max-md:min-h-11 max-md:items-center">{t.goals.label}</p>
+            <p className={FOOTER_HEADING}>{t.goals.label}</p>
             {GOAL_PAGES.map((goal) => (
               <Link key={goal} href={`/${locale}/goals/${goal}`} className={FOOTER_LINK}>
                 {t.goals.pages[goal].short}
@@ -137,6 +139,7 @@ export function Footer({
           </nav>
         </div>
         <nav aria-label={t.footer.nav} className={`${FOOTER_LIST} text-sm`}>
+          <p className={FOOTER_HEADING}>{t.footer.nav}</p>
           <Link href={`/${locale}/menu`} className={FOOTER_LINK}>{t.nav.menu}</Link>
           <Link href={`/${locale}/prices`} className={FOOTER_LINK}>{t.nav.prices}</Link>
           <Link href={`/${locale}/calculator`} className={FOOTER_LINK}>{t.nav.calculator}</Link>
@@ -146,6 +149,7 @@ export function Footer({
           <Link href={`/${locale}/faq`} className={FOOTER_LINK}>{t.nav.faq}</Link>
         </nav>
         <div className={`col-span-2 ${FOOTER_LIST} text-sm md:col-span-1`}>
+          <p className={FOOTER_HEADING}>{t.order.sections.contact}</p>
           {socialLinks.map((s) => (
             <a key={s.key} href={s.url} className={FOOTER_LINK} rel="noopener">{s.label} · @{s.handle}</a>
           ))}

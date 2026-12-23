@@ -1,0 +1,68 @@
+# Page-by-page redesign to DESIGN.md
+
+Requested 23 December 2026: "do the refactoring redesign for each page one by one using this new design". The new
+design is `DESIGN.md` (added the same day). Every page of the site, the account and the back office is taken in turn,
+brought fully in line with it and shipped on its own.
+
+**No feature or behaviour changes.** Same routes, copy, data and server actions; no migrations. The brand stays
+(forest, apricot for ordering, warm paper, Manrope on the site, Inter in the back office). A change of direction (a
+new palette, font, page structure or a removed section) is a question for the owner first, not part of a slice.
+
+## What "redesign" means for one page
+
+1. **Measure**: `/dr <route>` at 320, 393 × 660, 768, 1440 and 2494 px, Russian everywhere, uz and en at 393, light and
+   dark, against the account build with made-up data.
+2. **Look** at every screenshot against DESIGN.md: one clear primary action, hierarchy (one `h1`, section headings on
+   the display scale, labels as `.label`), an even 8 px rhythm, no dead areas, no card stretched by its neighbour,
+   states (empty, failed, loading, long names), thumb reach on the phone, use of the width at 2494.
+3. **Refactor** the page's code to the system: role utilities and type tokens instead of one-off values, the shared
+   components (`.btn*`, `.card`, `.label`, `Field`, `DateInput`, `MoneyInput`, `EmptyState`, `Notice`, `Panel`,
+   `adm-*`) instead of local copies, a value that repeats becomes a token or a class in `globals.css` / `admin.css`.
+4. **Check**: the sweep again for that route, `tsc`, lint on the changed files, the specs that cover the page; a
+   first-screen picture that moved is redrawn and compared with the old one before it is committed.
+5. **Ship** one commit per page (or per small group), straight to `main`, and log the result in
+   `.claude/skills/dr/references/cases.md`.
+
+Shared pieces (header, footer, phone order bar, dish sheet, admin shell, `kit/`) are done with the first page that
+shows them and re-checked on the others.
+
+## Slices
+
+Site, by traffic:
+
+1. Home `/`
+2. Menu `/menu` (with the dish sheet)
+3. Programs `/programs`, program page `/programs/[slug]`
+4. Order `/order` (three steps, errors), `/order/success`
+5. Prices `/prices`, goals `/goals/[goal]`
+6. Quiz `/quiz`, calculator `/calculator`
+7. Delivery `/delivery`, FAQ `/faq`, privacy `/privacy`, not-found
+8. Login `/login`, account `/account` (pause sheet)
+
+Back office, by daily use:
+
+9. Shell (top bar, tabs, drawer), overview `/`
+10. Requests, orders (list, detail, new, edit)
+11. Deliveries, Noor tester
+12. Kitchen, shopping list
+13. Menu board, cycle (the print sheets keep their own sizes)
+14. Dishes, tech cards
+15. Ingredients, price sheet, purchases, equipment
+16. Programs, promotions
+17. Customers, customer page
+18. Finance: month, records, history, close, year, payroll
+19. Reports
+20. Settings, team, audit, login, setup
+
+## Risks
+
+- Other threads edit the same checkout: stage by path, never a shared file whole.
+- Picture baselines (`e2e/*-snapshots`) change with the first screen of a page: redraw only that page's pictures.
+- The site has had several design passes; where a page already holds, the slice is small. That is a result, not a
+  reason to invent changes.
+
+## Log
+
+| Slice | Date | Commit | What changed |
+|---|---|---|---|
+| 1 Home | 2026-12-23 | (first commit of this plan) | FAQ: heading and "all questions" beside the list from 1024 px; footer: every column has a heading; program cards: "from 255 000" and "sum a day" never split; 48 px less dead space under the week row; site column 84 rem from a 1920 px window (was 72), the hero headline capped at 10 em |

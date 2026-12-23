@@ -157,7 +157,8 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           <div className="hero-enter">
             <p className="label text-ivory/70">{t.hero.eyebrow}</p>
             {/* Two-tone headline: the accent line a step quieter than the first (gold stays for the ground's dots). */}
-            <h1 className="mt-5 display-xl text-balance">
+            {/* At most 10 em wide: in the wide column of a full-HD window the lines stay as balanced as at 1440. */}
+            <h1 className="mt-5 max-w-[10em] display-xl text-balance">
               {t.hero.title}
               <br />
               <span className="text-ivory/60">{t.hero.titleAccent}</span>
@@ -313,7 +314,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       {/* The week on a curve: the row runs edge to edge, so the arch has the whole width. Phones: no padding below;
           the row's own foot (the arch's room and the pause button) is the gap to "How it works". */}
       {featured && featuredVariant && weekCards.length > 0 && (
-        <section className="overflow-hidden md:pb-20" data-week-section>
+        <section className="overflow-hidden md:pb-8" data-week-section>
           <div className="container-page">
             <p className="label label-wide tabular">
               TAOMIQ {featured.name} / {featuredVariant.kcal}
@@ -349,13 +350,18 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
       <Included t={t} />
 
       {/* FAQ */}
-      {/* The FAQPage structured data lives on /faq, the page that owns the questions. */}
-      <section id="faq" className="container-page scroll-mt-20 lg:scroll-mt-28 py-16 md:py-20">
+      {/* The FAQPage structured data lives on /faq, the page that owns the questions. From lg the heading and the
+          link to all questions stand beside the list, as the heading of "Already included" stands beside its card,
+          instead of leaving a third of the row empty. */}
+      <section
+        id="faq"
+        className="container-page scroll-mt-20 py-16 md:py-20 lg:grid lg:scroll-mt-28 lg:grid-cols-[minmax(0,1fr)_48rem] lg:grid-rows-[auto_1fr] lg:gap-x-12"
+      >
         <h2 className="reveal display-lg text-foreground">{t.faq.title}</h2>
-        <div className="mt-8">
+        <div className="mt-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
           <FaqList items={t.faq.items} />
         </div>
-        <Link href={`/${locale}/faq`} className="btn btn-secondary mt-8">
+        <Link href={`/${locale}/faq`} className="btn btn-secondary mt-8 lg:col-start-1 lg:row-start-2 lg:mt-6 lg:self-start lg:justify-self-start">
           {t.faq.all}
           <ArrowRight aria-hidden className="cta-arrow size-4" />
         </Link>

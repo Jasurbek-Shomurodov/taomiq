@@ -680,6 +680,13 @@ h2[tabindex="-1"]:focus-visible {
     padding-left: max(1.25rem, env(safe-area-inset-left));
     padding-right: max(1.25rem, env(safe-area-inset-right));
   }
+  /* A full-HD window and wider: the column grows with it, so the page is not a strip in the middle (the ration
+     anatomy's track follows: .anatomy-track). */
+  @media (min-width: 120rem) {
+    .container-page {
+      max-width: 84rem;
+    }
+  }
 
   /* Buttons: a control radius (pills stay for chips), 44 px and up. */
   .btn {
@@ -2033,6 +2040,11 @@ body {
   max-width: 72rem;
   margin-inline: auto;
   padding: 3rem max(1.25rem, env(safe-area-inset-right)) 4rem max(1.25rem, env(safe-area-inset-left));
+}
+@media (min-width: 120rem) {
+  .anatomy-track {
+    max-width: 84rem;
+  }
 }
 .anatomy-figure {
   position: relative;
