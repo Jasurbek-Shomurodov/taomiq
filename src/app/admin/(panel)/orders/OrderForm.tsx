@@ -701,20 +701,20 @@ export function NewOrderForm({
               {/* The level's price as "Programs and prices" shows it, then what the length and a promotion take off. */}
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-sm text-adm-muted">{f.levelPrice}</dt>
-                <dd className="tabular-nums text-adm-text" data-order-level-price>
+                <dd className="whitespace-nowrap tabular-nums text-adm-text" data-order-level-price>
                   {variant ? sum(variant.price) : "—"}
                 </dd>
               </div>
               {lengthRange && (
                 <div className="flex items-baseline justify-between gap-3" data-order-length-discount>
                   <dt className="text-sm text-adm-muted">{f.lengthDiscount(t.programs.range(lengthRange.from, lengthRange.to))}</dt>
-                  <dd className="tabular-nums text-adm-positive">−{pctText(lengthRange.pct, locale)}%</dd>
+                  <dd className="whitespace-nowrap tabular-nums text-adm-positive">−{pctText(lengthRange.pct, locale)}%</dd>
                 </div>
               )}
               {applied && (
                 <div className="flex items-baseline justify-between gap-3">
                   <dt className="text-sm font-medium text-adm-positive" data-order-promotion>{f.promotion(applied.names[locale], applied.pct)}</dt>
-                  <dd className="tabular-nums text-adm-positive">−{applied.pct}%</dd>
+                  <dd className="whitespace-nowrap tabular-nums text-adm-positive">−{applied.pct}%</dd>
                 </div>
               )}
               <div className="flex items-baseline justify-between gap-3">
@@ -722,7 +722,7 @@ export function NewOrderForm({
                 <dd className="text-right tabular-nums text-adm-text">
                   {regularPerDay !== null && (
                     <>
-                      <s className="text-adm-muted">
+                      <s className="whitespace-nowrap text-adm-muted">
                         <span className="sr-only">{f.regularPrice}: </span>
                         {sum(regularPerDay)}
                       </s>{" "}
