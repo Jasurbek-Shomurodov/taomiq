@@ -65,4 +65,5 @@ Back office, by daily use:
 
 | Slice | Date | Commit | What changed |
 |---|---|---|---|
-| 1 Home | 2026-12-23 | (first commit of this plan) | FAQ: heading and "all questions" beside the list from 1024 px; footer: every column has a heading; program cards: "from 255 000" and "sum a day" never split; 48 px less dead space under the week row; site column 84 rem from a 1920 px window (was 72), the hero headline capped at 10 em |
+| 1 Home | 2026-12-23 | 7c2df18 | FAQ: heading and "all questions" beside the list from 1024 px; footer: every column has a heading; program cards: "from 255 000" and "sum a day" never split; 48 px less dead space under the week row; site column 84 rem from a 1920 px window (was 72), the hero headline capped at 10 em |
+| 2 Menu | 2026-12-23 | (next commit) | 60 to 70 px less empty space between the intro and the pickers (the first dish is one row higher on a phone); from 768 px the levels take the row's free width instead of wrapping in half of it; the day's caption breaks at a dot, never inside "day 10 of 10" |

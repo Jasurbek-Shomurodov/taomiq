@@ -165,8 +165,8 @@ test("menu: the URL's program and level are in the server's HTML, and the loadin
   const variant = program.variants[program.variants.length - 1];
   const response = await request.get(`/uz/menu?program=${program.slug}&kcal=${variant.kcal}&day=3`);
   expect(response.status()).toBe(200);
-  // React separates neighbouring text with empty comments.
-  const html = (await response.text()).replace(/<!-- -->/g, "");
+  // React separates neighbouring text with empty comments, and each part of the caption sits in its own unbreakable span.
+  const html = (await response.text()).replace(/<!-- -->/g, "").replace(/<\/?span[^>]*>/g, "");
   const dayOf3 = withCycleDays(uz.menu.dayOf.replace("{n}", "3"), DEFAULT_CYCLE_DAYS, uz.menu.dayForms, "uz");
   expect(html).toContain(`TAOMIQ ${program.name} / ${variant.kcal} · ${dayOf3}`);
   // Neither the streamed menu nor its loading shell (MenuSkeleton) names another program's caption.

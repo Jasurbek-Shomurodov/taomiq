@@ -12,7 +12,7 @@ import { MenuSkeleton } from "@/components/MenuSkeleton";
 import { PageTransition } from "@/components/PageTransition";
 import { ProgramLinks } from "@/components/ProgramLinks";
 import { SuspenseInPlace } from "@/components/SuspenseInPlace";
-import { ALLERGEN_SUMMARY, CHIP } from "@/components/menu-styles";
+import { ALLERGEN_SUMMARY, CHIP, MENU_PICKERS } from "@/components/menu-styles";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { isLocale, plural, type Locale } from "@/i18n/config";
 import { ALLERGEN_KEYS, allergenName, allergenWords, allergensIn, normalizeTags, parseAllergenParam, type AllergenKey } from "@/lib/allergens";
@@ -64,7 +64,8 @@ export default async function MenuPage({ params, searchParams }: PageProps<"/[lo
     <PageTransition>
       <JsonLd data={breadcrumbList(locale, [{ name: t.menu.title, path: "/menu" }])} />
       <section>
-        <div className="container-page py-12 md:py-16">
+        {/* No padding below: the pickers' own top padding is the gap, so the title and the menu read as one page. */}
+        <div className="container-page pt-12 md:pt-16">
           <p className="label">TAOMIQ</p>
           <h1 className="mt-3 display-xl">{t.menu.title}</h1>
           <IntroAnswer
@@ -82,7 +83,7 @@ export default async function MenuPage({ params, searchParams }: PageProps<"/[lo
         </div>
       </section>
 
-      <section className="container-page py-10 md:py-14">
+      <section className="container-page pb-10 pt-8 md:pb-14 md:pt-12">
         {/* The selection comes from the URL, so this part renders per request. The skeleton leaves
             quickly and the menu rises in after it (Suspense reveal). Later day changes keep the
             revealed menu on screen until the next day is ready, so the skeleton shows only once. A change of
@@ -193,7 +194,7 @@ async function MenuBrowser({
 
   return (
     <div>
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className={MENU_PICKERS}>
         <div>
           <p className="label text-muted-foreground">{t.menu.program}</p>
           <div className="mt-2 flex flex-wrap gap-2" data-chip-group="single">
@@ -327,9 +328,16 @@ async function MenuBrowser({
               <ViewTransition key={`${variant.id}-${day}`} name="menu-day-content" share="day-fade" default="none">
                 <div>
                   {/* The day's heading (h2), so the dish names (h3) sit under it in the outline. */}
+                  {/* Each part stays whole: on a phone the line breaks at a dot, never inside "day 10 of 10". */}
                   <h2 className="label label-wide mb-4 tabular">
-                    TAOMIQ {program.name} / {variant.kcal} · {dayOf(day)}
-                    {day === todayDay && ` · ${t.menu.todayMark}`}
+                    <span className="whitespace-nowrap">TAOMIQ {program.name} / {variant.kcal}</span> ·{" "}
+                    <span className="whitespace-nowrap">{dayOf(day)}</span>
+                    {day === todayDay && (
+                      <>
+                        {" "}
+                        · <span className="whitespace-nowrap">{t.menu.todayMark}</span>
+                      </>
+                    )}
                   </h2>
                   {flagged.length > 0 && entries.length > 0 && (
                     <p className="mb-4 rounded-(--radius-card) bg-warning-tint px-4 py-3 text-sm text-foreground" data-allergen-summary>

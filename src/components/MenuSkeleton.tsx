@@ -1,7 +1,7 @@
 import type { Dictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 import { withCycleDays } from "@/lib/data/cycle-copy";
-import { ALLERGEN_SUMMARY, CHIP, DAY_CIRCLE, DAY_ROW, DISH_BODY, DISH_CARD, DISH_IMAGE, DISH_LIST } from "./menu-styles";
+import { ALLERGEN_SUMMARY, CHIP, DAY_CIRCLE, DAY_ROW, DISH_BODY, DISH_CARD, DISH_IMAGE, DISH_LIST, MENU_PICKERS } from "./menu-styles";
 
 /**
  * Loading state of the menu browser: chips row, day row and three dish cards, built from the same
@@ -22,7 +22,7 @@ export function MenuSkeleton({ t, locale, days }: { t: Dictionary; locale: Local
 
   return (
     <div aria-busy="true">
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className={MENU_PICKERS}>
         <div>
           <p className="label text-muted-foreground">{t.menu.program}</p>
           <div className="mt-2 flex flex-wrap gap-2">

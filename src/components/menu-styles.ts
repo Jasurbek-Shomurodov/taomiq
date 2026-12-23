@@ -39,3 +39,10 @@ export const DISH_IMAGE =
   "relative size-28 shrink-0 overflow-hidden rounded-lg bg-secondary sm:aspect-[4/3] sm:size-auto sm:w-full sm:rounded-none";
 
 export const DISH_BODY = "flex min-w-0 flex-1 flex-col sm:p-4";
+
+/**
+ * The program and calorie-level pickers of /menu and its skeleton. From md they share a row: the program column is as
+ * wide as its chips and the levels take the rest, so six or seven levels stay on one line instead of wrapping in half
+ * the page.
+ */
+export const MENU_PICKERS = "grid gap-6 md:grid-cols-[auto_minmax(0,1fr)] md:gap-x-12";
