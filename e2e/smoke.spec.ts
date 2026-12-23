@@ -195,14 +195,26 @@ test("menu: a dish card opens its detail sheet, which closes back to the card", 
   await expect(sheet).toBeHidden();
 });
 
-test("program page shows its calorie levels and prices", async ({ page }) => {
+test("program page shows its calorie levels and prices", async ({ page, isMobile }) => {
   const program = demoPrograms[0];
   await page.goto(`/uz/programs/${program.slug}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(program.name);
 
-  // Phones show one card per level, wider screens a table: check whichever is on screen.
-  for (const variant of program.variants) {
+  // Phones show one card per level, wider screens a table: check whichever is on screen. A phone's card opens to its
+  // prices: the first level starts open, each of the others shows its lowest price a day until it is opened.
+  const cards = page.locator("[data-price-levels] details");
+  for (const [index, variant] of program.variants.entries()) {
     await expect(page.getByText(`${variant.kcal} ${uz.programs.kcal}`).filter({ visible: true }).first()).toBeVisible();
+    if (isMobile) {
+      const card = cards.nth(index);
+      const lowest = Math.min(...demoDurations.map((d) => pricePerDay(variant.price_per_day, d.markup_pct)));
+      await expect(card.locator("[data-price-from]")).toContainText(formatSum(lowest));
+      if (index === 0) await expect(card).toHaveAttribute("open", "");
+      else {
+        await expect(card).not.toHaveAttribute("open");
+        await card.locator("summary").click();
+      }
+    }
     for (const duration of demoDurations) {
       const perDay = formatSum(pricePerDay(variant.price_per_day, duration.markup_pct));
       await expect(page.getByText(perDay, { exact: true }).filter({ visible: true }).first()).toBeVisible();

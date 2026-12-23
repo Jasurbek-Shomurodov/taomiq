@@ -11,7 +11,8 @@ import type { Program } from "@/lib/data/types";
 /**
  * The program cards of the home page's Programs section and of /programs: white floating cards with the cover photo, name,
  * tagline, description, calorie levels and "from … per day". Phones: a snap row, each card 85 % wide so the next
- * one peeks in (dots where the browser draws ::scroll-marker). From md: the three-column grid. The whole card links
+ * one peeks in (dots where the browser draws ::scroll-marker). From md: a grid, three columns, or two when there are
+ * exactly two programs, so the row is never a third empty. The whole card links
  * to the program page; the menu link sits above that. One list per page: the names carry the view-transition name
  * that grows into the program page's h1. The cards rise in one after another on first paint (.stagger, as the menu's
  * dish cards: the first one only moves, its photo may be the LCP) and lift under a pointer (.lift).
@@ -34,7 +35,7 @@ export function ProgramCards({
   const listed = programs.filter((p) => p.variants.length > 0);
   return (
     <ul
-      className={`program-row reveal stagger -mx-5 -mb-6 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-8 pt-1 md:mx-0 md:mb-0 md:grid md:snap-none md:grid-cols-3 md:gap-5 md:overflow-visible md:px-0 md:pb-0 md:pt-0 ${className}`}
+      className={`program-row reveal stagger -mx-5 -mb-6 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-8 pt-1 md:mx-0 md:mb-0 md:grid md:snap-none ${listed.length === 2 ? "md:grid-cols-2" : "md:grid-cols-3"} md:gap-5 md:overflow-visible md:px-0 md:pb-0 md:pt-0 ${className}`}
     >
       {listed.map((program) => {
         const from = Math.min(...program.variants.map((v) => v.price_per_day));
@@ -52,7 +53,7 @@ export function ProgramCards({
                   src={program.photo_url}
                   alt={`${program.name} — ${tagline}`}
                   fill
-                  sizes="(min-width: 768px) 33vw, 85vw"
+                  sizes={`(min-width: 768px) ${listed.length === 2 ? 50 : 33}vw, 85vw`}
                   className="object-cover"
                 />
               </div>

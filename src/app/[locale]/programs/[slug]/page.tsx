@@ -235,8 +235,11 @@ export default async function ProgramPage({ params }: PageProps<"/[locale]/progr
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="label label-wide tabular">
-                TAOMIQ {program.name} / {firstVariant.kcal} ·{" "}
-                {withCycleDays(t.menu.dayOf.replace("{n}", "1"), cycle.days, t.menu.dayForms, locale)}
+                {/* Each part stays whole: the line breaks at the dot, never inside "day 1 of 30" (as on /menu). */}
+                <span className="whitespace-nowrap">TAOMIQ {program.name} / {firstVariant.kcal}</span> ·{" "}
+                <span className="whitespace-nowrap">
+                  {withCycleDays(t.menu.dayOf.replace("{n}", "1"), cycle.days, t.menu.dayForms, locale)}
+                </span>
               </p>
               <h2 className="mt-2 display-lg text-foreground">{t.menu.title}</h2>
             </div>

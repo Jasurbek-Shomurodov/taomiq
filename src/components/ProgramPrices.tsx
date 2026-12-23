@@ -1,4 +1,4 @@
-import { ArrowRight } from "./icons";
+import { ArrowRight, ChevronDown } from "./icons";
 import Link from "next/link";
 import type { Dictionary } from "@/i18n";
 import { formatSum, plural, type Locale } from "@/i18n/config";
@@ -9,8 +9,8 @@ import { pricePerDay, type Duration, type Program } from "@/lib/data/types";
 
 /**
  * One program's prices: per calorie level and order length, the price per day and the total for the period,
- * each level linking to the order form with that program and level chosen. Phones get one card per level,
- * from md a table. Used on the program page and on /prices, so both always show the same figures; the order
+ * each level linking to the order form with that program and level chosen. Phones get one card per level that
+ * opens to its prices (the first one starts open), from md a table. Used on the program page and on /prices, so both always show the same figures; the order
  * form and the Offer structured data compute them with the same pricePerDay().
  *
  * `promotions`: the promotions that apply today (getActivePromotions): a length one of them covers for this program gets
@@ -56,43 +56,69 @@ export function ProgramPrices({
 
   return (
     <>
-      {/* Phones: one card per calorie level, durations as a list, a full-width order button. */}
-      <ul className="grid gap-4 md:hidden">
-        {program.variants.map((variant) => (
-          <li key={variant.id} className="card p-5">
-            <h3 className="display-md text-foreground tabular-nums">
-              {variant.kcal} <span className="text-base text-muted-foreground">{t.programs.kcal}</span>
-            </h3>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {variant.meals_per_day} {plural(variant.meals_per_day, t.programs.mealForms, locale)}
-            </p>
-            <dl className="mt-4 divide-y divide-border border-y border-border tabular-nums">
-              {durations.map((d) => {
-                const perDay = pricePerDay(variant.price_per_day, d.markup_pct, pctOf(d));
-                return (
-                  <div key={d.days} className="flex items-baseline justify-between gap-4 py-3">
-                    <dt className="text-sm text-foreground">
-                      <span className="mr-2">{durationLabel(d)}</span>
-                      {dealBadge(d)}
-                    </dt>
-                    <dd className="text-right">
-                      {wasPrice(variant, d)}
-                      <span className="font-semibold text-foreground">{formatSum(perDay)}</span>
-                      <span className="block text-xs text-muted-foreground">
-                        <span className="block">{t.durations.perDay}</span>
-                        <span className="block whitespace-nowrap">{totalFor(perDay, d)}</span>
+      {/* Phones: one card per calorie level, each a <details>: closed, a row with the level and its lowest price a day;
+          open, the durations as a list and a full-width order button. The first level starts open, so the page shows
+          how a level reads; six levels closed are one screen instead of six (the page was 3 000 px of prices).
+          Without JavaScript it works the same; a closed level's prices stay in the HTML. */}
+      <ul className="grid gap-3 md:hidden" data-price-levels>
+        {program.variants.map((variant, index) => {
+          const lowest = Math.min(...durations.map((d) => pricePerDay(variant.price_per_day, d.markup_pct, pctOf(d))));
+          return (
+            <li key={variant.id} className="card">
+              <details className="disclosure group" open={index === 0}>
+                <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-5 py-4">
+                  <span className="min-w-0 flex-1">
+                    <h3 className="display-md text-foreground tabular-nums">
+                      {variant.kcal} <span className="text-base text-muted-foreground">{t.programs.kcal}</span>
+                    </h3>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      {variant.meals_per_day} {plural(variant.meals_per_day, t.programs.mealForms, locale)}
+                    </span>
+                  </span>
+                  {durations.length > 0 && (
+                    <span className="shrink-0 text-right text-xs text-muted-foreground tabular-nums" data-price-from>
+                      <span className="block whitespace-nowrap">
+                        {t.hero.from} <span className="text-base font-semibold text-foreground">{formatSum(lowest)}</span>
                       </span>
-                    </dd>
-                  </div>
-                );
-              })}
-            </dl>
-            <Link href={orderHref(variant.kcal)} className="btn btn-primary mt-5 min-h-12 w-full">
-              {t.nav.cta}
-              <ArrowRight aria-hidden className="cta-arrow" />
-            </Link>
-          </li>
-        ))}
+                      <span className="block whitespace-nowrap">{t.hero.perDay}</span>
+                    </span>
+                  )}
+                  <ChevronDown
+                    aria-hidden
+                    className="size-4 shrink-0 text-muted-foreground transition-[rotate] duration-(--duration-base) ease-out-calm group-open:rotate-180"
+                  />
+                </summary>
+                <div className="px-5 pb-5">
+                  <dl className="divide-y divide-border border-y border-border tabular-nums">
+                    {durations.map((d) => {
+                      const perDay = pricePerDay(variant.price_per_day, d.markup_pct, pctOf(d));
+                      return (
+                        <div key={d.days} className="flex items-baseline justify-between gap-4 py-3">
+                          <dt className="text-sm text-foreground">
+                            <span className="mr-2">{durationLabel(d)}</span>
+                            {dealBadge(d)}
+                          </dt>
+                          <dd className="text-right">
+                            {wasPrice(variant, d)}
+                            <span className="font-semibold text-foreground">{formatSum(perDay)}</span>
+                            <span className="block text-xs text-muted-foreground">
+                              <span className="block">{t.durations.perDay}</span>
+                              <span className="block whitespace-nowrap">{totalFor(perDay, d)}</span>
+                            </span>
+                          </dd>
+                        </div>
+                      );
+                    })}
+                  </dl>
+                  <Link href={orderHref(variant.kcal)} className="btn btn-primary mt-5 min-h-12 w-full">
+                    {t.nav.cta}
+                    <ArrowRight aria-hidden className="cta-arrow" />
+                  </Link>
+                </div>
+              </details>
+            </li>
+          );
+        })}
       </ul>
 
       {/* From md: the full table. */}

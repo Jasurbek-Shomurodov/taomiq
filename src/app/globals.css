@@ -1392,23 +1392,24 @@ details.allergen-filter[open] .allergen-filter-chevron {
   }
 }
 
-/* FAQ: the answer opens and closes in 240 ms. Without ::details-content this rule is dropped
+/* FAQ, and any other .disclosure (the phone price cards of a calorie level): the answer opens and closes in 240 ms.
+   Without ::details-content this rule is dropped
    and the answer snaps open as before; without interpolate-size it snaps too. */
-details.faq::details-content {
+details:is(.faq, .disclosure)::details-content {
   block-size: 0;
   overflow-y: clip;
   transition:
     block-size var(--duration-base) var(--ease-out-calm),
     content-visibility var(--duration-base) allow-discrete;
 }
-details.faq[open]::details-content {
+details:is(.faq, .disclosure)[open]::details-content {
   block-size: auto;
 }
-details.faq > summary {
+details:is(.faq, .disclosure) > summary {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-details.faq > summary::-webkit-details-marker {
+details:is(.faq, .disclosure) > summary::-webkit-details-marker {
   display: none;
 }
 
