@@ -1000,7 +1000,9 @@ function OrderFormBody({
                 className="min-w-0 outline-none"
               >
                 <legend className="label text-muted-foreground">{t.program}</legend>
-                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                {/* Three across, except beside the summary on a tablet (768 to 1023 px): the form's column is 376 px
+                    there and a third of it cut a program's name ("BALANC"), so two across. */}
+                <div className="mt-3 grid gap-3 sm:grid-cols-3 md:max-lg:grid-cols-2">
                   {programs.map((p) => (
                     <Choice
                       key={p.slug}

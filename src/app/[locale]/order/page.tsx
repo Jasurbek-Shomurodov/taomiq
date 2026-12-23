@@ -37,8 +37,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
   return (
     <PageTransition>
       <section>
-        {/* Phones: a shorter band, so the form's first choice is on screen sooner. */}
-        <div className="container-page pb-2 pt-8 md:py-14">
+        {/* Phones: a shorter band, so the form's first choice is on screen sooner. From md the form brings its own top
+            padding, so this band has none below: one gap between the lead and the form, not two. */}
+        <div className="container-page pb-2 pt-8 md:pb-0 md:pt-14">
           <p className="label">TAOMIQ</p>
           <h1 className="mt-3 display-xl">{t.order.title}</h1>
           <p className="mt-3 max-w-xl text-muted-foreground">{t.order.lead}</p>

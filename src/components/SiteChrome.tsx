@@ -38,17 +38,19 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
   // .site-header: named in view transitions, so it stays still while the page changes (globals.css).
   return (
     <header className="site-header sticky top-0 z-40 border-b border-border bg-background">
-      {/* One row: 56 px on phones and tablets (sections in the MobileNav sheet), 64 px from lg. */}
+      {/* One row: 56 px on phones and tablets (sections in the MobileNav sheet), 64 px from lg. At 1024 px the row is
+          full (five sections, three languages, theme, sign-in, the order button): the sections sit closer there and
+          the button never wraps to two lines. */}
       <div className="container-page flex h-14 items-center justify-between gap-3 lg:h-16 lg:gap-4">
         <Link href={`/${locale}`} className="inline-flex min-h-11 items-center text-xl">
           <Lockup layout="inline" markSize={34} onDark={false} />
         </Link>
 
-        <nav aria-label={t.nav.sections} className="hidden items-center gap-7 text-sm text-muted-foreground lg:flex">
+        <nav aria-label={t.nav.sections} className="hidden items-center gap-5 text-sm text-muted-foreground lg:flex xl:gap-7">
           <DesktopNavLinks links={links} />
         </nav>
 
-        <div className="flex items-center gap-1 sm:gap-3">
+        <div className="flex items-center gap-1 sm:gap-3 lg:max-xl:gap-2">
           <LocaleSwitch current={locale} />
           {/* Light/dark: from lg here; on phones and tablets a row in the MobileNav sheet. */}
           <div className="hidden lg:block">
@@ -62,7 +64,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
               className="hidden min-h-11 items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground lg:inline-flex"
             />
           )}
-          <Link href={`/${locale}/order`} className="btn btn-accent hidden min-h-11 !px-5 !py-2.5 !text-sm sm:inline-flex">
+          <Link href={`/${locale}/order`} className="btn btn-accent hidden min-h-11 !px-5 !py-2.5 !text-sm whitespace-nowrap sm:inline-flex">
             {t.nav.cta}
             <ArrowRight aria-hidden className="cta-arrow size-4" />
           </Link>
