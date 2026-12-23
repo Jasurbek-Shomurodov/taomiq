@@ -74,7 +74,8 @@ export default async function PricesPage({ params }: PageProps<"/[locale]/prices
       )}
       <JsonLd data={breadcrumbList(locale, [{ name: t.prices.title, path: "/prices" }])} />
       <section>
-        <div className="container-page py-12 md:py-16">
+        {/* No padding below: the price blocks bring their own, so there is one gap under the notes, not two. */}
+        <div className="container-page pt-12 md:pt-16">
           <p className="label">TAOMIQ</p>
           <h1 className="mt-3 display-xl">{t.prices.title}</h1>
           <IntroAnswer

@@ -131,8 +131,9 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
       </section>
 
       {/* The goal's program, or every program when the goal is true of all of them */}
+      {/* Little padding above: the head's own bottom padding is the gap, so there is one, not two. */}
       {programs.length > 0 && (
-        <section className="container-page py-14 md:py-16">
+        <section className="container-page pb-14 pt-2 md:pb-16">
           <h2 className="reveal display-lg text-foreground">
             {single ? t.goals.programTitle : t.goals.programsTitle}
           </h2>
@@ -187,8 +188,11 @@ export default async function GoalPage({ params }: PageProps<"/[locale]/goals/[g
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="label label-wide tabular">
-                TAOMIQ {featured.name} / {featuredVariant.kcal} ·{" "}
-                {withCycleDays(t.menu.dayOf.replace("{n}", "1"), cycle.days, t.menu.dayForms, locale)}
+                {/* Each part stays whole: the line breaks at the dot (as on /menu and the program page). */}
+                <span className="whitespace-nowrap">TAOMIQ {featured.name} / {featuredVariant.kcal}</span> ·{" "}
+                <span className="whitespace-nowrap">
+                  {withCycleDays(t.menu.dayOf.replace("{n}", "1"), cycle.days, t.menu.dayForms, locale)}
+                </span>
               </p>
               <h2 className="reveal mt-2 display-lg text-foreground">{t.goals.sampleTitle}</h2>
             </div>

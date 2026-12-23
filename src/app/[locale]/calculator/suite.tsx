@@ -41,7 +41,8 @@ export async function getCalculatorPrograms(): Promise<CalculatorProgram[]> {
 export function CalculatorHero({ locale, t, title, lead }: { locale: Locale; t: Dictionary; title: string; lead: string }) {
   return (
     <section>
-      <div className="container-page pb-4 pt-10 md:py-14">
+      {/* From md the calculator brings its own top padding: one gap under the lead, not two. */}
+      <div className="container-page pb-4 pt-10 md:pb-0 md:pt-14">
         <Breadcrumbs locale={locale} t={t} trail={[{ name: t.nav.calculator, path: "/calculator" }]} />
         <h1 className="hero-enter mt-5 display-xl">{title}</h1>
         {/* The direct answer: three lines and "read on" on phones (components/IntroAnswer.tsx). */}

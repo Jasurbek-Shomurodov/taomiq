@@ -33,7 +33,8 @@ export default async function QuizPage({ params }: PageProps<"/[locale]/quiz">) 
     <PageTransition>
       <JsonLd data={breadcrumbList(locale, [{ name: t.quiz.short, path: "/quiz" }])} />
       <section>
-        <div className="hero-enter container-page pb-4 pt-10 md:py-14">
+        {/* From md the quiz brings its own top padding: one gap under the lead, not two. */}
+        <div className="hero-enter container-page pb-4 pt-10 md:pb-0 md:pt-14">
           <p className="label">TAOMIQ</p>
           <h1 className="mt-3 max-w-3xl display-xl max-sm:text-[1.875rem] lg:text-5xl">{t.quiz.title}</h1>
           <p className="mt-3 max-w-xl text-muted-foreground">{t.quiz.lead}</p>
