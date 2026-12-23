@@ -35,7 +35,8 @@ export default async function FaqPage({ params }: PageProps<"/[locale]/faq">) {
       <JsonLd data={faqPage(t.faq.items, locale)} />
       <JsonLd data={breadcrumbList(locale, [{ name: t.faq.title, path: "/faq" }])} />
       <section>
-        <div className="container-page py-12 md:py-16">
+        {/* No padding below: the next block brings its own, so there is one gap under the lead, not two. */}
+        <div className="container-page pt-12 md:pt-16">
           <p className="label">TAOMIQ</p>
           <h1 className="mt-3 display-xl">{t.faq.title}</h1>
           <p className="mt-3 max-w-xl text-lg text-muted-foreground">{t.faq.lead}</p>

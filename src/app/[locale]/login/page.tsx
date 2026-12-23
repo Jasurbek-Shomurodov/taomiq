@@ -32,7 +32,8 @@ export default async function LoginPage({ params, searchParams }: PageProps<"/[l
   return (
     <PageTransition>
       <section>
-        <div className="container-page py-10 md:py-14">
+        {/* The form's own narrow column, so the title sits over the form; no padding below (the form brings its own). */}
+        <div className="container-page max-w-md pt-10 md:pt-14">
           <p className="label">TAOMIQ</p>
           <h1 className="mt-3 display-xl">{t.account.loginTitle}</h1>
           <p className="mt-3 max-w-xl text-muted-foreground">{t.account.loginLead}</p>

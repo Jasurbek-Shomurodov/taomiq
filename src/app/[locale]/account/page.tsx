@@ -39,7 +39,8 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/accou
   return (
     <PageTransition>
       <section>
-        <div className="container-page py-10 md:py-14">
+        {/* The cards' own column, so the title sits over them; no padding below (the cards bring their own). */}
+        <div className="container-page max-w-3xl pt-10 md:pt-14">
           <p className="label">TAOMIQ</p>
           <h1 className="mt-3 display-xl">{t.account.title}</h1>
           <p className="mt-3 max-w-xl text-muted-foreground">{t.account.lead}</p>
