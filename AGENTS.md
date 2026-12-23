@@ -15,4 +15,4 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Design: read DESIGN.md first
 
-- Before building or changing a screen, read `DESIGN.md` (roles, type, components, widths to check); review the result with `/dr`. `docs/design-references/` is inspiration only.
+- Before building or changing a screen, read `DESIGN.md` (roles, type, components, widths to check); review the result with `/dr`.

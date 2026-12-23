@@ -105,6 +105,4 @@ Don't
 
 1. Read this page, then the closest existing screen; reuse its components.
 2. Reach for a role utility or an `adm-*` class before an arbitrary value.
-3. `docs/design-references/` holds other brands' guides. They are for ideas on rhythm and hierarchy only; their
-   colours, fonts and names never enter TAOMIQ.
-4. Finish with `/dr diff`.
+3. Finish with `/dr diff`.

@@ -1,6 +1,5 @@
 @import "tailwindcss";
-/* The design guides quote other brands' class names and values: never a source of utilities. */
-@source not "../../docs/design-references";
+/* The review skill's files quote class names and values: never a source of utilities. */
 @source not "../../.claude";
 
 /* TAOMIQ brand tokens — Brandbook v1.0, section 04 */
