@@ -1,6 +1,6 @@
 import { Ban, CalendarDays, ReceiptText, ShoppingBag, UsersRound, Wallet } from "lucide-react";
 import { getAdminDictionary } from "@/i18n/admin";
-import { formatSum, htmlLang } from "@/i18n/config";
+import { formatSum, numberLang } from "@/i18n/config";
 import { requireOwner } from "@/lib/admin/auth";
 import { formatDayRange } from "@/lib/admin/finance/month";
 import { loadOverviewReport } from "@/lib/admin/report-queries";
@@ -33,7 +33,7 @@ export async function OverviewTab({ period, locale }: TabProps) {
   if (now.orders === 0 && now.placed === 0) return <ReportEmpty tab="overview" period={period} locale={locale} />;
 
   const days = (value: number | null) =>
-    value === null ? DASH : new Intl.NumberFormat(htmlLang[locale], { maximumFractionDigits: 1 }).format(value);
+    value === null ? DASH : new Intl.NumberFormat(numberLang[locale], { maximumFractionDigits: 1 }).format(value);
   const was = (text: string) => <span>{o.was(text)}</span>;
   const cancelledShare = shareOf(now.cancelled, now.placed);
   const cancelledBefore = shareOf(before.cancelled, before.placed);

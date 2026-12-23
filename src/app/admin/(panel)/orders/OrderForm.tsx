@@ -719,7 +719,7 @@ export function NewOrderForm({
               )}
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-sm text-adm-muted">{f.pricePerDay}</dt>
-                <dd className="tabular-nums text-adm-text">
+                <dd className="text-right tabular-nums text-adm-text">
                   {regularPerDay !== null && (
                     <>
                       <s className="text-adm-muted">
@@ -728,12 +728,12 @@ export function NewOrderForm({
                       </s>{" "}
                     </>
                   )}
-                  {perDay !== null ? sum(perDay) : "—"}
+                  <span className="whitespace-nowrap">{perDay !== null ? sum(perDay) : "—"}</span>
                 </dd>
               </div>
               <div className="flex items-baseline justify-between gap-3">
                 <dt className="text-sm text-adm-muted">{f.total}</dt>
-                <dd className="text-lg font-semibold tabular-nums text-adm-text" data-order-total-sum>
+                <dd className="whitespace-nowrap text-lg font-semibold tabular-nums text-adm-text" data-order-total-sum>
                   {perDay !== null && days !== null ? sum(perDay * days) : "—"}
                 </dd>
               </div>

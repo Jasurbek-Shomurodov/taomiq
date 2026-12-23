@@ -1069,7 +1069,8 @@ function OrderFormBody({
                 className="outline-none"
               >
                 <legend className="label text-muted-foreground">{t.duration}</legend>
-                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {/* Four across only where each card has room for "230 000 в день": from md to xl the summary column takes it. */}
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:max-md:grid-cols-4 xl:grid-cols-4">
                   {durations.map((d) => (
                     <Choice
                       key={d.days}
@@ -1084,20 +1085,22 @@ function OrderFormBody({
                     >
                       {/* A warm-tint tag with warm ink: its own surface, so it reads the same on the white card and the chosen (ink) one. */}
                       {d.is_trial && (
-                        <span className="label mb-1 inline-block rounded-full bg-warm-tint px-2 py-0.5 text-warm-ink">{t.trial}</span>
+                        <span className="label mb-1 mr-1.5 inline-block rounded-full bg-warm-tint px-2 py-0.5 text-warm-ink">{t.trial}</span>
                       )}
-                      {pctOf(d) > 0 && <DealBadge pct={pctOf(d)} className="mb-1 ml-1.5" />}
+                      {pctOf(d) > 0 && <DealBadge pct={pctOf(d)} className="mb-1" />}
                       <span className="block text-2xl font-bold leading-tight tracking-tight tabular-nums">
                         {d.days} <span className="text-base font-semibold tracking-normal">{daysWord(d.days)}</span>
                       </span>
                       <span className="mt-1 block text-xs tabular-nums opacity-75">
                         {pctOf(d) > 0 && (
-                          <s className="mr-1 opacity-75" data-regular-price>
+                          <s className="mr-1" data-regular-price>
                             <span className="sr-only">{promoWords.regularPrice}: </span>
                             {formatSum(pricePerDay(variant.price, d.markup_pct))}
                           </s>
                         )}
-                        <RollingNumber value={pricePerDay(variant.price, d.markup_pct, pctOf(d))} enter={false} /> {t.perDay}
+                        <span className="whitespace-nowrap">
+                          <RollingNumber value={pricePerDay(variant.price, d.markup_pct, pctOf(d))} enter={false} /> {t.perDay}
+                        </span>
                       </span>
                     </Choice>
                   ))}
@@ -1107,7 +1110,7 @@ function OrderFormBody({
                     value={custom && days !== null ? String(days) : ""}
                     checked={custom}
                     compact
-                    className="col-span-2 sm:col-span-4"
+                    className="col-span-2 sm:max-md:col-span-4 xl:col-span-4"
                     onChange={() => {
                       setCustom(true);
                       setDaysText(String(days ?? picked));

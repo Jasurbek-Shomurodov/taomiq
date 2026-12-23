@@ -1,4 +1,7 @@
 @import "tailwindcss";
+/* The design guides quote other brands' class names and values: never a source of utilities. */
+@source not "../../docs/design-references";
+@source not "../../.claude";
 
 /* TAOMIQ brand tokens — Brandbook v1.0, section 04 */
 @theme {
@@ -147,7 +150,7 @@
   --type-small: 14px;
   --type-caption: 13px;
   --type-micro: 12px;
-  --type-label: 11px;
+  --type-label: 12px;
   --weight-display: 700;
 
   /* Space: 4 px steps on an 8 px rhythm. */
@@ -630,7 +633,7 @@ h2[tabindex="-1"]:focus-visible {
 }
 
 @layer components {
-  /* Micro-label: eyebrows, field labels, key-figure labels. 11 px, uppercase, 0.08em, muted by default (a colour
+  /* Micro-label: eyebrows, field labels, key-figure labels. 12 px, uppercase, 0.08em, muted by default (a colour
      utility on the element wins). Inside the forest bands it keeps the band's text colour. */
   .label {
     font-size: var(--type-label);
@@ -752,7 +755,7 @@ h2[tabindex="-1"]:focus-visible {
   .btn-tracked {
     border-color: color-mix(in srgb, currentColor 45%, transparent);
     padding-inline: calc(1.6rem + 0.18em) 1.6rem;
-    font-size: 0.72rem;
+    font-size: var(--type-label);
     line-height: calc(0.95rem * 1.5 - 2px);
     letter-spacing: 0.18em;
     text-transform: uppercase;

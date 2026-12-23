@@ -1,4 +1,4 @@
-import { htmlLang, type Locale } from "@/i18n/config";
+import { numberLang, type Locale } from "@/i18n/config";
 
 /*
  * Bank fee rates per payment method (migration 0024, public.finance_fee_rates): what the bank keeps of a payment by
@@ -39,7 +39,7 @@ export function readFeeRateInput(raw: string): number | null {
 
 /** Basis points as a percent in the panel's language: 150 → "1,5 %". */
 export function formatFeeRate(bp: number, locale: Locale): string {
-  return new Intl.NumberFormat(htmlLang[locale], { style: "percent", maximumFractionDigits: 2 }).format(bp / 10000);
+  return new Intl.NumberFormat(numberLang[locale], { style: "percent", maximumFractionDigits: 2 }).format(bp / 10000);
 }
 
 /** The rate of a method in force on a day: the row with the latest effective_from on or before it; null when none. */

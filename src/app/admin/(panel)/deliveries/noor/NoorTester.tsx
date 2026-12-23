@@ -4,7 +4,7 @@ import { ExternalLink, LoaderCircle, RefreshCw } from "lucide-react";
 import { useId, useMemo, useRef, useState, useSyncExternalStore, useTransition, type InputHTMLAttributes, type ReactNode } from "react";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
-import { formatSum, htmlLang, type Locale } from "@/i18n/config";
+import { formatSum, numberLang, type Locale } from "@/i18n/config";
 import { formatPhone } from "@/lib/admin/orders";
 import { formatDateTime, formatDay } from "@/lib/dates";
 import { noorCancel, noorCheck, noorDayRows, noorPrice, noorRecent, noorSend } from "@/lib/delivery/noor-actions";
@@ -637,7 +637,7 @@ export function NoorTester({
                     value:
                       priced.distance === null
                         ? "—"
-                        : n.km(new Intl.NumberFormat(htmlLang[locale], { maximumFractionDigits: 1 }).format(priced.distance / 1000)),
+                        : n.km(new Intl.NumberFormat(numberLang[locale], { maximumFractionDigits: 1 }).format(priced.distance / 1000)),
                   },
                   { label: n.etaPickup, value: moment(priced.etaPickup, locale) },
                   { label: n.etaDelivery, value: moment(priced.etaDelivery, locale) },

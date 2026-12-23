@@ -159,7 +159,7 @@ export function PauseSheet({
         type="button"
         aria-haspopup="dialog"
         onClick={open}
-        className="btn btn-secondary mt-4 min-h-12 w-full sm:w-auto"
+        className="btn btn-secondary mt-4 min-h-12 w-full sm:mr-3 sm:w-auto"
       >
         {p.open}
       </button>
@@ -234,7 +234,7 @@ export function PauseSheet({
                             {short(cell.day)}, {p.paused}
                           </span>
                           <span aria-hidden="true">{date}</span>
-                          {month && <span aria-hidden="true" className="text-[0.65rem] leading-none">{month}</span>}
+                          {month && <span aria-hidden="true" className="text-xs leading-none">{month}</span>}
                         </span>
                       );
                     }
@@ -255,7 +255,7 @@ export function PauseSheet({
                       >
                         <span aria-hidden="true">{date}</span>
                         {month && (
-                          <span aria-hidden="true" className="text-[0.65rem] font-normal leading-none">
+                          <span aria-hidden="true" className="text-xs font-normal leading-none">
                             {month}
                           </span>
                         )}

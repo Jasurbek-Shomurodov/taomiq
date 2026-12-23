@@ -290,12 +290,12 @@ export function DishesBrowser({
                     {/* Both names whole, wrapping (docs/plans/admin-ux-pass.md, A2); the energy at the right, as a
                         price on a menu card. */}
                     <div className="flex items-start justify-between gap-3">
-                      <h3
+                      <h2
                         id={`dish-${dish.id}`}
                         className="min-w-0 font-semibold leading-snug text-adm-text [overflow-wrap:anywhere]"
                       >
                         {dish.title}
-                      </h3>
+                      </h2>
                       <p className="shrink-0 text-right leading-snug tabular-nums">
                         <b className="font-semibold text-adm-text">
                           {dish.kcal} {t.common.kcal}

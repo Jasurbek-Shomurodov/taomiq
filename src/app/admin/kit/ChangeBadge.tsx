@@ -1,10 +1,10 @@
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
-import { htmlLang, type Locale } from "@/i18n/config";
+import { numberLang, type Locale } from "@/i18n/config";
 import { Badge } from "./Badge";
 
 /** A share or a change as a percentage in the panel's language: 0.34 → "34 %", with `signed` 0.12 → "+12 %". */
 export function formatPercent(fraction: number, locale: Locale, signed = false): string {
-  return new Intl.NumberFormat(htmlLang[locale], {
+  return new Intl.NumberFormat(numberLang[locale], {
     style: "percent",
     maximumFractionDigits: 0,
     signDisplay: signed ? "exceptZero" : "auto",

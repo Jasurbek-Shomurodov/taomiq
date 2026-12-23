@@ -1,6 +1,6 @@
 import { Trophy, Waypoints } from "lucide-react";
 import { getAdminDictionary } from "@/i18n/admin";
-import { htmlLang, type Locale } from "@/i18n/config";
+import { numberLang, type Locale } from "@/i18n/config";
 import { requireOwner } from "@/lib/admin/auth";
 import {
   moneyFlow,
@@ -211,7 +211,7 @@ export async function MoneyFlowPanel({ from, to, locale }: { from: string; to: s
     );
   }
 
-  const percent = new Intl.NumberFormat(htmlLang[locale], { style: "percent", maximumFractionDigits: 0 });
+  const percent = new Intl.NumberFormat(numberLang[locale], { style: "percent", maximumFractionDigits: 0 });
 
   return (
     <Panel title={title} description={fl.lead}>

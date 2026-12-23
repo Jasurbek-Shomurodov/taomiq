@@ -55,7 +55,7 @@ export function MobileCtaBar({
             <p className="min-w-0 text-sm leading-tight text-muted-foreground">
               {labels.from}{" "}
               <span className="whitespace-nowrap text-xl font-bold tracking-tight text-foreground tabular-nums">{formatSum(fromPrice)}</span>{" "}
-              {labels.perDay}
+              <span className="whitespace-nowrap">{labels.perDay}</span>
             </p>
           ) : (
             <span />

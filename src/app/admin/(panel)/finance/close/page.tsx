@@ -12,7 +12,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
-import { htmlLang, type Locale } from "@/i18n/config";
+import { numberLang, type Locale } from "@/i18n/config";
 import { requireOwner } from "@/lib/admin/auth";
 import {
   closedSummary,
@@ -527,7 +527,7 @@ function SettingsPanel({
     const value = settings?.[name] ?? null;
     if (value === null) return s.notSet;
     return name === "taxRatePct"
-      ? `${new Intl.NumberFormat(htmlLang[locale], { maximumFractionDigits: 2 }).format(value)} %`
+      ? `${new Intl.NumberFormat(numberLang[locale], { maximumFractionDigits: 2 }).format(value)} %`
       : sumText(value, t);
   };
   return (

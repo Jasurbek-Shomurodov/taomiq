@@ -2,7 +2,7 @@ import { Banknote, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getAdminDictionary } from "@/i18n/admin";
-import { formatSum, htmlLang, locales } from "@/i18n/config";
+import { formatSum, htmlLang, numberLang, locales } from "@/i18n/config";
 import { requireStaff, requireStockAccess } from "@/lib/admin/auth";
 import { foldSearchText } from "@/lib/admin/dish-status";
 import {
@@ -86,7 +86,7 @@ export default async function IngredientsPage({ searchParams }: PageProps<"/admi
   const categoryIcon = new Map(categories.map((c) => [c.id, c.icon]));
   const collator = new Intl.Collator(htmlLang[locale]);
   // One decimal at most, as the columns hold it, written the reader's way ("3,6").
-  const decimal = new Intl.NumberFormat(htmlLang[locale], { maximumFractionDigits: 1 });
+  const decimal = new Intl.NumberFormat(numberLang[locale], { maximumFractionDigits: 1 });
   const items: IngredientListItem[] = ingredients
     .map((ingredient) => ({
       id: ingredient.id,

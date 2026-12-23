@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { RollingNumber } from "@/components/motion/RollingNumber";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
-import { formatSum, htmlLang, type Locale } from "@/i18n/config";
+import { formatSum, numberLang, type Locale } from "@/i18n/config";
 import type { Tone } from "../../kit/Badge";
 import { HelpButton } from "./HelpButton";
 
@@ -43,7 +43,7 @@ export function Money({ value, t, className = "" }: { value: number; t: AdminDic
 /** A percentage (12.5 means 12.5 %) in the panel's language: one decimal under 10, whole above; "—" for null. */
 export function pct(value: number | null, locale: Locale): string {
   if (value === null || !Number.isFinite(value)) return DASH;
-  return new Intl.NumberFormat(htmlLang[locale], {
+  return new Intl.NumberFormat(numberLang[locale], {
     style: "percent",
     maximumFractionDigits: Math.abs(value) < 10 ? 1 : 0,
   }).format(value / 100);
@@ -52,7 +52,7 @@ export function pct(value: number | null, locale: Locale): string {
 /** A change in percent with its sign: "+12 %", "−3,5 %"; "—" for null. */
 export function signedPct(value: number | null, locale: Locale): string {
   if (value === null || !Number.isFinite(value)) return DASH;
-  return new Intl.NumberFormat(htmlLang[locale], {
+  return new Intl.NumberFormat(numberLang[locale], {
     style: "percent",
     maximumFractionDigits: Math.abs(value) < 10 ? 1 : 0,
     signDisplay: "exceptZero",

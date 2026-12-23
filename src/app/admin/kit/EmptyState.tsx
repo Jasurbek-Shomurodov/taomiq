@@ -16,7 +16,7 @@ export function EmptyState({
   return (
     <div className="adm-empty">
       <Icon aria-hidden="true" />
-      {title && <h3>{title}</h3>}
+      {title && <h2>{title}</h2>}
       {children && <p>{children}</p>}
       {action}
     </div>

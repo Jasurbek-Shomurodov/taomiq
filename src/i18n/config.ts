@@ -24,6 +24,12 @@ export function storedLocale(value: unknown): Locale | null {
 /** BCP 47 tag for <html lang>, hreflang and schema.org inLanguage. */
 export const htmlLang: Record<Locale, string> = { uz: "uz-Latn", ru: "ru", en: "en" };
 
+/**
+ * The language for Intl.NumberFormat. Uzbek writes figures as Russian does ("1 234,5"), and Chrome ships no Uzbek number
+ * data: asked for uz-Latn it answers "1,234.5", so the page differed from the server's and was drawn twice.
+ */
+export const numberLang: Record<Locale, string> = { uz: "ru", ru: "ru", en: "en" };
+
 /** Open Graph locale. */
 export const ogLocale: Record<Locale, string> = { uz: "uz_UZ", ru: "ru_UZ", en: "en_US" };
 

@@ -93,7 +93,7 @@ export function Header({ locale, t }: { locale: Locale; t: Dictionary }) {
  * same rhythm (gap 0 instead of 8 px); from md the compact 20 px lines with an 8 px gap as before.
  */
 const FOOTER_LIST = "flex flex-col max-md:gap-0 md:gap-2";
-const FOOTER_LINK = "link self-start hover:text-foreground max-md:min-h-11 max-md:py-3";
+const FOOTER_LINK = "link self-start hover:text-foreground max-md:min-h-11 max-md:min-w-11 max-md:py-3";
 
 export function Footer({
   locale,
@@ -109,11 +109,11 @@ export function Footer({
     <footer className="border-t border-border bg-background text-muted-foreground">
       <div className="container-page grid grid-cols-2 gap-8 py-12 md:grid-cols-4">
         <div className="col-span-2 md:col-span-1">
-          {/* 144 px on phones, where 208 px with its tagline took most of the screen (docs/plans/landing-conversion.md,
+          {/* 144 px on phones and tablets (a tablet's column is narrower than 208 px), where on a phone 208 px with its tagline took most of the screen (docs/plans/landing-conversion.md,
               slice 3); two sizes rather than a CSS scale, so the ring keeps its drawn stroke. One is display: none. */}
           <Link href={`/${locale}`} className="inline-block">
-            <Lockup tagline width={144} onDark={false} className="md:hidden" />
-            <Lockup tagline width={208} onDark={false} className="max-md:hidden" />
+            <Lockup tagline width={144} onDark={false} className="lg:hidden" />
+            <Lockup tagline width={208} onDark={false} className="max-lg:hidden" />
           </Link>
           <p className="mt-5 text-sm">{t.footer.tagline}</p>
         </div>
@@ -128,7 +128,7 @@ export function Footer({
             ))}
           </nav>
           <nav aria-label={t.goals.label} className={FOOTER_LIST}>
-            <p className="label text-foreground">{t.goals.label}</p>
+            <p className="label text-foreground max-md:flex max-md:min-h-11 max-md:items-center">{t.goals.label}</p>
             {GOAL_PAGES.map((goal) => (
               <Link key={goal} href={`/${locale}/goals/${goal}`} className={FOOTER_LINK}>
                 {t.goals.pages[goal].short}

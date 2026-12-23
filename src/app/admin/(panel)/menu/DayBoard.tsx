@@ -22,7 +22,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import { RollingNumber } from "@/components/motion/RollingNumber";
 import { getAdminDictionary } from "@/i18n/admin";
-import { htmlLang, type Locale } from "@/i18n/config";
+import { numberLang, type Locale } from "@/i18n/config";
 import type { FormState } from "@/lib/admin/actions";
 import { saveMenuBoardDay } from "@/lib/admin/menu-actions";
 import {
@@ -1045,7 +1045,7 @@ function LevelTotals({
 }) {
   const t = getAdminDictionary(locale);
   const m = t.menu;
-  const number = new Intl.NumberFormat(htmlLang[locale]);
+  const number = new Intl.NumberFormat(numberLang[locale]);
 
   // Under lg (one program on a phone or a tablet) each level is two short lines, so the first meal shows on the first
   // screen: "1800 ккал · 1 170 / 1 800" with print as an icon, the bar, then the two badges in the small size. From lg

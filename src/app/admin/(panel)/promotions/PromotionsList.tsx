@@ -98,9 +98,9 @@ export function PromotionsList({
                       {tp.states[card.state]}
                     </Badge>
                   </div>
-                  <h3 id={`promotion-${card.id}`} className="mt-1 font-semibold leading-snug text-adm-text [overflow-wrap:anywhere]">
+                  <h2 id={`promotion-${card.id}`} className="mt-1 font-semibold leading-snug text-adm-text [overflow-wrap:anywhere]">
                     {card.name}
-                  </h3>
+                  </h2>
                   <p className="adm-caption">{card.durations}</p>
                   <p className="adm-caption">{card.programs}</p>
                   <p className="adm-caption tabular-nums">{card.dates}</p>

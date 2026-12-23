@@ -43,7 +43,7 @@ export function ProgramPrices({
   const pctOf = (d: Duration) => promotionPct(promotions, program.id, d.days);
   const dealBadge = (d: Duration) => {
     const pct = pctOf(d);
-    return pct > 0 ? <DealBadge pct={pct} className="ml-2" /> : null;
+    return pct > 0 ? <DealBadge pct={pct} /> : null;
   };
   /** The regular price struck through, before the price with the promotion; nothing without one. */
   const wasPrice = (variant: Program["variants"][number], d: Duration) =>
@@ -72,14 +72,15 @@ export function ProgramPrices({
                 return (
                   <div key={d.days} className="flex items-baseline justify-between gap-4 py-3">
                     <dt className="text-sm text-foreground">
-                      {durationLabel(d)}
+                      <span className="mr-2">{durationLabel(d)}</span>
                       {dealBadge(d)}
                     </dt>
                     <dd className="text-right">
                       {wasPrice(variant, d)}
                       <span className="font-semibold text-foreground">{formatSum(perDay)}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {t.durations.perDay} · {totalFor(perDay, d)}
+                        <span className="block">{t.durations.perDay}</span>
+                        <span className="block whitespace-nowrap">{totalFor(perDay, d)}</span>
                       </span>
                     </dd>
                   </div>
@@ -102,7 +103,7 @@ export function ProgramPrices({
               <th className="label p-4 text-muted-foreground">{t.programs.levels}</th>
               {durations.map((d) => (
                 <th key={d.days} className="label p-4 text-muted-foreground">
-                  {durationLabel(d)}
+                  <span className="mr-2">{durationLabel(d)}</span>
                   {dealBadge(d)}
                 </th>
               ))}

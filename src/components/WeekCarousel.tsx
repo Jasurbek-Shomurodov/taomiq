@@ -328,14 +328,14 @@ export function WeekCarousel({
                       <span className="tabular text-sm font-semibold text-foreground">{card.kcal}</span>
                     </span>
                     {card.today && (
-                      <span className="mt-2 self-start rounded-full bg-warm-tint px-2 py-0.5 text-[11px] font-semibold uppercase tracking-label text-warm-ink">
+                      <span className="mt-2 self-start rounded-full bg-warm-tint px-2 py-0.5 text-xs font-semibold uppercase tracking-label text-warm-ink">
                         {card.today}
                       </span>
                     )}
                     <span className="mt-4 grid gap-3">
                       {card.meals.map((meal, i) => (
                         <span key={i} className="grid gap-0.5 border-t border-border pt-3 first:border-t-0 first:pt-0">
-                          <span className="text-[11px] font-semibold uppercase tracking-label text-muted-foreground">
+                          <span className="text-xs font-semibold uppercase tracking-label text-muted-foreground">
                             {meal.slot}
                           </span>
                           <span className="line-clamp-2 text-sm font-medium leading-snug text-foreground">{meal.name}</span>

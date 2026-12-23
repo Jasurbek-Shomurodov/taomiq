@@ -193,12 +193,12 @@ export function EquipmentBrowser({
                   </span>
                   <div className="adm-photo-card-body">
                     <div className="flex items-start justify-between gap-3">
-                      <h3
+                      <h2
                         id={`equipment-${item.id}`}
                         className="min-w-0 font-semibold leading-snug text-adm-text [overflow-wrap:anywhere]"
                       >
                         {item.name}
-                      </h3>
+                      </h2>
                       {item.archived && (
                         <Badge tone="neutral" className="shrink-0">
                           {te.archivedBadge}

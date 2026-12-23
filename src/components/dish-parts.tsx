@@ -64,7 +64,7 @@ export function DishDataLine({
     </>
   );
   return (
-    <p className={`text-[0.72rem] font-medium leading-relaxed tracking-[0.12em] text-muted-foreground tabular-nums ${className}`}>
+    <p className={`text-xs font-medium leading-relaxed tracking-[0.12em] text-muted-foreground tabular-nums ${className}`}>
       <span className="whitespace-nowrap font-semibold text-foreground">
         {kcal} {labels.kcal}
       </span>
@@ -94,7 +94,7 @@ export function DishBadges({ badges, className = "" }: { badges: readonly string
       {badges.map((badge) => (
         <li
           key={badge}
-          className="inline-flex h-5 items-center rounded-full bg-warm-tint px-2 text-[0.7rem] font-semibold leading-none text-warm-ink"
+          className="inline-flex h-5 items-center rounded-full bg-warm-tint px-2 text-xs font-semibold leading-none text-warm-ink"
         >
           {badge}
         </li>

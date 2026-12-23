@@ -14,7 +14,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { createElement, Suspense, type ReactNode } from "react";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
-import { formatSum, htmlLang, type Locale } from "@/i18n/config";
+import { formatSum, numberLang, type Locale } from "@/i18n/config";
 import { formatDay } from "@/lib/dates";
 import { requireOwner } from "@/lib/admin/auth";
 import { categoryIcon, isExpenseCategory } from "@/lib/admin/finance/categories";
@@ -612,7 +612,7 @@ function EstimatePanel({
     taxRatePct: settings.taxRatePct,
   });
   const percent = (value: number) =>
-    new Intl.NumberFormat(htmlLang[locale], { style: "percent", maximumFractionDigits: 2 }).format(value / 100);
+    new Intl.NumberFormat(numberLang[locale], { style: "percent", maximumFractionDigits: 2 }).format(value / 100);
 
   return (
     <Panel title={e.title} description={left > 0 ? e.lead(left) : e.leadLastDay} actions={settingsLink}>

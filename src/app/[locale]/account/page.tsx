@@ -309,7 +309,7 @@ async function MyOrders({ locale, t }: { locale: Locale; t: Dictionary }) {
               <Link
                 href={renewHref}
                 aria-label={`${a.renew}: ${order.program_name} ${order.kcal} ${o.kcal}`}
-                className={`btn mt-4 min-h-12 w-full sm:w-auto ${
+                className={`btn mt-4 min-h-12 w-full sm:mr-3 sm:w-auto ${
                   order.number === primaryRenew ? "btn-primary" : "btn-secondary"
                 }`}
               >

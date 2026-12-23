@@ -321,12 +321,12 @@ export function TechCardsBrowser({
                   </span>
                   <div className="adm-photo-card-body">
                     <div className="flex items-start justify-between gap-3">
-                      <h3
+                      <h2
                         id={`tech-card-${item.id}`}
                         className="min-w-0 font-semibold leading-snug text-adm-text [overflow-wrap:anywhere]"
                       >
                         {item.title}
-                      </h3>
+                      </h2>
                       {/* The portion's cost at the right, as a price on a menu card (owners and managers). */}
                       {stock && (
                         <p className="shrink-0 text-right leading-snug tabular-nums">

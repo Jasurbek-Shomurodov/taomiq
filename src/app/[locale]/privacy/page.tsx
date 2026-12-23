@@ -23,8 +23,8 @@ export default async function PrivacyPage({ params }: PageProps<"/[locale]/priva
       <section>
         <div className="container-page py-12 md:py-16">
           <p className="label">TAOMIQ</p>
-          {/* 28 px on phones: "конфиденциальности" fits a 360 px screen whole. */}
-          <h1 className="mt-3 display-xl max-sm:text-[1.75rem]">{t.privacy.title}</h1>
+          {/* 28 px on phones, 24 px under 360: "конфиденциальности" stays whole at both. */}
+          <h1 className="mt-3 display-xl max-sm:text-[1.75rem] max-[22.4rem]:text-[1.5rem]">{t.privacy.title}</h1>
           <p className="mt-3 max-w-xl text-muted-foreground">{t.privacy.lead}</p>
         </div>
       </section>

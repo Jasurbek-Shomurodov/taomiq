@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { RollingNumber } from "@/components/motion/RollingNumber";
 import { getAdminDictionary } from "@/i18n/admin";
-import { htmlLang, type Locale } from "@/i18n/config";
+import { numberLang, type Locale } from "@/i18n/config";
 import { requireStaff } from "@/lib/admin/auth";
 import { allergenName, allergenWords } from "@/lib/allergens";
 import {
@@ -78,7 +78,7 @@ export default async function KitchenPage({ searchParams }: PageProps<"/admin/ki
   const dayText = formatDay(date.day, locale);
   const heading = t.kitchen.heading(dayText, data.cycleDay);
   const selfHref = `${BASE_PATH}?date=${date.day}`;
-  const kgFormat = new Intl.NumberFormat(htmlLang[locale], { maximumFractionDigits: 2 });
+  const kgFormat = new Intl.NumberFormat(numberLang[locale], { maximumFractionDigits: 2 });
   const kg = (grams: number) => kgFormat.format(grams / 1000);
   const ordersOk = data.orders !== null;
   const levelName = (label: string | null) => label ?? (data.variants === null ? DASH : t.kitchen.unknownLevel);

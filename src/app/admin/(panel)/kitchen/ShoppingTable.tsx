@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getAdminDictionary } from "@/i18n/admin";
-import { formatSum, htmlLang, type Locale } from "@/i18n/config";
+import { formatSum, numberLang, type Locale } from "@/i18n/config";
 import { formatQuantity } from "@/lib/admin/purchases";
 import type { ShoppingLine, ShoppingList, UncountedDish } from "@/lib/admin/tech-cards";
 import { localized } from "@/lib/data/localized";
@@ -93,7 +93,7 @@ export function ShoppingWarnings({ list, locale }: { list: ShoppingList; locale:
 function UncountedLine({ dish, locale }: { dish: UncountedDish; locale: Locale }) {
   const t = getAdminDictionary(locale);
   const ts = t.shopping;
-  const kg = new Intl.NumberFormat(htmlLang[locale], { maximumFractionDigits: 2 }).format(dish.grams / 1000);
+  const kg = new Intl.NumberFormat(numberLang[locale], { maximumFractionDigits: 2 }).format(dish.grams / 1000);
   const name = localized(dish, "name", locale) || t.kitchen.unknownDish;
   return (
     <span className="mt-1 block font-normal">

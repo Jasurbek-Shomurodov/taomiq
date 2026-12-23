@@ -1,6 +1,6 @@
 import { CalendarX2, Hourglass, Repeat, Timer } from "lucide-react";
 import { getAdminDictionary } from "@/i18n/admin";
-import { htmlLang } from "@/i18n/config";
+import { numberLang } from "@/i18n/config";
 import { requireOwner } from "@/lib/admin/auth";
 import { loadRenewalsReport } from "@/lib/admin/report-queries";
 import { renewalRate, type RenewalsReport } from "@/lib/admin/reports";
@@ -37,7 +37,7 @@ export async function RenewalsTab({ period, locale }: TabProps) {
   const gap =
     report.avg_gap_days === null
       ? DASH
-      : r.gapValue(new Intl.NumberFormat(htmlLang[locale], { maximumFractionDigits: 1 }).format(report.avg_gap_days));
+      : r.gapValue(new Intl.NumberFormat(numberLang[locale], { maximumFractionDigits: 1 }).format(report.avg_gap_days));
 
   return (
     <>

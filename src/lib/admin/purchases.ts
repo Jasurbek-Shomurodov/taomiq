@@ -1,4 +1,4 @@
-import { htmlLang, type Locale } from "@/i18n/config";
+import { numberLang, type Locale } from "@/i18n/config";
 import { addDays } from "@/lib/order/rules";
 import { FINANCE_LIMITS, PAYMENT_METHODS, isPaymentMethod, type PaymentMethod } from "./finance/categories";
 import { isIngredientUnit, type IngredientUnit } from "./ingredients";
@@ -93,7 +93,7 @@ export function quantityText(milli: number): string {
 export function formatQuantity(milli: number, locale: Locale): string {
   const whole = Math.floor(milli / 1000);
   const fraction = String(milli % 1000).padStart(3, "0").replace(/0+$/, "");
-  const grouped = new Intl.NumberFormat(htmlLang[locale], { maximumFractionDigits: 0 }).format(whole);
+  const grouped = new Intl.NumberFormat(numberLang[locale], { maximumFractionDigits: 0 }).format(whole);
   // Russian and Uzbek write a decimal comma.
   return fraction ? `${grouped},${fraction}` : grouped;
 }

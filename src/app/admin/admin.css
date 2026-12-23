@@ -28,6 +28,8 @@
    Control heights do not follow the text. */
 .admin {
   --adm-type-step: 0px;
+  /* Paper keeps its 11 px micro-labels (the site's are 12 px since 23 December 2026); the screen size is below. */
+  --type-label: 11px;
   /* The back office's text font is Inter (admin/layout.tsx loads it; docs/plans/admin-ux-pass.md, slice 8), on screen
      and on its printed sheets. Set here, on the admin <body>, so everything that reads --font-sans inside it follows
      (the body's own font-family, the font-sans utility, the kit); the customer site's --font-sans is not touched. */
