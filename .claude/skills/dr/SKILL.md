@@ -32,7 +32,7 @@ node .claude/skills/dr/scripts/dr-sweep.mjs --port 5788 --out <scratch>/ru393 --
 node scripts/check-contrast.mjs
 ```
 
-Sizes: 320x568, 393x660, 768x1024, 1440x900, 2494x1289. Russian at every size, uz and en at 393. Both themes at 393 and
+Sizes: 320x568, 393x660, 768x1024, 1024x768 (where the desktop layout starts: the tightest it gets), 1440x900, 2494x1289. Russian at every size, uz and en at 393. Both themes at 393 and
 1440. After an edit the server must be restarted: it serves a build. Stop it when done.
 
 ## 2. Look

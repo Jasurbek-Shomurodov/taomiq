@@ -27,7 +27,7 @@ const out = resolve(arg("out", "test-results/dr"));
 const only = list("only", "");
 const themes = list("themes", "light,dark");
 const langs = list("langs", "ru,uz,en");
-const sizes = list("sizes", "320x568,393x660,768x1024,1440x900,2494x1289").map((s) => s.split("x").map(Number));
+const sizes = list("sizes", "320x568,393x660,768x1024,1024x768,1440x900,2494x1289").map((s) => s.split("x").map(Number));
 const all = !flag("site") && !flag("admin") && !flag("customer");
 mkdirSync(out, { recursive: true });
 

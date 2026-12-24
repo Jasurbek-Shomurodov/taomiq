@@ -67,14 +67,16 @@ export function ProgramPrices({
             <li key={variant.id} className="card">
               <details className="disclosure group" open={index === 0}>
                 <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 px-5 py-4">
-                  <span className="min-w-0 flex-1">
-                    <h3 className="display-md text-foreground tabular-nums">
+                  {/* The heading is the summary's own child (a heading inside a <span> is not valid HTML), so a screen
+                      reader's list of headings keeps every level. */}
+                  <h3 className="min-w-0 flex-1">
+                    <span className="display-md block text-foreground tabular-nums">
                       {variant.kcal} <span className="text-base text-muted-foreground">{t.programs.kcal}</span>
-                    </h3>
-                    <span className="mt-1 block text-xs text-muted-foreground">
+                    </span>
+                    <span className="mt-1 block text-xs font-normal tracking-normal text-muted-foreground">
                       {variant.meals_per_day} {plural(variant.meals_per_day, t.programs.mealForms, locale)}
                     </span>
-                  </span>
+                  </h3>
                   {durations.length > 0 && (
                     <span className="shrink-0 text-right text-xs text-muted-foreground tabular-nums" data-price-from>
                       <span className="block whitespace-nowrap">

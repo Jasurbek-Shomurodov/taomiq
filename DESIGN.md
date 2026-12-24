@@ -99,7 +99,7 @@ Don't
 
 ## 9. Widths to check
 
-320 (nothing broken), **393 × 660** (main phone), 768, 1440, **2494** (the owner's window). Light and dark.
+320 (nothing broken), **393 × 660** (main phone), 768, 1024 (the desktop layout at its tightest), 1440, **2494** (the owner's window). Light and dark.
 
 ## 10. For agents
 

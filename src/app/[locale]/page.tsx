@@ -355,13 +355,13 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           instead of leaving a third of the row empty. */}
       <section
         id="faq"
-        className="container-page scroll-mt-20 py-16 md:py-20 lg:grid lg:scroll-mt-28 lg:grid-cols-[minmax(0,1fr)_48rem] lg:grid-rows-[auto_1fr] lg:gap-x-12"
+        className="container-page scroll-mt-20 py-16 md:py-20 lg:scroll-mt-28 xl:grid xl:grid-cols-[minmax(0,1fr)_48rem] xl:grid-rows-[auto_1fr] xl:gap-x-12"
       >
         <h2 className="reveal display-lg text-foreground">{t.faq.title}</h2>
-        <div className="mt-8 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
+        <div className="mt-8 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:mt-0">
           <FaqList items={t.faq.items} />
         </div>
-        <Link href={`/${locale}/faq`} className="btn btn-secondary mt-8 lg:col-start-1 lg:row-start-2 lg:mt-6 lg:self-start lg:justify-self-start">
+        <Link href={`/${locale}/faq`} className="btn btn-secondary mt-8 xl:col-start-1 xl:row-start-2 xl:mt-6 xl:self-start xl:justify-self-start">
           {t.faq.all}
           <ArrowRight aria-hidden className="cta-arrow size-4" />
         </Link>
