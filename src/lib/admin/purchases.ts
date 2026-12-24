@@ -89,13 +89,13 @@ export function quantityText(milli: number): string {
   return fraction ? `${whole}.${fraction}` : String(whole);
 }
 
-/** Thousandths as a person reads it in their language: "12,5" (ru, uz), grouped thousands. */
+/** Thousandths as a person reads it in their language: "1 234,5" (ru, uz), "1,234.5" (en), grouped thousands. */
 export function formatQuantity(milli: number, locale: Locale): string {
   const whole = Math.floor(milli / 1000);
   const fraction = String(milli % 1000).padStart(3, "0").replace(/0+$/, "");
   const grouped = new Intl.NumberFormat(numberLang[locale], { maximumFractionDigits: 0 }).format(whole);
-  // Russian and Uzbek write a decimal comma.
-  return fraction ? `${grouped},${fraction}` : grouped;
+  // Russian and Uzbek write a decimal comma; English a point, its comma being the thousands separator.
+  return fraction ? `${grouped}${locale === "en" ? "." : ","}${fraction}` : grouped;
 }
 
 /** A whole UZS amount typed with spaces ("70 000") → the number, or null. */
