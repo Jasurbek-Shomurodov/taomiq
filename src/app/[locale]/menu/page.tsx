@@ -274,9 +274,11 @@ async function MenuBrowser({
                   const on = flagged.includes(key);
                   const next = on ? flagged.filter((k) => k !== key) : normalizeTags([...flagged, key]);
                   return (
+                    // Every combination is an address of its own: crawlers stay out (src/app/robots.ts).
                     <Link
                       key={key}
                       href={href({ allergens: next })}
+                      rel="nofollow"
                       scroll={false}
                       aria-current={on || undefined}
                       data-selected={on || undefined}
@@ -290,6 +292,7 @@ async function MenuBrowser({
                 {flagged.length > 0 && (
                   <Link
                     href={href({ allergens: [] })}
+                    rel="nofollow"
                     scroll={false}
                     className="press inline-flex min-h-11 items-center px-2 text-sm font-semibold text-foreground underline decoration-foreground/30 underline-offset-4"
                   >

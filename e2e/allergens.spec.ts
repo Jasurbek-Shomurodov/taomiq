@@ -176,6 +176,9 @@ test("menu: ?allergens= outlines the dishes holding them, on the server, with th
   await expect(filter.getByRole("link", { name: allergenName("milk", "ru") })).toHaveAttribute("aria-current", "true");
   await expect(filter.getByRole("link", { name: allergenName("fish", "ru") })).not.toHaveAttribute("aria-current", "true");
 
+  // Crawlers are kept out of the filter's combinations: every link in it is nofollow.
+  await expect(filter.locator('a:not([rel~="nofollow"])')).toHaveCount(0);
+
   // Another day keeps the filter.
   await page.locator('a[href$="day=2"]').first().click();
   await expect(page).toHaveURL(/[?&]allergens=milk,nuts&day=2$/);

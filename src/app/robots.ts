@@ -22,11 +22,19 @@ const NAMED_CRAWLERS = [
 ];
 
 /**
+ * The menu's allergen filter (?allergens=milk,nuts). Every combination of allergens is its own address, times every
+ * program, level, day and language, each rendered per request: in December 2026 AI crawlers walking them used most of
+ * the hosting's CPU allowance. The menu, its programs, levels and days without the filter stay open. The filter's links
+ * are also rel="nofollow" (src/app/[locale]/menu/page.tsx).
+ */
+const ALLERGEN_FILTER = "/*?*allergens=";
+
+/**
  * Never pages: the back office path (404 on this host), the API, the sign-in callback and the analytics path.
  * The order, success and account pages are not blocked here: crawlers must be able to fetch them to see their
  * `noindex` (a blocked URL can still be indexed from links, without its content).
  */
-const DISALLOW = ["/admin", "/api/", "/auth/", ANALYTICS_PATH];
+const DISALLOW = ["/admin", "/api/", "/auth/", ANALYTICS_PATH, ALLERGEN_FILTER];
 
 /**
  * The public host's robots.txt. The admin host answers its own (src/app/admin/robots.txt/route.ts: everything

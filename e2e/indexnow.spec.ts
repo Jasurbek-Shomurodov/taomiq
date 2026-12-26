@@ -145,7 +145,7 @@ test("robots.txt: search and AI crawlers allowed by name, private paths disallow
   const groups = text.split(/\n\s*\n/).filter((block) => block.includes("User-Agent:"));
   expect(groups.length).toBeGreaterThan(1);
   for (const group of groups) {
-    for (const line of ["Allow: /", "Disallow: /admin", "Disallow: /api/", "Disallow: /auth/", "Disallow: /k7r2"]) {
+    for (const line of ["Allow: /", "Disallow: /admin", "Disallow: /api/", "Disallow: /auth/", "Disallow: /k7r2", "Disallow: /*?*allergens="]) {
       expect(group, line).toContain(line);
     }
     // Pages with their own noindex stay fetchable, so crawlers can read it.
