@@ -69,7 +69,8 @@
 //  - Menu day board (e2e/admin-menu-board.spec.ts, docs/plans/menu-day-board.md): a staff session whose id contains
 //    "-board-" sees two programs (BALANCE 1800 / 2200 and LIGHT 1200 with four meals / 1500) and a menu of its own,
 //    kept per session: GET, POST (upsert on variant_id, cycle_day, slot) and DELETE (id=in.) of /rest/v1/menu_items,
-//    with eq. and in. filters, and GET /rest/v1/program_variants. Its menu_skips (migration 0046, the per-level ticks)
+//    with eq. and in. filters, and GET /rest/v1/program_variants. Its POST refuses another level's recipe copy
+//    (dish_wrong_level, migration 0050; a test adds copies through POST /rest/v1/dishes). Its menu_skips (migration 0046, the per-level ticks)
 //    start empty and are kept per session too (GET, POST, DELETE with eq. and in. filters). Every other session sees what
 //    it saw before, and no skips. A board session whose id also holds "-m6-", "-m7-" or "-m8-" has a BALANCE 3500 with
 //    six, seven or eight meals as well (docs/plans/eight-meals.md, e2e/admin-eight-meals.spec.ts; boardPrograms).
@@ -1192,6 +1193,11 @@ async function boardMenuItems(req, url, session, send, rows, list = boardMenu(se
   const picked = () => list.filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams));
   if (req.method === "POST") {
     const body = await readBody(req);
+    // check_menu_dish (0050): a level's recipe copy goes only on its own level; nothing of the request is written.
+    const levelOf = new Map(sessionDishes(session).map((d) => [d.id, d.level_variant_id ?? null]));
+    if ((Array.isArray(body) ? body : [body]).some((row) => (levelOf.get(row.dish_id) ?? row.variant_id) !== row.variant_id)) {
+      return send(400, { code: "23514", details: null, hint: null, message: "dish_wrong_level" });
+    }
     for (const row of Array.isArray(body) ? body : [body]) {
       const at = list.findIndex((r) => r.variant_id === row.variant_id && r.cycle_day === row.cycle_day && r.slot === row.slot);
       if (at >= 0) list[at] = { ...list[at], ...row };
@@ -2095,7 +2101,7 @@ export function startMockSupabase(port) {
       case "/rest/v1/dishes": {
         if (!signedIn || !isStaffSession(sessionOf(token))) return rows(SLOT_DISHES.map(([, d]) => d));
         if (req.method === "PATCH" || req.method === "POST") return writeDish(req, url, sessionOf(token), send);
-        return rows(sessionDishes(sessionOf(token)).filter((row) => matches(row, url.searchParams)));
+        return rows(sessionDishes(sessionOf(token)).filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams)));
       }
       case "/rest/v1/rpc/ration_costs":
         // The owner's live ration cost (migration 0023), one level: 28 of the 30 days costed, one day's menu not full

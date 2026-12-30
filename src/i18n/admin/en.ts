@@ -3752,7 +3752,7 @@ const en: AdminDictionary = {
     mealsCount: (n) => `${n} ${pl(n, "meal", "meals")} a day`,
     edit: "Edit",
     editAria: (kcal) => `Edit calories and meals, ${kcal} kcal`,
-    editHint: "The menu's grams follow the new calories. If the number of meals (3 to 8) changes, meals no longer served leave the menu and new ones come from the nearest level.",
+    editHint: "The menu's grams follow the new calories; the level's own recipes keep the kitchen's portions. If the number of meals (3 to 8) changes, meals no longer served leave the menu and new ones come from the nearest level.",
     kcalLocked: (n) => `The calories and meals stay while there are live orders (${n}): a customer gets what they bought. Finish them or move them to another level first.`,
     archive: "Archive",
     archiving: "Archiving…",
@@ -3778,12 +3778,12 @@ const en: AdminDictionary = {
     addButton: "Add",
     adding: "Adding…",
     addHint: (source) =>
-      `The level starts hidden from the site. Its menu is filled with the dishes of ${source}, grams fitted to the new calories: check it on the menu board, then turn it on.`,
-    addHintPending: "The level starts hidden from the site. Its menu is filled with the dishes of this program's nearest level.",
+      `The level starts hidden from the site. Its menu is filled with the dishes of ${source}: the main recipes, scaled by weight to the new calories, until the kitchen gives this level its own recipes. Check it on the menu board, then turn it on.`,
+    addHintPending: "The level starts hidden from the site. Its menu is filled with the dishes of this program's nearest level: the main recipes, scaled by weight, until the kitchen gives this level its own recipes.",
     addHintEmpty: "The level starts hidden from the site. The program has no other level: fill its menu under “Menu cycle”.",
     needsPrice: "Set a price to show this level on the site.",
     usageFailed: "The levels' orders could not be checked: Archive and Delete are off for now. Reload the page in a minute.",
-    added: "Calorie level added and its menu filled. It is hidden from the site.",
+    added: "Calorie level added and its menu filled. It uses the main recipes, scaled by weight, until the kitchen gives it its own. It is hidden from the site.",
     addedEmpty: "Calorie level added. It is hidden from the site; its menu is empty.",
     archived: "Level archived.",
     restored: "Level restored. It stays hidden from the site until you turn on “On site”.",
@@ -3805,11 +3805,15 @@ const en: AdminDictionary = {
     onSite: "This level is on the site; ask the owner to take it off first.",
     menuNotFilled: "Calorie level added, but its menu was not filled: open the menu board and fill it.",
     menuNotFitted: "Saved, but the menu's grams were not fitted: open the menu board and press “Fit grams”.",
+    savedOwnRecipes:
+      "Saved, but the portions did not change: every dish on this level's menu is its own recipe and keeps the kitchen's portion. The day's calories may differ from the new target until the kitchen gives new recipes.",
+    savedSomeOwnRecipes:
+      "Saved, and the menu's grams were fitted. The level's own recipes keep the kitchen's portions, so some days may differ from the new target: check them on the menu board.",
     navManager: "Calorie levels",
     managerLead:
       "Calorie levels only: add a level, change its calories and meals, archive, restore or delete an unused one. A new level stays hidden from the site without a price until the owner prices it and turns it on.",
     addHintManager: (source) =>
-      `The level starts hidden from the site and without a price: the owner sets it. Its menu is filled with the dishes of ${source}, grams fitted to the new calories: check it on the menu board.`,
+      `The level starts hidden from the site and without a price: the owner sets it. Its menu is filled with the dishes of ${source}: the main recipes, scaled by weight to the new calories, until the kitchen gives this level its own recipes. Check it on the menu board.`,
     restoredManager: "Level restored. It stays hidden from the site until the owner turns it on.",
     settingsTitle: "Calorie levels",
     settingsLead: "Who besides you may work on the programs' calorie levels.",

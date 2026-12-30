@@ -13,11 +13,13 @@ import {
   menuChanges,
   menuForNewLevel,
   nearestLevel,
+  ownRecipeShare,
   refitLevel,
-  type LevelDish,
+  rowsForLevel,
   type LevelMenuRow,
   type LevelSkip,
 } from "./level-menu";
+import { levelRecipesOf, type BoardDishFigures, type LevelRecipes } from "./menu-board";
 
 /*
  * Calorie levels on the Programs page (docs/plans/calorie-levels.md, slice 1): add a level, change its calories and
@@ -29,7 +31,10 @@ import {
  * 0, hidden, until the owner prices it).
  *
  * A new level's 30 days are filled at once from the nearest level of its program, and a change of calories or meals
- * re-fits its grams (level-menu.ts). That menu write comes after the level's own write and is not one transaction with
+ * re-fits its grams (level-menu.ts). Dishes taken from another level are placed as on the menu board: this level's own
+ * recipe copy when it has one, else the main dish (a new level has no copies, so it cooks the main recipes scaled by
+ * weight until the kitchen gives it its own). A re-fit never moves the portion of the level's own recipes, and the
+ * answer says so. That menu write comes after the level's own write and is not one transaction with
  * it: when it fails, the level is saved and the answer says to open the menu board.
  */
 
@@ -111,17 +116,58 @@ async function readMenu(supabase: Client, variantId: string): Promise<SavedRow[]
 /** A menu row without its id, as level-menu.ts works with it. */
 const plain = ({ cycle_day, slot, dish_id, weight_g }: LevelMenuRow): LevelMenuRow => ({ cycle_day, slot, dish_id, weight_g });
 
-async function readDishes(supabase: Client, ids: Iterable<string>): Promise<Map<string, LevelDish>> {
-  const list = [...new Set(ids)];
-  const dishes = new Map<string, LevelDish>();
-  if (list.length === 0) return dishes;
-  const { data, error } = await supabase.from("dishes").select("id, kcal_100, default_weight_g, base_dish_id").in("id", list);
+type DishRow = {
+  id: string;
+  kcal_100: number | string;
+  protein_100: number | string;
+  fat_100: number | string;
+  carbs_100: number | string;
+  default_weight_g: number;
+  base_dish_id: string | null;
+  level_variant_id: string | null;
+  active: boolean;
+  archived_at: string | null;
+};
+type RecipeDish = BoardDishFigures & { id: string; level: string | null; active: boolean };
+
+const DISH_COLUMNS = "id, kcal_100, protein_100, fat_100, carbs_100, default_weight_g, base_dish_id, level_variant_id, active, archived_at";
+
+const recipeDish = (row: DishRow): RecipeDish => ({
+  id: row.id,
+  kcal: Number(row.kcal_100),
+  protein: Number(row.protein_100),
+  fat: Number(row.fat_100),
+  carbs: Number(row.carbs_100),
+  weight: Number(row.default_weight_g),
+  base: row.base_dish_id,
+  level: row.level_variant_id,
+  active: row.active && !row.archived_at,
+});
+
+/**
+ * The dishes a level's menu is worked out from: those of its own rows (`own`) and of the level it takes meals from
+ * (`source`), and for the latter their main dishes and this level's own recipe copies of them (rowsForLevel).
+ */
+async function readRecipes(supabase: Client, levelId: string, own: readonly SavedRow[], source: readonly SavedRow[]): Promise<LevelRecipes> {
+  const ids = [...new Set([...own, ...source].map((row) => row.dish_id))];
+  if (ids.length === 0) return levelRecipesOf([]);
+  const { data, error } = await supabase.from("dishes").select(DISH_COLUMNS).in("id", ids);
   if (error) throw new Error(error.message);
-  for (const row of (data ?? []) as { id: string; kcal_100: number | string; default_weight_g: number; base_dish_id: string | null }[]) {
-    // A level's recipe copy (migration 0050) keeps its grams through a refit: they are its level's recipe.
-    dishes.set(row.id, { kcal: Number(row.kcal_100), weight: Number(row.default_weight_g), fixed: !!row.base_dish_id });
+  const dishes = new Map(((data ?? []) as DishRow[]).map((row) => [row.id, recipeDish(row)]));
+
+  const mains = [...new Set(source.map((row) => dishes.get(row.dish_id)?.base ?? row.dish_id))];
+  if (mains.length > 0) {
+    const missing = mains.filter((id) => !dishes.has(id));
+    const reads = await Promise.all([
+      supabase.from("dishes").select(DISH_COLUMNS).eq("level_variant_id", levelId).in("base_dish_id", mains),
+      ...(missing.length > 0 ? [supabase.from("dishes").select(DISH_COLUMNS).in("id", missing)] : []),
+    ]);
+    for (const read of reads) {
+      if (read.error) throw new Error(read.error.message);
+      for (const row of (read.data ?? []) as DishRow[]) dishes.set(row.id, recipeDish(row));
+    }
   }
-  return dishes;
+  return levelRecipesOf(dishes.values());
 }
 
 /** Writes a level's new 30 days: the new or changed rows, then the rows that go. Throws on a failed write. */
@@ -192,12 +238,13 @@ export async function addLevel(input: { programId: string; kcal: unknown; meals:
   }
 
   let menuError = false;
+  let filled = false;
   if (source) {
     try {
       const [rows, sourceSkips] = await Promise.all([readMenu(supabase, source.id), readSkips(supabase, source.id)]);
-      const dishes = await readDishes(supabase, rows.map((row) => row.dish_id));
-      const menu = menuForNewLevel(rows.map(plain), dishes, kcal, meals, sourceSkips);
-      await writeMenu(supabase, id, [], menu.rows);
+      const recipes = await readRecipes(supabase, id, [], rows);
+      const menu = menuForNewLevel(rowsForLevel(rows.map(plain), recipes, id, kcal, meals), recipes.dishes, kcal, meals, sourceSkips);
+      filled = await writeMenu(supabase, id, [], menu.rows);
       if (menu.skips.length > 0) {
         const { error: skipError } = await supabase
           .from("menu_skips")
@@ -213,10 +260,13 @@ export async function addLevel(input: { programId: string; kcal: unknown; meals:
   // A new level is hidden: the public site does not show it yet.
   settle({ slug: null, onSite: false });
   if (menuError || sourceFailed) return { error: l.menuNotFilled, id };
-  return { ok: source ? l.added : l.addedEmpty, id };
+  return { ok: filled ? l.added : l.addedEmpty, id };
 }
 
-/** Changes a level's calories and meals; its 30 days are re-fitted to them. */
+/**
+ * Changes a level's calories and meals; its 30 days are re-fitted to them, all but the level's own recipes, which keep the
+ * kitchen's portions: the answer says which of the two happened.
+ */
 export async function updateLevel(input: { id: string; kcal: unknown; meals: unknown }): Promise<LevelState> {
   const { supabase, staff } = await requireLevelsAccess();
   const t = getAdminDictionary(staff.locale);
@@ -244,6 +294,7 @@ export async function updateLevel(input: { id: string; kcal: unknown; meals: unk
 
   let menuError = false;
   let menuChanged = false;
+  let ownRecipes: ReturnType<typeof ownRecipeShare> = "none";
   try {
     const mealsChanged = before.meals_per_day !== meals;
     // The level's skips after the change: a new meal count has dropped the ones it no longer serves (0046), the rest
@@ -252,13 +303,14 @@ export async function updateLevel(input: { id: string; kcal: unknown; meals: unk
     const siblings = (await siblingLevels(supabase, before.program_id)).filter((level) => level.id !== input.id);
     const sibling = mealsChanged ? nearestLevel(siblings, kcal) : null;
     const source = sibling ? await readMenu(supabase, sibling.id) : [];
-    const dishes = await readDishes(supabase, [...own, ...source].map((row) => row.dish_id));
-    menuChanged = await writeMenu(
-      supabase,
-      input.id,
-      own,
-      refitLevel(own.map(plain), dishes, kcal, meals, { source: source.map(plain), mealsChanged, skips }),
-    );
+    const recipes = await readRecipes(supabase, input.id, own, source);
+    const menu = refitLevel(own.map(plain), recipes.dishes, kcal, meals, {
+      source: rowsForLevel(source.map(plain), recipes, input.id, kcal, meals),
+      mealsChanged,
+      skips,
+    });
+    menuChanged = await writeMenu(supabase, input.id, own, menu);
+    ownRecipes = ownRecipeShare(menu, recipes.dishes);
   } catch (failure) {
     console.error("levels: menu refit failed", failure instanceof Error ? failure.message : failure);
     menuError = true;
@@ -266,7 +318,7 @@ export async function updateLevel(input: { id: string; kcal: unknown; meals: unk
 
   settle({ slug: before.active ? await programSlug(supabase, before.program_id) : null, onSite: before.active, menuOf: menuChanged ? input.id : undefined });
   if (menuError) return { error: l.menuNotFitted };
-  return { ok: t.common.saved };
+  return { ok: ownRecipes === "all" ? l.savedOwnRecipes : ownRecipes === "some" ? l.savedSomeOwnRecipes : t.common.saved };
 }
 
 /** Archives a level: off the site and out of the menu board; its menu, orders and cost history stay. */

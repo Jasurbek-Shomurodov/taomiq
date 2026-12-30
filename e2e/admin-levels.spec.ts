@@ -5,12 +5,14 @@ import {
   menuChanges,
   menuForNewLevel,
   nearestLevel,
+  ownRecipeShare,
   refitLevel,
+  rowsForLevel,
   skipsWithin,
   type LevelDish,
   type LevelMenuRow,
 } from "../src/lib/admin/level-menu";
-import { dishKcal, fitDay, servedSlots } from "../src/lib/admin/menu-board";
+import { dishKcal, fitDay, levelRecipesOf, servedSlots } from "../src/lib/admin/menu-board";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { expect, test } from "./fixtures";
 
@@ -144,6 +146,71 @@ test("menu changes: only new or different rows are written, and rows that go are
   const { upsert, remove } = menuChanges(before, after);
   expect(upsert.map((r) => `${r.slot}:${r.weight_g}`)).toEqual(["lunch:400", "dinner:300"]);
   expect(remove.map((r) => r.slot)).toEqual(["snack1"]);
+});
+
+// The levels' own recipes (migration 0050): the source level has a copy of the fillet and of the chicken, level "own" a
+// copy of the fillet and a switched-off one of the chicken, a new level none.
+const recipeDish = (id: string, kcal: number, weight: number, base: string | null = null, levelOf: string | null = null, active = true) => ({
+  id, kcal, protein: 0, fat: 0, carbs: 0, weight, base, level: levelOf, active,
+});
+const recipes = levelRecipesOf([
+  recipeDish("omelette", 150, 200),
+  recipeDish("fillet", 120, 300),
+  recipeDish("chicken", 150, 300),
+  recipeDish("fillet@source", 110, 333, "fillet", "source"),
+  recipeDish("chicken@source", 140, 287, "chicken", "source"),
+  recipeDish("fillet@own", 105, 341, "fillet", "own"),
+  recipeDish("chicken@own", 135, 299, "chicken", "own", false),
+]);
+const copies = [row(1, "breakfast", "omelette", 210), row(1, "lunch", "fillet@source", 333), row(1, "dinner", "chicken@source", 287)];
+const fittedMains = (kcal: number, slots: number) =>
+  fitDay(
+    dishKcal(kcal),
+    [
+      { slot: "breakfast", kcal100: 150, defaultWeight: 200 },
+      { slot: "lunch", kcal100: 120, defaultWeight: 300 },
+      { slot: "dinner", kcal100: 150, defaultWeight: 300 },
+    ],
+    servedSlots(slots),
+  );
+
+test("a new level never takes the source level's recipe copies: it gets the main dishes, fitted to its own calories", () => {
+  const { rows: menu } = menuForNewLevel(rowsForLevel(copies, recipes, "new", 2000, 5), recipes.dishes, 2000, 5);
+  expect(menu.map((r) => `${r.slot}:${r.dish_id}`)).toEqual(["breakfast:omelette", "lunch:fillet", "dinner:chicken"]);
+  const want = fittedMains(2000, 5);
+  for (const r of menu) expect(r.weight_g).toBe(want[r.slot]);
+  expect(ownRecipeShare(menu, recipes.dishes)).toBe("none");
+});
+
+test("meals taken from another level come as this level's own copy at its own portion, else as the main dish", () => {
+  const own = [row(1, "breakfast", "omelette", 210)];
+  const source = rowsForLevel(copies, recipes, "own", 1800, 5);
+  // A dish that is not a copy is taken as it is; a switched-off copy is not given.
+  expect(source[0]).toEqual(copies[0]);
+  const menu = refitLevel(own, recipes.dishes, 1800, 5, { mealsChanged: true, source });
+  expect(menu.map((r) => `${r.slot}:${r.dish_id}`)).toEqual(["breakfast:omelette", "lunch:fillet@own", "dinner:chicken"]);
+  expect(menu.find((r) => r.slot === "lunch")?.weight_g).toBe(341);
+  expect(ownRecipeShare(menu, recipes.dishes)).toBe("some");
+});
+
+test("new calories re-fit the main dishes and keep the portions of the level's own recipes", () => {
+  // Main dishes only: every one is fitted to the new calories.
+  const mains = [row(1, "breakfast", "omelette", 210), row(1, "lunch", "fillet", 300), row(1, "dinner", "chicken", 250)];
+  const want = fittedMains(2600, 5);
+  for (const r of refitLevel(mains, recipes.dishes, 2600, 5)) expect(r.weight_g).toBe(want[r.slot]);
+
+  // One own recipe among them: it stays, the others move.
+  const mixed = refitLevel([mains[0], row(1, "lunch", "fillet@own", 341), mains[2]], recipes.dishes, 2600, 5);
+  expect(mixed.find((r) => r.slot === "lunch")).toEqual(row(1, "lunch", "fillet@own", 341));
+  expect(mixed.find((r) => r.slot === "breakfast")!.weight_g).toBeGreaterThan(210);
+  expect(mixed.find((r) => r.slot === "dinner")!.weight_g).toBeGreaterThan(250);
+  expect(ownRecipeShare(mixed, recipes.dishes)).toBe("some");
+
+  // Own recipes only: nothing moves, and the answer can say so.
+  const all = [row(1, "lunch", "fillet@own", 341)];
+  expect(refitLevel(all, recipes.dishes, 2600, 5)).toEqual(all);
+  expect(ownRecipeShare(all, recipes.dishes)).toBe("all");
+  expect(ownRecipeShare([], recipes.dishes)).toBe("none");
 });
 
 // ---------- the Programs page ----------
@@ -292,6 +359,103 @@ test("a level's calories and meals stay while it has a live order, and a duplica
   await add.getByRole("button", { name: l.addButton }).click();
   await expect(page.getByText(l.duplicate)).toBeVisible();
   await expect(level(page, 2200)).toHaveCount(1);
+});
+
+// ---------- the levels' own recipes (migration 0050) ----------
+
+const MOCK_REST = `http://localhost:${process.env.E2E_MOCK_PORT ?? 5595}/rest/v1`;
+const BALANCE_2200 = "e2e00000-0000-4000-8000-000000000102";
+const LIGHT_1500 = "e2e00000-0000-4000-8000-000000000104";
+const mainDish = (n: number) => `e2e00000-0000-4000-8000-0000000000d${n}`;
+const copyDish = (n: number) => `e2e00000-0000-4000-8000-0000000022d${n}`;
+
+/** The mock's REST API as this page's own session. */
+async function mockRest(page: Page) {
+  const cookie = (await page.context().cookies()).find((one) => one.name === SESSION_COOKIE)!.value;
+  const { access_token } = JSON.parse(Buffer.from(cookie.replace("base64-", ""), "base64url").toString()) as { access_token: string };
+  const headers = { authorization: `Bearer ${access_token}`, "content-type": "application/json" };
+  const post = async (table: string, body: unknown) =>
+    expect((await fetch(`${MOCK_REST}/${table}`, { method: "POST", headers, body: JSON.stringify(body) })).status).toBe(201);
+  const read = async <T,>(path: string) => (await (await fetch(`${MOCK_REST}/${path}`, { headers })).json()) as T[];
+  return {
+    /** Gives a level its own copy of dish `n` (100 kcal per 100 g, 333 g) and puts it in a meal of its day 1. */
+    async ownRecipe(n: number, slot: LevelMenuRow["slot"], levelId = BALANCE_2200) {
+      await post("dishes", {
+        id: copyDish(n), name_ru: `Копия ${n}`, name_uz: `Nusxa ${n}`, kcal_100: 100, default_weight_g: 333, active: true,
+        base_dish_id: mainDish(n), level_variant_id: levelId,
+      });
+      await post("menu_items", { variant_id: levelId, cycle_day: 1, slot, dish_id: copyDish(n), weight_g: 333 });
+    },
+    /** A level's day 1, per meal. */
+    async dayOf(kcal: number) {
+      const [{ id }] = await read<{ id: string }>(`program_variants?kcal=eq.${kcal}`);
+      const rows = await read<LevelMenuRow>(`menu_items?variant_id=eq.${id}&cycle_day=eq.1`);
+      return Object.fromEntries(rows.map((r) => [r.slot, { dish: r.dish_id, grams: r.weight_g }]));
+    },
+  };
+}
+
+test("a level added beside one with its own recipes gets the main dishes, and its menu is filled", async ({ page, adminURL }, info) => {
+  await openPrograms(page, adminURL, info.title, info.project.name);
+  const rest = await mockRest(page);
+  await rest.ownRecipe(2, "lunch");
+  await rest.ownRecipe(1, "dinner");
+
+  await page.getByRole("button", { name: l.addAria("BALANCE") }).click();
+  const add = page.getByRole("group", { name: l.addAria("BALANCE") });
+  await add.getByLabel(l.kcal).fill("2400");
+  await expect(add.getByText(l.addHint("BALANCE 2200"))).toBeVisible();
+  await add.getByRole("button", { name: l.addButton }).click();
+  await expect(page.getByText(l.added)).toBeVisible();
+
+  const want = fittedMains(2400, 5);
+  expect(await rest.dayOf(2400)).toEqual({
+    breakfast: { dish: mainDish(3), grams: want.breakfast },
+    lunch: { dish: mainDish(2), grams: want.lunch },
+    dinner: { dish: mainDish(1), grams: want.dinner },
+  });
+});
+
+test("a level's new calories: its own recipes keep the kitchen's portions and the answer says so", async ({ page, adminURL }, info) => {
+  await openPrograms(page, adminURL, info.title, info.project.name);
+  const rest = await mockRest(page);
+  await rest.ownRecipe(2, "lunch");
+  const change = async (from: number, to: number) => {
+    await page.getByRole("button", { name: l.editAria(from) }).click();
+    const dialog = page.getByRole("dialog", { name: `BALANCE ${from} ${t.common.kcal}` });
+    await dialog.getByLabel(l.kcal).fill(String(to));
+    await dialog.getByRole("button", { name: t.common.save }).click();
+    await expect(dialog).toHaveCount(0);
+  };
+
+  // One own recipe: it stays, the main dishes move.
+  await change(2200, 2600);
+  await expect(level(page, 2600).getByText(l.savedSomeOwnRecipes)).toBeVisible();
+  const some = await rest.dayOf(2600);
+  expect(some.lunch).toEqual({ dish: copyDish(2), grams: 333 });
+  expect(some.breakfast.grams).not.toBe(250);
+  expect(some.dinner.grams).not.toBe(370);
+
+  // Own recipes only: nothing moves.
+  await rest.ownRecipe(1, "dinner");
+  await rest.ownRecipe(3, "breakfast");
+  await change(2600, 2700);
+  await expect(level(page, 2700).getByText(l.savedOwnRecipes)).toBeVisible();
+  expect(Object.values(await rest.dayOf(2700)).map((meal) => meal.grams)).toEqual([333, 333, 333]);
+});
+
+test("more meals for a level beside one with its own recipes: the new meal comes as the main dish", async ({ page, adminURL }, info) => {
+  await openPrograms(page, adminURL, info.title, info.project.name);
+  const rest = await mockRest(page);
+  // LIGHT 1500 cooks its own copy of the fillet as its second snack; LIGHT 1200 goes from four meals to five.
+  await rest.ownRecipe(2, "snack2", LIGHT_1500);
+  await page.getByRole("button", { name: l.editAria(1200) }).click();
+  const dialog = page.getByRole("dialog", { name: `LIGHT 1200 ${t.common.kcal}` });
+  await dialog.getByLabel(l.meals).fill("5");
+  await dialog.getByRole("button", { name: t.common.save }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(level(page, 1200).getByText(t.common.saved, { exact: true })).toBeVisible();
+  expect((await rest.dayOf(1200)).snack2.dish).toBe(mainDish(2));
 });
 
 // ---------- managers (slice 2) ----------

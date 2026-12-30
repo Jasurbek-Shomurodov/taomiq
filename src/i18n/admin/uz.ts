@@ -3745,7 +3745,7 @@ const uz: AdminDictionary = {
     mealsCount: (n) => `kuniga ${n} mahal`,
     edit: "Oʻzgartirish",
     editAria: (kcal) => `Kaloriya va ovqatlanish sonini oʻzgartirish, ${kcal} kkal`,
-    editHint: "Menyu grammlari yangi kaloriyaga moslashadi. Ovqatlanish soni (3 dan 8 gacha) oʻzgarsa, ortiqchasi menyudan chiqadi, yangilari eng yaqin darajadan olinadi.",
+    editHint: "Menyu grammlari yangi kaloriyaga moslashadi; darajaning oʻz retseptlarida oshxona porsiyalari saqlanadi. Ovqatlanish soni (3 dan 8 gacha) oʻzgarsa, ortiqchasi menyudan chiqadi, yangilari eng yaqin darajadan olinadi.",
     kcalLocked: (n) => `Joriy buyurtmalar bor ekan (${n}), kaloriya va ovqatlanish soni oʻzgarmaydi: mijoz sotib olganini oladi. Ularni yakunlang yoki boshqa darajaga oʻtkazing.`,
     archive: "Arxivga",
     archiving: "Olinmoqda…",
@@ -3771,12 +3771,12 @@ const uz: AdminDictionary = {
     addButton: "Qoʻshish",
     adding: "Qoʻshilmoqda…",
     addHint: (source) =>
-      `Daraja saytda yashirin holda paydo boʻladi. Menyu «${source}» taomlari bilan yangi kaloriyaga mos grammlarda toʻldiriladi: menyuda tekshirib, keyin koʻrsatishni yoqing.`,
-    addHintPending: "Daraja saytda yashirin holda paydo boʻladi. Menyu shu dasturning eng yaqin darajasi taomlari bilan toʻldiriladi.",
+      `Daraja saytda yashirin holda paydo boʻladi. Menyu «${source}» taomlari bilan toʻldiriladi: oshxona bu darajaga oʻz retseptlarini bermaguncha, asosiy retseptlar yangi kaloriyaga mos ogʻirlikda ishlatiladi. Menyuda tekshirib, keyin koʻrsatishni yoqing.`,
+    addHintPending: "Daraja saytda yashirin holda paydo boʻladi. Menyu shu dasturning eng yaqin darajasi taomlari bilan toʻldiriladi: oshxona bu darajaga oʻz retseptlarini bermaguncha, asosiy retseptlar yangi kaloriyaga mos ogʻirlikda ishlatiladi.",
     addHintEmpty: "Daraja saytda yashirin holda paydo boʻladi. Dasturda boshqa daraja yoʻq: menyuni «Menyu sikli» boʻlimida toʻldiring.",
     needsPrice: "Bu darajani saytda koʻrsatish uchun narx kiriting.",
     usageFailed: "Darajalar buyurtmalarini tekshirib boʻlmadi: «Arxivga» va «Oʻchirish» hozircha ishlamaydi. Bir daqiqadan soʻng sahifani yangilang.",
-    added: "Kaloriya qoʻshildi, menyu toʻldirildi. U saytda yashirin.",
+    added: "Kaloriya qoʻshildi, menyu toʻldirildi. Oshxona bu darajaga oʻz retseptlarini bermaguncha, asosiy retseptlar ogʻirligi moslab ishlatiladi. U saytda yashirin.",
     addedEmpty: "Kaloriya qoʻshildi. U saytda yashirin; menyu boʻsh.",
     archived: "Daraja arxivga olindi.",
     restored: "Daraja qaytarildi. «Saytda» yoqilmaguncha u yashirin.",
@@ -3797,11 +3797,15 @@ const uz: AdminDictionary = {
     onSite: "Bu kaloriya saytda: avval egasidan uni saytdan olib qoʻyishni soʻrang.",
     menuNotFilled: "Kaloriya qoʻshildi, lekin menyu toʻlmadi: menyuni ochib, toʻldiring.",
     menuNotFitted: "Kaloriya saqlandi, lekin menyu grammlari moslashmadi: menyuni ochib, «Grammlarni moslash»ni bosing.",
+    savedOwnRecipes:
+      "Saqlandi, lekin porsiyalar oʻzgarmadi: bu daraja menyusidagi barcha taomlar uning oʻz retseptlari, ularda oshxona porsiyalari saqlanadi. Oshxona yangi retseptlar bermaguncha, kunlik kaloriya yangi miqdordan farq qilishi mumkin.",
+    savedSomeOwnRecipes:
+      "Saqlandi, menyu grammlari moslandi. Darajaning oʻz retseptlarida oshxona porsiyalari saqlandi, shuning uchun baʼzi kunlar yangi kaloriyadan farq qilishi mumkin: ularni menyuda tekshiring.",
     navManager: "Kaloriyalar",
     managerLead:
       "Bu yerda faqat dasturlar kaloriyalari: daraja qoʻshish, kaloriya va ovqatlanish sonini oʻzgartirish, arxivga olish, qaytarish yoki ishlatilmaganini oʻchirish. Yangi daraja egasi narx qoʻyib, uni yoqmaguncha saytda narxsiz yashirin turadi.",
     addHintManager: (source) =>
-      `Daraja saytda yashirin va narxsiz paydo boʻladi: narxni egasi qoʻyadi. Menyu «${source}» taomlari bilan yangi kaloriyaga mos grammlarda toʻldiriladi: uni menyuda tekshiring.`,
+      `Daraja saytda yashirin va narxsiz paydo boʻladi: narxni egasi qoʻyadi. Menyu «${source}» taomlari bilan toʻldiriladi: oshxona bu darajaga oʻz retseptlarini bermaguncha, asosiy retseptlar yangi kaloriyaga mos ogʻirlikda ishlatiladi. Uni menyuda tekshiring.`,
     restoredManager: "Daraja qaytarildi. Egasi yoqmaguncha u saytda yashirin.",
     settingsTitle: "Kaloriyalar",
     settingsLead: "Sizdan tashqari dasturlar kaloriyalari bilan kim ishlay oladi.",

@@ -32,7 +32,8 @@ the page owner-only with an **owner switch that lets managers work on calorie le
 - **Edit kcal or meals**: allowed only while the level has no live order (a paying customer keeps what they bought; past orders
   keep their snapshot). Must stay unique in the program, including archived levels ("a level of 1800 kcal exists in the
   archive: restore it instead"). After a kcal change the level's 30-day grams are re-fitted to the new target with
-  `fitDay` (same dish per meal, as the menu board's "Fit grams"); a changed meal count re-fits too (`servedSlots`).
+  `fitDay` (same dish per meal, as the menu board's "Fit grams": the level's own recipe copies keep the
+  kitchen's portions, and the answer says so); a changed meal count re-fits too (`servedSlots`).
 - **Meals per day: 3 to 5** (`servedSlots` has no one- or two-meal day).
 - **Orders check their level** (trigger on `orders`, before insert and before a change of `variant_id` / `kcal`):
   the level is locked for share and must be on the site, not archived, with the order's kcal; this closes the race
@@ -41,7 +42,8 @@ the page owner-only with an **owner switch that lets managers work on calorie le
   `check_dish_archive` ignores archived levels' menus.
 - **Add**: kcal, meals and (owner only) price per day. A new level starts **hidden** (`active = false`). Its 30-day menu
   is filled at once from the program's level with the nearest kcal (same dish per day and meal, slots by
-  `servedSlots(meals)`, grams by `fitDay`), so the board shows it complete; if the program has no other level, it starts
+  `servedSlots(meals)`, grams by `fitDay`; a level's recipe copy, migration 0050, becomes its main dish), so the board
+  shows it complete; if the program has no other level, it starts
   empty. Sort: by kcal within the program (re-number `sort` of the program's levels by kcal after add / kcal edit).
 - **On the site needs a price**: `active` ⇒ `price_per_day > 0` (constraint; production has no row breaking it).
 - **Managers**: settings key `levels_managers` (boolean, default false), switched by the owner on Settings. When on, a

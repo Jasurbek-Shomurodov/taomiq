@@ -1,5 +1,16 @@
 import { MAX_CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
-import { daySlots, dishKcal, fitDay, servedSlots, type FitMeal } from "./menu-board";
+import {
+  daySlots,
+  dishKcal,
+  fitDay,
+  isFixedDish,
+  levelDishOf,
+  placedGrams,
+  servedSlots,
+  type BoardDishFigures,
+  type FitMeal,
+  type LevelRecipes,
+} from "./menu-board";
 
 // Every day a menu row may be on (1..MAX_CYCLE_DAYS, migrations 0049 and 0052), not only the cycle's current length:
 // a level's refit or copy keeps the days a shortened cycle left out, so they come back as they were if the cycle is
@@ -18,10 +29,11 @@ const DAYS = MAX_CYCLE_DAYS;
 export type LevelMenuRow = { cycle_day: number; slot: Slot; dish_id: string; weight_g: number };
 
 /**
- * What fitting needs of a dish: kcal per 100 g and its default portion in grams. `fixed`: a calorie level's recipe copy
- * (migration 0050), whose grams are its level's recipe from the kitchen PDF: fitting keeps them.
+ * What fitting needs of a dish: kcal per 100 g, its default portion in grams and, on a calorie level's recipe copy
+ * (migration 0050), its main dish (`base`). A copy's grams are its level's recipe from the kitchen PDF: fitting keeps
+ * them (isFixedDish).
  */
-export type LevelDish = { kcal: number; weight: number; fixed?: boolean };
+export type LevelDish = Pick<BoardDishFigures, "kcal" | "weight" | "base">;
 
 /**
  * The level a new one copies its menu from: the one with the nearest calories (on a tie, the lower one). `exclude` is
@@ -56,12 +68,12 @@ function byDaySlot(rows: readonly LevelMenuRow[]): Map<string, LevelMenuRow> {
 
 /**
  * fitDay's view of a row: an unknown dish (or one without calories) keeps the grams it has, and so does a level's recipe
- * copy (`fixed`), its calories counted.
+ * copy (isFixedDish), its calories counted.
  */
 function fitMeal(row: LevelMenuRow, dishes: ReadonlyMap<string, LevelDish>): FitMeal {
   const dish = dishes.get(row.dish_id);
   const meal: FitMeal = { slot: row.slot, kcal100: dish?.kcal ?? 0, defaultWeight: dish && dish.kcal > 0 ? dish.weight : row.weight_g };
-  if (dish?.fixed) meal.fixed = row.weight_g;
+  if (isFixedDish(dish)) meal.fixed = row.weight_g;
   return meal;
 }
 
@@ -113,6 +125,37 @@ export function fitLevelMenu(
   return result;
 }
 
+/**
+ * Another level's rows as `levelId` (of `kcal` and `meals`) may hold them, before they fill its menu: a level's recipe
+ * copy goes only on its own level (check_menu_dish, dish_wrong_level), so each dish becomes this level's own copy of it,
+ * else the main dish, as on the board (levelDishOf). A dish that changed starts at the grams the board gives it
+ * (placedGrams: a copy its own portion, which fitting keeps; a main dish its share, which fitting then moves).
+ */
+export function rowsForLevel(
+  source: readonly LevelMenuRow[],
+  recipes: LevelRecipes,
+  levelId: string,
+  kcal: number,
+  meals: number,
+): LevelMenuRow[] {
+  return source.map((row) => {
+    const dish_id = levelDishOf(row.dish_id, levelId, recipes);
+    const dish = recipes.dishes.get(dish_id);
+    if (dish_id === row.dish_id || !dish) return { ...row, dish_id };
+    return { ...row, dish_id, weight_g: Number(placedGrams(row.slot, servedSlots(meals), kcal, dish)) };
+  });
+}
+
+/**
+ * How much of a level's menu is its own recipes, whose portions a new calorie count does not move: "all" (nothing was
+ * re-fitted), "some", or "none" (every dish is a main dish, or the menu is empty).
+ */
+export function ownRecipeShare(rows: readonly LevelMenuRow[], dishes: ReadonlyMap<string, LevelDish>): "all" | "some" | "none" {
+  const own = rows.filter((row) => isFixedDish(dishes.get(row.dish_id))).length;
+  if (own === 0) return "none";
+  return own === rows.length ? "all" : "some";
+}
+
 /** A day and meal a level does not get (menu_skips). */
 export type LevelSkip = { cycle_day: number; slot: Slot };
 
@@ -123,8 +166,9 @@ export function skipsWithin(skips: readonly LevelSkip[], meals: number): LevelSk
 }
 
 /**
- * A new level's 30 days, from the source level's dishes (same dish per day and meal), fitted to its calories, and the
- * source's skips on the meals the new level is served (a meal the program leaves out that day stays out for it too).
+ * A new level's 30 days, from the source level's dishes (same dish per day and meal; as the new level may hold them,
+ * rowsForLevel), fitted to its calories, and the source's skips on the meals the new level is served (a meal the program
+ * leaves out that day stays out for it too).
  */
 export function menuForNewLevel(
   source: readonly LevelMenuRow[],
@@ -141,8 +185,9 @@ export function menuForNewLevel(
 
 /**
  * A level's 30 days after its calories or meals changed. A changed meal count re-slots the days (new meals from
- * `source`, meals no longer served left out); calories alone only re-fit the grams. `skips`: the level's own; those on
- * meals the count no longer serves are ignored (the database drops them, 0046 program_variants_prune_skips).
+ * `source`, as this level may hold them: rowsForLevel; meals no longer served left out); calories alone only re-fit the
+ * grams. The level's own recipe copies keep theirs either way. `skips`: the level's own; those on meals the count no
+ * longer serves are ignored (the database drops them, 0046 program_variants_prune_skips).
  */
 export function refitLevel(
   rows: readonly LevelMenuRow[],
