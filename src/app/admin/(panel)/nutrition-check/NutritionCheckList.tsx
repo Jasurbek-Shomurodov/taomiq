@@ -58,12 +58,12 @@ export function NutritionCheckList({ diffs, locale }: { diffs: NutritionDiff[]; 
     window.history.replaceState(null, "", `${url.pathname}${url.search}`);
   }
 
-  function take(key: string, ids: string[]) {
+  function take(key: string, dishes: NutritionDiff[]) {
     setRunning(key);
     startTransition(async () => {
       let answer: { ok?: string; error?: string };
       try {
-        answer = await takeNutritionFromCards(ids);
+        answer = await takeNutritionFromCards(dishes.map(({ id, stored, card }) => ({ id, stored, card })));
       } catch {
         // The connection broke: the switch may or may not have gone through.
         answer = { error: tn.switchFailed };
@@ -123,7 +123,7 @@ export function NutritionCheckList({ diffs, locale }: { diffs: NutritionDiff[]; 
                 pendingLabel={tn.switching}
                 cancelLabel={t.common.cancel}
                 pending={pending && running === ALL}
-                onConfirm={() => take(ALL, shown.map((diff) => diff.id))}
+                onConfirm={() => take(ALL, shown)}
               />
             )}
           </div>
@@ -200,7 +200,7 @@ export function NutritionCheckList({ diffs, locale }: { diffs: NutritionDiff[]; 
                         pendingLabel={tn.switching}
                         cancelLabel={t.common.cancel}
                         pending={pending && running === diff.id}
-                        onConfirm={() => take(diff.id, [diff.id])}
+                        onConfirm={() => take(diff.id, [diff])}
                       />
                     </td>
                   </tr>

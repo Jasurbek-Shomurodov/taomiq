@@ -25,6 +25,9 @@ export type NutritionDiff = Names & {
   card: Macros;
 };
 
+/** A dish as the owner saw it when they pressed the switch: it is switched only while both sets of values still hold. */
+export type SeenNutrition = Pick<NutritionDiff, "id" | "stored" | "card">;
+
 /** The filter: only dishes whose kcal change by more than this many percent. Null (no key) is any difference. */
 export const DIFF_THRESHOLDS = ["5", "10", "20"] as const;
 export type DiffThreshold = (typeof DIFF_THRESHOLDS)[number];

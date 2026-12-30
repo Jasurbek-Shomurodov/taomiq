@@ -3576,16 +3576,16 @@ const en: AdminDictionary = {
     takeAll: (n) => `Take all shown (${n})`,
     confirmOneTitle: (name) => `Take the nutrition from the tech card: ${name}?`,
     confirmOneText: (from, to) =>
-      `Now: ${from}. Tech card: ${to}. Customers will see the new figures, and the ones typed by hand are not kept.`,
+      `Now: ${from}. Tech card: ${to}. Customers will see the new figures, and the ones typed by hand are not kept. The menu's grams are not re-fitted: afterwards check the days on the menu board with “Fit grams”.`,
     confirmAllTitle: (n) => `Take the nutrition of ${n} ${pl(n, "dish", "dishes")} from tech cards?`,
     confirmAllText: (n) =>
-      `The nutrition of ${n} ${pl(n, "dish", "dishes")} will change, and so will the calories customers see. Figures typed by hand are not kept.`,
+      `The nutrition of ${n} ${pl(n, "dish", "dishes")} will change, and so will the calories customers see. Figures typed by hand are not kept. The menu's grams are not re-fitted: afterwards check the days on the menu board with “Fit grams”.`,
     confirmAll: (n) => `Change ${n} ${pl(n, "dish", "dishes")}`,
     switching: "Changing…",
     switched: (n, skipped) =>
       `${n} ${pl(n, "dish now takes its", "dishes now take their")} nutrition from the tech card.${skipped > 0 ? ` Skipped: ${skipped}, changed while the page was open.` : ""}`,
     switchedPartly: (n, all) => `Changed ${n} of ${all}; the rest failed. Press again.`,
-    nothingToSwitch: "Nothing left to change: the dishes changed while the page was open.",
+    nothingToSwitch: "Nothing was changed: the figures changed while the page was open. Check the new ones.",
     switchFailed: "Could not change the nutrition. Refresh the page and try again.",
     empty: "Everything matches: dishes with a complete tech card have the same nutrition as the card.",
     filteredEmpty: "No dishes have a calorie difference this large.",

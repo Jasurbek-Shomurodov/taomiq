@@ -28,7 +28,8 @@ const DISH = {
 };
 
 async function signIn(page: Page, adminURL: (path?: string) => string, title: string, project: string, role = "") {
-  const session = `staff-${role}${project}-${title.length}-${Date.now()}`;
+  // The random part: repeats that start in the same millisecond must not share the mock's data.
+  const session = `staff-${role}${project}-${title.length}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
   await page.context().addCookies([{ name: SESSION_COOKIE, value: sessionCookie(session), url: adminURL("/") }]);
 }
 
@@ -331,6 +332,51 @@ test("a dish switched meanwhile is skipped, and a failed write says so", async (
   await page.getByRole("alertdialog").getByRole("button", { name: nc.take }).click();
   await expect(seen(page, nc.switchFailed)).toBeVisible();
   await expect(checkRows(page)).toHaveCount(1);
+});
+
+test("a dish whose typed or card values changed after the page loaded is skipped until they are seen", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name, "nutcheck-");
+  await page.goto(adminURL("/nutrition-check"));
+  await expect(checkRows(page)).toHaveCount(2);
+  const save = (tab: Page) => tab.getByRole("button", { name: t.common.save, exact: true }).filter({ visible: true }).first().click();
+
+  // Meanwhile the main dish's typed kcal is corrected in another tab: "all shown" leaves it out and says so.
+  const other = await page.context().newPage();
+  await other.goto(adminURL(`/dishes/${DISH.steamed}`));
+  await other.getByRole("spinbutton", { name: t.dish.kcal, exact: true }).fill("118");
+  await save(other);
+  await expect(other).toHaveURL(/\/dishes$/);
+  await page.getByRole("button", { name: nc.takeAll(2) }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: nc.confirmAll(2) }).click();
+  await expect(seen(page, nc.switched(1, 1))).toBeVisible();
+  await expect(checkRows(page)).toHaveCount(1);
+  await expect(checkRows(page)).toContainText("118 ккал");
+  await expect(checkRows(page)).toContainText("141,3 ккал");
+
+  // Then the card's result changes, through the chicken's own nutrition: nothing is written, the new values are shown.
+  await other.goto(adminURL("/ingredients/e2e00000-0000-4000-8000-000000000001"));
+  await other.getByLabel(t.ingredients.nutrition.fields.kcal_100).filter({ visible: true }).first().fill("120");
+  await save(other);
+  await expect(other).toHaveURL(/\/ingredients$/);
+  await other.close();
+  // On a phone the message lies over the row's button.
+  await page.getByRole("button", { name: t.shell.live.dismiss }).filter({ visible: true }).click();
+  const take = checkRows(page).first().getByRole("button");
+  const confirm = page.getByRole("alertdialog").getByRole("button", { name: nc.take });
+  await take.click();
+  await confirm.click();
+  await expect(seen(page, nc.nothingToSwitch)).toBeVisible();
+  // (The 1800 copy is over 5 % now too, below it.)
+  await expect(checkRows(page)).toHaveCount(2);
+  await expect(checkRows(page).first()).toContainText("118 ккал");
+  await expect(checkRows(page).first()).toContainText("150 ккал");
+
+  // Seen now: it goes through.
+  await take.click();
+  await confirm.click();
+  await expect(seen(page, nc.switched(1, 0))).toBeVisible();
+  await expect(checkRows(page)).toHaveCount(1);
+  await expect(checkRows(page)).toContainText("BALANCE 1800");
 });
 
 test("the nutrition check is the owner's only, and says when the cards cannot be read", async ({ page, adminURL }, info) => {

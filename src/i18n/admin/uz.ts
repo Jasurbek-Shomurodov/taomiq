@@ -3569,16 +3569,16 @@ const uz: AdminDictionary = {
     takeAll: (n) => `Hammasini kartadan olish (${n})`,
     confirmOneTitle: (name) => `Ozuqaviy qiymati kartadan olinsinmi: ${name}?`,
     confirmOneText: (from, to) =>
-      `Hozir: ${from}. Karta boʻyicha: ${to}. Mijozlar yangi raqamlarni koʻradi, qoʻlda kiritilganlari saqlanmaydi.`,
+      `Hozir: ${from}. Karta boʻyicha: ${to}. Mijozlar yangi raqamlarni koʻradi, qoʻlda kiritilganlari saqlanmaydi. Menyudagi grammlar oʻzi qayta hisoblanmaydi: keyin menyudagi kunlarni tekshirib, «Grammlarni moslash»ni bosing.`,
     confirmAllTitle: (n) => `${n} ta taomning ozuqaviy qiymati kartadan olinsinmi?`,
     confirmAllText: (n) =>
-      `${n} ta taomning ozuqaviy qiymati oʻzgaradi: mijozlar koʻradigan kaloriyalar boshqacha boʻladi. Qoʻlda kiritilgan raqamlar saqlanmaydi.`,
+      `${n} ta taomning ozuqaviy qiymati oʻzgaradi: mijozlar koʻradigan kaloriyalar boshqacha boʻladi. Qoʻlda kiritilgan raqamlar saqlanmaydi. Menyudagi grammlar oʻzi qayta hisoblanmaydi: keyin menyudagi kunlarni tekshirib, «Grammlarni moslash»ni bosing.`,
     confirmAll: (n) => `${n} ta taomni oʻzgartirish`,
     switching: "Oʻzgartirilmoqda…",
     switched: (n, skipped) =>
       `${n} ta taomning ozuqaviy qiymati endi kartadan.${skipped > 0 ? ` ${skipped} tasi oʻtkazib yuborildi: sahifa ochiq turganda ular oʻzgargan.` : ""}`,
     switchedPartly: (n, all) => `${all} tadan ${n} tasi oʻzgartirildi, qolganlari boʻlmadi. Yana bir marta bosing.`,
-    nothingToSwitch: "Oʻzgartiradigan narsa qolmadi: sahifa ochiq turganda taomlar oʻzgargan.",
+    nothingToSwitch: "Hech narsa oʻzgartirilmadi: sahifa ochiq turganda raqamlar oʻzgargan. Yangilarini tekshiring.",
     switchFailed: "Ozuqaviy qiymatni oʻzgartirib boʻlmadi. Sahifani yangilab, qaytadan urinib koʻring.",
     empty: "Hammasi mos: kartasi tayyor taomlarning ozuqaviy qiymati kartadagidek.",
     filteredEmpty: "Kaloriyasi shuncha farq qiladigan taom yoʻq.",
