@@ -14,7 +14,7 @@ import {
   demoPrograms,
   demoPromotions,
 } from "./demo";
-import { groupProgramIngredients, type ProgramIngredients } from "./program-ingredients";
+import { groupProgramIngredients, topIngredients, type LevelIngredient, type ProgramIngredients } from "./program-ingredients";
 import { PROMOTION_COLUMNS, activePromotions, parsePromotions, promotionsTurnSoon, type Promotion } from "./promotions";
 import { dayComplete } from "@/lib/admin/menu-board";
 import {
@@ -34,6 +34,15 @@ import {
 
 /** Cache tag for everything the back office can change. */
 export const CATALOG_TAG = "catalog";
+
+/*
+ * The menu reads made while a page renders per request (/menu follows its query, /order waits for the connection) use
+ * "use cache: remote", Vercel's Runtime Cache, which every server instance shares. Plain "use cache" keeps an entry in
+ * one instance's memory, so there almost every page view asked the database again: in December 2026 crawlers on /menu
+ * took the project over Supabase's transfer allowance that way. Reads that end up in a static page, and /order's few
+ * small rows (durations, settings, promotions), keep "use cache": every remote read counts against the hosting plan's
+ * allowance (8 KB per unit), so only what is worth sharing is remote, and what it returns stays small.
+ */
 
 /** True while the site shows demonstration data instead of the real database. */
 export const isDemoCatalog = !isSupabaseConfigured;
@@ -71,7 +80,7 @@ export async function getDurations(): Promise<Duration[]> {
 }
 
 export async function getMenuDay(variantId: string, cycleDay: number): Promise<MenuEntry[]> {
-  "use cache";
+  "use cache: remote";
   cacheTag(CATALOG_TAG);
   cacheLife("hours");
 
@@ -151,7 +160,7 @@ export async function menuDayComplete(
  * days past the cycle's length (kept from a longer cycle, migration 0049).
  */
 export async function hasMenu(variantId: string): Promise<boolean> {
-  "use cache";
+  "use cache: remote";
   cacheTag(CATALOG_TAG);
 
   const { cycle, ok } = await loadMenuCycle();
@@ -201,6 +210,31 @@ export async function getProgramIngredients(): Promise<ProgramIngredients> {
   }
   cacheLife("hours");
   return groupProgramIngredients(data);
+}
+
+/**
+ * A calorie level's most used products for the strip on /menu and /order: the first twelve by rank. Asks the database
+ * for that level's row only: the whole list (every level with every ingredient, getProgramIngredients) is about 290 KB,
+ * and these two pages need a few names of it. Empty without a list, and after a failed read (kept for minutes then, as
+ * getProgramIngredients does).
+ */
+export async function getLevelTopIngredients(variantId: string): Promise<LevelIngredient[]> {
+  "use cache: remote";
+  cacheTag(CATALOG_TAG);
+
+  if (!isSupabaseConfigured) {
+    cacheLife("hours");
+    return topIngredients(groupProgramIngredients(demoProgramIngredients)[variantId]);
+  }
+
+  const { data, error } = await createPublicClient().rpc("program_ingredients").eq("variant_id", variantId);
+  if (error) {
+    console.error("level ingredients: read failed", error.code);
+    cacheLife("minutes");
+    return [];
+  }
+  cacheLife("hours");
+  return topIngredients(groupProgramIngredients(data)[variantId]);
 }
 
 /**

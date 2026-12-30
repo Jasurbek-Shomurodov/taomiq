@@ -5,7 +5,7 @@ import { PageTransition } from "@/components/PageTransition";
 import { SuspenseInPlace } from "@/components/SuspenseInPlace";
 import { getDictionary, type Dictionary } from "@/i18n";
 import { isLocale, type Locale } from "@/i18n/config";
-import { getDurations, getOrderSettings, getProgramIngredients, getPrograms, getPromotions } from "@/lib/data/catalog";
+import { getDurations, getLevelTopIngredients, getOrderSettings, getPrograms, getPromotions } from "@/lib/data/catalog";
 import { localized } from "@/lib/data/localized";
 import { stripIngredients } from "@/lib/data/program-ingredients";
 import type { Promotion } from "@/lib/data/promotions";
@@ -90,15 +90,16 @@ async function OrderLoader({
   const promotions: Promotion[] = await getPromotions();
   // The strip of each level's most used products under the level chips: small (names, icons and picture paths, twelve
   // per level), so every level's strip is sent with the form and a level change needs no request. Read from the cache; never blocks
-  // the order (getProgramIngredients answers an empty list on failure).
-  const ingredients = await getProgramIngredients();
+  // the order (getLevelTopIngredients answers an empty list on failure).
   const ingredientStrips: Record<string, ReturnType<typeof stripIngredients>> = {};
-  for (const p of allPrograms) {
-    for (const v of p.variants) {
-      const strip = stripIngredients(ingredients[v.id], locale);
-      if (strip.length > 0) ingredientStrips[v.id] = strip;
-    }
-  }
+  await Promise.all(
+    allPrograms.flatMap((p) =>
+      p.variants.map(async (v) => {
+        const strip = stripIngredients(await getLevelTopIngredients(v.id), locale);
+        if (strip.length > 0) ingredientStrips[v.id] = strip;
+      }),
+    ),
+  );
 
   const programs: OrderProgram[] = allPrograms
     .filter((p) => p.variants.length > 0)

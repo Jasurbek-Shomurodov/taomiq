@@ -18,15 +18,15 @@ import { isLocale, plural, type Locale } from "@/i18n/config";
 import { ALLERGEN_KEYS, allergenName, allergenWords, allergensIn, normalizeTags, parseAllergenParam, type AllergenKey } from "@/lib/allergens";
 import {
   currentCycleDay,
+  getLevelTopIngredients,
   getMenuCycle,
   getMenuDay,
-  getProgramIngredients,
   getPrograms,
   hasAnyMenu,
   hasMenu,
   isDemoCatalog,
 } from "@/lib/data/catalog";
-import { stripIngredients, type ProgramIngredients } from "@/lib/data/program-ingredients";
+import { stripIngredients } from "@/lib/data/program-ingredients";
 import { withCycleDays } from "@/lib/data/cycle-copy";
 import { isCycleDay, lowestPricePerDay, nextCycleDay, prevCycleDay, type MenuEntry, type Program } from "@/lib/data/types";
 import { brandWith, directAnswer } from "@/lib/direct-answer";
@@ -141,11 +141,13 @@ async function MenuBrowser({
   const day = isCycleDay(requestedDay, cycleDays) ? requestedDay : todayDay;
   const dayOf = (n: number) => withCycleDays(t.menu.dayOf.replace("{n}", String(n)), cycleDays, t.menu.dayForms, locale);
 
-  const [entries, levelHasMenu, ingredients] = variant
-    ? await Promise.all([getMenuDay(variant.id, day), hasMenu(variant.id), getProgramIngredients()])
-    : [[] as MenuEntry[], false, {} as ProgramIngredients];
+  const [entries, topIngredients] = variant
+    ? await Promise.all([getMenuDay(variant.id, day), getLevelTopIngredients(variant.id)])
+    : [[] as MenuEntry[], []];
+  // A day with dishes is the answer already; only an empty day asks whether the level has a menu at all.
+  const levelHasMenu = entries.length > 0 || (variant ? await hasMenu(variant.id) : false);
   // The level's most used products, linked to the full list on the program page (absent without a list).
-  const strip = variant ? stripIngredients(ingredients[variant.id], locale) : [];
+  const strip = stripIngredients(topIngredients, locale);
   const levelName = variant ? `${program.name} ${variant.kcal} ${t.programs.kcal}` : "";
 
   /** A query string with the allergen list's commas kept readable (?allergens=milk,nuts). */

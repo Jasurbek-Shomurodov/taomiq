@@ -152,12 +152,12 @@ export function topIngredients(level: LevelIngredients | undefined, size = STRIP
     .slice(0, size);
 }
 
-/** The strip's cards of a level (IngredientStrip): the first twelve by rank, names in the page's language. */
+/** The strip's cards (IngredientStrip) from a level's top ingredients, names in the page's language. */
 export function stripIngredients(
-  level: LevelIngredients | undefined,
+  top: readonly LevelIngredient[],
   locale: Locale,
 ): { id: string; name: string; icon: IngredientIconKey; image: string | null }[] {
-  return topIngredients(level).map((item) => ({
+  return top.map((item) => ({
     id: item.id,
     name: localized(item, "name", locale),
     icon: item.icon,
