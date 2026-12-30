@@ -11,6 +11,7 @@ import {
 } from "./nutrition";
 import { parseDbQuantity } from "./purchases";
 import type { DishComposition } from "./ration-print";
+import { readCapped } from "./stats";
 import {
   isCostState,
   isRecipeState,
@@ -37,6 +38,9 @@ import {
  *   owners and managers dish_costs, tech_card_cost_preview, shopping_list_costed, ingredient_usage
  *   the owner           ration_costs
  */
+
+/** The most dishes one read goes through (about 600 in December 2026, level copies included). */
+const DISHES_CAP = 10_000;
 
 const num = (value: unknown): number => {
   const n = Number(value);
@@ -169,13 +173,21 @@ function macros(raw: Record<string, unknown>, suffix: "100" | "portion"): Macros
 
 /**
  * Every dish's card nutrition, by dish id (public.dish_nutrition, migration 0033; every staff member, no money): the
- * state, the values per 100 g when the card can be calculated, and whether the dish stores other numbers.
+ * state, the values per 100 g when the card can be calculated, and whether the dish stores other numbers. Read page by
+ * page: the API returns at most 1000 rows per request, and every calorie level adds a copy of each of its dishes.
  */
 export async function loadDishNutrition(supabase: SupabaseClient): Promise<Map<string, DishNutrition>> {
-  const { data, error } = await supabase.rpc("dish_nutrition");
-  if (error) throw new Error(`dish_nutrition: ${error.code} ${error.message}`);
+  const page = async (from: number, to: number) => {
+    const { data, error } = await supabase.rpc("dish_nutrition").order("dish_id", { ascending: true }).range(from, to);
+    if (error) {
+      if (error.code === "PGRST103") return [];
+      throw new Error(`dish_nutrition: ${error.code} ${error.message}`);
+    }
+    return list(data);
+  };
+  const { rows } = await readCapped(page, DISHES_CAP);
   const map = new Map<string, DishNutrition>();
-  for (const row of list(data)) {
+  for (const row of rows) {
     const state = isCardNutritionState(row.state) ? row.state : "none";
     map.set(String(row.dish_id), {
       state,

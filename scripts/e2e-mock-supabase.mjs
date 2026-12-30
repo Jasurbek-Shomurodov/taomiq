@@ -35,6 +35,9 @@
 //    equal to its card) with fixed tech cards (tech_card_recipes, tech_card_overview), and dish_nutrition and
 //    tech_card_nutrition_preview work the card's nutrition out with the rule of 0033. Other sessions see the public
 //    menu's dishes. For a session whose id starts with "staff-nonut-", dish_nutrition fails.
+//    A session whose id contains "-nutcheck-" has more dishes for the nutrition check (level copies, an archived dish, a
+//    copy of an archived level) and the levels they belong to (GET /rest/v1/program_variants). One that also contains
+//    "-cutoff-" can write one dish, then PATCH /rest/v1/dishes fails.
 //  - Ration print (e2e/admin-ration-print.spec.ts, migration 0035): staff sessions see a 30-day menu of their own dishes
 //    (GET /rest/v1/menu_items) and POST /rest/v1/rpc/dish_compositions; a fourth category, packaging, is not food.
 //  - Program ingredients (migration 0036): POST /rest/v1/rpc/program_ingredients works the public list out with the
@@ -88,7 +91,8 @@
 //    off for every other, until the session saves it (POST /rest/v1/settings, kept per session). The level RPCs refuse
 //    a manager while it is off (not_allowed, 42501), and a price from a manager, as private.can_edit_levels() does; and
 //    a manager's change, archive or delete of a level on the site (level_on_site). Its menu_skips are kept per session
-//    (none at first), go with a deleted level, and lose the meals a new meal count does not serve.
+//    (none at first), go with a deleted level, and lose the meals a new meal count does not serve. A session whose id
+//    also contains "-noskips-" starts with BALANCE 2200's first snack of day 1 skipped and cannot add any (a 500).
 //  - Menu cycle length (e2e/admin-menu-cycle.spec.ts, migration 0049): POST /rest/v1/rpc/set_menu_cycle with the
 //    database's rules (the owner only, else not_allowed 42501; 1..CYCLE_MAX days, else invalid_cycle 22023; today keeps its
 //    cycle day when it fits, else today becomes day 1 and the anchor moves), kept per staff session and read back as
@@ -854,11 +858,33 @@ function freshAdminDishes() {
   ];
 }
 
+/** The nutrition check's sessions (docs/plans/review-high-fixes.md, slice 8) and the calorie levels of their copies. */
+const isNutritionCheckSession = (session) => isStaffSession(session) && session.includes("-nutcheck-");
+const checkLevel = (kcal, archived_at = null) => ({ id: `e2e-balance-${kcal}`, kcal, archived_at, program: { name: program.name } });
+const CHECK_LEVELS = [checkLevel(1500), checkLevel(1800), checkLevel(2500, "2026-12-01T10:00:00Z")];
+
+/** Their extra dishes: two copies whose cards give more, one on an archived level and an archived dish (both not listed). */
+function nutritionCheckDishes() {
+  const [chicken, steamed] = freshAdminDishes();
+  const extra = (row, n, fields) => ({ ...row, id: adminDishId(n), verified: false, ...fields });
+  return [
+    extra(steamed, 4, { base_dish_id: steamed.id, level_variant_id: "e2e-balance-1800", code: "О-04" }),
+    extra(chicken, 5, { base_dish_id: chicken.id, level_variant_id: "e2e-balance-1500", active: false }),
+    extra(steamed, 6, { name_ru: "Архивное филе", archived_at: "2026-12-01T10:00:00Z", active: false }),
+    extra(steamed, 7, { base_dish_id: steamed.id, level_variant_id: "e2e-balance-2500" }),
+  ];
+}
+
 /** The dishes' tech cards: batch output and lines [ingredient n, quantity, unit]. The same for every session. */
 const TECH_CARDS = new Map([
   [adminDishId(1), { batch: 600, lines: [[1, "500.000", "g"], [3, "200.000", "g"]] }],
   [adminDishId(2), { batch: 400, lines: [[1, "500.000", "g"]] }],
   [adminDishId(3), { batch: 165, lines: [[7, "1.000", "pcs"], [6, "3.000", "pcs"]] }],
+  // Only in a nutrition check's session: 125,6 and 188,3 kcal per 100 g, and two dishes the check leaves out.
+  [adminDishId(4), { batch: 450, lines: [[1, "500.000", "g"]] }],
+  [adminDishId(5), { batch: 300, lines: [[1, "500.000", "g"]] }],
+  [adminDishId(6), { batch: 300, lines: [[1, "500.000", "g"]] }],
+  [adminDishId(7), { batch: 300, lines: [[1, "500.000", "g"]] }],
 ]);
 
 const dishesBySession = new Map();
@@ -867,6 +893,7 @@ function sessionDishes(sessionId) {
   let list = dishesBySession.get(sessionId);
   if (!list) {
     list = freshAdminDishes();
+    if (isNutritionCheckSession(sessionId)) list.push(...nutritionCheckDishes());
     dishesBySession.set(sessionId, list);
   }
   return list;
@@ -1291,6 +1318,7 @@ function levelState(session) {
   let state = levelSessions.get(session);
   if (!state) {
     state = freshLevels();
+    if (session.includes("-noskips-")) state.skips.push({ variant_id: levelId("02"), cycle_day: 1, slot: "snack1" });
     levelSessions.set(session, state);
   }
   return state;
@@ -1493,10 +1521,17 @@ async function writeDish(req, url, session, send) {
     applyCardNutrition(session, row);
   };
   if (req.method === "PATCH") {
-    for (const row of list.filter((r) => matches(r, url.searchParams))) {
+    const picked = list.filter((r) => matches(r, url.searchParams) && matchesIn(r, url.searchParams));
+    // A "-cutoff-" session: the database refuses once one of its dishes is on the card beside the omelette.
+    if (session.includes("-cutoff-") && list.filter((r) => r.nutrition_from_card).length > 1) {
+      return send(500, { code: "57014", details: null, hint: null, message: "e2e: cut off" });
+    }
+    for (const row of picked) {
       Object.assign(row, body);
       keep(row);
     }
+    // .select() after an update: the rows written.
+    if ((req.headers.prefer ?? "").includes("return=representation")) return send(200, picked.map(({ id }) => ({ id })));
     return send(204);
   }
   const rows = Array.isArray(body) ? body : [body];
@@ -2053,6 +2088,9 @@ export function startMockSupabase(port) {
         if (signedIn && isLevelsSession(sessionOf(token))) {
           return rows(levelState(sessionOf(token)).variants.filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams)));
         }
+        if (signedIn && isNutritionCheckSession(sessionOf(token))) {
+          return rows(CHECK_LEVELS.filter((row) => matches(row, url.searchParams) && matchesIn(row, url.searchParams)));
+        }
         // Board sessions only; every other read falls through to the empty answer, as before.
         if (!signedIn || !isBoardSession(sessionOf(token))) return rows([]);
         return rows(
@@ -2090,6 +2128,9 @@ export function startMockSupabase(port) {
       case "/rest/v1/menu_skips":
         // Kept per session for levels and board sessions; none for everyone else (the public menu skips nothing).
         if (signedIn && isLevelsSession(sessionOf(token))) {
+          if (req.method === "POST" && sessionOf(token).includes("-noskips-")) {
+            return readBody(req).then(() => send(500, { code: "XX000", details: null, hint: null, message: "e2e: no skips" }));
+          }
           return sessionMenuSkips(req, url, send, rows, levelState(sessionOf(token)).skips, levelState(sessionOf(token)).menu);
         }
         if (signedIn && isBoardSession(sessionOf(token))) {

@@ -66,7 +66,7 @@ test("a program's Save stays off until a field changes, and off again when it is
   await add.getByLabel(l.meals).fill("5");
   await add.getByLabel(l.price).fill("250000");
   await add.getByRole("button", { name: l.addButton }).click();
-  await expect(page.getByText(l.added)).toBeVisible();
+  await expect(page.getByText(l.addedPartly)).toBeVisible();
   const added = shown(page.getByLabel(p.priceAria(1700)));
   // A money field groups its digits as they are typed (kit/MoneyInput.tsx).
   await expect(added).toHaveValue(formatSum(250000));

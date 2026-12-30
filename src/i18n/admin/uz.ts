@@ -65,6 +65,7 @@ const uz: AdminDictionary = {
     // The sidebar section over ingredients, purchases and equipment (shell/nav.ts NAV_SECTIONS).
     stock: "Ombor",
     techCards: "Texnologik kartalar",
+    nutritionCheck: "Kaloriya tekshiruvi",
     programs: "Dasturlar va narxlar",
     promotions: "Aksiyalar",
     team: "Jamoa",
@@ -3542,6 +3543,47 @@ const uz: AdminDictionary = {
       printUnknown: (reason) => `Ozuqaviy qiymati nomaʼlum. ${reason}`,
     },
   },
+  nutritionCheck: {
+    title: "Kaloriya tekshiruvi",
+    lead: "100 g dagi ozuqaviy qiymati qoʻlda kiritilgan va texnologik karta hisobiga toʻgʻri kelmaydigan taomlar. Avval kartani tekshiring (nomini bosing), keyin raqamlarni undan oling: shundan keyin ular karta bilan birga oʻzgaradi.",
+    loadFailed: "Ozuqaviy qiymatlarni kartalar bilan solishtirib boʻlmadi. Bir daqiqadan keyin sahifani yangilang.",
+    unknown: (n) =>
+      `Ozuqaviy qiymati qoʻlda kiritilgan yana ${n} ta taomni solishtirib boʻlmaydi: kartasi yoʻq yoki uni hozircha hisoblab boʻlmaydi.`,
+    toCards: "Texnologik kartalarni ochish",
+    filterLabel: "Kaloriya qanchaga oʻzgaradi",
+    anyDifference: "Har qanday farq",
+    moreThan: (percent) => `${percent}% dan koʻp`,
+    countOf: (shown, total) => `${total} tadan ${shown} tasi koʻrsatilgan, avval kaloriyasi eng koʻp farq qiladiganlari`,
+    columns: {
+      dish: "Taom",
+      stored: "Hozir, 100 g da",
+      card: "Karta boʻyicha, 100 g da",
+      change: "Kaloriya",
+      action: "Amal",
+    },
+    mainDish: "Asosiy taom",
+    levelCopy: "Kaloriya darajasi retsepti",
+    percent: (value) => `${value}%`,
+    fromZero: "0 edi",
+    take: "Kartadan olish",
+    takeAll: (n) => `Hammasini kartadan olish (${n})`,
+    confirmOneTitle: (name) => `Ozuqaviy qiymati kartadan olinsinmi: ${name}?`,
+    confirmOneText: (from, to) =>
+      `Hozir: ${from}. Karta boʻyicha: ${to}. Mijozlar yangi raqamlarni koʻradi, qoʻlda kiritilganlari saqlanmaydi.`,
+    confirmAllTitle: (n) => `${n} ta taomning ozuqaviy qiymati kartadan olinsinmi?`,
+    confirmAllText: (n) =>
+      `${n} ta taomning ozuqaviy qiymati oʻzgaradi: mijozlar koʻradigan kaloriyalar boshqacha boʻladi. Qoʻlda kiritilgan raqamlar saqlanmaydi.`,
+    confirmAll: (n) => `${n} ta taomni oʻzgartirish`,
+    switching: "Oʻzgartirilmoqda…",
+    switched: (n, skipped) =>
+      `${n} ta taomning ozuqaviy qiymati endi kartadan.${skipped > 0 ? ` ${skipped} tasi oʻtkazib yuborildi: sahifa ochiq turganda ular oʻzgargan.` : ""}`,
+    switchedPartly: (n, all) => `${all} tadan ${n} tasi oʻzgartirildi, qolganlari boʻlmadi. Yana bir marta bosing.`,
+    nothingToSwitch: "Oʻzgartiradigan narsa qolmadi: sahifa ochiq turganda taomlar oʻzgargan.",
+    switchFailed: "Ozuqaviy qiymatni oʻzgartirib boʻlmadi. Sahifani yangilab, qaytadan urinib koʻring.",
+    empty: "Hammasi mos: kartasi tayyor taomlarning ozuqaviy qiymati kartadagidek.",
+    filteredEmpty: "Kaloriyasi shuncha farq qiladigan taom yoʻq.",
+    showAny: "Har qanday farqni koʻrsatish",
+  },
   shopping: {
     title: "Xarid roʻyxati",
     back: "Ishlab chiqarish",
@@ -3745,7 +3787,7 @@ const uz: AdminDictionary = {
     mealsCount: (n) => `kuniga ${n} mahal`,
     edit: "Oʻzgartirish",
     editAria: (kcal) => `Kaloriya va ovqatlanish sonini oʻzgartirish, ${kcal} kkal`,
-    editHint: "Menyu grammlari yangi kaloriyaga moslashadi; darajaning oʻz retseptlarida oshxona porsiyalari saqlanadi. Ovqatlanish soni (3 dan 8 gacha) oʻzgarsa, ortiqchasi menyudan chiqadi, yangilari eng yaqin darajadan olinadi.",
+    editHint: "Menyu grammlari yangi kaloriyaga moslashadi; darajaning oʻz retseptlarida oshxona porsiyalari saqlanadi. Ovqatlanish soni (3 dan 8 gacha) oʻzgarsa, ortiqchasi menyudan chiqadi, yangilari ular bor eng yaqin darajadan olinadi.",
     kcalLocked: (n) => `Joriy buyurtmalar bor ekan (${n}), kaloriya va ovqatlanish soni oʻzgarmaydi: mijoz sotib olganini oladi. Ularni yakunlang yoki boshqa darajaga oʻtkazing.`,
     archive: "Arxivga",
     archiving: "Olinmoqda…",
@@ -3777,6 +3819,8 @@ const uz: AdminDictionary = {
     needsPrice: "Bu darajani saytda koʻrsatish uchun narx kiriting.",
     usageFailed: "Darajalar buyurtmalarini tekshirib boʻlmadi: «Arxivga» va «Oʻchirish» hozircha ishlamaydi. Bir daqiqadan soʻng sahifani yangilang.",
     added: "Kaloriya qoʻshildi, menyu toʻldirildi. Oshxona bu darajaga oʻz retseptlarini bermaguncha, asosiy retseptlar ogʻirligi moslab ishlatiladi. U saytda yashirin.",
+    addedPartly:
+      "Kaloriya qoʻshildi, menyu qisman toʻldirildi: baʼzi ovqatlanishlarda taom yoʻq, ularni menyuda toʻldiring. Oshxona bu darajaga oʻz retseptlarini bermaguncha, asosiy retseptlar ogʻirligi moslab ishlatiladi. U saytda yashirin.",
     addedEmpty: "Kaloriya qoʻshildi. U saytda yashirin; menyu boʻsh.",
     archived: "Daraja arxivga olindi.",
     restored: "Daraja qaytarildi. «Saytda» yoqilmaguncha u yashirin.",
@@ -3797,6 +3841,10 @@ const uz: AdminDictionary = {
     onSite: "Bu kaloriya saytda: avval egasidan uni saytdan olib qoʻyishni soʻrang.",
     menuNotFilled: "Kaloriya qoʻshildi, lekin menyu toʻlmadi: menyuni ochib, toʻldiring.",
     menuNotFitted: "Kaloriya saqlandi, lekin menyu grammlari moslashmadi: menyuni ochib, «Grammlarni moslash»ni bosing.",
+    skipsNotSaved:
+      "Kaloriya qoʻshildi, taomlar saqlandi, lekin eng yaqin darajada yoʻq ovqatlanishlar belgilanmadi: menyuda ularning belgisini olib tashlang.",
+    savedMeals: "Saqlandi. Menyu yangi ovqatlanish soniga moslandi.",
+    mealsEmpty: "Baʼzi ovqatlanishlarda taom yoʻq: ularni menyuda toʻldiring.",
     savedOwnRecipes:
       "Saqlandi, lekin porsiyalar oʻzgarmadi: bu daraja menyusidagi barcha taomlar uning oʻz retseptlari, ularda oshxona porsiyalari saqlanadi. Oshxona yangi retseptlar bermaguncha, kunlik kaloriya yangi miqdordan farq qilishi mumkin.",
     savedSomeOwnRecipes:

@@ -52,6 +52,7 @@ const ALIGNED_PAGES = [
   `/dishes/${DISH}`,
   "/tech-cards",
   `/tech-cards/${DISH}`,
+  "/nutrition-check",
   "/ingredients",
   "/ingredients/new",
   "/ingredients/prices",

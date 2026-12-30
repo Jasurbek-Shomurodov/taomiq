@@ -10,6 +10,7 @@ import {
   History,
   Inbox,
   LayoutDashboard,
+  Scale,
   Settings,
   ShoppingBag,
   ShoppingBasket,
@@ -46,6 +47,8 @@ export const NAV = [
   { key: "dishes", href: "/dishes", icon: UtensilsCrossed, group: "kitchen", roles: STAFF_ROLES },
   // Cooks read the recipes (no money); owners and managers edit them and see the cost.
   { key: "techCards", href: "/tech-cards", icon: ClipboardList, group: "kitchen", roles: STAFF_ROLES },
+  // Dishes whose typed nutrition is not their tech card's (docs/plans/review-high-fixes.md, slice 8): the owner only.
+  { key: "nutritionCheck", href: "/nutrition-check", icon: Scale, group: "kitchen", roles: OWNER },
   { key: "ingredients", href: "/ingredients", icon: Carrot, group: "kitchen", roles: STOCK_ROLES },
   { key: "purchases", href: "/purchases", icon: ShoppingBasket, group: "kitchen", roles: STOCK_ROLES },
   { key: "equipment", href: "/equipment", icon: CookingPot, group: "kitchen", roles: STOCK_ROLES },
@@ -76,7 +79,7 @@ export type NavKey = (typeof NAV)[number]["key"];
  * checks and count pills keep using the rows in NAV. Flat rows again = delete the section here.
  */
 export const NAV_SECTIONS = [
-  { key: "dishes", icon: UtensilsCrossed, children: ["dishes", "techCards"] },
+  { key: "dishes", icon: UtensilsCrossed, children: ["dishes", "techCards", "nutritionCheck"] },
   { key: "programs", icon: Tags, children: ["programs", "promotions"] },
   { key: "stock", icon: Warehouse, children: ["ingredients", "purchases", "equipment"] },
   { key: "settings", icon: Settings, children: ["settings", "team", "audit"] },

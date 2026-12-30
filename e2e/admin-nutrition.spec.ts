@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
+import { kcalChange, overThreshold, parseThreshold, signedPercent, worstFirst, type NutritionDiff } from "../src/lib/admin/nutrition-check";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { expect, test } from "./fixtures";
 
@@ -204,4 +205,143 @@ test("the kitchen's recipe view and the print show the card's nutrition", async 
     ),
   ).toBeVisible();
   await expect(seen(page, tn.printUnknown(tn.reasons.piece(1)))).toBeVisible();
+});
+
+// ---------- the nutrition check (docs/plans/review-high-fixes.md, slice 8) ----------
+//
+// A "-nutcheck-" session has, beside the three dishes above, the steamed fillet's copy for BALANCE 1800 (120 kcal typed,
+// 125,6 by its card), the chicken's copy for BALANCE 1500 (150 typed, 188,3 by its card, switched off for the site), and
+// two that are never listed: an archived dish and a copy of an archived level.
+const nc = t.nutritionCheck;
+
+test("the check's percentages, filter and order", () => {
+  const diff = (id: string, stored: number, card: number, carbs = 0): NutritionDiff => ({
+    id, name_ru: id, name_uz: id, name_en: "", code: null, copy: false, level: null, active: true,
+    stored: { kcal: stored, protein: 0, fat: 0, carbs: 0 },
+    card: { kcal: card, protein: 0, fat: 0, carbs },
+  });
+  expect(kcalChange(diff("a", 120, 141.3))).toBeCloseTo(17.75);
+  expect(kcalChange(diff("a", 200, 180))).toBe(-10);
+  expect(kcalChange(diff("a", 0, 0))).toBe(0);
+  expect(kcalChange(diff("a", 0, 50)), "no percentage of nothing").toBeNull();
+  expect([17.75, -4.24, 0.04, 0].map(signedPercent)).toEqual(["+17,8", "−4,2", "0", "0"]);
+
+  // Exactly 5 % is not more than 5 %, up or down.
+  expect(overThreshold(diff("a", 100, 105), "5")).toBe(false);
+  expect(overThreshold(diff("a", 100, 105.1), "5")).toBe(true);
+  expect(overThreshold(diff("a", 100, 94.9), "5")).toBe(true);
+  expect(overThreshold(diff("a", 0, 1), "20")).toBe(true);
+  expect(overThreshold(diff("a", 100, 100, 3), "5")).toBe(false);
+  expect(overThreshold(diff("a", 100, 100, 3), null)).toBe(true);
+
+  const order = [diff("same", 100, 100, 1), diff("carbs", 100, 100, 3), diff("up", 100, 110), diff("zero", 0, 5), diff("down", 100, 80)];
+  expect(order.sort(worstFirst).map((d) => d.id)).toEqual(["zero", "down", "up", "carbs", "same"]);
+
+  expect([null, "5", "10", "any", "7"].map(parseThreshold)).toEqual(["5", "5", "10", null, "5"]);
+});
+
+const checkRows = (page: Page) => page.locator("tbody tr").filter({ visible: true });
+
+test("the nutrition check lists the dishes that differ, worst first, and switches one of them", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name, "nutcheck-");
+  await page.goto(adminURL("/tech-cards"));
+  // A tab beside the tech cards.
+  await page.getByRole("link", { name: t.nav.nutritionCheck }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(/\/nutrition-check$/);
+
+  // Over 5 %: the 1500 copy, then the main dish; the 1800 copy (4,7 %) only under "any difference".
+  await expect(checkRows(page)).toHaveCount(2);
+  const first = checkRows(page).nth(0);
+  await expect(first).toContainText("Курица с морковью");
+  await expect(first).toContainText("BALANCE 1500");
+  await expect(first).toContainText(t.dishes.hidden);
+  await expect(first).toContainText("150 ккал");
+  await expect(first).toContainText("188,3 ккал");
+  await expect(first).toContainText(nc.percent("+25,5"));
+  await expect(first.getByRole("link")).toHaveAttribute("href", "/tech-cards/e2e00000-0000-4000-8000-0000000000d5");
+  await expect(checkRows(page).nth(1)).toContainText(nc.mainDish);
+  await expect(checkRows(page).nth(1)).toContainText(nc.percent("+17,8"));
+  await expect(seen(page, nc.countOf(2, 3))).toBeVisible();
+  // The chicken with carrots has no calculable card.
+  await expect(seen(page, nc.unknown(1))).toBeVisible();
+
+  await page.getByRole("button", { name: nc.anyDifference }).click();
+  await expect(page).toHaveURL(/\?min=any$/);
+  await expect(checkRows(page)).toHaveCount(3);
+  await expect(checkRows(page).nth(2)).toContainText("BALANCE 1800 · О-04");
+  await expect(checkRows(page).nth(2)).toContainText(nc.percent("+4,7"));
+
+  // One dish: asked first; cancelling changes nothing.
+  const take = checkRows(page).nth(1).getByRole("button");
+  await take.click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("120 ккал · Б 25 · Ж 2 · У 1");
+  await expect(dialog).toContainText("141,3 ккал · Б 29,5 · Ж 2,4 · У 0,5");
+  await dialog.getByRole("button", { name: t.common.cancel }).click();
+  await expect(checkRows(page)).toHaveCount(3);
+  await take.click();
+  await dialog.getByRole("button", { name: nc.take }).click();
+  await expect(seen(page, nc.switched(1, 0))).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(checkRows(page)).toHaveCount(2);
+
+  // The dish form says the same, and the other dishes stay typed by hand.
+  await page.goto(adminURL(`/dishes/${DISH.steamed}`));
+  await expect(page.getByRole("checkbox", { name: t.dish.fromCard })).toBeChecked();
+  await expect(page.getByRole("spinbutton", { name: t.dish.kcal, exact: true })).toHaveValue("141.3");
+  await page.goto(adminURL("/dishes/e2e00000-0000-4000-8000-0000000000d5"));
+  await expect(page.getByRole("checkbox", { name: t.dish.fromCard })).not.toBeChecked();
+});
+
+test("all shown: asked with the count, and only the shown dishes are switched", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name, "nutcheck-");
+  await page.goto(adminURL("/nutrition-check"));
+  await page.getByRole("button", { name: nc.takeAll(2) }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText(nc.confirmAllTitle(2));
+  await expect(dialog).toContainText(nc.confirmAllText(2));
+  await dialog.getByRole("button", { name: nc.confirmAll(2) }).click();
+  await expect(seen(page, nc.switched(2, 0))).toBeVisible();
+  await expect(seen(page, nc.filteredEmpty)).toBeVisible();
+  // The one under the threshold is still to check.
+  await page.getByRole("button", { name: nc.showAny }).click();
+  await expect(checkRows(page)).toHaveCount(1);
+  await expect(checkRows(page)).toContainText("BALANCE 1800");
+});
+
+test("a dish switched meanwhile is skipped, and a failed write says so", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name, "nutcheck-cutoff-");
+  await page.goto(adminURL("/nutrition-check"));
+  await expect(checkRows(page)).toHaveCount(2);
+  const other = await page.context().newPage();
+  await other.goto(adminURL("/nutrition-check"));
+  await checkRows(other).nth(1).getByRole("button").click();
+  await other.getByRole("alertdialog").getByRole("button", { name: nc.take }).click();
+  await expect(seen(other, nc.switched(1, 0))).toBeVisible();
+  await other.close();
+
+  // The old page still shows it: nothing is left to change there.
+  await checkRows(page).nth(1).getByRole("button").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: nc.take }).click();
+  await expect(seen(page, nc.nothingToSwitch)).toBeVisible();
+  await expect(checkRows(page)).toHaveCount(1);
+
+  // From here this session's writes fail: the dish stays in the list.
+  await checkRows(page).first().getByRole("button").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: nc.take }).click();
+  await expect(seen(page, nc.switchFailed)).toBeVisible();
+  await expect(checkRows(page)).toHaveCount(1);
+});
+
+test("the nutrition check is the owner's only, and says when the cards cannot be read", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name, "manager-");
+  await page.goto(adminURL("/nutrition-check"));
+  await expect(page).toHaveURL(adminURL("/"));
+  await page.goto(adminURL("/tech-cards"));
+  await expect(page.getByRole("link", { name: t.nav.techCards }).filter({ visible: true }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: t.nav.nutritionCheck })).toHaveCount(0);
+
+  await signIn(page, adminURL, info.title, info.project.name, "nonut-");
+  await page.goto(adminURL("/nutrition-check"));
+  await expect(seen(page, nc.loadFailed)).toBeVisible();
 });

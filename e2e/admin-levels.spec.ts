@@ -2,7 +2,9 @@ import type { Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
 import { formatSum } from "../src/i18n/config";
 import {
+  firstWithDish,
   menuChanges,
+  menuComplete,
   menuForNewLevel,
   nearestLevel,
   ownRecipeShare,
@@ -13,6 +15,7 @@ import {
   type LevelMenuRow,
 } from "../src/lib/admin/level-menu";
 import { dishKcal, fitDay, levelRecipesOf, servedSlots } from "../src/lib/admin/menu-board";
+import type { Slot } from "../src/lib/data/types";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { expect, test } from "./fixtures";
 
@@ -213,6 +216,35 @@ test("new calories re-fit the main dishes and keep the portions of the level's o
   expect(ownRecipeShare([], recipes.dishes)).toBe("none");
 });
 
+const FOUR: Slot[] = ["breakfast", "snack1", "lunch", "dinner"];
+const FIVE: Slot[] = [...FOUR, "snack2"];
+/** A full menu of `days` days: the omelette in every meal of `slots`. */
+const fullMenu = (slots: Slot[], days: number) =>
+  Array.from({ length: days }, (_, i) => slots.map((slot) => row(i + 1, slot, "omelette", 200))).flat();
+
+test("a menu is complete when every needed meal of the current cycle has a dish: five meals beside a four-meal level are not", () => {
+  const four = fullMenu(FOUR, 10);
+  const new4 = menuForNewLevel(four, dishes, 1600, 4);
+  expect(menuComplete(new4.rows, new4.skips, 4, 10)).toBe(true);
+  const new5 = menuForNewLevel(four, dishes, 1600, 5);
+  expect(menuComplete(new5.rows, new5.skips, 5, 10)).toBe(false);
+  // The fifth meal skipped on every day is not missing; on all days but one it is.
+  const skips = Array.from({ length: 10 }, (_, i) => ({ cycle_day: i + 1, slot: "snack2" as const }));
+  expect(menuComplete(four, skips, 5, 10)).toBe(true);
+  expect(menuComplete(four, skips.slice(1), 5, 10)).toBe(false);
+  // Only the current cycle's days count.
+  expect(menuComplete(four, [], 4, 11)).toBe(false);
+  expect(menuComplete(four, [], 4, 7)).toBe(true);
+});
+
+test("a meal the nearest level is not served comes from the nearest level that is", () => {
+  const near = [row(1, "lunch", "fillet", 350)];
+  const far = [row(1, "lunch", "chicken", 300), row(1, "snack2", "yoghurt", 150)];
+  expect(firstWithDish([near, far])).toEqual([near[0], far[1]]);
+  expect(firstWithDish([near])).toEqual(near);
+  expect(firstWithDish([])).toEqual([]);
+});
+
 // ---------- the Programs page ----------
 
 async function openPrograms(page: Page, adminURL: (path?: string) => string, title: string, project: string) {
@@ -248,7 +280,7 @@ test("the owner adds a level, archives one and restores it; a level with a live 
   await add.getByLabel(l.price).fill("270000");
   await expect(add.getByText(l.addHint("BALANCE 1800"))).toBeVisible();
   await add.getByRole("button", { name: l.addButton }).click();
-  await expect(page.getByText(l.added)).toBeVisible();
+  await expect(page.getByText(l.addedPartly)).toBeVisible();
 
   // The new level sits between 1800 and 2200, hidden from the site, with its price.
   const added = level(page, 2000);
@@ -365,7 +397,10 @@ test("a level's calories and meals stay while it has a live order, and a duplica
 
 const MOCK_REST = `http://localhost:${process.env.E2E_MOCK_PORT ?? 5595}/rest/v1`;
 const BALANCE_2200 = "e2e00000-0000-4000-8000-000000000102";
+const LIGHT_1200 = "e2e00000-0000-4000-8000-000000000103";
 const LIGHT_1500 = "e2e00000-0000-4000-8000-000000000104";
+/** The mock's cycle: no settings rows, so the default length. */
+const CYCLE_DAYS = 30;
 const mainDish = (n: number) => `e2e00000-0000-4000-8000-0000000000d${n}`;
 const copyDish = (n: number) => `e2e00000-0000-4000-8000-0000000022d${n}`;
 
@@ -386,6 +421,10 @@ async function mockRest(page: Page) {
       });
       await post("menu_items", { variant_id: levelId, cycle_day: 1, slot, dish_id: copyDish(n), weight_g: 333 });
     },
+    /** Puts the omelette in these meals of a level on every day of the cycle. */
+    async fill(levelId: string, slots: Slot[]) {
+      await post("menu_items", fullMenu(slots, CYCLE_DAYS).map((r) => ({ ...r, variant_id: levelId, dish_id: mainDish(3) })));
+    },
     /** A level's day 1, per meal. */
     async dayOf(kcal: number) {
       const [{ id }] = await read<{ id: string }>(`program_variants?kcal=eq.${kcal}`);
@@ -395,7 +434,7 @@ async function mockRest(page: Page) {
   };
 }
 
-test("a level added beside one with its own recipes gets the main dishes, and its menu is filled", async ({ page, adminURL }, info) => {
+test("a level added beside one with its own recipes gets the main dishes in the same meals", async ({ page, adminURL }, info) => {
   await openPrograms(page, adminURL, info.title, info.project.name);
   const rest = await mockRest(page);
   await rest.ownRecipe(2, "lunch");
@@ -406,7 +445,7 @@ test("a level added beside one with its own recipes gets the main dishes, and it
   await add.getByLabel(l.kcal).fill("2400");
   await expect(add.getByText(l.addHint("BALANCE 2200"))).toBeVisible();
   await add.getByRole("button", { name: l.addButton }).click();
-  await expect(page.getByText(l.added)).toBeVisible();
+  await expect(page.getByText(l.addedPartly)).toBeVisible();
 
   const want = fittedMains(2400, 5);
   expect(await rest.dayOf(2400)).toEqual({
@@ -454,8 +493,62 @@ test("more meals for a level beside one with its own recipes: the new meal comes
   await dialog.getByLabel(l.meals).fill("5");
   await dialog.getByRole("button", { name: t.common.save }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(level(page, 1200).getByText(t.common.saved, { exact: true })).toBeVisible();
+  await expect(level(page, 1200).getByText(`${l.savedMeals} ${l.mealsEmpty}`, { exact: true })).toBeVisible();
   expect((await rest.dayOf(1200)).snack2.dish).toBe(mainDish(2));
+});
+
+test("the answer says whether every meal has a dish, and a missing meal comes from the nearest level that has it", async ({ page, adminURL }, info) => {
+  await openPrograms(page, adminURL, info.title, info.project.name);
+  const rest = await mockRest(page);
+  await rest.fill(LIGHT_1200, FOUR);
+  await rest.fill(LIGHT_1500, FIVE);
+  const addLight = async (kcal: number, meals: number) => {
+    await page.getByRole("button", { name: l.addAria("LIGHT") }).click();
+    const add = page.getByRole("group", { name: l.addAria("LIGHT") });
+    await add.getByLabel(l.kcal).fill(String(kcal));
+    await add.getByLabel(l.meals).fill(String(meals));
+    await add.getByRole("button", { name: l.addButton }).click();
+  };
+
+  // Five meals beside a five-meal level: full. Five beside the four-meal 1200: the second snack is empty every day.
+  await addLight(1600, 5);
+  await expect(page.getByText(l.added)).toBeVisible();
+  await addLight(1250, 5);
+  await expect(page.getByText(l.addedPartly)).toBeVisible();
+  expect(Object.keys(await rest.dayOf(1250)).sort()).toEqual([...FOUR].sort());
+
+  // 1200 goes to five meals: its nearest level, 1250, has no second snack, so it comes from 1500. Only the meals changed.
+  await page.getByRole("button", { name: l.editAria(1200) }).click();
+  const dialog = page.getByRole("dialog", { name: `LIGHT 1200 ${t.common.kcal}` });
+  await dialog.getByLabel(l.meals).fill("5");
+  await dialog.getByRole("button", { name: t.common.save }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(level(page, 1200).getByText(l.savedMeals, { exact: true })).toBeVisible();
+  expect((await rest.dayOf(1200)).snack2.dish).toBe(mainDish(3));
+});
+
+test("a level with its own recipes that changes only its meals is answered about the meals, not the portions", async ({ page, adminURL }, info) => {
+  await openPrograms(page, adminURL, info.title, info.project.name);
+  const rest = await mockRest(page);
+  await rest.ownRecipe(2, "lunch");
+  await page.getByRole("button", { name: l.editAria(2200) }).click();
+  const dialog = page.getByRole("dialog", { name: `BALANCE 2200 ${t.common.kcal}` });
+  await dialog.getByLabel(l.meals).fill("4");
+  await dialog.getByRole("button", { name: t.common.save }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(level(page, 2200).getByText(`${l.savedMeals} ${l.mealsEmpty}`, { exact: true })).toBeVisible();
+});
+
+test("a new level whose skipped meals could not be marked says so: its dishes are there", async ({ page, adminURL }, info) => {
+  await openPrograms(page, adminURL, `noskips ${info.title}`, info.project.name);
+  const rest = await mockRest(page);
+  await page.getByRole("button", { name: l.addAria("BALANCE") }).click();
+  const add = page.getByRole("group", { name: l.addAria("BALANCE") });
+  await add.getByLabel(l.kcal).fill("2400");
+  await add.getByRole("button", { name: l.addButton }).click();
+  await expect(page.getByText(l.skipsNotSaved)).toBeVisible();
+  await expect(page.getByText(l.menuNotFilled)).toHaveCount(0);
+  expect(Object.keys(await rest.dayOf(2400)).sort()).toEqual(["breakfast", "dinner", "lunch"]);
 });
 
 // ---------- managers (slice 2) ----------
@@ -530,7 +623,7 @@ test("with the switch on, a manager sees the levels and the length discounts: no
   await add.getByLabel(l.kcal).fill("2000");
   await expect(add.getByText(l.addHintManager("BALANCE 1800"))).toBeVisible();
   await add.getByRole("button", { name: l.addButton }).click();
-  await expect(page.getByText(l.added)).toBeVisible();
+  await expect(page.getByText(l.addedPartly)).toBeVisible();
   await expect(level(page, 2000)).toBeVisible();
   // Hidden from the site: the manager's to change. A tap on its card opens the same dialog, with no price in it.
   await expect(level(page, 2000).getByRole("button", { name: l.editAria(2000) })).toBeEnabled();

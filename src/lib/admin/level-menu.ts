@@ -1,5 +1,6 @@
 import { MAX_CYCLE_DAYS, SLOTS, type Slot } from "@/lib/data/types";
 import {
+  dayComplete,
   daySlots,
   dishKcal,
   fitDay,
@@ -35,23 +36,17 @@ export type LevelMenuRow = { cycle_day: number; slot: Slot; dish_id: string; wei
  */
 export type LevelDish = Pick<BoardDishFigures, "kcal" | "weight" | "base">;
 
+/** The levels by how near their calories are to `kcal`, the nearest first (on a tie, the lower one first). */
+export function levelsByNearness<T extends { kcal: number }>(levels: readonly T[], kcal: number): T[] {
+  return [...levels].sort((a, b) => Math.abs(a.kcal - kcal) - Math.abs(b.kcal - kcal) || a.kcal - b.kcal);
+}
+
 /**
  * The level a new one copies its menu from: the one with the nearest calories (on a tie, the lower one). `exclude` is
  * left out (the level itself). Null when there is none.
  */
 export function nearestLevel<T extends { id: string; kcal: number }>(levels: readonly T[], kcal: number, exclude?: string): T | null {
-  let best: T | null = null;
-  for (const level of levels) {
-    if (level.id === exclude) continue;
-    if (
-      !best ||
-      Math.abs(level.kcal - kcal) < Math.abs(best.kcal - kcal) ||
-      (Math.abs(level.kcal - kcal) === Math.abs(best.kcal - kcal) && level.kcal < best.kcal)
-    ) {
-      best = level;
-    }
-  }
-  return best;
+  return levelsByNearness(levels.filter((level) => level.id !== exclude), kcal)[0] ?? null;
 }
 
 const key = (day: number, slot: Slot) => `${day}|${slot}`;
@@ -126,6 +121,30 @@ export function fitLevelMenu(
 }
 
 /**
+ * One menu out of several levels' menus, the nearest level's first: each day and meal from the first that has a dish
+ * there. So a meal the nearest level is not served comes from the nearest one that is.
+ */
+export function firstWithDish(menus: readonly (readonly LevelMenuRow[])[]): LevelMenuRow[] {
+  const merged = new Map<string, LevelMenuRow>();
+  for (const menu of menus) {
+    for (const [at, row] of byDaySlot(menu)) if (!merged.has(at)) merged.set(at, row);
+  }
+  return [...merged.values()];
+}
+
+/**
+ * Whether a level of `meals` meals a day has a dish in every meal it needs (dayComplete) on every day of the current
+ * cycle (`cycleDays`; days a shortened cycle left out do not count).
+ */
+export function menuComplete(rows: readonly LevelMenuRow[], skips: readonly LevelSkip[], meals: number, cycleDays: number): boolean {
+  for (let day = 1; day <= cycleDays; day++) {
+    const on = (list: readonly LevelSkip[]) => list.filter((item) => item.cycle_day === day).map((item) => item.slot);
+    if (!dayComplete(meals, on(rows), on(skips))) return false;
+  }
+  return true;
+}
+
+/**
  * Another level's rows as `levelId` (of `kcal` and `meals`) may hold them, before they fill its menu: a level's recipe
  * copy goes only on its own level (check_menu_dish, dish_wrong_level), so each dish becomes this level's own copy of it,
  * else the main dish, as on the board (levelDishOf). A dish that changed starts at the grams the board gives it
@@ -147,7 +166,7 @@ export function rowsForLevel(
 }
 
 /**
- * How much of a level's menu is its own recipes, whose portions a new calorie count does not move: "all" (nothing was
+ * How much of a level's menu (`rows`: the days to count, the current cycle's) is its own recipes, whose portions a new calorie count does not move: "all" (nothing was
  * re-fitted), "some", or "none" (every dish is a main dish, or the menu is empty).
  */
 export function ownRecipeShare(rows: readonly LevelMenuRow[], dishes: ReadonlyMap<string, LevelDish>): "all" | "some" | "none" {
