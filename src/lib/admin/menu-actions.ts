@@ -25,9 +25,10 @@ import { readMenuCycle } from "./queries";
  * (level, meal) skips added or removed on the board are written, and only if each is still as it was in `startSkips`.
  *
  * A calorie level that has its own recipe copy of a dish (migration 0050; switched on, not archived) never gets the main
- * dish: the board already sends the copy, and a row that still names the main dish (a board loaded before the copy was
- * there, or an old row whose grams were edited) is written with the level's copy, at the grams sent (whether a
- * person typed them cannot be told here). The database refuses another level's copy (dish_wrong_level).
+ * dish: the board already sends the copy (also for an old saved row on the main dish, levelRows), and a row that still
+ * names the main dish (a board loaded before the copy was there, an undo) is written with the level's copy at the copy's
+ * own portion: the grams sent were the main dish's. `rows` in the answer are the day's rows with those swaps, for the
+ * board's Undo to compare with. The database refuses another level's copy (dish_wrong_level).
  *
  * One read of the day (rows, skips and copies), then one upsert of the new or changed rows, one delete of the rows taken off,
  * one insert of the new skips (after that delete: the database refuses a skip where a dish still is) and one delete of
@@ -45,7 +46,8 @@ const ID_MAX = 64;
 
 const isId = (value: unknown): value is string => typeof value === "string" && value.length > 0 && value.length <= ID_MAX;
 
-export type BoardSaveState = FormState & { wrote?: boolean };
+/** `rows`: after a save, the levels' rows as they are now in the database (what was sent, with the swaps to level copies). */
+export type BoardSaveState = FormState & { wrote?: boolean; rows?: BoardRow[] };
 
 type Pair = { dish_id: string; weight_g: number };
 const samePair = (a: Pair | undefined, b: Pair | undefined) =>
@@ -142,7 +144,7 @@ export async function saveMenuBoardDay(
     placed.length > 0
       ? supabase
           .from("dishes")
-          .select("id, base_dish_id, level_variant_id")
+          .select("id, base_dish_id, level_variant_id, default_weight_g")
           .in("base_dish_id", [...new Set(placed.map((row) => row.dish_id))])
           .in("level_variant_id", [...new Set(placed.map((row) => row.variant_id))])
           .eq("active", true)
@@ -175,8 +177,8 @@ export async function saveMenuBoardDay(
     console.error("menu board: level copies read failed", copies.error.code);
     return { error: t.common.saveFailed(copies.error.message) };
   }
-  type Copy = { id: string; base_dish_id: string; level_variant_id: string };
-  const copyOf = new Map((copies.data as Copy[]).map((copy) => [`${copy.base_dish_id}|${copy.level_variant_id}`, copy.id]));
+  type Copy = { id: string; base_dish_id: string; level_variant_id: string; default_weight_g: number | string };
+  const copyOf = new Map((copies.data as Copy[]).map((copy) => [`${copy.base_dish_id}|${copy.level_variant_id}`, copy]));
 
   type Saved = { id: string; variant_id: string; slot: Slot; dish_id: string; weight_g: number };
   const saved = new Map((current.data as Saved[]).map((row) => [pairKey(row), row]));
@@ -190,7 +192,11 @@ export async function saveMenuBoardDay(
   const addSkips = changedSkips.filter((key) => nextSkips.has(key)).map(split);
   const dropSkips = changedSkips.filter((key) => !nextSkips.has(key)).map(split);
 
-  const upserts = placed.map((row) => ({ ...row, dish_id: copyOf.get(`${row.dish_id}|${row.variant_id}`) ?? row.dish_id }));
+  const upserts = placed.map((row): BoardRow => {
+    const copy = copyOf.get(`${row.dish_id}|${row.variant_id}`);
+    return copy ? { ...row, dish_id: copy.id, weight_g: Math.round(Number(copy.default_weight_g)) } : row;
+  });
+  const after = new Map([...next, ...upserts.map((row) => [pairKey(row), row] as const)]);
   const gone = changedKeys.filter((key) => !next.has(key)).map((key) => saved.get(key)).filter((row): row is Saved => row !== undefined);
   const touched = new Set([
     ...upserts.map((row) => row.variant_id),
@@ -255,5 +261,5 @@ export async function saveMenuBoardDay(
     // The owner group's change notices (migration 0042), after the response.
     scheduleTelegramDrain();
   }
-  return error ? { error, wrote } : { ok: m.daySaved(day), wrote };
+  return error ? { error, wrote } : { ok: m.daySaved(day), wrote, rows: [...after.values()] };
 }

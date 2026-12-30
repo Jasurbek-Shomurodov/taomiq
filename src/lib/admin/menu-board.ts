@@ -262,18 +262,17 @@ export const isFixedDish = (dish: Pick<BoardDishFigures, "base"> | undefined): b
 /**
  * The calorie levels' own recipes (migration 0050): every dish's figures, a dish's main dish (`mainOf`: a copy's `base`,
  * else the dish itself) and the copy of a main dish that a level is given (`copyFor`; null: it has none, or its copy is
- * switched off or archived), and whether a dish is that level's copy, switched off or not (`isCopyOf`). Everything that places a dish on the board goes through it (levelDishOf), so a level that
+ * switched off or archived). Everything that places a dish on the board goes through it (levelDishOf), so a level that
  * has its own recipe of a dish never gets the main dish. The save checks the same (menu-actions.ts).
  */
 export type LevelRecipes = {
   dishes: ReadonlyMap<string, BoardDishFigures>;
   mainOf: (id: string) => string;
   copyFor: (mainId: string, levelId: string) => string | null;
-  isCopyOf: (id: string, levelId: string) => boolean;
 };
 
 /** No level has a recipe of its own: every level gets the dish chosen. */
-const NO_RECIPES: LevelRecipes = { dishes: new Map(), mainOf: (id) => id, copyFor: () => null, isCopyOf: () => false };
+const NO_RECIPES: LevelRecipes = { dishes: new Map(), mainOf: (id) => id, copyFor: () => null };
 
 /** LevelRecipes of the board's dishes. `level`: a copy's calorie level; `active`: switched on and not archived. */
 export function levelRecipesOf(
@@ -286,17 +285,28 @@ export function levelRecipesOf(
     dishes: byId,
     mainOf: (id) => byId.get(id)?.base ?? id,
     copyFor: (mainId, levelId) => copies.get(`${mainId}|${levelId}`) ?? null,
-    isCopyOf: (id, levelId) => !!byId.get(id)?.base && byId.get(id)?.level === levelId,
   };
 }
 
-/** The dish a level is given when `dishId` is put in its meal: its own copy of that dish, else the main dish. */
-const levelDishOf = (dishId: string, levelId: string, { mainOf, copyFor }: LevelRecipes): string =>
+/**
+ * The dish a level is given when `dishId` is put in its meal: its own copy of that dish (switched on, not archived), else
+ * the main dish.
+ */
+export const levelDishOf = (dishId: string, levelId: string, { mainOf, copyFor }: LevelRecipes): string =>
   copyFor(mainOf(dishId), levelId) ?? mainOf(dishId);
 
-/** The dish a level keeps when its meal is copied or served again: a copy of its own as it is, any other by levelDishOf. */
-const heldDishOf = (dishId: string, levelId: string, recipes: LevelRecipes): string =>
-  recipes.isCopyOf(dishId, levelId) ? dishId : levelDishOf(dishId, levelId, recipes);
+/**
+ * Saved rows as the board shows them: a row still on a main dish its level has its own copy of (saved before the copy was
+ * there) reads as that copy at its own portion; every other row as it is. The next save of the day writes them so.
+ */
+export function levelRows(rows: readonly BoardRow[], recipes: LevelRecipes): BoardRow[] {
+  return rows.map((row) => {
+    if (recipes.mainOf(row.dish_id) !== row.dish_id) return row;
+    const copy = recipes.copyFor(row.dish_id, row.variant_id);
+    const figures = copy ? recipes.dishes.get(copy) : undefined;
+    return copy && figures ? { ...row, dish_id: copy, weight_g: Math.round(figures.weight) } : row;
+  });
+}
 
 /** A cell's dish and `mixed` from each level's dish: one dish when they are all the same one. */
 function dishesOf(perLevel: Record<string, string | null>): Pick<BoardCell, "dish" | "mixed"> {
@@ -308,7 +318,7 @@ function dishesOf(perLevel: Record<string, string | null>): Pick<BoardCell, "dis
  * The grams a dish gets when it is put in a level's meal: a level's recipe copy its own portion (the kitchen PDF's, as
  * isFixedDish), any other dish the meal's share of the level's calories. `slots`: the meals of the level's day.
  */
-const placedGrams = (slot: Slot, slots: Iterable<Slot>, levelKcal: number, dish: BoardDishFigures): string =>
+export const placedGrams = (slot: Slot, slots: Iterable<Slot>, levelKcal: number, dish: BoardDishFigures): string =>
   String(isFixedDish(dish) ? Math.round(dish.weight) : sharePortion(slot, slots, levelKcal, dish.kcal, dish.weight));
 
 /** An empty meal: no dish, no grams, and each level gets it as its meal count says. */
@@ -346,14 +356,16 @@ export function boardSlots(programs: readonly BoardProgram[], board: Board): Slo
 
 /**
  * The board of a day from its menu_items and menu_skips rows. A level without a row in a meal takes the meal's dish when
- * the others hold one dish: with `recipes`, its own copy of it, never another level's.
+ * the others hold one dish: with `recipes`, its own copy of it, never another level's. A row on a main dish its level has
+ * a copy of reads as the copy (levelRows).
  */
 export function buildBoard(
   programs: BoardProgram[],
-  rows: BoardRow[],
+  savedRows: readonly BoardRow[],
   skips: readonly BoardSkip[] = [],
   recipes: LevelRecipes = NO_RECIPES,
 ): Board {
+  const rows = levelRows(savedRows, recipes);
   const board: Board = {};
   for (const program of programs) {
     const cells = {} as Record<Slot, BoardCell>;
@@ -379,7 +391,7 @@ export function buildBoard(
       const present = Object.values(perLevel).filter((id): id is string => id !== null);
       const mains = new Set(present.map(recipes.mainOf));
       if (mains.size === 1) {
-        // The rows keep the dish they hold; only a level without a row is given one.
+        // Only a level without a row is given a dish here.
         const [main] = mains;
         for (const level of program.levels) perLevel[level.id] ??= levelDishOf(main, level.id, recipes);
         Object.assign(cell, dishesOf(perLevel));
@@ -587,7 +599,7 @@ export function setServed(
   let placed: Pick<BoardCell, "dish" | "mixed"> = { dish: cell.dish, mixed: cell.mixed };
   if (on) {
     const now = cellDish(cell, levelId);
-    const id = now ? heldDishOf(now, levelId, recipes) : null;
+    const id = now ? levelDishOf(now, levelId, recipes) : null;
     if (id !== now) placed = dishesOf(Object.fromEntries(program.levels.map((l) => [l.id, l.id === levelId ? id : cellDish(cell, l.id)])));
     const dish = id ? dishes.get(id) : undefined;
     const slots = levelSlots({ ...cells, [slot]: { ...cell, served } }, level);
@@ -1017,8 +1029,8 @@ export type CopyChange = { program: string; slot: Slot; replaced: string[] };
 /**
  * A copy into one target day (docs/plans/menu-editing-ease.md, item 5): the `slots` of each of `programs` on the target
  * take the source board's meals as they are (dish, grams and ticks per level; a level's recipe copy stays on its own
- * level, as the programs are the same; a level still on a main dish it has its own copy of gets that copy at its
- * own portion: `recipes`), the target's other meals stay. `target` is the target day as saved, rows and
+ * level, as the programs are the same; with `recipes`, a level on a main dish it has a copy of gets the copy, and one
+ * on a copy that is switched off the main dish: levelDishOf, placedGrams), the target's other meals stay. `target` is the target day as saved, rows and
  * skips of these programs' levels. Gives the rows and skips to save (saveMenuBoardDay with `start` as the day it
  * starts from, so its check finds a change made meanwhile) and the meals that change, with the dishes they replace.
  */
@@ -1033,7 +1045,8 @@ export function copyIntoDay(
   const levelIds = new Set(list.flatMap((program) => program.levels.map((level) => level.id)));
   const startRows = target.rows.filter((row) => levelIds.has(row.variant_id));
   const startSkips = liveSkips(list, startRows, target.skips.filter((skip) => levelIds.has(skip.variant_id)));
-  const before = buildBoard(list, startRows, startSkips, recipes);
+  // As saved (no recipes): the meals not copied are neither changed nor written.
+  const before = buildBoard(list, startRows, startSkips);
   const next: Board = { ...before };
   const changes: CopyChange[] = [];
   for (const program of list) {
@@ -1044,7 +1057,7 @@ export function copyIntoDay(
       const grams = { ...from[slot].grams };
       for (const level of program.levels) {
         const held = cellDish(from[slot], level.id);
-        const own = held ? heldDishOf(held, level.id, recipes) : null;
+        const own = held ? levelDishOf(held, level.id, recipes) : null;
         const figures = own ? recipes.dishes.get(own) : undefined;
         perLevel[level.id] = own;
         if (own !== held && figures && hasPortion(from[slot], level.id)) {

@@ -403,7 +403,7 @@ test("a dish with copies for some levels: each level gets its own copy at its ow
   expect(shownCellDish(lunch, RECIPES.mainOf)).toBe("plov");
   expect(buildBoard([OWN], boardRows([OWN], board), [], RECIPES).o.lunch.mixed).toEqual(lunch.mixed);
 
-  // The same dish again: a level that holds its copy keeps its grams, one still on the main dish gets its copy.
+  // An old row on the main dish reads as the level's copy at its own portion; a copy keeps its grams, also when chosen again.
   const old = buildBoard(
     [OWN],
     [
@@ -414,6 +414,8 @@ test("a dish with copies for some levels: each level gets its own copy at its ow
     [],
     RECIPES,
   );
+  expect(old.o.lunch.mixed).toEqual({ o18: "plov@o18", o22: "plov@o22", o25: "plov" });
+  expect(old.o.lunch.grams).toEqual({ o18: "333", o22: "340", o25: "555" });
   const again = chooseDish(old, [OWN], ["o"], "lunch", "plov", plov, RECIPES).o.lunch;
   expect(again.mixed).toEqual({ o18: "plov@o18", o22: "plov@o22", o25: "plov" });
   expect(again.grams).toEqual({ o18: "333", o22: "340", o25: "555" });
@@ -446,21 +448,21 @@ test("one level's own dish, a tick and a level without a row take that level's o
   const ticked = setServed(setServed(one, OWN, "lunch", "o22", true, RECIPES.dishes, RECIPES), OWN, "lunch", "o25", true, RECIPES.dishes, RECIPES);
   expect(boardRows([OWN], ticked).map((row) => row.dish_id)).toEqual(["plov@o18", "plov@o22", "plov"]);
 
-  // A level of an old row on the main dish, unticked and ticked again, comes back with its copy.
-  const old = buildBoard([OWN], OWN.levels.map((level) => ({ variant_id: level.id, slot: "lunch" as const, dish_id: "plov", weight_g: 400 })), [], RECIPES);
-  expect(old.o.lunch.dish).toBe("plov");
-  const back = setServed(setServed(old, OWN, "lunch", "o18", false, RECIPES.dishes, RECIPES), OWN, "lunch", "o18", true, RECIPES.dishes, RECIPES);
-  expect(back.o.lunch.mixed).toEqual({ o18: "plov@o18", o22: "plov", o25: "plov" });
+  // A level whose copy was switched off since, unticked and ticked again, comes back with the main dish at its share.
+  const off = buildBoard([OWN], [{ variant_id: "o22", slot: "lunch", dish_id: "fish@o22", weight_g: 310 }], [], RECIPES);
+  expect(boardRows([OWN], off)).toEqual([{ variant_id: "o22", slot: "lunch", dish_id: "fish@o22", weight_g: 310 }]);
+  const back = setServed(setServed(off, OWN, "lunch", "o22", false, RECIPES.dishes, RECIPES), OWN, "lunch", "o22", true, RECIPES.dishes, RECIPES);
+  expect(boardRows([OWN], back)).toEqual([{ variant_id: "o22", slot: "lunch", dish_id: "fish", weight_g: Number(lunchShare(2200, 150)) }]);
 });
 
-test("a day copied to another: a level still on the main dish is copied with its own copy, the rest as they are", () => {
+test("a day copied to another: each level's own copy in use, else the main dish; the meals not copied stay as they are", () => {
   const source = buildBoard(
     [OWN],
     [
       { variant_id: "o18", slot: "lunch", dish_id: "plov", weight_g: 400 },
       { variant_id: "o22", slot: "lunch", dish_id: "plov@o22", weight_g: 333 },
       { variant_id: "o25", slot: "lunch", dish_id: "plov", weight_g: 555 },
-      // 2200's copy of the fish is switched off now: what the day holds is copied as it is.
+      // 2200's copy of the fish is switched off now: the main dish is copied, at the level's share.
       { variant_id: "o22", slot: "dinner", dish_id: "fish@o22", weight_g: 310 },
     ],
     [],
@@ -471,8 +473,12 @@ test("a day copied to another: a level still on the main dish is copied with its
     { variant_id: "o18", slot: "lunch", dish_id: "plov@o18", weight_g: 330 },
     { variant_id: "o22", slot: "lunch", dish_id: "plov@o22", weight_g: 333 },
     { variant_id: "o25", slot: "lunch", dish_id: "plov", weight_g: 555 },
-    { variant_id: "o22", slot: "dinner", dish_id: "fish@o22", weight_g: 310 },
+    { variant_id: "o22", slot: "dinner", dish_id: "fish", weight_g: sharePortion("dinner", SLOTS, 2200, 150) },
   ]);
+  // The target's other meals are not written, an old row on the main dish either.
+  const target: BoardRow[] = [{ variant_id: "o18", slot: "dinner", dish_id: "plov", weight_g: 410 }];
+  const lunch = copyIntoDay([OWN], source, { rows: target, skips: [] }, ["lunch"], RECIPES);
+  expect(lunch.rows.filter((row) => row.slot === "dinner")).toEqual(target);
   // Copied again: nothing changes.
   expect(copyIntoDay([OWN], source, { rows: copied.rows, skips: [] }, ["lunch", "dinner"], RECIPES).changes).toEqual([]);
 });
@@ -1403,6 +1409,12 @@ async function mockRest(page: Page) {
       expect(answer.status).toBe(201);
       return copy.id;
     },
+    /** What each BALANCE level holds in a meal of a day: dish and grams. */
+    async portionsOf(day: number, slot: string) {
+      const answer = await fetch(`${MOCK_REST}/menu_items?cycle_day=eq.${day}&slot=eq.${slot}`, { headers });
+      const rows = (await answer.json()) as BoardRow[];
+      return Object.fromEntries(rows.filter((row) => row.variant_id.startsWith("e2e-balance")).map((row) => [row.variant_id, [row.dish_id, row.weight_g]]));
+    },
     /** What each BALANCE level holds in a meal of a day. */
     async dishesOf(day: number, slot: string) {
       const answer = await fetch(`${MOCK_REST}/menu_items?cycle_day=eq.${day}&slot=eq.${slot}`, { headers });
@@ -1429,7 +1441,7 @@ test("choosing a dish on the board stores each level's own recipe copy, and the 
   expect(await rest.dishesOf(3, "snack1")).toEqual({ "e2e-balance-1800": copy, "e2e-balance-2200": FILLET });
 });
 
-test("a board loaded before a level had its own copy still saves the copy, not the main dish", async ({ page, adminURL }, info) => {
+test("a board loaded before a level had its own copy still saves the copy at its own portion, and Undo takes it back", async ({ page, adminURL }, info) => {
   await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=3");
   const rest = await mockRest(page);
   // The copy arrives after the board was loaded: the board sends the main dish for every level.
@@ -1438,7 +1450,45 @@ test("a board loaded before a level had its own copy still saves the copy, not t
   await option(dialog(page), "Куриное филе").click();
   await saveButton(page).click();
   await expect(page.getByText(m.daySaved(3)).filter({ visible: true })).toBeVisible();
-  expect(await rest.dishesOf(3, "snack1")).toEqual({ "e2e-balance-1800": copy, "e2e-balance-2200": FILLET });
+  const share = sharePortion("snack1", SLOTS, 2200, 120);
+  expect(await rest.portionsOf(3, "snack1")).toEqual({ "e2e-balance-1800": [copy, 233], "e2e-balance-2200": [FILLET, share] });
   // The board takes what was saved: nothing is left unsaved.
+  await expect(await grams(page, "BALANCE", 1800, "snack1")).toHaveValue("233");
   await expect(page.getByText(m.unsaved, { exact: true }).filter({ visible: true })).toHaveCount(0);
+  const undo = page.getByRole("button", { name: m.edit.undoSave, exact: true }).filter({ visible: true });
+  await expect(undo).toBeEnabled();
+  await undo.click();
+  await expect(page.getByText(m.edit.saveUndone(3)).filter({ visible: true })).toBeVisible();
+  expect(await rest.portionsOf(3, "snack1")).toEqual({});
+});
+
+test("in the 30 days a save that put in a level's own copy is undone, not refused", async ({ page, adminURL }, info) => {
+  await openBoard(page, adminURL, info.title, info.project.name, "/menu/cycle?program=e2e-balance");
+  const rest = await mockRest(page);
+  // After the page was loaded: it sends the main dish for every level.
+  const copy = await rest.addCopy();
+  await openFull(page, cycleCell(page, 3, "lunch"));
+  await option(dialog(page), "Куриное филе").click();
+  const undo = page.getByRole("button", { name: m.edit.undoSave, exact: true }).filter({ visible: true });
+  await expect(undo).toBeEnabled();
+  expect((await rest.portionsOf(3, "lunch"))["e2e-balance-1800"]).toEqual([copy, 233]);
+  await undo.click();
+  await expect(page.getByText(m.edit.saveUndone(3)).filter({ visible: true })).toBeVisible();
+  expect(await rest.portionsOf(3, "lunch")).toEqual({});
+});
+
+test("an old row on the main dish shows the level's own copy, is no unsaved change, and typed grams are kept", async ({ page, adminURL }, info) => {
+  await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=1");
+  const rest = await mockRest(page);
+  const copy = await rest.addCopy();
+  await page.reload();
+  await expect(saveButton(page)).toBeVisible();
+  // Day 1's lunch is the fillet for every level: 1800 reads as its copy, nothing is unsaved or written yet.
+  await expect(await grams(page, "BALANCE", 1800, "lunch")).toHaveValue("233");
+  await expect(saveButton(page)).toBeDisabled();
+  expect((await rest.portionsOf(1, "lunch"))["e2e-balance-1800"]).toEqual([FILLET, 350]);
+  await (await grams(page, "BALANCE", 1800, "lunch")).fill("240");
+  await saveButton(page).click();
+  await expect(page.getByText(m.daySaved(1)).filter({ visible: true })).toBeVisible();
+  expect((await rest.portionsOf(1, "lunch"))["e2e-balance-1800"]).toEqual([copy, 240]);
 });

@@ -45,6 +45,7 @@ import {
   fitProgram,
   isServed,
   levelRecipesOf,
+  levelRows,
   levelSlots,
   levelTotals,
   liveSkips,
@@ -115,7 +116,7 @@ type History = { board: Board; past: Board[]; future: Board[]; group: string | n
 type Toasted = {
   id: number;
   text: string;
-  undo?: { before: { rows: BoardRow[]; skips: BoardSkip[] }; after: { rows: BoardRow[]; skips: BoardSkip[] }; afterKey: string };
+  undo?: { before: { rows: BoardRow[]; skips: BoardSkip[] }; after: { rows: BoardRow[]; skips: BoardSkip[] } };
   /** Discard: undo the discard on the board. */
   local?: boolean;
 };
@@ -186,7 +187,9 @@ export function DayBoard({
   const dayKey = (rows: BoardRow[], skips: BoardSkip[]) => `${rowsKey(rows)}${skipsKey(skips)}`;
   // Only the skips the board would write back count (liveSkips), so a stale one never reads as an unsaved change.
   const savedSkips = liveSkips(programs, saved, allSkips);
-  const savedKey = dayKey(saved, savedSkips);
+  // An old row on a main dish its level has a copy of reads as the copy (levelRows): not an unsaved change, and written so
+  // by the next save (`start` keeps the row as it is in the database).
+  const savedKey = dayKey(levelRows(saved, recipes), savedSkips);
   const [base, setBase] = useState(savedKey);
   const [history, setHistory] = useState<History>(() => ({ board: buildBoard(programs, saved, savedSkips, recipes), past: [], future: [], group: null }));
   const board = history.board;
@@ -299,7 +302,8 @@ export function DayBoard({
       if (!outcome.ok) return;
       showToast({
         text: outcome.ok,
-        undo: outcome.wrote ? { before, after: { rows, skips }, afterKey: dayKey(rows, skips) } : undefined,
+        // The rows as written: the save may have put a level's own copy in place of a main dish.
+        undo: outcome.wrote ? { before, after: { rows: outcome.rows ?? rows, skips } } : undefined,
       });
     });
   }
@@ -308,7 +312,7 @@ export function DayBoard({
   function write(
     rows: BoardRow[],
     skips: BoardSkip[],
-    then: (outcome: { ok?: string; error?: string; wrote?: boolean }, before: { rows: BoardRow[]; skips: BoardSkip[] }) => void,
+    then: (outcome: { ok?: string; error?: string; wrote?: boolean; rows?: BoardRow[] }, before: { rows: BoardRow[]; skips: BoardSkip[] }) => void,
     from: { rows: BoardRow[]; skips: BoardSkip[] } = start,
   ) {
     busy.current = true;
@@ -372,7 +376,7 @@ export function DayBoard({
               label: e.undoSave,
               title: e.undoSaveTitle,
               onClick: () => toast.undo && undoSave(toast.undo),
-              disabled: pending || dirty || base !== toast.undo.afterKey,
+              disabled: pending || dirty || base !== dayKey(levelRows(toast.undo.after.rows, recipes), toast.undo.after.skips),
             }
           : toast.local
             ? { label: e.undo, onClick: undo, disabled: history.past.length === 0 }

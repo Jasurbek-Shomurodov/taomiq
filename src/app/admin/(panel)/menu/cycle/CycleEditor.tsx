@@ -145,12 +145,12 @@ export function CycleEditor({
     // The same dish again, nothing else: nothing to save.
     if (rowsKey(after.rows) === rowsKey(start.rows) && skipsKey(after.skips) === skipsKey(start.skips)) return;
     writeDay(day, start, after, (outcome) => {
-      if (outcome.ok && outcome.wrote) showToast({ text: outcome.ok, undo: { day, before: start, after } });
+      if (outcome.ok && outcome.wrote) showToast({ text: outcome.ok, undo: { day, before: start, after: { ...after, rows: outcome.rows ?? after.rows } } });
     });
   }
 
   /** Writes one day from `start` (what the database is believed to hold) to `next`, through the board's save. */
-  function writeDay(day: number, start: Day, next: Day, then: (outcome: { ok?: string; error?: string; wrote?: boolean }) => void) {
+  function writeDay(day: number, start: Day, next: Day, then: (outcome: { ok?: string; error?: string; wrote?: boolean; rows?: BoardRow[] }) => void) {
     busy.current = true;
     setInFlight(day);
     const from = { day, rows, skips };

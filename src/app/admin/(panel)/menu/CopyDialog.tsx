@@ -63,7 +63,7 @@ export function CopyDialog({
   /** The meals copied: every meal for a day, one for a meal. */
   slots: readonly Slot[];
   source: Board;
-  /** The levels' own recipe copies: a level still on a main dish it has its own copy of is copied with that copy. */
+  /** The levels' own recipe copies: each level is copied with its own copy of a dish, else the main dish. */
   recipes: LevelRecipes;
   /** A target day as saved: its rows and skips (any levels; copyIntoDay keeps those of the programs copied). */
   savedDay: (day: number) => { rows: BoardRow[]; skips: BoardSkip[] };
