@@ -430,6 +430,35 @@ test("a dish with copies for some levels: each level gets its own copy at its ow
   expect(cycle.o.lunch.grams).toMatchObject({ o18: "330", o22: "340" });
 });
 
+test("in the 30 days a fitted day with an old row on the main dish is fitted again around the level's copy; a tuned one is not", () => {
+  const program: BoardProgram = { ...OWN, levels: [OWN.levels[0]] };
+  const soup = ownDish("soup", 60, 350);
+  const oats = ownDish("oats", 150, 300);
+  const recipes = levelRecipesOf([...OWN_DISHES, soup, oats]);
+  const pick = (rows: BoardRow[]) =>
+    chooseCycleDish(buildBoard([program], rows, [], recipes), program, "dinner", "soup", soup, recipes.dishes, recipes, buildBoard([program], rows));
+  const total = (board: ReturnType<typeof buildBoard>) => levelTotals(programCells(board, program), program.levels[0], recipes.dishes).kcal;
+
+  // A full day fitted to 1800 with the plov itself at lunch, saved before 1800 had its own copy (330 g of 140 kcal).
+  const slots = { breakfast: "oats", snack1: "soup", lunch: "plov", snack2: "soup", dinner: "plov" } as const;
+  const rows = SLOTS.map((slot) => ({ variant_id: "o18", slot, dish_id: slots[slot as keyof typeof slots], weight_g: 300 }));
+  // Fitted while 1800 had no copies.
+  const fitted = boardRows([program], fitProgram(buildBoard([program], rows), program, recipes.dishes));
+  const again = pick(fitted);
+  expect(again.o.lunch).toMatchObject({ dish: "plov@o18", grams: { o18: "330" } });
+  expect(again).toEqual(
+    fitProgram(chooseDish(buildBoard([program], fitted, [], recipes), [program], ["o"], "dinner", "soup", soup, recipes), program, recipes.dishes),
+  );
+  // Without the re-fit the day stays further from its 1800 kcal.
+  const unfitted = chooseDish(buildBoard([program], fitted, [], recipes), [program], ["o"], "dinner", "soup", soup, recipes);
+  expect(Math.abs(total(again) - 1800)).toBeLessThanOrEqual(10);
+  expect(Math.abs(total(unfitted) - 1800)).toBeGreaterThan(50);
+
+  // Breakfast tuned by hand: it keeps its grams.
+  const tuned = fitted.map((row) => (row.slot === "breakfast" ? { ...row, weight_g: 222 } : row));
+  expect(pick(tuned).o.breakfast.grams.o18).toBe("222");
+});
+
 test("one level's own dish, a tick and a level without a row take that level's own copy, never another level's", () => {
   const empty = buildBoard([OWN], [], [], RECIPES);
   const fish = chooseDish(empty, [OWN], ["o"], "lunch", "fish", OWN_DISHES[3], RECIPES);
@@ -1491,4 +1520,67 @@ test("an old row on the main dish shows the level's own copy, is no unsaved chan
   await saveButton(page).click();
   await expect(page.getByText(m.daySaved(1)).filter({ visible: true })).toBeVisible();
   expect((await rest.portionsOf(1, "lunch"))["e2e-balance-1800"]).toEqual([copy, 240]);
+});
+
+test("two boards with an old row on the main dish: each saves its own change; a real change meanwhile is still refused", async ({ page, adminURL }, info) => {
+  await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=1");
+  const rest = await mockRest(page);
+  const copy = await rest.addCopy();
+  await page.reload();
+  await expect(saveButton(page)).toBeVisible();
+  const other = await secondTab(page, adminURL);
+
+  // The other board saves dinner, and with it 1800's lunch as its copy.
+  await (await grams(other, "BALANCE", 1800, "dinner")).fill("310");
+  await saveButton(other).click();
+  await expect(other.getByText(m.daySaved(1)).filter({ visible: true })).toBeVisible();
+  expect((await rest.portionsOf(1, "lunch"))["e2e-balance-1800"]).toEqual([copy, 233]);
+
+  // This one, loaded before that, saves breakfast: the lunch it would write is already there.
+  await (await grams(page, "BALANCE", 1800, "breakfast")).fill("210");
+  await saveButton(page).click();
+  await expect(page.getByText(m.daySaved(1)).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(m.changedElsewhere)).toHaveCount(0);
+  expect((await rest.portionsOf(1, "breakfast"))["e2e-balance-1800"][1]).toBe(210);
+  expect((await rest.portionsOf(1, "dinner"))["e2e-balance-1800"][1]).toBe(310);
+
+  // The same meal changed on both: refused, nothing written.
+  await (await grams(page, "BALANCE", 1800, "lunch")).fill("240");
+  await saveButton(page).click();
+  await expect.poll(async () => (await rest.portionsOf(1, "lunch"))["e2e-balance-1800"]).toEqual([copy, 240]);
+  await (await grams(other, "BALANCE", 1800, "lunch")).fill("250");
+  await saveButton(other).click();
+  await expect(other.getByText(m.changedElsewhere).filter({ visible: true })).toBeVisible();
+  expect((await rest.portionsOf(1, "lunch"))["e2e-balance-1800"]).toEqual([copy, 240]);
+});
+
+test("a save that only puts a level's copy in place of its main dish leaves nothing unsaved, and the next save works", async ({ page, adminURL }, info) => {
+  await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=1");
+  const rest = await mockRest(page);
+  const copy = await rest.addCopy();
+  // Typed on the main dish; then the page refreshes (a meal copied elsewhere) and learns of the copy.
+  await (await grams(page, "BALANCE", 1800, "lunch")).fill("360");
+  const e = m.edit;
+  await page.getByRole("button", { name: e.mealActionsAria("BALANCE", m.slots.breakfast), exact: true }).filter({ visible: true }).click();
+  await page.getByRole("menuitem", { name: e.copyMeal }).click();
+  const box = dialog(page);
+  await box.getByRole("button", { name: m.day(9), exact: true }).click();
+  await box.getByRole("button", { name: e.copyNext }).click();
+  await box.getByRole("button", { name: e.copyRun(1) }).click();
+  await expect(box.getByRole("status")).toContainText(e.copyDone("9"));
+  await box.getByRole("button", { name: e.copyClose }).click();
+  await expect(box).toHaveCount(0);
+
+  await saveButton(page).click();
+  await expect(page.getByText(m.daySaved(1)).filter({ visible: true })).toBeVisible();
+  expect((await rest.portionsOf(1, "lunch"))["e2e-balance-1800"]).toEqual([copy, 233]);
+  await expect(await grams(page, "BALANCE", 1800, "lunch")).toHaveValue("233");
+  await expect(page.getByText(m.unsaved, { exact: true }).filter({ visible: true })).toHaveCount(0);
+  await expect(saveButton(page)).toBeDisabled();
+
+  // The next save starts from the rows that save wrote.
+  await (await grams(page, "BALANCE", 1800, "lunch")).fill("245");
+  await saveButton(page).click();
+  await expect.poll(async () => (await rest.portionsOf(1, "lunch"))["e2e-balance-1800"]).toEqual([copy, 245]);
+  await expect(page.getByText(m.changedElsewhere)).toHaveCount(0);
 });

@@ -126,11 +126,11 @@ export function CycleEditor({
     return { rows: dayRows, skips: liveSkips([program], dayRows, daySkips) };
   }
 
-  /** Changes one day as the board would and saves it at once. */
-  function saveDay(day: number, change: (board: Board) => Board) {
+  /** Changes one day as the board would and saves it at once. `stored`: the day's rows as they are saved (chooseCycleDish). */
+  function saveDay(day: number, change: (board: Board, stored: Board) => Board) {
     if (busy.current || waiting) return;
     const start = savedDay(day);
-    const board = change(buildBoard([program], start.rows, start.skips, recipes));
+    const board = change(buildBoard([program], start.rows, start.skips, recipes), buildBoard([program], start.rows, start.skips));
     const missing = missingPortion([program], board);
     if (missing) {
       setStatus({ day, kind: "error", text: m.missingPortion(missing.program.name, missing.level.kcal, m.slots[missing.slot]) });
@@ -287,7 +287,7 @@ export function CycleEditor({
             setPicking(null);
             if (dish) {
               rememberDish(dishId);
-              saveDay(day, (board) => chooseCycleDish(board, program, slot, dishId, dish, figures, recipes));
+              saveDay(day, (board, stored) => chooseCycleDish(board, program, slot, dishId, dish, figures, recipes, stored));
             }
           }}
           onRemove={() => {
@@ -331,7 +331,7 @@ export function CycleEditor({
             setQuick(null);
             if (dish) {
               rememberDish(dishId);
-              saveDay(day, (board) => chooseCycleDish(board, program, slot, dishId, dish, figures, recipes));
+              saveDay(day, (board, stored) => chooseCycleDish(board, program, slot, dishId, dish, figures, recipes, stored));
             }
           }}
           onRemove={() => {

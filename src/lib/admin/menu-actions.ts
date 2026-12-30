@@ -21,7 +21,9 @@ import { readMenuCycle } from "./queries";
  * Only the (level, meal) pairs that differ between `start` and `rows` are written: a pair the person did not change is
  * never written or deleted, so a board open for a while does not put back what someone else changed meanwhile. If any
  * changed pair is no longer in the database as it was in `start` (dish and grams; absent on both sides counts as
- * equal), someone else changed it: the whole save is refused and nothing is written. Skips go the same way: only the
+ * equal), someone else changed it: the whole save is refused and nothing is written. Only a pair that already is as this
+ * save would write it (the same dish, grams and no skip) is no conflict: the board swaps an old main-dish row to its
+ * level's copy in every save (levelRows), so another person's save may have written that same row first. Skips go the same way: only the
  * (level, meal) skips added or removed on the board are written, and only if each is still as it was in `startSkips`.
  *
  * A calorie level that has its own recipe copy of a dish (migration 0050; switched on, not archived) never gets the main
@@ -183,20 +185,21 @@ export async function saveMenuBoardDay(
   type Saved = { id: string; variant_id: string; slot: Slot; dish_id: string; weight_g: number };
   const saved = new Map((current.data as Saved[]).map((row) => [pairKey(row), row]));
   const savedSkips = new Set((currentSkips.data as BoardSkip[]).map(pairKey));
-  // Someone else changed a meal this save would write, its dish or its skip (one unit per level and meal): nothing is
-  // written.
-  const changed = new Set([...changedKeys, ...changedSkips]);
-  if ([...changed].some((key) => !samePair(saved.get(key), before.get(key)) || savedSkips.has(key) !== beforeSkips.has(key))) {
-    return { error: m.changedElsewhere };
-  }
-  const addSkips = changedSkips.filter((key) => nextSkips.has(key)).map(split);
-  const dropSkips = changedSkips.filter((key) => !nextSkips.has(key)).map(split);
-
+  // The rows to write, each level's own copy in place of a main dish it has one of.
   const upserts = placed.map((row): BoardRow => {
     const copy = copyOf.get(`${row.dish_id}|${row.variant_id}`);
     return copy ? { ...row, dish_id: copy.id, weight_g: Math.round(Number(copy.default_weight_g)) } : row;
   });
-  const after = new Map([...next, ...upserts.map((row) => [pairKey(row), row] as const)]);
+  const writes = new Map(upserts.map((row) => [pairKey(row), row]));
+  // Someone else changed a meal this save would write, its dish or its skip (one unit per level and meal): nothing is
+  // written. Unless the meal already holds exactly the row this save writes.
+  const asStarted = (key: string) => samePair(saved.get(key), before.get(key)) && savedSkips.has(key) === beforeSkips.has(key);
+  const asWritten = (key: string) => writes.has(key) && samePair(saved.get(key), writes.get(key)) && !savedSkips.has(key);
+  if ([...changedKeys, ...changedSkips].some((key) => !asStarted(key) && !asWritten(key))) return { error: m.changedElsewhere };
+  const addSkips = changedSkips.filter((key) => nextSkips.has(key)).map(split);
+  const dropSkips = changedSkips.filter((key) => !nextSkips.has(key)).map(split);
+
+  const after = new Map([...next, ...writes]);
   const gone = changedKeys.filter((key) => !next.has(key)).map((key) => saved.get(key)).filter((row): row is Saved => row !== undefined);
   const touched = new Set([
     ...upserts.map((row) => row.variant_id),

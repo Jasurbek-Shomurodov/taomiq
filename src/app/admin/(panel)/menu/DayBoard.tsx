@@ -191,6 +191,10 @@ export function DayBoard({
   // by the next save (`start` keeps the row as it is in the database).
   const savedKey = dayKey(levelRows(saved, recipes), savedSkips);
   const [base, setBase] = useState(savedKey);
+  // The rows as they are in the database: a save that only put a level's copy in place of its main dish changes these, not
+  // `savedKey`, and the board and `start` follow it.
+  const storedKey = dayKey(saved, savedSkips);
+  const [storedBase, setStoredBase] = useState(storedKey);
   const [history, setHistory] = useState<History>(() => ({ board: buildBoard(programs, saved, savedSkips, recipes), past: [], future: [], group: null }));
   const board = history.board;
   const setBoard = (next: Board) => setHistory({ board: next, past: [], future: [], group: null });
@@ -203,15 +207,17 @@ export function DayBoard({
   const [boardLevels, setBoardLevels] = useState(levelsKey);
   if (levelsKey !== boardLevels) {
     setBoardLevels(levelsKey);
-    if (savedKey === base && currentKey === base) {
+    if (storedKey === storedBase && savedKey === base && currentKey === base) {
       setBoard(buildBoard(programs, saved, savedSkips, recipes));
       setStart({ rows: saved, skips: savedSkips });
     }
   }
-  if (savedKey !== base) {
+  // `savedKey` alone moves when a copy appears for a row that is already saved.
+  if (storedKey !== storedBase || savedKey !== base) {
     const ours = sent !== null;
     const untouched = currentKey === base || (ours && currentKey === sent);
     setBase(savedKey);
+    setStoredBase(storedKey);
     setSent(null);
     if (untouched) setBoard(buildBoard(programs, saved, savedSkips, recipes));
     if (untouched || ours) setStart({ rows: saved, skips: savedSkips });
@@ -376,7 +382,7 @@ export function DayBoard({
               label: e.undoSave,
               title: e.undoSaveTitle,
               onClick: () => toast.undo && undoSave(toast.undo),
-              disabled: pending || dirty || base !== dayKey(levelRows(toast.undo.after.rows, recipes), toast.undo.after.skips),
+              disabled: pending || dirty || storedBase !== dayKey(toast.undo.after.rows, toast.undo.after.skips),
             }
           : toast.local
             ? { label: e.undo, onClick: undo, disabled: history.past.length === 0 }

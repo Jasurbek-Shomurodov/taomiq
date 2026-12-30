@@ -677,7 +677,9 @@ export function isFitted(board: Board, program: BoardProgram, dishes: ReadonlyMa
  * A dish chosen for one meal of a program in the 30 days (docs/plans/menu-board-ux.md, item 9), where nobody sees the
  * grams. A day whose grams are still fitProgram's own is fitted again whole with the new dish; a day with grams tuned by
  * hand keeps them, and only the chosen meal gets grams (chooseDish: the meal's share of each level's calories). Each
- * level gets its own recipe copy of the dish when it has one (`recipes`), as on the board.
+ * level gets its own recipe copy of the dish when it has one (`recipes`), as on the board. `stored`: the day as saved,
+ * built without recipes: whether it is fitted is asked of the grams somebody saved, not of the copies buildBoard shows in
+ * place of old main-dish rows (levelRows).
  */
 export function chooseCycleDish(
   board: Board,
@@ -687,9 +689,10 @@ export function chooseCycleDish(
   dish: BoardDishFigures,
   dishes: ReadonlyMap<string, BoardDishFigures>,
   recipes: LevelRecipes = NO_RECIPES,
+  stored: Board = board,
 ): Board {
   const chosen = chooseDish(board, [program], [program.id], slot, dishId, dish, recipes);
-  return isFitted(board, program, dishes) ? fitProgram(chosen, program, dishes) : chosen;
+  return isFitted(stored, program, dishes) ? fitProgram(chosen, program, dishes) : chosen;
 }
 
 /** `drinks`: the drinks' kcal counted in `kcal` (DRINKS_KCAL_PER_DAY on a day with a dish, else 0). */
