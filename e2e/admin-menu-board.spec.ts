@@ -11,6 +11,7 @@ import {
   chooseCycleDish,
   chooseDish,
   chooseLevelDish,
+  copyIntoDay,
   clearDish,
   cycleDistance,
   dayComplete,
@@ -20,6 +21,7 @@ import {
   fitDay,
   fitProgram,
   isFitted,
+  levelRecipesOf,
   levelTotals,
   liveSkips,
   mealShares,
@@ -31,6 +33,7 @@ import {
   setGrams,
   setServed,
   sharePortion,
+  shownCellDish,
   skipsKey,
   type BoardProgram,
   type BoardRow,
@@ -359,6 +362,119 @@ test("a level's own dish: the meal shows each level's dish, the same dish again 
   const ticked = chooseLevelDish(unticked, LEVELS, "snack1", "b22", "oats", DISHES.get("oats")!);
   expect(ticked.b.snack1.served.b22).toBe(true);
   expect(ticked.b.snack1.mixed).toEqual({ b18: "yogurt", b22: "oats" });
+});
+
+// The levels' own recipes (migration 0050): 1800 and 2200 each have a copy of the plov, 2500 has none, and 2200's copy of
+// the fish is switched off.
+const OWN: BoardProgram = {
+  id: "o",
+  name: "O",
+  color: "#000",
+  active: true,
+  levels: [
+    { id: "o18", kcal: 1800, mealsPerDay: 5 },
+    { id: "o22", kcal: 2200, mealsPerDay: 5 },
+    { id: "o25", kcal: 2500, mealsPerDay: 5 },
+  ],
+};
+const ownDish = (id: string, kcal: number, weight: number, base: string | null = null, level: string | null = null, active = true) => ({
+  id, kcal, protein: 8, fat: 6, carbs: 20, weight, base, level, active,
+});
+const OWN_DISHES = [
+  ownDish("plov", 160, 320),
+  ownDish("plov@o18", 140, 330, "plov", "o18"),
+  ownDish("plov@o22", 175, 340, "plov", "o22"),
+  ownDish("fish", 150, 300),
+  ownDish("fish@o18", 130, 310, "fish", "o18"),
+  ownDish("fish@o22", 120, 310, "fish", "o22", false),
+];
+const RECIPES = levelRecipesOf(OWN_DISHES);
+const plov = OWN_DISHES[0];
+const lunchShare = (kcal: number, kcal100: number) => String(sharePortion("lunch", SLOTS, kcal, kcal100));
+
+test("a dish with copies for some levels: each level gets its own copy at its own portion, the others the main dish at their share", () => {
+  const empty = buildBoard([OWN], [], [], RECIPES);
+  const board = chooseDish(empty, [OWN], ["o"], "lunch", "plov", plov, RECIPES);
+  const lunch = board.o.lunch;
+  expect(boardRows([OWN], board).map((row) => row.dish_id)).toEqual(["plov@o18", "plov@o22", "plov"]);
+  // A copy's own portion (the kitchen PDF's), the meal's share for the level on the main dish.
+  expect(lunch.grams).toEqual({ o18: "330", o22: "340", o25: lunchShare(2500, 160) });
+  // The meal still reads as one dish, and reads back the same.
+  expect(shownCellDish(lunch, RECIPES.mainOf)).toBe("plov");
+  expect(buildBoard([OWN], boardRows([OWN], board), [], RECIPES).o.lunch.mixed).toEqual(lunch.mixed);
+
+  // The same dish again: a level that holds its copy keeps its grams, one still on the main dish gets its copy.
+  const old = buildBoard(
+    [OWN],
+    [
+      { variant_id: "o18", slot: "lunch", dish_id: "plov@o18", weight_g: 333 },
+      { variant_id: "o22", slot: "lunch", dish_id: "plov", weight_g: 444 },
+      { variant_id: "o25", slot: "lunch", dish_id: "plov", weight_g: 555 },
+    ],
+    [],
+    RECIPES,
+  );
+  const again = chooseDish(old, [OWN], ["o"], "lunch", "plov", plov, RECIPES).o.lunch;
+  expect(again.mixed).toEqual({ o18: "plov@o18", o22: "plov@o22", o25: "plov" });
+  expect(again.grams).toEqual({ o18: "333", o22: "340", o25: "555" });
+
+  // A copy that is switched off is not given: the main dish.
+  const fish = chooseDish(empty, [OWN], ["o"], "lunch", "fish", OWN_DISHES[3], RECIPES).o.lunch;
+  expect(fish.mixed).toEqual({ o18: "fish@o18", o22: "fish", o25: "fish" });
+
+  // In the 30 days too.
+  const cycle = chooseCycleDish(empty, OWN, "lunch", "plov", plov, RECIPES.dishes, RECIPES);
+  expect(cycle.o.lunch.mixed).toEqual(lunch.mixed);
+  expect(cycle.o.lunch.grams).toMatchObject({ o18: "330", o22: "340" });
+});
+
+test("one level's own dish, a tick and a level without a row take that level's own copy, never another level's", () => {
+  const empty = buildBoard([OWN], [], [], RECIPES);
+  const fish = chooseDish(empty, [OWN], ["o"], "lunch", "fish", OWN_DISHES[3], RECIPES);
+  const own = chooseLevelDish(fish, OWN, "lunch", "o22", "plov", plov, RECIPES).o.lunch;
+  expect(own.mixed).toEqual({ o18: "fish@o18", o22: "plov@o22", o25: "fish" });
+  expect(own.grams.o22).toBe("340");
+
+  // Only 1800 has the meal saved, the others are skipped: ticking them gives 2200 its copy and 2500 the main dish.
+  const one = buildBoard(
+    [OWN],
+    [{ variant_id: "o18", slot: "lunch", dish_id: "plov@o18", weight_g: 330 }],
+    [{ variant_id: "o22", slot: "lunch" }, { variant_id: "o25", slot: "lunch" }],
+    RECIPES,
+  );
+  expect(boardRows([OWN], one)).toHaveLength(1);
+  const ticked = setServed(setServed(one, OWN, "lunch", "o22", true, RECIPES.dishes, RECIPES), OWN, "lunch", "o25", true, RECIPES.dishes, RECIPES);
+  expect(boardRows([OWN], ticked).map((row) => row.dish_id)).toEqual(["plov@o18", "plov@o22", "plov"]);
+
+  // A level of an old row on the main dish, unticked and ticked again, comes back with its copy.
+  const old = buildBoard([OWN], OWN.levels.map((level) => ({ variant_id: level.id, slot: "lunch" as const, dish_id: "plov", weight_g: 400 })), [], RECIPES);
+  expect(old.o.lunch.dish).toBe("plov");
+  const back = setServed(setServed(old, OWN, "lunch", "o18", false, RECIPES.dishes, RECIPES), OWN, "lunch", "o18", true, RECIPES.dishes, RECIPES);
+  expect(back.o.lunch.mixed).toEqual({ o18: "plov@o18", o22: "plov", o25: "plov" });
+});
+
+test("a day copied to another: a level still on the main dish is copied with its own copy, the rest as they are", () => {
+  const source = buildBoard(
+    [OWN],
+    [
+      { variant_id: "o18", slot: "lunch", dish_id: "plov", weight_g: 400 },
+      { variant_id: "o22", slot: "lunch", dish_id: "plov@o22", weight_g: 333 },
+      { variant_id: "o25", slot: "lunch", dish_id: "plov", weight_g: 555 },
+      // 2200's copy of the fish is switched off now: what the day holds is copied as it is.
+      { variant_id: "o22", slot: "dinner", dish_id: "fish@o22", weight_g: 310 },
+    ],
+    [],
+    RECIPES,
+  );
+  const copied = copyIntoDay([OWN], source, { rows: [], skips: [] }, ["lunch", "dinner"], RECIPES);
+  expect(copied.rows).toEqual([
+    { variant_id: "o18", slot: "lunch", dish_id: "plov@o18", weight_g: 330 },
+    { variant_id: "o22", slot: "lunch", dish_id: "plov@o22", weight_g: 333 },
+    { variant_id: "o25", slot: "lunch", dish_id: "plov", weight_g: 555 },
+    { variant_id: "o22", slot: "dinner", dish_id: "fish@o22", weight_g: 310 },
+  ]);
+  // Copied again: nothing changes.
+  expect(copyIntoDay([OWN], source, { rows: copied.rows, skips: [] }, ["lunch", "dinner"], RECIPES).changes).toEqual([]);
 });
 
 test("a ticked level without a portion is caught before saving; an empty meal is still to fill, not missing", () => {
@@ -1258,4 +1374,71 @@ test("on a phone a refused save from the bottom of the board shows its message b
     expect(shown.y, "the message starts below the day bar").toBeGreaterThanOrEqual(over.y + over.height - 1);
     expect(shown.y + shown.height, "the message ends on the screen").toBeLessThanOrEqual(660);
   }).toPass();
+});
+
+// ---------- the levels' own recipes (migration 0050) ----------
+
+const MOCK_REST = `http://localhost:${process.env.E2E_MOCK_PORT ?? 5595}/rest/v1`;
+const FILLET = "e2e00000-0000-4000-8000-0000000000d2";
+
+/** The mock's REST API as this page's own session. */
+async function mockRest(page: Page) {
+  const cookie = (await page.context().cookies()).find((one) => one.name === SESSION_COOKIE)!.value;
+  const { access_token } = JSON.parse(Buffer.from(cookie.replace("base64-", ""), "base64url").toString()) as { access_token: string };
+  const headers = { authorization: `Bearer ${access_token}`, "content-type": "application/json" };
+  return {
+    /** Gives BALANCE 1800 its own recipe copy of the fillet: 100 kcal per 100 g (the main dish has 120), a portion of 233 g. */
+    async addCopy() {
+      const copy = {
+        id: "e2e00000-0000-4000-8000-0000000018d2",
+        name_ru: "Куриное филе на пару",
+        name_uz: "Bugʻda pishgan tovuq filesi",
+        kcal_100: 100,
+        default_weight_g: 233,
+        active: true,
+        base_dish_id: FILLET,
+        level_variant_id: "e2e-balance-1800",
+      };
+      const answer = await fetch(`${MOCK_REST}/dishes`, { method: "POST", headers, body: JSON.stringify(copy) });
+      expect(answer.status).toBe(201);
+      return copy.id;
+    },
+    /** What each BALANCE level holds in a meal of a day. */
+    async dishesOf(day: number, slot: string) {
+      const answer = await fetch(`${MOCK_REST}/menu_items?cycle_day=eq.${day}&slot=eq.${slot}`, { headers });
+      const rows = (await answer.json()) as BoardRow[];
+      return Object.fromEntries(rows.filter((row) => row.variant_id.startsWith("e2e-balance")).map((row) => [row.variant_id, row.dish_id]));
+    },
+  };
+}
+
+test("choosing a dish on the board stores each level's own recipe copy, and the meal reads as one dish", async ({ page, adminURL }, info) => {
+  await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=3");
+  const rest = await mockRest(page);
+  const copy = await rest.addCopy();
+  await page.reload();
+  await expect(saveButton(page)).toBeVisible();
+
+  await openFull(page, await cell(page, "BALANCE", "snack1"));
+  await option(dialog(page), "Куриное филе").click();
+  await expect(await cell(page, "BALANCE", "snack1", "Куриное филе на пару")).toBeVisible();
+  await expect(await grams(page, "BALANCE", 1800, "snack1")).toHaveValue("233");
+  await expect(await grams(page, "BALANCE", 2200, "snack1")).toHaveValue(String(sharePortion("snack1", SLOTS, 2200, 120)));
+  await saveButton(page).click();
+  await expect(page.getByText(m.daySaved(3)).filter({ visible: true })).toBeVisible();
+  expect(await rest.dishesOf(3, "snack1")).toEqual({ "e2e-balance-1800": copy, "e2e-balance-2200": FILLET });
+});
+
+test("a board loaded before a level had its own copy still saves the copy, not the main dish", async ({ page, adminURL }, info) => {
+  await openBoard(page, adminURL, info.title, info.project.name, "/menu?day=3");
+  const rest = await mockRest(page);
+  // The copy arrives after the board was loaded: the board sends the main dish for every level.
+  const copy = await rest.addCopy();
+  await openFull(page, await cell(page, "BALANCE", "snack1"));
+  await option(dialog(page), "Куриное филе").click();
+  await saveButton(page).click();
+  await expect(page.getByText(m.daySaved(3)).filter({ visible: true })).toBeVisible();
+  expect(await rest.dishesOf(3, "snack1")).toEqual({ "e2e-balance-1800": copy, "e2e-balance-2200": FILLET });
+  // The board takes what was saved: nothing is left unsaved.
+  await expect(page.getByText(m.unsaved, { exact: true }).filter({ visible: true })).toHaveCount(0);
 });

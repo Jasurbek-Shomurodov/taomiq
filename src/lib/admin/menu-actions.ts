@@ -24,7 +24,12 @@ import { readMenuCycle } from "./queries";
  * equal), someone else changed it: the whole save is refused and nothing is written. Skips go the same way: only the
  * (level, meal) skips added or removed on the board are written, and only if each is still as it was in `startSkips`.
  *
- * One read of the day (rows and skips), then one upsert of the new or changed rows, one delete of the rows taken off,
+ * A calorie level that has its own recipe copy of a dish (migration 0050; switched on, not archived) never gets the main
+ * dish: the board already sends the copy, and a row that still names the main dish (a board loaded before the copy was
+ * there, or an old row whose grams were edited) is written with the level's copy, at the grams sent (whether a
+ * person typed them cannot be told here). The database refuses another level's copy (dish_wrong_level).
+ *
+ * One read of the day (rows, skips and copies), then one upsert of the new or changed rows, one delete of the rows taken off,
  * one insert of the new skips (after that delete: the database refuses a skip where a dish still is) and one delete of
  * the skips taken off. The writes are not one transaction (nor is the read
  * before them): a failed write leaves part of the day as it was, the error is shown, and saving again finishes it. `wrote` tells the board that the database changed, so it reloads its baseline
@@ -118,7 +123,8 @@ export async function saveMenuBoardDay(
   const changedSkips = [...new Set([...beforeSkips, ...nextSkips])].filter((key) => beforeSkips.has(key) !== nextSkips.has(key));
   if (changedKeys.length === 0 && changedSkips.length === 0) return { ok: m.daySaved(day) };
 
-  const [cycle, variants, current, currentSkips] = await Promise.all([
+  const placed = changedKeys.map((key) => next.get(key)).filter((row): row is BoardRow => row !== undefined);
+  const [cycle, variants, current, currentSkips, copies] = await Promise.all([
     // A day past the cycle's length (shortened since the board loaded) is kept, not edited: the board no longer shows it.
     readMenuCycle(supabase).catch((error: unknown) => {
       console.error("menu board: cycle read failed", error instanceof Error ? error.message : error);
@@ -132,6 +138,16 @@ export async function saveMenuBoardDay(
       .eq("cycle_day", day)
       .in("variant_id", levels),
     supabase.from("menu_skips").select("variant_id, slot").eq("cycle_day", day).in("variant_id", levels),
+    // The levels' own recipe copies of the dishes this save places.
+    placed.length > 0
+      ? supabase
+          .from("dishes")
+          .select("id, base_dish_id, level_variant_id")
+          .in("base_dish_id", [...new Set(placed.map((row) => row.dish_id))])
+          .in("level_variant_id", [...new Set(placed.map((row) => row.variant_id))])
+          .eq("active", true)
+          .is("archived_at", null)
+      : { data: [], error: null },
   ]);
   if (!cycle) return { error: m.cycleReadFailed };
   if (day > cycle.days) return { error: m.dayOutsideCycle(day, cycle.days) };
@@ -155,6 +171,13 @@ export async function saveMenuBoardDay(
     return { error: t.common.saveFailed(currentSkips.error.message) };
   }
 
+  if (copies.error) {
+    console.error("menu board: level copies read failed", copies.error.code);
+    return { error: t.common.saveFailed(copies.error.message) };
+  }
+  type Copy = { id: string; base_dish_id: string; level_variant_id: string };
+  const copyOf = new Map((copies.data as Copy[]).map((copy) => [`${copy.base_dish_id}|${copy.level_variant_id}`, copy.id]));
+
   type Saved = { id: string; variant_id: string; slot: Slot; dish_id: string; weight_g: number };
   const saved = new Map((current.data as Saved[]).map((row) => [pairKey(row), row]));
   const savedSkips = new Set((currentSkips.data as BoardSkip[]).map(pairKey));
@@ -167,7 +190,7 @@ export async function saveMenuBoardDay(
   const addSkips = changedSkips.filter((key) => nextSkips.has(key)).map(split);
   const dropSkips = changedSkips.filter((key) => !nextSkips.has(key)).map(split);
 
-  const upserts = changedKeys.map((key) => next.get(key)).filter((row): row is BoardRow => row !== undefined);
+  const upserts = placed.map((row) => ({ ...row, dish_id: copyOf.get(`${row.dish_id}|${row.variant_id}`) ?? row.dish_id }));
   const gone = changedKeys.filter((key) => !next.has(key)).map((key) => saved.get(key)).filter((row): row is Saved => row !== undefined);
   const touched = new Set([
     ...upserts.map((row) => row.variant_id),

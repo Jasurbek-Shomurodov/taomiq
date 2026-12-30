@@ -86,7 +86,6 @@ export function QuickDish({
   const [recent] = useState<string[]>(() => (typeof window === "undefined" ? [] : readRecentDishes()));
 
   const chosenId = dishes.find((dish) => dish.id === current)?.base ?? current;
-  const keepsCopy = chosenId !== current;
 
   const groups: Group[] = (() => {
     const words = foldSearchText(query).split(" ").filter(Boolean);
@@ -110,8 +109,7 @@ export function QuickDish({
   const optionId = (index: number) => `${id}-o${index}`;
 
   function choose(dish: PickerDish) {
-    if (dish.id === chosenId && keepsCopy) onClose(false);
-    else onChoose(dish.id, [...also]);
+    onChoose(dish.id, [...also]);
   }
 
   function move(to: number) {

@@ -259,6 +259,58 @@ export type BoardDishFigures = { kcal: number; protein: number; fat: number; car
 /** Whether fitting leaves a dish's grams as they are: a level's recipe copy. Typing its grams by hand still works. */
 export const isFixedDish = (dish: Pick<BoardDishFigures, "base"> | undefined): boolean => !!dish?.base;
 
+/**
+ * The calorie levels' own recipes (migration 0050): every dish's figures, a dish's main dish (`mainOf`: a copy's `base`,
+ * else the dish itself) and the copy of a main dish that a level is given (`copyFor`; null: it has none, or its copy is
+ * switched off or archived), and whether a dish is that level's copy, switched off or not (`isCopyOf`). Everything that places a dish on the board goes through it (levelDishOf), so a level that
+ * has its own recipe of a dish never gets the main dish. The save checks the same (menu-actions.ts).
+ */
+export type LevelRecipes = {
+  dishes: ReadonlyMap<string, BoardDishFigures>;
+  mainOf: (id: string) => string;
+  copyFor: (mainId: string, levelId: string) => string | null;
+  isCopyOf: (id: string, levelId: string) => boolean;
+};
+
+/** No level has a recipe of its own: every level gets the dish chosen. */
+const NO_RECIPES: LevelRecipes = { dishes: new Map(), mainOf: (id) => id, copyFor: () => null, isCopyOf: () => false };
+
+/** LevelRecipes of the board's dishes. `level`: a copy's calorie level; `active`: switched on and not archived. */
+export function levelRecipesOf(
+  dishes: Iterable<BoardDishFigures & { id: string; level?: string | null; active: boolean }>,
+): LevelRecipes {
+  const list = [...dishes];
+  const byId = new Map(list.map((dish) => [dish.id, dish]));
+  const copies = new Map(list.filter((dish) => dish.base && dish.level && dish.active).map((dish) => [`${dish.base}|${dish.level}`, dish.id]));
+  return {
+    dishes: byId,
+    mainOf: (id) => byId.get(id)?.base ?? id,
+    copyFor: (mainId, levelId) => copies.get(`${mainId}|${levelId}`) ?? null,
+    isCopyOf: (id, levelId) => !!byId.get(id)?.base && byId.get(id)?.level === levelId,
+  };
+}
+
+/** The dish a level is given when `dishId` is put in its meal: its own copy of that dish, else the main dish. */
+const levelDishOf = (dishId: string, levelId: string, { mainOf, copyFor }: LevelRecipes): string =>
+  copyFor(mainOf(dishId), levelId) ?? mainOf(dishId);
+
+/** The dish a level keeps when its meal is copied or served again: a copy of its own as it is, any other by levelDishOf. */
+const heldDishOf = (dishId: string, levelId: string, recipes: LevelRecipes): string =>
+  recipes.isCopyOf(dishId, levelId) ? dishId : levelDishOf(dishId, levelId, recipes);
+
+/** A cell's dish and `mixed` from each level's dish: one dish when they are all the same one. */
+function dishesOf(perLevel: Record<string, string | null>): Pick<BoardCell, "dish" | "mixed"> {
+  const distinct = new Set(Object.values(perLevel));
+  return distinct.size <= 1 ? { dish: [...distinct][0] ?? null, mixed: null } : { dish: null, mixed: perLevel };
+}
+
+/**
+ * The grams a dish gets when it is put in a level's meal: a level's recipe copy its own portion (the kitchen PDF's, as
+ * isFixedDish), any other dish the meal's share of the level's calories. `slots`: the meals of the level's day.
+ */
+const placedGrams = (slot: Slot, slots: Iterable<Slot>, levelKcal: number, dish: BoardDishFigures): string =>
+  String(isFixedDish(dish) ? Math.round(dish.weight) : sharePortion(slot, slots, levelKcal, dish.kcal, dish.weight));
+
 /** An empty meal: no dish, no grams, and each level gets it as its meal count says. */
 const emptyCell = (program: BoardProgram, slot: Slot): BoardCell => ({
   dish: null,
@@ -292,8 +344,16 @@ export function boardSlots(programs: readonly BoardProgram[], board: Board): Slo
   return shownSlots(programs.flatMap((program) => program.levels), withDish);
 }
 
-/** The board of a day from its menu_items and menu_skips rows. */
-export function buildBoard(programs: BoardProgram[], rows: BoardRow[], skips: readonly BoardSkip[] = []): Board {
+/**
+ * The board of a day from its menu_items and menu_skips rows. A level without a row in a meal takes the meal's dish when
+ * the others hold one dish: with `recipes`, its own copy of it, never another level's.
+ */
+export function buildBoard(
+  programs: BoardProgram[],
+  rows: BoardRow[],
+  skips: readonly BoardSkip[] = [],
+  recipes: LevelRecipes = NO_RECIPES,
+): Board {
   const board: Board = {};
   for (const program of programs) {
     const cells = {} as Record<Slot, BoardCell>;
@@ -316,9 +376,14 @@ export function buildBoard(programs: BoardProgram[], rows: BoardRow[], skips: re
         perLevel[level.id] = row?.dish_id ?? null;
         if (row) cell.grams[level.id] = String(row.weight_g);
       }
-      const dishes = new Set(Object.values(perLevel).filter((id): id is string => id !== null));
-      if (dishes.size === 1) cell.dish = [...dishes][0];
-      else if (dishes.size > 1) cell.mixed = perLevel;
+      const present = Object.values(perLevel).filter((id): id is string => id !== null);
+      const mains = new Set(present.map(recipes.mainOf));
+      if (mains.size === 1) {
+        // The rows keep the dish they hold; only a level without a row is given one.
+        const [main] = mains;
+        for (const level of program.levels) perLevel[level.id] ??= levelDishOf(main, level.id, recipes);
+        Object.assign(cell, dishesOf(perLevel));
+      } else if (mains.size > 1) cell.mixed = perLevel;
       cells[slot] = cell;
     }
     board[program.id] = cells;
@@ -422,9 +487,11 @@ export function levelSlots(cells: Record<Slot, BoardCell>, level: BoardLevel): S
 }
 
 /**
- * Puts `dishId` in one meal of each of `programIds`, for every level. A level that already has this dish in the meal
- * keeps its grams; every other level that is served the meal gets its grams from the meal's share of its calories; a
- * level that does not get the meal stays without (its tick stays). A mixed cell becomes one dish.
+ * Puts `dishId` in one meal of each of `programIds`, for every level: with `recipes`, a level that has its own recipe
+ * copy of the dish gets that copy, the others the main dish (the cell still shows one dish: shownCellDish). A level that
+ * already has its dish in the meal keeps its grams; every other level that is served the meal gets its copy's own portion,
+ * or with the main dish the meal's share of its calories (placedGrams); a level that does not get the meal stays without
+ * (its tick stays). A mixed cell becomes one dish.
  */
 export function chooseDish(
   board: Board,
@@ -433,29 +500,34 @@ export function chooseDish(
   slot: Slot,
   dishId: string,
   dish: BoardDishFigures,
+  recipes: LevelRecipes = NO_RECIPES,
 ): Board {
   const next: Board = { ...board };
   const ids = new Set(programIds);
   for (const program of programs) {
     if (!ids.has(program.id)) continue;
     const cells = programCells(board, program);
+    const perLevel: Record<string, string | null> = {};
     const grams: Record<string, string> = {};
     for (const level of program.levels) {
-      if (cellDish(cells[slot], level.id) === dishId && hasPortion(cells[slot], level.id)) {
+      const own = levelDishOf(dishId, level.id, recipes);
+      const figures = recipes.dishes.get(own) ?? dish;
+      perLevel[level.id] = own;
+      if (cellDish(cells[slot], level.id) === own && hasPortion(cells[slot], level.id)) {
         grams[level.id] = cells[slot].grams[level.id];
         continue;
       }
       const served = levelSlots(cells, level);
-      grams[level.id] = served.includes(slot) ? String(sharePortion(slot, served, level.kcal, dish.kcal, dish.weight)) : "";
+      grams[level.id] = served.includes(slot) ? placedGrams(slot, served, level.kcal, figures) : "";
     }
-    next[program.id] = { ...cells, [slot]: { dish: dishId, mixed: null, grams, served: servedMap(cells[slot], program, slot) } };
+    next[program.id] = { ...cells, [slot]: { ...dishesOf(perLevel), grams, served: servedMap(cells[slot], program, slot) } };
   }
   return next;
 }
 
 /**
- * Puts `dishId` in one meal of one level only (slice 3 of calorie-levels: "a different dish" for a calorie level). The
- * level gets the meal; its grams stay when it already had this dish, else come from the meal's share of its calories.
+ * Puts `dishId` in one meal of one level only (slice 3 of calorie-levels: "a different dish" for a calorie level): the
+ * level's own recipe copy of it when it has one (`recipes`). The level gets the meal; its grams stay when it already had this dish, else are placedGrams.
  * The other levels keep their dish and grams. When every level then has the same dish, the meal is one dish again.
  */
 export function chooseLevelDish(
@@ -465,27 +537,36 @@ export function chooseLevelDish(
   levelId: string,
   dishId: string,
   dish: BoardDishFigures,
+  recipes: LevelRecipes = NO_RECIPES,
 ): Board {
   const level = program.levels.find((l) => l.id === levelId);
   if (!level) return board;
   const cells = programCells(board, program);
   const cell = cells[slot];
   const served = { ...servedMap(cell, program, slot), [levelId]: true };
-  const perLevel = Object.fromEntries(program.levels.map((l) => [l.id, l.id === levelId ? dishId : cellDish(cell, l.id)]));
-  const keep = cellDish(cell, levelId) === dishId && hasPortion(cell, levelId);
+  const own = levelDishOf(dishId, levelId, recipes);
+  const figures = recipes.dishes.get(own) ?? dish;
+  const perLevel: Record<string, string | null> = Object.fromEntries(
+    program.levels.map((l) => [l.id, l.id === levelId ? own : cellDish(cell, l.id)]),
+  );
+  const keep = cellDish(cell, levelId) === own && hasPortion(cell, levelId);
   const slots = levelSlots({ ...cells, [slot]: { ...cell, served } }, level);
-  const grams = { ...cell.grams, [levelId]: keep ? cell.grams[levelId] : String(sharePortion(slot, slots, level.kcal, dish.kcal, dish.weight)) };
-  const distinct = new Set(Object.values(perLevel).filter((id): id is string => id !== null));
-  // One dish again when every level that gets the meal has the same one (a level without one does not get it).
-  const one = distinct.size === 1 && Object.entries(perLevel).every(([id, d]) => d !== null || !served[id]);
-  const next: BoardCell = one ? { dish: dishId, mixed: null, grams, served } : { dish: null, mixed: perLevel, grams, served };
-  return { ...board, [program.id]: { ...cells, [slot]: next } };
+  const grams = {
+    ...cell.grams,
+    [levelId]: keep ? cell.grams[levelId] : placedGrams(slot, slots, level.kcal, figures),
+  };
+  const mains = new Set(Object.values(perLevel).filter((id): id is string => id !== null).map(recipes.mainOf));
+  // One dish again when every level that gets the meal has the same one: a level that does not get it is given it too.
+  if (mains.size === 1 && Object.entries(perLevel).every(([id, d]) => d !== null || !served[id])) {
+    for (const l of program.levels) perLevel[l.id] ??= levelDishOf(own, l.id, recipes);
+  }
+  return { ...board, [program.id]: { ...cells, [slot]: { ...dishesOf(perLevel), grams, served } } };
 }
 
 /**
  * Ticks or unticks one level's meal (slice 3 of calorie-levels). Off: the level's portion goes and the save writes a
  * skip (a meal its count serves) and removes its row. On: the skip goes; the level gets the meal's dish (its own, in a
- * mixed meal) with grams from the meal's share of its calories, and a level without a dish there waits for one (a meal
+ * mixed meal; its recipe copy of that dish when it has one) with grams from the meal's share of its calories, and a level without a dish there waits for one (a meal
  * to fill). Other meals keep their grams: "Fit grams" re-fits the level's day.
  */
 export function setServed(
@@ -495,6 +576,7 @@ export function setServed(
   levelId: string,
   on: boolean,
   dishes: ReadonlyMap<string, BoardDishFigures>,
+  recipes: LevelRecipes = NO_RECIPES,
 ): Board {
   const level = program.levels.find((l) => l.id === levelId);
   if (!level) return board;
@@ -502,14 +584,16 @@ export function setServed(
   const cell = cells[slot];
   const served = { ...servedMap(cell, program, slot), [levelId]: on };
   let text = "";
+  let placed: Pick<BoardCell, "dish" | "mixed"> = { dish: cell.dish, mixed: cell.mixed };
   if (on) {
-    const id = cellDish(cell, levelId);
+    const now = cellDish(cell, levelId);
+    const id = now ? heldDishOf(now, levelId, recipes) : null;
+    if (id !== now) placed = dishesOf(Object.fromEntries(program.levels.map((l) => [l.id, l.id === levelId ? id : cellDish(cell, l.id)])));
     const dish = id ? dishes.get(id) : undefined;
     const slots = levelSlots({ ...cells, [slot]: { ...cell, served } }, level);
-    // A level's recipe copy comes back at its own portion (the kitchen PDF's), any other dish at the meal's share.
-    if (dish) text = String(isFixedDish(dish) ? Math.round(dish.weight) : sharePortion(slot, slots, level.kcal, dish.kcal, dish.weight));
+    if (dish) text = placedGrams(slot, slots, level.kcal, dish);
   }
-  return { ...board, [program.id]: { ...cells, [slot]: { ...cell, served, grams: { ...cell.grams, [levelId]: text } } } };
+  return { ...board, [program.id]: { ...cells, [slot]: { ...placed, served, grams: { ...cell.grams, [levelId]: text } } } };
 }
 
 /** Empties one meal of one program: the dish and grams go; which levels get the meal (the ticks) stays. */
@@ -580,7 +664,8 @@ export function isFitted(board: Board, program: BoardProgram, dishes: ReadonlyMa
 /**
  * A dish chosen for one meal of a program in the 30 days (docs/plans/menu-board-ux.md, item 9), where nobody sees the
  * grams. A day whose grams are still fitProgram's own is fitted again whole with the new dish; a day with grams tuned by
- * hand keeps them, and only the chosen meal gets grams (chooseDish: the meal's share of each level's calories).
+ * hand keeps them, and only the chosen meal gets grams (chooseDish: the meal's share of each level's calories). Each
+ * level gets its own recipe copy of the dish when it has one (`recipes`), as on the board.
  */
 export function chooseCycleDish(
   board: Board,
@@ -589,8 +674,9 @@ export function chooseCycleDish(
   dishId: string,
   dish: BoardDishFigures,
   dishes: ReadonlyMap<string, BoardDishFigures>,
+  recipes: LevelRecipes = NO_RECIPES,
 ): Board {
-  const chosen = chooseDish(board, [program], [program.id], slot, dishId, dish);
+  const chosen = chooseDish(board, [program], [program.id], slot, dishId, dish, recipes);
   return isFitted(board, program, dishes) ? fitProgram(chosen, program, dishes) : chosen;
 }
 
@@ -931,7 +1017,8 @@ export type CopyChange = { program: string; slot: Slot; replaced: string[] };
 /**
  * A copy into one target day (docs/plans/menu-editing-ease.md, item 5): the `slots` of each of `programs` on the target
  * take the source board's meals as they are (dish, grams and ticks per level; a level's recipe copy stays on its own
- * level, as the programs are the same), the target's other meals stay. `target` is the target day as saved, rows and
+ * level, as the programs are the same; a level still on a main dish it has its own copy of gets that copy at its
+ * own portion: `recipes`), the target's other meals stay. `target` is the target day as saved, rows and
  * skips of these programs' levels. Gives the rows and skips to save (saveMenuBoardDay with `start` as the day it
  * starts from, so its check finds a change made meanwhile) and the meals that change, with the dishes they replace.
  */
@@ -940,22 +1027,33 @@ export function copyIntoDay(
   source: Board,
   target: { rows: readonly BoardRow[]; skips: readonly BoardSkip[] },
   slots: readonly Slot[],
+  recipes: LevelRecipes = NO_RECIPES,
 ): { start: { rows: BoardRow[]; skips: BoardSkip[] }; rows: BoardRow[]; skips: BoardSkip[]; changes: CopyChange[] } {
   const list = [...programs];
   const levelIds = new Set(list.flatMap((program) => program.levels.map((level) => level.id)));
   const startRows = target.rows.filter((row) => levelIds.has(row.variant_id));
   const startSkips = liveSkips(list, startRows, target.skips.filter((skip) => levelIds.has(skip.variant_id)));
-  const before = buildBoard(list, startRows, startSkips);
+  const before = buildBoard(list, startRows, startSkips, recipes);
   const next: Board = { ...before };
   const changes: CopyChange[] = [];
   for (const program of list) {
     const from = programCells(source, program);
     const cells = { ...programCells(before, program) };
     for (const slot of slots) {
+      const perLevel: Record<string, string | null> = {};
+      const grams = { ...from[slot].grams };
+      for (const level of program.levels) {
+        const held = cellDish(from[slot], level.id);
+        const own = held ? heldDishOf(held, level.id, recipes) : null;
+        const figures = own ? recipes.dishes.get(own) : undefined;
+        perLevel[level.id] = own;
+        if (own !== held && figures && hasPortion(from[slot], level.id)) {
+          grams[level.id] = placedGrams(slot, levelSlots(from, level), level.kcal, figures);
+        }
+      }
       const copied: BoardCell = {
-        dish: from[slot].dish,
-        mixed: from[slot].mixed ? { ...from[slot].mixed } : null,
-        grams: { ...from[slot].grams },
+        ...dishesOf(perLevel),
+        grams,
         // Only the source's own ticks: a level it has no entry for (added since the board was built) keeps the target's.
         served: Object.fromEntries(
           program.levels.flatMap((level) => {
@@ -967,7 +1065,7 @@ export function copyIntoDay(
       if (cellSaveKey(program, copied, slot) === cellSaveKey(program, cells[slot], slot)) continue;
       const was = cells[slot];
       const replaced = cellFilled(was)
-        ? [...new Set(program.levels.map((level) => cellDish(was, level.id)).filter((id): id is string => id !== null))]
+        ? [...new Set(program.levels.filter((level) => hasPortion(was, level.id)).map((level) => cellDish(was, level.id)).filter((id): id is string => id !== null))]
         : [];
       changes.push({ program: program.id, slot, replaced });
       cells[slot] = copied;

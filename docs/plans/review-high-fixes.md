@@ -38,8 +38,8 @@ copy (`dishes.base_dish_id = main`, `dishes.level_variant_id = level`, migration
 - When a main dish is chosen for a program or a level, each level gets its own active, unarchived copy of that dish
   when one exists, and the main dish when none exists. The board already models per-level dishes (`mixed`,
   `sameMainDish`, `cellDish`): reuse that, so a cell whose levels hold copies of one main dish still reads as one dish.
-- Grams for a level that receives a copy come from the copy's own figures (its kcal per 100 g and weight) through the
-  same `sharePortion` rule, not from the main dish's figures. A level that already holds that copy keeps its grams.
+- A level that receives a copy gets the copy's own portion (its default weight, the kitchen PDF's, rounded; as commit
+  ed6f2fd), and only a level that falls back to the main dish gets its grams from `sharePortion`. A level that already holds that copy keeps its grams.
 - The same resolution applies to every write path that places a dish: `chooseDish`, `chooseLevelDish`, QuickDish,
   "all programs", copy day / copy week if they exist, and the server save (the server must not trust the client:
   validate or resolve on save so a main dish is never stored for a level that has a copy of it).
@@ -96,17 +96,16 @@ Problem: the day counter runs from `orders.start_date` whether or not the order 
 its start date has lost days and nothing can repair it (`setOrderStatus`, `src/lib/admin/actions.ts:381`;
 `kitchen_orders_v2`).
 
-- Rule, enforced in SQL: an order cannot move to `paid` while its `start_date` is earlier than the first day the
-  kitchen can still cook for (the same earliest start date the order form allows a new order today: cutoff hour,
-  Tashkent time, weekdays-only rule). The move fails with a named error (`start_date_passed`) unless a valid new
-  start date is given with it.
-- A new RPC (or an extension of the existing status path) takes the payment method and the new start date in one
-  transaction, validates the date with the same function the order form's date check uses, updates `start_date`,
-  writes the order history (old and new date) and moves the status. Owners and managers only
+- Rule, enforced in SQL: an order cannot move to `paid` while its `start_date` is before today (Tashkent date): it has
+  already lost days. The move fails with a named error (`start_date_passed`) unless a valid new start date is given
+  with it. An order that starts today or later is marked paid as before, whatever the hour.
+- A new RPC (`staff_mark_order_paid`, migration 0056) takes the payment method and the new start date in one
+  transaction: today up to 60 days ahead, a weekday for a weekdays-only order, not a paused day. It updates
+  `start_date`, writes the order history (old and new date) and moves the status. Owners and managers only
   (`private.can_handle_orders`).
 - Screen: when a manager marks such an order paid, the payment dialog shows a required start date field (`DateInput`)
-  with the earliest allowed date preselected and one sentence explaining why. Orders whose start date is still ahead
-  are unchanged.
+  with a short explanation. The first day a new site order could start (cutoff hour, weekends and pauses skipped) is
+  preselected; today and tomorrow are accepted too. Other orders are unchanged.
 - Also add a confirmation step to "completed" (`OrderControls.tsx:137`): one tap must not finish an order.
 - This slice touches money and orders: a cold review happens before the push.
 

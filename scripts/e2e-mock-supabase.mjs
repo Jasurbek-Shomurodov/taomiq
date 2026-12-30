@@ -25,6 +25,9 @@
 //    (e2e/admin-layout.spec.ts).
 //    A staff session whose id contains "-orders-" has two site requests (status "new") and two orders (GET and HEAD
 //    /rest/v1/orders with eq. and neq. filters; e2e/admin-requests.spec.ts); every other session has no orders.
+//    One whose id also contains "-late-" has a third order, awaiting payment with its start date three days ago: PATCH
+//    /rest/v1/orders moves a status and POST /rest/v1/rpc/staff_mark_order_paid marks it paid with a new start date,
+//    with the rules of migration 0056, kept per session.
 //    A session whose id starts with "staff-requests-" is the owner with two access requests waiting (the count of
 //    GET /rest/v1/staff_requests): the pill on the sidebar's Settings row and on the Team tab.
 //  - Tech cards and dish nutrition (e2e/admin-nutrition.spec.ts, migrations 0023 and 0033): staff sessions also get three
@@ -70,6 +73,9 @@
 //    start empty and are kept per session too (GET, POST, DELETE with eq. and in. filters). Every other session sees what
 //    it saw before, and no skips. A board session whose id also holds "-m6-", "-m7-" or "-m8-" has a BALANCE 3500 with
 //    six, seven or eight meals as well (docs/plans/eight-meals.md, e2e/admin-eight-meals.spec.ts; boardPrograms).
+//    A board session whose id also contains "-sheet-" has orders to cook on every day (POST
+//    /rest/v1/rpc/kitchen_orders_v2) and one day's menu with its dishes embedded, some of them level copies (migration
+//    0050): the kitchen's production sheet (SHEET_ORDERS and SHEET_MENU below, e2e/admin-kitchen-sheet.spec.ts).
 //  - Calorie levels (e2e/admin-levels.spec.ts, migration 0046): a staff session whose id contains "-levels-" sees
 //    BALANCE 1800 / 2200 and LIGHT 1200 / 1500 with ids shaped like the database's (the level actions check them),
 //    kept per session with their own menu (the board's day 1): GET /rest/v1/programs and /rest/v1/program_variants,
@@ -483,6 +489,14 @@ const staffRowOf = (session) => {
  * The customers are made up.
  */
 const ORDERS_SESSION = "-orders-";
+const LATE_SESSION = "-late-";
+/** What a "-late-" session changed on its orders: session → order id → fields. */
+const orderChanges = new Map();
+function changeOrder(session, id, fields) {
+  const changes = orderChanges.get(session) ?? new Map();
+  changes.set(id, { ...changes.get(id), ...fields, updated_at: new Date().toISOString() });
+  orderChanges.set(session, changes);
+}
 function staffOrders(session) {
   if (!session.includes(ORDERS_SESSION) || staffRowOf(session).role === "admin") return [];
   const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -524,7 +538,38 @@ function staffOrders(session) {
     order(2, "new", 180, { customer_name: "E2E Request Two", phone: "+998900000102", days: 7, total: 255000 * 7 }),
     order(3, "confirmed", 60 * 24 * 2, { customer_name: "E2E Order Three", phone: "+998900000103" }),
     order(4, "active", 60 * 24 * 5, { customer_name: "E2E Order Four", phone: "+998900000104", start_date: tashkentDay(-3), payment_method: "card" }),
-  ];
+    ...(session.includes(LATE_SESSION)
+      ? [order(5, "confirmed", 60 * 24 * 4, { customer_name: "E2E Order Late", phone: "+998900000105", start_date: tashkentDay(-3) })]
+      : []),
+  ].map((row) => ({ ...row, ...orderChanges.get(session)?.get(row.id) }));
+}
+
+/** PATCH /rest/v1/orders of a "-late-" session: the rows the filters match, changed; a passed start refuses paid (0056). */
+async function patchOrders(req, session, params, send) {
+  const body = await readBody(req);
+  const list = staffOrders(session).filter((row) => matches(row, params));
+  if (body.status === "paid" && list.some((row) => row.start_date < tashkentDay())) {
+    return send(400, { code: "23514", details: null, hint: null, message: "start_date_passed" });
+  }
+  for (const row of list) changeOrder(session, row.id, body);
+  return send(200, list.map(({ id }) => ({ id })));
+}
+
+/** public.staff_mark_order_paid (0056), without pauses and weekdays-only orders: the mock's late order has neither. */
+async function markOrderPaidRpc(req, session, send) {
+  const body = await readBody(req);
+  const fail = (code, message) => send(400, { code, details: null, hint: null, message });
+  const row = staffOrders(session).find((item) => item.id === body.p_id);
+  if (!row) return fail("P0002", "not_found");
+  if (row.status !== "confirmed") return fail("P0001", `invalid_transition: ${row.status} -> paid`);
+  if (!["cash", "card", "transfer"].includes(body.p_payment_method)) return fail("23514", "payment_method_required");
+  const start = body.p_start_date ?? row.start_date;
+  if (start !== row.start_date) {
+    if (row.start_date >= tashkentDay()) return fail("55000", "start_date_not_passed");
+    if (start < tashkentDay() || start > tashkentDay(60)) return fail("P0001", "invalid_date");
+  } else if (start < tashkentDay()) return fail("23514", "start_date_passed");
+  changeOrder(session, row.id, { status: "paid", payment_method: body.p_payment_method, start_date: start });
+  return send(200, { start_date: start, end_date: null });
 }
 
 /** PostgREST "neq." filters from the query string, e.g. ?status=neq.new. */
@@ -559,6 +604,7 @@ const ingredient = (n, category, name_ru, name_uz, unit, usual_price, extra = {}
   fat_100: null,
   carbs_100: null,
   piece_weight_g: null,
+  loss_pct: 0,
   icon: null,
   show_on_site: true,
   archived_at: null,
@@ -1052,6 +1098,35 @@ function freshBoardMenu() {
   add("e2e-balance-2200", 2, "lunch", 1, 360);
   return rows;
 }
+
+/**
+ * The production sheet of a "-board-" session whose id also holds "-sheet-" (e2e/admin-kitchen-sheet.spec.ts), the same
+ * on every day: BALANCE 1800 two rations, BALANCE 2200 one, LIGHT 1200 three. Breakfast is one main dish for everyone;
+ * lunch is one main dish at 300 g for everyone, but both BALANCE levels cook their own copy of it (migration 0050).
+ */
+const isSheetSession = (session) => isBoardSession(session) && session.includes("-sheet-");
+const SHEET_ORDERS = ["e2e-balance-1800", "e2e-balance-1800", "e2e-balance-2200", "e2e-light-1200", "e2e-light-1200", "e2e-light-1200"].map(
+  (variant_id, i) => ({ number: 2001 + i, variant_id, status: "paid", day_index: 1, days: 7, exclusions: "", exclusion_tags: [] }),
+);
+const sheetDish = (id, name_ru, level = null) => ({
+  id,
+  name_uz: name_ru,
+  name_ru,
+  name_en: "",
+  active: true,
+  verified: true,
+  base_dish_id: level ? "e2e-sheet-plov" : null,
+  level_variant_id: level,
+});
+const SHEET_OMELETTE = sheetDish("e2e-sheet-omelette", "Омлет");
+const SHEET_MENU = [
+  ["e2e-balance-1800", "breakfast", SHEET_OMELETTE, 200],
+  ["e2e-balance-2200", "breakfast", SHEET_OMELETTE, 200],
+  ["e2e-light-1200", "breakfast", SHEET_OMELETTE, 150],
+  ["e2e-balance-1800", "lunch", sheetDish("e2e-sheet-plov-1800", "Плов", "e2e-balance-1800"), 300],
+  ["e2e-balance-2200", "lunch", sheetDish("e2e-sheet-plov-2200", "Плов", "e2e-balance-2200"), 300],
+  ["e2e-light-1200", "lunch", sheetDish("e2e-sheet-plov", "Плов"), 300],
+].map(([variant_id, slot, dishes, weight_g]) => ({ variant_id, slot, dish_id: dishes.id, weight_g, dishes }));
 
 /**
  * BALANCE 3500's rows in a "-m6-" / "-m7-" / "-m8-" session (boardPrograms): day 1 the same breakfast, lunch and dinner
@@ -1722,7 +1797,9 @@ function priceMovesBody(session, from, to) {
     const change = known && !unitChanged ? move.price_after - move.price_before : null;
     const unconvertible = MENU_UNCONVERTIBLE.has(id);
     const onMenu = MENU_QTY.has(id) || unconvertible;
-    const qty = unconvertible ? null : (MENU_QTY.get(id) ?? null);
+    // The gross quantity (0058): MENU_QTY is net.
+    const net = MENU_QTY.get(id) ?? null;
+    const qty = unconvertible || net === null ? null : (net * 100) / (100 - ing.loss_pct);
     return {
       ingredient_id: id,
       name_ru: ing.name_ru,
@@ -1852,7 +1929,13 @@ export function startMockSupabase(port) {
           });
         }
         return rows(signedIn && isStaffSession(sessionOf(token)) ? [staffRowOf(sessionOf(token))] : []);
+      case "/rest/v1/rpc/staff_mark_order_paid":
+        if (!signedIn || !isStaffSession(sessionOf(token))) return send(403, { code: "42501", details: null, hint: null, message: "not_allowed" });
+        return markOrderPaidRpc(req, sessionOf(token), send);
       case "/rest/v1/orders": {
+        if (req.method === "PATCH" && signedIn && sessionOf(token).includes(LATE_SESSION)) {
+          return patchOrders(req, sessionOf(token), url.searchParams, send);
+        }
         // An "-orders-" session's orders (staffOrders above), with eq. and neq. filters, the newest first, paged by
         // offset and limit, and the exact count in Content-Range (head: true reads it alone). Every other session: none.
         const list = (signedIn ? staffOrders(sessionOf(token)) : [])
@@ -1871,6 +1954,14 @@ export function startMockSupabase(port) {
         return rows(signedIn && isStaffSession(sessionOf(token)) ? ingredientCategories : []);
       case "/rest/v1/ingredients": {
         if (!signedIn || !isStaffSession(sessionOf(token))) return rows([]);
+        // The ingredient form's save: kept for the session, the changed rows answered as PostgREST does with a select.
+        if (req.method === "PATCH") {
+          return readBody(req).then((body) => {
+            const changed = sessionIngredients(sessionOf(token)).filter((row) => matches(row, url.searchParams));
+            for (const row of changed) Object.assign(row, body);
+            send(200, changed);
+          });
+        }
         const list = sessionIngredients(sessionOf(token))
           .filter((row) => matches(row, url.searchParams))
           .sort((a, b) => a.name_ru.localeCompare(b.name_ru, "ru") || a.id.localeCompare(b.id));
@@ -1983,9 +2074,13 @@ export function startMockSupabase(port) {
           const state = levelState(sessionOf(token));
           return boardMenuItems(req, url, sessionOf(token), send, rows, state.menu, state.skips);
         }
+        if (signedIn && isSheetSession(sessionOf(token))) return rows(SHEET_MENU);
         if (signedIn && isBoardSession(sessionOf(token))) return boardMenuItems(req, url, sessionOf(token), send, rows);
         if (signedIn && isStaffSession(sessionOf(token))) return rows(STAFF_MENU.filter((row) => matches(row, url.searchParams)));
         return rows(menu.filter((row) => matches(row, url.searchParams)));
+      case "/rest/v1/rpc/kitchen_orders_v2":
+        // The production sheet's orders; none for every other session (null, as an unknown function answers here).
+        return send(200, signedIn && isSheetSession(sessionOf(token)) ? SHEET_ORDERS : null);
       case "/rest/v1/menu_skips":
         // Kept per session for levels and board sessions; none for everyone else (the public menu skips nothing).
         if (signedIn && isLevelsSession(sessionOf(token))) {

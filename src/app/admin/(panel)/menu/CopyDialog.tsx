@@ -15,6 +15,7 @@ import {
   type BoardProgram,
   type BoardRow,
   type BoardSkip,
+  type LevelRecipes,
 } from "@/lib/admin/menu-board";
 import type { Slot } from "@/lib/data/types";
 import { Notice } from "../../kit/Notice";
@@ -44,6 +45,7 @@ export function CopyDialog({
   chooseProgram,
   slots,
   source,
+  recipes,
   savedDay,
   dishName,
   onCopied,
@@ -61,6 +63,8 @@ export function CopyDialog({
   /** The meals copied: every meal for a day, one for a meal. */
   slots: readonly Slot[];
   source: Board;
+  /** The levels' own recipe copies: a level still on a main dish it has its own copy of is copied with that copy. */
+  recipes: LevelRecipes;
   /** A target day as saved: its rows and skips (any levels; copyIntoDay keeps those of the programs copied). */
   savedDay: (day: number) => { rows: BoardRow[]; skips: BoardSkip[] };
   dishName: (id: string) => string;
@@ -80,7 +84,7 @@ export function CopyDialog({
 
   const scope = only ? programs.filter((program) => program.id === only) : programs;
   const chosen = [...days].sort((a, b) => a - b);
-  const plan = () => chosen.map((day) => ({ day, ...copyIntoDay(scope, source, savedDay(day), slots) }));
+  const plan = () => chosen.map((day) => ({ day, ...copyIntoDay(scope, source, savedDay(day), slots, recipes) }));
   // What the check step shows is frozen when it opens, and exactly that is written: a refresh meanwhile changes nothing
   // here (the server's stale check still refuses a day someone else changed).
   const [plans, setPlans] = useState<ReturnType<typeof plan>>([]);

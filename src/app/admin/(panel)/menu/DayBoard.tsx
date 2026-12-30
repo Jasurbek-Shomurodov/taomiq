@@ -44,6 +44,7 @@ import {
   fitMealAll,
   fitProgram,
   isServed,
+  levelRecipesOf,
   levelSlots,
   levelTotals,
   liveSkips,
@@ -170,9 +171,9 @@ export function DayBoard({
   const dishById = new Map(dishes.map((dish) => [dish.id, dish]));
   const figures: ReadonlyMap<string, BoardDishFigures> = dishById;
   // A calorie level's recipe copy (migration 0050) stands for its main dish, and goes only on its own level.
-  const mainOf = (id: string) => dishById.get(id)?.base ?? id;
-  const copies = new Map(dishes.filter((dish) => dish.base && dish.level && dish.active).map((dish) => [`${dish.base}|${dish.level}`, dish.id]));
-  const copyFor = (main: string, levelId: string) => copies.get(`${main}|${levelId}`) ?? null;
+  // Every choice, tick and copy below goes through `recipes`, so a level that has its own copy of a dish gets it.
+  const recipes = levelRecipesOf(dishes);
+  const { mainOf, copyFor } = recipes;
 
   // The board starts from the saved day. When the saved rows change on the server it takes them, unless the person
   // changed something since: then their edits stay, still marked unsaved.
@@ -187,7 +188,7 @@ export function DayBoard({
   const savedSkips = liveSkips(programs, saved, allSkips);
   const savedKey = dayKey(saved, savedSkips);
   const [base, setBase] = useState(savedKey);
-  const [history, setHistory] = useState<History>(() => ({ board: buildBoard(programs, saved, savedSkips), past: [], future: [], group: null }));
+  const [history, setHistory] = useState<History>(() => ({ board: buildBoard(programs, saved, savedSkips, recipes), past: [], future: [], group: null }));
   const board = history.board;
   const setBoard = (next: Board) => setHistory({ board: next, past: [], future: [], group: null });
   const [start, setStart] = useState<{ rows: BoardRow[]; skips: BoardSkip[] }>({ rows: saved, skips: savedSkips });
@@ -200,7 +201,7 @@ export function DayBoard({
   if (levelsKey !== boardLevels) {
     setBoardLevels(levelsKey);
     if (savedKey === base && currentKey === base) {
-      setBoard(buildBoard(programs, saved, savedSkips));
+      setBoard(buildBoard(programs, saved, savedSkips, recipes));
       setStart({ rows: saved, skips: savedSkips });
     }
   }
@@ -209,7 +210,7 @@ export function DayBoard({
     const untouched = currentKey === base || (ours && currentKey === sent);
     setBase(savedKey);
     setSent(null);
-    if (untouched) setBoard(buildBoard(programs, saved, savedSkips));
+    if (untouched) setBoard(buildBoard(programs, saved, savedSkips, recipes));
     if (untouched || ours) setStart({ rows: saved, skips: savedSkips });
   }
   const dirty = currentKey !== savedKey;
@@ -217,7 +218,7 @@ export function DayBoard({
   const beingSaved = pending && sent !== null && currentKey === sent;
   useReportDirty(dirty && !beingSaved);
   // The meals whose save differs from the saved day: Save counts them and each is marked.
-  const savedBoard = buildBoard(programs, saved, savedSkips);
+  const savedBoard = buildBoard(programs, saved, savedSkips, recipes);
   const changed = changedCells(programs, board, savedBoard);
 
   // One write at a time: a second Enter before the first save returns does nothing.
@@ -345,7 +346,7 @@ export function DayBoard({
       (outcome) => {
         // Refused (someone changed the day meanwhile): the board and its history stay, the error says why.
         if (!outcome.ok) return;
-        setBoard(buildBoard(programs, undo.before.rows, undo.before.skips));
+        setBoard(buildBoard(programs, undo.before.rows, undo.before.skips, recipes));
         showToast({ text: e.saveUndone(day) });
       },
       undo.after,
@@ -354,7 +355,7 @@ export function DayBoard({
 
   /** "Discard": back to the saved day, as one step that undo takes back. */
   function discard() {
-    edit(() => buildBoard(programs, saved, savedSkips));
+    edit(() => buildBoard(programs, saved, savedSkips, recipes));
     // The board is the saved day again, so is what a save compares with (a refresh may have moved it meanwhile).
     setStart({ rows: saved, skips: savedSkips });
     setSent(null);
@@ -561,7 +562,7 @@ export function DayBoard({
                 )
               }
               onGramsDone={endGroup}
-              onServed={(slot, levelId, on) => edit((b) => setServed(b, program, slot, levelId, on, figures))}
+              onServed={(slot, levelId, on) => edit((b) => setServed(b, program, slot, levelId, on, figures, recipes))}
               onFit={() => edit((b) => fitProgram(b, program, figures))}
               onFitLevel={(levelId) => edit((b) => fitLevel(b, program, levelId, figures))}
               onFitMeal={(slot, levelId) =>
@@ -605,8 +606,8 @@ export function DayBoard({
           canRemove={!pickLevel && (pickCell.dish !== null || pickCell.mixed !== null)}
           onChoose={(dishId, alsoFor) => {
             const dish = dishById.get(dishId);
-            if (dish && pickLevel) edit((b) => chooseLevelDish(b, pickProgram, shown.slot, pickLevel.id, dishId, dish));
-            else if (dish) edit((b) => chooseDish(b, programs, [pickProgram.id, ...alsoFor], shown.slot, dishId, dish));
+            if (dish && pickLevel) edit((b) => chooseLevelDish(b, pickProgram, shown.slot, pickLevel.id, dishId, dish, recipes));
+            else if (dish) edit((b) => chooseDish(b, programs, [pickProgram.id, ...alsoFor], shown.slot, dishId, dish, recipes));
             if (dish) rememberDish(dishId);
             setPicking(null);
           }}
@@ -637,7 +638,7 @@ export function DayBoard({
           onChoose={(dishId, alsoFor) => {
             const dish = dishById.get(dishId);
             if (dish) {
-              edit((b) => chooseDish(b, programs, [quickProgram.id, ...alsoFor], quickShown.slot, dishId, dish));
+              edit((b) => chooseDish(b, programs, [quickProgram.id, ...alsoFor], quickShown.slot, dishId, dish, recipes));
               rememberDish(dishId);
             }
             setQuick(null);
@@ -673,6 +674,7 @@ export function DayBoard({
           chooseProgram={!copyProgram}
           slots={copyShown.slot ? [copyShown.slot] : SLOTS}
           source={board}
+          recipes={recipes}
           savedDay={savedDay}
           dishName={(id) => dishById.get(mainOf(id))?.name ?? dishById.get(id)?.name ?? id}
           onCopied={() => router.refresh()}

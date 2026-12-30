@@ -13,6 +13,7 @@ import {
   buildBoard,
   chooseCycleDish,
   clearDish,
+  levelRecipesOf,
   liveSkips,
   missingPortion,
   programCells,
@@ -112,6 +113,8 @@ export function CycleEditor({
   const pickerReturn = useRef<HTMLElement | null>(null);
 
   const figures: ReadonlyMap<string, BoardDishFigures> = new Map(dishes.map((dish) => [dish.id, dish]));
+  // A level that has its own recipe copy of a dish (migration 0050) gets it, not the main dish, as on the board.
+  const recipes = levelRecipesOf(dishes);
   const levels = program.levels.map((level) => level.id);
 
   /** A day as saved: its rows and the skips that mean something (liveSkips), as the board starts from them. */
@@ -127,7 +130,7 @@ export function CycleEditor({
   function saveDay(day: number, change: (board: Board) => Board) {
     if (busy.current || waiting) return;
     const start = savedDay(day);
-    const board = change(buildBoard([program], start.rows, start.skips));
+    const board = change(buildBoard([program], start.rows, start.skips, recipes));
     const missing = missingPortion([program], board);
     if (missing) {
       setStatus({ day, kind: "error", text: m.missingPortion(missing.program.name, missing.level.kcal, m.slots[missing.slot]) });
@@ -204,7 +207,7 @@ export function CycleEditor({
     : null;
 
   const shown = picking ?? lastPick;
-  const cell = shown ? programCells(buildBoard([program], savedDay(shown.day).rows, savedDay(shown.day).skips), program)[shown.slot] : null;
+  const cell = shown ? programCells(buildBoard([program], savedDay(shown.day).rows, savedDay(shown.day).skips, recipes), program)[shown.slot] : null;
 
   // The quick search a cell opens (the full picker above is one press away from it).
   const [quick, setQuick] = useState<Target | null>(null);
@@ -214,7 +217,7 @@ export function CycleEditor({
   const quickClosed = useRef<string | null>(null);
   const quickShown = quick ?? lastQuick;
   const quickCell = quickShown
-    ? programCells(buildBoard([program], savedDay(quickShown.day).rows, savedDay(quickShown.day).skips), program)[quickShown.slot]
+    ? programCells(buildBoard([program], savedDay(quickShown.day).rows, savedDay(quickShown.day).skips, recipes), program)[quickShown.slot]
     : null;
 
   // Copying a day or one meal to other days.
@@ -284,7 +287,7 @@ export function CycleEditor({
             setPicking(null);
             if (dish) {
               rememberDish(dishId);
-              saveDay(day, (board) => chooseCycleDish(board, program, slot, dishId, dish, figures));
+              saveDay(day, (board) => chooseCycleDish(board, program, slot, dishId, dish, figures, recipes));
             }
           }}
           onRemove={() => {
@@ -328,7 +331,7 @@ export function CycleEditor({
             setQuick(null);
             if (dish) {
               rememberDish(dishId);
-              saveDay(day, (board) => chooseCycleDish(board, program, slot, dishId, dish, figures));
+              saveDay(day, (board) => chooseCycleDish(board, program, slot, dishId, dish, figures, recipes));
             }
           }}
           onRemove={() => {
@@ -374,7 +377,8 @@ export function CycleEditor({
           programs={[program]}
           chooseProgram={false}
           slots={copyShown.slot ? [copyShown.slot] : SLOTS}
-          source={buildBoard([program], savedDay(copyShown.day).rows, savedDay(copyShown.day).skips)}
+          source={buildBoard([program], savedDay(copyShown.day).rows, savedDay(copyShown.day).skips, recipes)}
+          recipes={recipes}
           savedDay={savedDay}
           dishName={(id) => {
             const dish = dishes.find((d) => d.id === id);

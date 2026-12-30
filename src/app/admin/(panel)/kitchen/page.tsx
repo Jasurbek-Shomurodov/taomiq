@@ -96,7 +96,9 @@ export default async function KitchenPage({ searchParams }: PageProps<"/admin/ki
       problem.hidden && t.kitchen.dishHidden,
       problem.unverified && t.kitchen.dishUnverified,
     ].filter(Boolean);
-    return t.kitchen.dishProblem(dishName(problem.name), issues.join(", "));
+    // A level copy is named with its level: its main dish and the other levels' copies carry the same name.
+    const name = dishName(problem.name);
+    return t.kitchen.dishProblem(problem.level ? `${name} · ${levelName(problem.level.label)}` : name, issues.join(", "));
   };
 
   return (
@@ -256,6 +258,7 @@ export default async function KitchenPage({ searchParams }: PageProps<"/admin/ki
                     key={dish.dishId}
                     dish={dish}
                     name={dishName(dish.name)}
+                    level={dish.level && levelName(dish.level.label)}
                     kg={kg}
                     unit={t.common.g}
                     total={t.kitchen.dishTotal(t.kitchen.portions(dish.portions), t.kitchen.kg(kg(dish.grams)))}
@@ -369,16 +372,22 @@ function ShoppingBlock({
   );
 }
 
-/** One dish of a slot: a row per portion weight, the name spanning them, and the dish total under the name. */
+/**
+ * One recipe of a slot: a row per portion weight, the name spanning them, and the dish total under the name. A level
+ * copy says whose recipe it is ("BALANCE 1200") under the name, on screen and on paper.
+ */
 function DishRows({
   dish,
   name,
+  level,
   kg,
   unit,
   total,
 }: {
   dish: SheetDishRow;
   name: string;
+  /** The calorie level of a level copy; null on a main dish. */
+  level: string | null;
   kg: (grams: number) => string;
   unit: string;
   total: string;
@@ -394,6 +403,7 @@ function DishRows({
               className="px-3 py-3 align-top font-semibold text-adm-text sm:px-4"
             >
               {name}
+              {level && <span className="adm-caption mt-0.5 block font-semibold text-adm-text">{level}</span>}
               {dish.lines.length > 1 && (
                 <span className="adm-caption mt-0.5 block font-normal tabular-nums">{total}</span>
               )}

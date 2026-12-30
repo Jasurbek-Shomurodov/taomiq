@@ -114,9 +114,9 @@ export function DishPicker({
   const listRef = useRef<HTMLDivElement>(null);
 
   // A calorie level's recipe copy is never offered: its main dish stands for it, and is the current one when the meal
-  // holds the copy. Choosing that main dish again keeps the copy (its level's own grams) and changes nothing.
+  // holds the copy. Choosing that main dish again keeps each level's copy and grams (chooseDish) and puts the dish in
+  // the other programs ticked.
   const chosenId = dishes.find((dish) => dish.id === current)?.base ?? current;
-  const keepsCopy = chosenId !== current;
   const words = foldSearchText(query).split(" ").filter(Boolean);
   const shown = dishes.filter(
     (dish) => !dish.base && (dish.active || dish.id === chosenId) && words.every((word) => dish.search.includes(word)),
@@ -204,7 +204,7 @@ export function DishPicker({
                       <button
                         type="button"
                         aria-current={chosen ? "true" : undefined}
-                        onClick={() => (chosen && keepsCopy ? onClose() : onChoose(dish.id, [...also]))}
+                        onClick={() => onChoose(dish.id, [...also])}
                         className={`grid w-full gap-1 px-4 py-3 text-left transition-colors hover:bg-adm-hover focus-visible:bg-adm-hover focus-visible:outline-none sm:px-5 ${
                           chosen ? "bg-adm-accent-tint" : ""
                         }`}
