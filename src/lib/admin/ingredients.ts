@@ -12,6 +12,10 @@ import { FINANCE_LIMITS } from "./finance/categories";
  *
  * Icons and the "show on the site" switch (docs/plans/ingredient-catalogue-program-cards.md, slice 2; migration 0034):
  * a category has an icon key of src/lib/ingredient-icons.ts, an ingredient may have its own (null: the category's).
+ *
+ * Trimming loss (docs/plans/review-high-fixes.md, slice 7; migration 0058): the share of the purchased weight that
+ * peeling and boning take away. Tech cards hold net grams; what is bought and what it costs is the gross weight, worked
+ * out by the database (private.gross_qty). Nutrition keeps the net grams.
  */
 
 /** How an ingredient is bought and priced. The table's unit check holds the same list. */
@@ -37,6 +41,8 @@ export const INGREDIENT_LIMITS = {
   /** The weight of one piece, grams. */
   pieceWeightMin: 0.1,
   pieceWeightMax: 100_000,
+  /** The trimming loss in percent of the purchased weight: at least 0, below this (migration 0058). */
+  lossBelow: 95,
 } as const;
 
 /** The four nutrition values of an ingredient: all set or all empty. */
@@ -92,6 +98,8 @@ export type Ingredient = {
   carbs_100: number | null;
   /** Grams in one piece, for units pcs and pack; null when not known. */
   piece_weight_g: number | null;
+  /** Percent of the purchased weight lost in trimming; 0 when nothing is. */
+  loss_pct: number;
   /** Its own icon; null shows the category's. */
   icon: IngredientIconKey | null;
   /** Whether the public site may name it among a program's ingredients (never its price). */
@@ -117,6 +125,7 @@ export type IngredientField =
   | NutritionField
   | "nutrition"
   | "piece_weight_g"
+  | "loss_pct"
   | "icon";
 export type IngredientProblem = "required" | "too_long" | "invalid" | "duplicate" | "incomplete" | "sum";
 export type IngredientErrors = Partial<Record<IngredientField, IngredientProblem>>;
@@ -138,6 +147,8 @@ export type IngredientInput = {
   carbs_100: string;
   /** As typed, grams; kept only for units pcs and pack. */
   piece_weight_g: string;
+  /** As typed, percent ("20" or "12,5"); empty means no loss. */
+  loss_pct: string;
   /** An icon key, or empty for the category's icon. */
   icon: string;
   /** "1" on the site, "0" off. */
@@ -145,10 +156,13 @@ export type IngredientInput = {
 };
 
 /**
- * What the purchase form's "not in the catalogue" asks for: nutrition, the icon and the site switch are set later, in
- * the catalogue (until then: the category's icon, on the site).
+ * What the purchase form's "not in the catalogue" asks for: nutrition, the trimming loss, the icon and the site switch
+ * are set later, in the catalogue (until then: no loss, the category's icon, on the site).
  */
-export type QuickIngredientInput = Omit<IngredientInput, NutritionField | "piece_weight_g" | "icon" | "show_on_site">;
+export type QuickIngredientInput = Omit<
+  IngredientInput,
+  NutritionField | "piece_weight_g" | "loss_pct" | "icon" | "show_on_site"
+>;
 
 /** Length as Postgres char_length counts it: code points, not UTF-16 units. */
 const length = (value: string) => [...value].length;
@@ -197,6 +211,8 @@ export function checkIngredient(input: IngredientInput, categoryIds: readonly st
   if (pieces === "invalid" || (pieces !== null && (pieces < 1 || pieces > INGREDIENT_LIMITS.piecesMax))) {
     errors.pieces_per_unit = "invalid";
   }
+  const loss = readTenths(input.loss_pct);
+  if (loss === "invalid" || (loss !== null && loss >= INGREDIENT_LIMITS.lossBelow * 10)) errors.loss_pct = "invalid";
 
   // Nutrition: each value in its range, the four together or not at all, protein + fat + carbs at most 100 g in
   // 100 g. Per 100 ml (unit l) a dense liquid holds more (honey: about 116 g of carbs), so each of the three may reach
@@ -245,6 +261,7 @@ export function ingredientRow(input: IngredientInput) {
   const known = nutrition.every((value) => typeof value === "number");
   const [kcal, protein, fat, carbs] = nutrition.map((value) => (known && typeof value === "number" ? value / 10 : null));
   const weight = countedInPieces(input.unit) ? readTenths(input.piece_weight_g) : null;
+  const loss = readTenths(input.loss_pct);
   return {
     name_ru: input.name_ru.trim(),
     name_uz: input.name_uz.trim(),
@@ -260,6 +277,7 @@ export function ingredientRow(input: IngredientInput) {
     carbs_100: carbs,
     // Meaningless for what is bought by the kilogram or the litre: cleared when the unit is changed to one of those.
     piece_weight_g: typeof weight === "number" ? weight / 10 : null,
+    loss_pct: typeof loss === "number" ? loss / 10 : 0,
     icon: isIngredientIconKey(input.icon) ? input.icon : null,
     show_on_site: input.show_on_site !== "0",
   };

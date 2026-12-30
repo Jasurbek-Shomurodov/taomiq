@@ -815,6 +815,7 @@ const CHANGE_FIELDS: Record<string, string> = {
   unit: "единица",
   pieces_per_unit: "штук в единице",
   piece_weight_g: "вес штуки",
+  loss_pct: "потери при чистке",
   show_on_site: "показывать на сайте",
   category_id: "категория",
   icon: "значок",

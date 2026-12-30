@@ -9,6 +9,7 @@ import type { EntryCategory, EntryKind, PaymentMethod } from "@/lib/admin/financ
 import type { RateUnit, SalaryEventKind } from "@/lib/admin/finance/payroll";
 import type { StaffOrderField } from "@/lib/admin/order-form";
 import type { EditedField, ForwardStatus, OrderStatus } from "@/lib/admin/orders";
+import type { LatePaymentError, StartDayProblem } from "@/lib/admin/late-payment";
 import type { PauseError } from "@/lib/admin/pauses";
 import type { ReportPreset, ReportTab } from "@/lib/admin/reports";
 import type { CardNutritionState } from "@/lib/admin/nutrition";
@@ -886,6 +887,25 @@ const ru = {
     methodNotPaid: "Способ оплаты указывается только у оплаченного заказа.",
     markPaidTitle: "Принять заказ?",
     markPaidText: (total: string) => `Заявка на ${total}. Оплата пришла? Выберите, как клиент оплатил.`,
+    /** A late payment (migration 0056): the start date has passed, so a new one is chosen with the payment method. */
+    lateStart: {
+      label: "Новая дата первой доставки",
+      why: (was: string) =>
+        `Прежняя дата, ${was}, уже прошла. Выберите новую, и клиент получит все оплаченные дни.`,
+      problems: {
+        weekend: "Заказ только по будням: выберите день с понедельника по пятницу.",
+        paused: "В этот день у заказа пауза: выберите день после неё.",
+      } satisfies Record<StartDayProblem, string>,
+      saved: (status: string, start: string) => `Статус: ${status}. Первая доставка: ${start}.`,
+      errors: {
+        start_date_passed: "Дата первой доставки уже прошла. Нажмите кнопку ещё раз и выберите новую.",
+        start_date_not_passed: "Дату первой доставки уже изменили: страница обновлена. Проверьте её и примите заказ ещё раз.",
+        start_date_paused: "В выбранный день у заказа пауза: выберите день после неё.",
+        invalid_date: "Эту дату выбрать нельзя. Нажмите кнопку ещё раз и выберите день от сегодняшнего до 60 дней вперёд.",
+      } satisfies Record<LatePaymentError, string>,
+    },
+    completeTitle: "Завершить заказ?",
+    completeText: "Доставок по нему больше не будет. Вернуть заказ в работу будет нельзя.",
     // Cancelling
     cancelReason: "Причина отмены",
     cancelReasonPlaceholder: "Например: клиент передумал, не дозвонились",
@@ -3300,6 +3320,11 @@ const ru = {
     usualPriceHint: "С ней сравниваются цены в чеках. Можно оставить пустым.",
     pieces: "Штук в одной единице",
     piecesHint: "Например, 30 яиц в лотке. Можно оставить пустым.",
+    /** Trimming loss: docs/plans/review-high-fixes.md, slice 7. The second hint is for what is counted in pieces. */
+    loss: "Потери при чистке, %",
+    lossHint:
+      "Какая часть купленного веса уходит в очистки, без потерь при готовке. При 20 % на 800 г в техкарте покупают 1 кг.",
+    lossHintPieces: "Оставьте 0, если в техкарте целые штуки. Например, при 20 % на 8 шт в техкарте покупают 10 шт.",
     /** Nutrition per 100 g and the weight of one piece: docs/plans/nutrition-from-tech-cards.md, slice 1. */
     nutrition: {
       /** per: "100 г" or "100 мл". */
@@ -3410,6 +3435,7 @@ const ru = {
       nutritionIncomplete: "Заполните все четыре значения или оставьте все пустыми.",
       nutritionSum: "Белки, жиры и углеводы вместе не могут быть больше 100 г на 100 г.",
       pieceWeight: "Число от 0,1 до 100 000, не больше одного знака после запятой.",
+      loss: "Число от 0 до 94,9, не больше одного знака после запятой.",
       icon: "Выберите значок из списка.",
     },
     archiveTitle: "Архив",

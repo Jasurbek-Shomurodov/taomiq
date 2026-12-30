@@ -42,10 +42,10 @@ function names(raw: Record<string, unknown>): Names {
   return { name_ru: str(raw.name_ru), name_uz: str(raw.name_uz), name_en: str(raw.name_en) };
 }
 
-// kcal_100 … piece_weight_g: migration 0033; icon and show_on_site: migration 0034 (each applied before the code that
-// reads it is deployed). One literal: the client reads the column list from the string's type.
+// kcal_100 … piece_weight_g: migration 0033; icon and show_on_site: 0034; loss_pct: 0058 (each applied before the code
+// that reads it is deployed). One literal: the client reads the column list from the string's type.
 const INGREDIENT_COLUMNS =
-  "id, name_ru, name_uz, name_en, category_id, unit, usual_price, pieces_per_unit, kcal_100, protein_100, fat_100, carbs_100, piece_weight_g, icon, show_on_site, archived_at, updated_at";
+  "id, name_ru, name_uz, name_en, category_id, unit, usual_price, pieces_per_unit, kcal_100, protein_100, fat_100, carbs_100, piece_weight_g, loss_pct, icon, show_on_site, archived_at, updated_at";
 
 function toIngredient(raw: Record<string, unknown>): Ingredient {
   return {
@@ -60,6 +60,7 @@ function toIngredient(raw: Record<string, unknown>): Ingredient {
     fat_100: numOrNull(raw.fat_100),
     carbs_100: numOrNull(raw.carbs_100),
     piece_weight_g: numOrNull(raw.piece_weight_g),
+    loss_pct: num(raw.loss_pct ?? 0),
     icon: isIngredientIconKey(raw.icon) ? raw.icon : null,
     show_on_site: raw.show_on_site !== false,
     archived_at: typeof raw.archived_at === "string" ? raw.archived_at : null,

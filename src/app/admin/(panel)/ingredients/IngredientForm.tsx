@@ -58,6 +58,7 @@ export function ingredientProblem(
       if (field === "kcal_100") return e.kcal;
       if (field === "protein_100" || field === "fat_100" || field === "carbs_100") return e.macro;
       if (field === "piece_weight_g") return e.pieceWeight;
+      if (field === "loss_pct") return e.loss;
       if (field === "icon") return e.icon;
       return e.required;
   }
@@ -96,6 +97,7 @@ function initialInput(ingredient: Ingredient | null, defaultCategory: string): I
     fat_100: shown(ingredient?.fat_100),
     carbs_100: shown(ingredient?.carbs_100),
     piece_weight_g: shown(ingredient?.piece_weight_g),
+    loss_pct: shown(ingredient?.loss_pct ?? 0),
     icon: ingredient?.icon ?? "",
     // A new ingredient is on the site until switched off (the column's default, 0034).
     show_on_site: ingredient && !ingredient.show_on_site ? "0" : "1",
@@ -119,6 +121,7 @@ function readForm(form: HTMLFormElement): IngredientInput {
     carbs_100: get("carbs_100"),
     // Hidden while the unit is not counted in pieces; it is then neither checked nor saved (ingredientRow).
     piece_weight_g: get("piece_weight_g"),
+    loss_pct: get("loss_pct"),
     icon: get("icon"),
     show_on_site: data.get("show_on_site") === "1" ? "1" : "0",
   };
@@ -128,8 +131,8 @@ const same = (a: IngredientInput, b: IngredientInput) =>
   (Object.keys(a) as (keyof IngredientInput)[]).every((key) => a[key].trim() === b[key].trim());
 
 /**
- * The ingredient editor: names (with "fill Cyrillic from Latin"), category, unit, usual price, pieces per unit, then
- * nutrition per 100 g (per 100 ml for what is bought by the litre) and, for what is counted in pieces, the weight of
+ * The ingredient editor: names (with "fill Cyrillic from Latin"), category, unit, usual price, pieces per unit and the
+ * trimming loss, then nutrition per 100 g (per 100 ml for what is bought by the litre) and, for what is counted in pieces, the weight of
  * one piece. Beside them (under them on a phone): the icon ("as the category" first, drawn with the chosen category's
  * icon) and whether the public site may name it. Save in the top bar, disabled until something changed. A new
  * ingredient goes back to the list when saved.
@@ -149,7 +152,8 @@ export function IngredientForm({
   const lang = t.common.fieldLang;
   const formRef = useRef<HTMLFormElement>(null);
   const [initial] = useState(() => initialInput(ingredient, ""));
-  // The unit decides what the nutrition is per (100 g or 100 ml) and whether the piece weight is asked for.
+  // The unit decides what the nutrition is per (100 g or 100 ml), whether the piece weight is asked for and which
+  // example the trimming loss gives.
   const [unit, setUnit] = useState(initial.unit);
   // The "as the category" choice shows the icon of the category chosen right now.
   const [categoryId, setCategoryId] = useState(initial.category_id);
@@ -302,6 +306,17 @@ export function IngredientForm({
                   maxLength={7}
                   defaultValue={initial.pieces_per_unit}
                   aria-invalid={Boolean(errors.pieces_per_unit) || undefined}
+                  className="adm-input font-normal tabular-nums"
+                />
+              </Field>
+              <Field label={ti.loss} hint={countedInPieces(unit) ? ti.lossHintPieces : ti.lossHint} error={problem("loss_pct")}>
+                <input
+                  name="loss_pct"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  maxLength={5}
+                  defaultValue={initial.loss_pct}
+                  aria-invalid={Boolean(errors.loss_pct) || undefined}
                   className="adm-input font-normal tabular-nums"
                 />
               </Field>

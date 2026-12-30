@@ -748,6 +748,24 @@ const uz: AdminDictionary = {
     methodNotPaid: "Toʻlov usuli faqat toʻlangan buyurtmada koʻrsatiladi.",
     markPaidTitle: "Buyurtma qabul qilinsinmi?",
     markPaidText: (total) => `Ariza summasi: ${total}. Toʻlov keldimi? Mijoz qanday toʻlaganini tanlang.`,
+    lateStart: {
+      label: "Birinchi yetkazishning yangi sanasi",
+      why: (was) =>
+        `Avvalgi sana, ${was}, oʻtib ketgan. Yangisini tanlang, shunda mijoz toʻlagan barcha kunlarini oladi.`,
+      problems: {
+        weekend: "Buyurtma faqat ish kunlari: dushanbadan jumagacha boʻlgan kunni tanlang.",
+        paused: "Bu kunda buyurtma pauzada: pauzadan keyingi kunni tanlang.",
+      },
+      saved: (status, start) => `Holat: ${status}. Birinchi yetkazish: ${start}.`,
+      errors: {
+        start_date_passed: "Birinchi yetkazish sanasi oʻtib ketgan. Tugmani yana bosing va yangi sanani tanlang.",
+        start_date_not_passed: "Birinchi yetkazish sanasi allaqachon oʻzgartirilgan: sahifa yangilandi. Uni tekshirib, buyurtmani yana qabul qiling.",
+        start_date_paused: "Tanlangan kunda buyurtma pauzada: pauzadan keyingi kunni tanlang.",
+        invalid_date: "Bu sanani tanlab boʻlmaydi. Tugmani yana bosing va bugundan 60 kungacha boʻlgan kunni tanlang.",
+      },
+    },
+    completeTitle: "Buyurtma yakunlansinmi?",
+    completeText: "Bu buyurtma boʻyicha boshqa yetkazish boʻlmaydi. Uni qayta ishga qaytarib boʻlmaydi.",
     cancelReason: "Bekor qilish sababi",
     cancelReasonPlaceholder: "Masalan: mijoz fikridan qaytdi, qoʻngʻiroqqa javob bermadi",
     cancelReasonHint: (min) => `Kamida ${min} belgi. Buyurtma tarixida koʻrinadi.`,
@@ -3043,6 +3061,10 @@ const uz: AdminDictionary = {
     usualPriceHint: "Cheklardagi narxlar u bilan solishtiriladi. Boʻsh qoldirish mumkin.",
     pieces: "Bir birlikdagi dona soni",
     piecesHint: "Masalan, bir lotokda 30 ta tuxum. Boʻsh qoldirish mumkin.",
+    loss: "Tozalashdagi chiqit, %",
+    lossHint:
+      "Sotib olingan vaznning tozalashda ketadigan qismi, pishirishdagi kamayish kirmaydi. 20 % boʻlsa, texnologik kartadagi 800 g uchun 1 kg olinadi.",
+    lossHintPieces: "Texnologik kartada butun donalar yozilsa, 0 qoldiring. Masalan, 20 % boʻlsa, kartadagi 8 dona uchun 10 dona olinadi.",
     nutrition: {
       title: (per) => `${per} dagi ozuqaviy qiymati`,
       per: { g: "100 g", ml: "100 ml" },
@@ -3145,6 +3167,7 @@ const uz: AdminDictionary = {
       nutritionIncomplete: "Toʻrttala qiymatni kiriting yoki hammasini boʻsh qoldiring.",
       nutritionSum: "Oqsil, yogʻ va uglevod birgalikda 100 g mahsulotda 100 g dan oshmasligi kerak.",
       pieceWeight: "0,1 dan 100 000 gacha son, verguldan keyin koʻpi bilan bitta raqam.",
+      loss: "0 dan 94,9 gacha son, verguldan keyin koʻpi bilan bitta raqam.",
       icon: "Roʻyxatdan belgi tanlang.",
     },
     archiveTitle: "Arxiv",

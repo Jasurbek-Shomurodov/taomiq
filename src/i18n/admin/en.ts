@@ -753,6 +753,24 @@ const en: AdminDictionary = {
     methodNotPaid: "A payment method is set only on a paid order.",
     markPaidTitle: "Accept the order?",
     markPaidText: (total) => `Request for ${total}. Has the payment arrived? Choose how the customer paid.`,
+    lateStart: {
+      label: "New first delivery date",
+      why: (was) =>
+        `The previous date, ${was}, has passed. Choose a new one, so the customer gets every day they paid for.`,
+      problems: {
+        weekend: "This order is weekdays only: choose a day from Monday to Friday.",
+        paused: "The order is paused on this day: choose a day after the pause.",
+      },
+      saved: (status, start) => `Status: ${status}. First delivery: ${start}.`,
+      errors: {
+        start_date_passed: "The first delivery date has passed. Press the button again and choose a new one.",
+        start_date_not_passed: "The first delivery date has already been changed: the page has been refreshed. Check it and accept the order again.",
+        start_date_paused: "The order is paused on the chosen day: choose a day after the pause.",
+        invalid_date: "This date cannot be chosen. Press the button again and choose a day from today to 60 days ahead.",
+      },
+    },
+    completeTitle: "Complete the order?",
+    completeText: "It will get no more deliveries. The order cannot be brought back into work.",
     cancelReason: "Cancellation reason",
     cancelReasonPlaceholder: "For example: customer changed their mind, could not reach them",
     cancelReasonHint: (min) => `At least ${min} characters. Shown in the order history.`,
@@ -3051,6 +3069,10 @@ const en: AdminDictionary = {
     usualPriceHint: "Receipt prices are compared with it. Can be left empty.",
     pieces: "Pieces per unit",
     piecesHint: "For example, 30 eggs in a tray. Can be left empty.",
+    loss: "Trimming loss, %",
+    lossHint:
+      "The share of the purchased weight lost to peel and bones, not to cooking. At 20 %, 800 g in the tech card means buying 1 kg.",
+    lossHintPieces: "Leave 0 if the tech card counts whole pieces. For example, at 20 % you buy 10 pcs for 8 pcs in the tech card.",
     nutrition: {
       title: (per) => `Nutrition per ${per}`,
       per: { g: "100 g", ml: "100 ml" },
@@ -3153,6 +3175,7 @@ const en: AdminDictionary = {
       nutritionIncomplete: "Fill in all four values or leave all empty.",
       nutritionSum: "Protein, fat and carbs together cannot be more than 100 g per 100 g.",
       pieceWeight: "A number from 0.1 to 100 000, with no more than one decimal place.",
+      loss: "A number from 0 to 94.9, with no more than one decimal place.",
       icon: "Choose an icon from the list.",
     },
     archiveTitle: "Archive",

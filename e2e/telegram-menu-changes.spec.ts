@@ -1,6 +1,7 @@
 import { renderTelegramMessage } from "../src/lib/telegram/render";
 import {
   buildMenuCard,
+  grossQty,
   menuCardCaption,
   menuCardsByProgram,
   menuCardText,
@@ -50,6 +51,17 @@ test("change notices: one dish edited, with what changed, in Russian whatever th
   expect(text).toContain("300");
   expect(text).toContain("350");
   expect(text).toContain("Изменено:");
+});
+
+test("change notices: an ingredient's trimming loss is named", () => {
+  // private.telegram_change_row (0042) names a field it does not quote: the values are in the back office.
+  const text = renderTelegramMessage(
+    "change",
+    { table: "ingredients", actions: ["changed"], items: ["Картофель"], count: 1, detail: { fields: ["loss_pct"] }, actor: "Ali" },
+    "ru",
+  );
+  expect(text).toContain("Картофель");
+  expect(text).toContain("Изменено: потери при чистке");
 });
 
 test("change notices: a burst of saves is one message, with the items listed up to three", () => {
@@ -373,7 +385,12 @@ test("portion cost: the tech card rule of migration 0023, mirrored", () => {
   expect(toPurchaseQty(3, "pcs", "pack", null)).toBeNull();
   expect(toPurchaseQty(100, "g", "l", null)).toBeNull();
 
-  const ing = (unit: string, usualPrice: number | null, piecesPerUnit: number | null = null) => ({ unit, usualPrice, piecesPerUnit });
+  const ing = (unit: string, usualPrice: number | null, piecesPerUnit: number | null = null, lossPct = 0) => ({
+    unit,
+    usualPrice,
+    piecesPerUnit,
+    lossPct,
+  });
   // State 'ok': 1.2 kg × 48 000 + 6 eggs × 1 500 + 0.05 l × 140 000 = 57 600 + 9 000 + 7 000.
   const batch = techCardBatchCost([
     { quantity: 1200, unit: "g", ingredient: ing("kg", 48000) },
@@ -381,6 +398,10 @@ test("portion cost: the tech card rule of migration 0023, mirrored", () => {
     { quantity: 50, unit: "ml", ingredient: ing("l", 140000) },
   ]);
   expect(batch).toBeCloseTo(73600, 6);
+  // A trimming loss (0058): the line's net grams cost what was bought for them. 800 g at 20 % is 1 kg.
+  expect(grossQty(800, 20)).toBe(1000);
+  expect(grossQty(333.333, 0)).toBe(333.333);
+  expect(techCardBatchCost([{ quantity: 800, unit: "g", ingredient: ing("kg", 5000, null, 20) }])).toBe(5000);
   // Any other state has no cost: no lines, a line that cannot be converted, an ingredient without a price.
   expect(techCardBatchCost([])).toBeNull();
   expect(techCardBatchCost([{ quantity: 10, unit: "g", ingredient: ing("l", 1000) }])).toBeNull();

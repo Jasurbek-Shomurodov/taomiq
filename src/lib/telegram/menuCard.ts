@@ -50,11 +50,14 @@ export type MenuDayInput = { day: string; cycleDay: number; levels: MenuDayLevel
 
 // ---------- the cost rule (migration 0023, mirrored) ----------
 
-/** One tech card line as read: its quantity and unit, and its ingredient's purchase unit, pieces per pack and price. */
+/**
+ * One tech card line as read: its (net) quantity and unit, and its ingredient's purchase unit, pieces per pack, price and
+ * trimming loss in percent.
+ */
 export type CostLine = {
   quantity: number;
   unit: string;
-  ingredient: { unit: string; piecesPerUnit: number | null; usualPrice: number | null } | null;
+  ingredient: { unit: string; piecesPerUnit: number | null; usualPrice: number | null; lossPct: number } | null;
 };
 
 /** private.to_purchase_qty (0023): a recipe quantity in the ingredient's purchase unit, or null when it cannot be. */
@@ -67,10 +70,16 @@ export function toPurchaseQty(quantity: number, lineUnit: string, ingredientUnit
   return null;
 }
 
+/** private.gross_qty (0058): what is bought for a net quantity; a loss of 0 changes nothing. */
+export function grossQty(net: number, lossPct: number): number {
+  return lossPct === 0 ? net : (net * 100) / (100 - lossPct);
+}
+
 /**
- * A batch's cost by private.tech_card_rows (0023): the sum of the lines' private.line_cost, known only in the card's
- * state 'ok' (at least one line, every line converted, every ingredient with a usual price); null otherwise. Unrounded,
- * as the database keeps it until private.uzs. The admin's tech card page shows the same number (it reads that function).
+ * A batch's cost by private.tech_card_rows (0023, 0058): the sum of the lines' private.line_cost over their gross
+ * quantities, known only in the card's state 'ok' (at least one line, every line converted, every ingredient with a
+ * usual price); null otherwise. Unrounded, as the database keeps it until private.uzs. The admin's tech card page shows
+ * the same number (it reads that function).
  */
 export function techCardBatchCost(lines: readonly CostLine[]): number | null {
   if (lines.length === 0) return null;
@@ -78,7 +87,7 @@ export function techCardBatchCost(lines: readonly CostLine[]): number | null {
   for (const line of lines) {
     const ingredient = line.ingredient;
     if (!ingredient) return null;
-    const qty = toPurchaseQty(line.quantity, line.unit, ingredient.unit, ingredient.piecesPerUnit);
+    const qty = toPurchaseQty(grossQty(line.quantity, ingredient.lossPct), line.unit, ingredient.unit, ingredient.piecesPerUnit);
     if (qty === null || ingredient.usualPrice === null || !Number.isFinite(ingredient.usualPrice)) return null;
     sum += qty * ingredient.usualPrice;
   }

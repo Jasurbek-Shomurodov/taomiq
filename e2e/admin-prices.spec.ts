@@ -116,3 +116,41 @@ test("the ingredient form offers the icons and the site switch", async ({ page, 
   await expect(page.getByRole("group", { name: ti.icon.title }).getByRole("radio", { name: "Птица", exact: true })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: ti.site.label })).toBeChecked();
 });
+
+/**
+ * The trimming loss on the ingredient form (docs/plans/review-high-fixes.md, slice 7; migration 0058). What it does to
+ * quantities and costs is the database's (supabase/local-test/ingredient_trimming_loss.test.sql).
+ */
+test("the ingredient form takes a trimming loss in percent", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, info.project.name);
+  const carrots = adminURL("/ingredients/e2e00000-0000-4000-8000-000000000003");
+  await page.goto(carrots);
+
+  const field = page.getByRole("textbox", { name: ti.loss });
+  const save = page.getByRole("button", { name: t.common.save, exact: true }).filter({ visible: true }).first();
+  await expect(field).toHaveValue("0");
+  await expect(page.getByText(ti.lossHint)).toBeVisible();
+
+  // Ninety-five percent or more is refused before anything is sent.
+  await field.fill("95");
+  await save.click();
+  await expect(page.getByText(ti.fieldErrors.loss)).toBeVisible();
+  await expect(page).toHaveURL(carrots);
+
+  await field.fill("12,5");
+  await save.click();
+  await expect(page).toHaveURL(/\/ingredients$/);
+  await page.goto(carrots);
+  await expect(page.getByRole("textbox", { name: ti.loss })).toHaveValue("12.5");
+
+  // Emptied: no loss.
+  await page.getByRole("textbox", { name: ti.loss }).fill("");
+  await save.click();
+  await expect(page).toHaveURL(/\/ingredients$/);
+  await page.goto(carrots);
+  await expect(page.getByRole("textbox", { name: ti.loss })).toHaveValue("0");
+
+  // What is counted in pieces gets its own example.
+  await page.goto(adminURL("/ingredients/e2e00000-0000-4000-8000-000000000006"));
+  await expect(page.getByText(ti.lossHintPieces)).toBeVisible();
+});

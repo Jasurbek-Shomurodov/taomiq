@@ -62,13 +62,17 @@ function levelCost(row: CostRow | undefined, slots: readonly Slot[], skipped: re
   };
 }
 
+type CardIngredientRow = {
+  unit: string;
+  pieces_per_unit: number | string | null;
+  usual_price: number | string | null;
+  loss_pct: number | string;
+};
+
 type CardLineRow = {
   quantity: number | string;
   unit: string;
-  ingredient:
-    | { unit: string; pieces_per_unit: number | string | null; usual_price: number | string | null }
-    | { unit: string; pieces_per_unit: number | string | null; usual_price: number | string | null }[]
-    | null;
+  ingredient: CardIngredientRow | CardIngredientRow[] | null;
 };
 
 type CardRow = { batch_output_g: number | string; lines: CardLineRow[] | null };
@@ -102,6 +106,7 @@ function dishCost(dish: DishRow): { batchCost: number | null; batchOutputG: numb
             unit: ingredient.unit,
             piecesPerUnit: numberOrNull(ingredient.pieces_per_unit),
             usualPrice: numberOrNull(ingredient.usual_price),
+            lossPct: numberOrNull(ingredient.loss_pct) ?? 0,
           }
         : null,
     };
@@ -171,7 +176,7 @@ export async function loadMenuDay(supabase: SupabaseClient, day: string, signal:
       .select(
         "variant_id, slot, weight_g, dish:dishes(id, name_ru, kcal_100, protein_100, fat_100, carbs_100, " +
           "card:tech_cards(batch_output_g, lines:tech_card_lines(quantity, unit, " +
-          "ingredient:ingredients(unit, pieces_per_unit, usual_price))))",
+          "ingredient:ingredients(unit, pieces_per_unit, usual_price, loss_pct))))",
       )
       .eq("cycle_day", cycleDay)
       .in(

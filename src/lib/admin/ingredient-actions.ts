@@ -39,6 +39,9 @@ import {
  * migration 0034): the icon and the switch are saved with the ingredient form, a category's icon with the category,
  * and the price sheet saves all its changed prices at once through public.ingredient_prices_save.
  *
+ * The trimming loss (docs/plans/review-high-fixes.md, slice 7; migration 0058) is saved with the ingredient form. It
+ * changes quantities to buy and costs, worked out by the database on the next read; the site shows neither.
+ *
  * A save that changes what the public site shows refreshes its cached catalogue (CATALOG_TAG): an ingredient's
  * nutrition rewrites the numbers of the dishes on "from the card" in the database, and the program pages name the
  * ingredients of each level with their icons and categories (public.program_ingredients, 0036). So: a category save,
@@ -66,6 +69,7 @@ function readInput(form: FormData): IngredientInput {
     fat_100: text(form, "fat_100"),
     carbs_100: text(form, "carbs_100"),
     piece_weight_g: text(form, "piece_weight_g"),
+    loss_pct: text(form, "loss_pct"),
     icon: text(form, "icon"),
     show_on_site: text(form, "show_on_site") === "1" ? "1" : "0",
   };
@@ -73,7 +77,7 @@ function readInput(form: FormData): IngredientInput {
 
 /**
  * A refused write → the field it is about, or null. 23505: an active ingredient has the name; 23503: no such category;
- * 23514: one of the nutrition checks of 0033 (the form checks the same rules first, so this is a stale or bypassed form).
+ * 23514: one of the nutrition checks of 0033 or the loss's of 0058 (the form checks the same rules first, so this is a stale or bypassed form).
  */
 function dbFieldError(error: { code?: string; message: string }): IngredientErrors | null {
   if (error.code === "23505") {
@@ -84,6 +88,7 @@ function dbFieldError(error: { code?: string; message: string }): IngredientErro
     if (error.message.includes("ingredients_nutrition_all_or_none")) return { nutrition: "incomplete" };
     if (error.message.includes("ingredients_nutrition_sum")) return { nutrition: "sum" };
     if (error.message.includes("ingredients_piece_weight_range")) return { piece_weight_g: "invalid" };
+    if (error.message.includes("ingredients_loss_pct_range")) return { loss_pct: "invalid" };
     if (error.message.includes("ingredients_icon_key")) return { icon: "invalid" };
     const field = NUTRITION_FIELDS.find((key) => error.message.includes(`ingredients_${key}_range`));
     if (field) {
@@ -219,6 +224,7 @@ export async function quickAddIngredient(
     fat_100: "",
     carbs_100: "",
     piece_weight_g: "",
+    loss_pct: "",
     icon: "",
     show_on_site: "1",
   };
@@ -255,6 +261,7 @@ export async function quickAddIngredient(
       fat_100: null,
       carbs_100: null,
       piece_weight_g: null,
+      loss_pct: 0,
       icon: isIngredientIconKey(raw.icon) ? raw.icon : null,
       show_on_site: raw.show_on_site !== false,
       archived_at: null,
