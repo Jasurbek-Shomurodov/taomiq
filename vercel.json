@@ -1,6 +1,32 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["fra1"],
+  "routes": [
+    {
+      "src": "^/(uz|ru|en)/menu/?$",
+      "has": [
+        { "type": "query", "key": "allergens" },
+        { "type": "header", "key": "user-agent", "value": ".*compatible;.*([Bb]ot|[Cc]rawler|[Ss]pider).*" }
+      ],
+      "mitigate": { "action": "deny" }
+    },
+    {
+      "src": "^/(uz|ru|en)/menu/?$",
+      "has": [
+        { "type": "query", "key": "program" },
+        { "type": "header", "key": "user-agent", "value": ".*meta-externalagent.*" }
+      ],
+      "mitigate": { "action": "deny" }
+    },
+    {
+      "src": "^/(uz|ru|en)/menu/?$",
+      "has": [
+        { "type": "query", "key": "day" },
+        { "type": "header", "key": "user-agent", "value": ".*meta-externalagent.*" }
+      ],
+      "mitigate": { "action": "deny" }
+    }
+  ],
   "schedules": {
     "telegram-daily": {
       "schedule": "0 8 * * *",
