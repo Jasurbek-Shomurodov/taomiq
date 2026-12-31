@@ -16,10 +16,12 @@ import {
   type Order,
   type OrderEvent,
 } from "@/lib/admin/orders";
-import { canPause, PAUSE_MAX_DAYS_DEFAULT, type OrderPause } from "@/lib/admin/pauses";
+import { activeRanges, canPause, PAUSE_MAX_DAYS_DEFAULT, type OrderPause } from "@/lib/admin/pauses";
 import { getOrder, getPauseMaxDays, listOrderEvents, listOrderPauses } from "@/lib/admin/queries";
 import { tashkentDay } from "@/lib/admin/stats";
+import { getOrderSettings } from "@/lib/data/catalog";
 import { formatLocation } from "@/lib/order/location";
+import { DEFAULT_CUTOFF_HOUR } from "@/lib/order/rules";
 import { BeforeHydration } from "../../kit/BeforeHydration";
 import { MapLinks } from "../../kit/MapLinks";
 import { Notice } from "../../kit/Notice";
@@ -95,6 +97,8 @@ export async function OrderDetail({ id, view }: { id: string; view: OrderDetailV
   const events: OrderEvent[] | null = await eventsRead;
   const pauses: OrderPause[] | null = await pausesRead;
   const pauseMax = await pauseMaxRead;
+  // The cutoff hour, for the new start date the paid question suggests on a late payment.
+  const { cutoffHour } = await getOrderSettings().catch(() => ({ cutoffHour: DEFAULT_CUTOFF_HOUR }));
 
   if (failed) {
     return (
@@ -176,7 +180,20 @@ export async function OrderDetail({ id, view }: { id: string; view: OrderDetailV
           aria-label={t.order.status}
           className="grid min-w-0 content-start gap-5 xl:sticky xl:top-6 xl:col-start-2 xl:row-span-2 xl:row-start-1 xl:self-start"
         >
-          <StatusControls id={order.id} status={order.status} total={sum(order.total)} view={view} locale={locale} />
+          <StatusControls
+            id={order.id}
+            status={order.status}
+            total={sum(order.total)}
+            start={{
+              start_date: order.start_date,
+              weekdays_only: order.weekdays_only,
+              pauses: activeRanges(pauses ?? []),
+              cutoffHour,
+              readAt: new Date().getTime(),
+            }}
+            view={view}
+            locale={locale}
+          />
           <NoteForm id={order.id} note={order.staff_note} view={view} locale={locale} />
         </aside>
 

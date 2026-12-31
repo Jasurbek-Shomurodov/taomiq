@@ -72,9 +72,9 @@ Changing only a level's calories keeps the old grams and reports success.
 - Filling a new level: each source row's dish is mapped to its main dish (`base_dish_id ?? id`); the new level has no
   copies, so it gets the main dish with grams from `sharePortion` for its calories and meals (what `menuForNewLevel`
   does for main dishes already).
-- Changing a level's calories or meals: re-fit grams for every row, including rows that hold copies (the copy stays,
-  its grams follow the copy's own figures). Find why the current code keeps the old grams and fix it; the answer must
-  not say "saved" when the re-fit did not happen.
+- Changing a level's calories or meals: rows on main dishes are re-fitted; a row that holds the level's own copy keeps
+  the kitchen's portion (as "Fit grams", commit ed6f2fd), and the answer says so instead of a plain "saved". Meals a
+  larger count adds come from the nearest level as this level's own copy, else the main dish.
 - The level screen says, in all three languages, that the new level uses the main recipes scaled by weight until the
   kitchen gives it its own recipes.
 - No screen to create copies is in scope.

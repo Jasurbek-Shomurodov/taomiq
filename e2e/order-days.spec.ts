@@ -9,6 +9,7 @@ import {
 } from "../src/lib/account/pauses";
 import { renderTelegramMessage } from "../src/lib/telegram/render";
 import { getAdminDictionary } from "../src/i18n/admin";
+import { latePaymentErrorOf, lateStart, startDayProblem } from "../src/lib/admin/late-payment";
 import { canCancelPause, parsePauseMax, previewPause } from "../src/lib/admin/pauses";
 import {
   daysBetween,
@@ -304,4 +305,49 @@ test("the owner-group message of a pause names the days, the new end and a custo
   // A row queued before 0029 (no pause key) keeps the plain edit line.
   const old = renderTelegramMessage("order", { ...payload, pause: undefined }, "ru");
   expect(old).not.toContain(ru.byCustomer);
+});
+
+/** The paid question's new start date (src/lib/admin/late-payment.ts ↔ migration 0056). Mon 30 Nov 2026 is a Monday. */
+test("late payment: only a start before today asks for a new one; the site's first day is suggested, today is allowed", () => {
+  // Thursday 3 December 2026, 13:59 and 14:00 in Tashkent (UTC+5), cutoff 14.
+  const before = new Date("2026-12-03T08:59:00Z");
+  const after = new Date("2026-12-03T09:00:00Z");
+  const daily = (start_date: string) => ({ start_date, weekdays_only: false });
+  const weekdays = (start_date: string) => ({ start_date, weekdays_only: true });
+  const range = { earliest: "2026-12-03", latest: "2027-02-01" };
+
+  // Today or later: nothing to ask, also past the cutoff hour.
+  for (const now of [before, after]) {
+    expect(lateStart(daily("2026-12-03"), [], now, 14)).toBeNull();
+    expect(lateStart(daily("2026-12-04"), [], now, 14)).toBeNull();
+    expect(lateStart(daily("2026-12-20"), [], now, 14)).toBeNull();
+  }
+  // Yesterday's: asked. The suggestion follows the cutoff hour; the days to choose from start today.
+  expect(lateStart(daily("2026-12-02"), [], before, 14)).toEqual({ suggested: "2026-12-04", ...range });
+  expect(lateStart(daily("2026-12-02"), [], after, 14)).toEqual({ suggested: "2026-12-05", ...range });
+  // The day turns at midnight in Tashkent (19:00 UTC), not in UTC.
+  expect(lateStart(daily("2026-12-03"), [], new Date("2026-12-03T18:59:00Z"), 14)).toBeNull();
+  expect(lateStart(daily("2026-12-03"), [], new Date("2026-12-03T19:00:00Z"), 14)?.earliest).toBe("2026-12-04");
+  // Weekdays only: the suggestion passes over Saturday and Sunday.
+  expect(lateStart(weekdays("2026-12-01"), [], after, 14)?.suggested).toBe("2026-12-07");
+  // Pauses: the first day outside them, on a weekday for a weekdays-only order.
+  const pauses = [{ from: "2026-12-01", to: "2026-12-06" }];
+  expect(lateStart(daily("2026-12-01"), pauses, before, 14)?.suggested).toBe("2026-12-07");
+  expect(lateStart(weekdays("2026-12-01"), [...pauses, { from: "2026-12-07", to: "2026-12-11" }], before, 14)?.suggested).toBe("2026-12-14");
+  // Every day paused: a paused day, which cannot be confirmed.
+  const all = [{ from: "2026-12-01", to: "2027-03-01" }];
+  expect(startDayProblem(lateStart(daily("2026-12-01"), all, before, 14)!.suggested, false, all)).toBe("paused");
+
+  expect(startDayProblem("2026-12-05", true, [])).toBe("weekend");
+  expect(startDayProblem("2026-12-05", false, [])).toBeNull();
+  expect(startDayProblem("2026-12-06", false, pauses)).toBe("paused");
+  expect(startDayProblem("2026-12-07", true, pauses)).toBeNull();
+});
+
+test("late payment: the database's error names", () => {
+  expect(latePaymentErrorOf("start_date_passed")).toBe("start_date_passed");
+  expect(latePaymentErrorOf("start_date_not_passed")).toBe("start_date_not_passed");
+  expect(latePaymentErrorOf("start_date_paused")).toBe("start_date_paused");
+  expect(latePaymentErrorOf("invalid_date")).toBe("invalid_date");
+  expect(latePaymentErrorOf("invalid_transition: paid -> paid")).toBeNull();
 });

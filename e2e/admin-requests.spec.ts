@@ -1,5 +1,9 @@
 import type { Page } from "@playwright/test";
 import { getAdminDictionary } from "../src/i18n/admin";
+import { formatDate } from "../src/lib/dates";
+import { formatDay } from "../src/lib/admin/orders";
+import { addDays, startDateRange } from "../src/lib/order/rules";
+import { tashkentToday } from "../src/lib/order/days";
 import { SESSION_COOKIE, sessionCookie } from "./account-session";
 import { expect, test } from "./fixtures";
 
@@ -14,6 +18,8 @@ const ru = getAdminDictionary("ru");
 
 const REQUEST_ONE = "e2e00000-0000-4000-8000-000000000301";
 const ORDER_THREE = "e2e00000-0000-4000-8000-000000000303";
+const ORDER_FOUR = "e2e00000-0000-4000-8000-000000000304";
+const ORDER_LATE = "e2e00000-0000-4000-8000-000000000305";
 
 /** `kind`: "" is the owner; "manager-" and "admin-" the other roles. `orders`: the session has the mock's orders. */
 async function signIn(page: Page, adminURL: (path?: string) => string, title: string, project: string, { kind = "", orders = true } = {}) {
@@ -212,4 +218,138 @@ test("requests: a request's page and its edit say request, an order's keep the o
   await expect(page).toHaveURL(new RegExp(`/orders/${ORDER_THREE}/edit$`));
   await expect(bar.getByRole("heading", { level: 1 })).toHaveText(ru.orderForm.editTitle(1003));
   await expect(bar.getByRole("link", { name: ru.orderForm.backToOrder })).toHaveAttribute("href", `/orders/${ORDER_THREE}`);
+});
+
+/** Opens a confirmation from its button; a tap before the page's scripts run does nothing, so it is pressed again. */
+async function openQuestion(page: Page, button: string) {
+  const dialog = page.getByRole("alertdialog");
+  await expect(async () => {
+    await page.locator("main").getByRole("button", { name: button }).click({ timeout: 1000 });
+    await expect(dialog).toBeVisible({ timeout: 1000 });
+  }).toPass();
+  return dialog;
+}
+
+test("orders: an order paid after its start date asks for a new one, with a day filled in and today allowed", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, `${info.project.name}-late`);
+  await page.goto(adminURL(`/orders/${ORDER_LATE}`));
+  const words = ru.order.lateStart;
+  const suggested = startDateRange(new Date(), 14).earliest;
+  const today = tashkentToday();
+  const dialog = await openQuestion(page, ru.orders.nextAction.confirmed);
+  const field = dialog.getByLabel(words.label);
+  await expect(field).toHaveValue(formatDate(suggested, "ru"));
+  await expect(dialog).toContainText(words.why(formatDate(addDays(tashkentToday(), -3), "ru")));
+  const confirm = dialog.getByRole("button", { name: ru.orders.nextAction.confirmed });
+  await expect(confirm, "no payment method yet").toBeDisabled();
+
+  // The whole question is reachable on a phone: nothing sideways, and the popup stays inside the window.
+  const box = (await dialog.boundingBox())!;
+  const size = page.viewportSize()!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(size.width);
+  expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+  expect(await dialog.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0);
+
+  // A day before today goes to today, which is taken.
+  await field.fill("01.01.2026");
+  await field.blur();
+  await expect(field).toHaveValue(formatDate(today, "ru"));
+  await dialog.getByRole("radio", { name: ru.finance.methods.cash }).check();
+  await confirm.click();
+  await expect(dialog).toBeHidden();
+  const main = page.locator("main");
+  await expect(main).toContainText(words.saved(ru.orders.statuses.paid, formatDay(today, "ru")));
+  await expect(main.getByRole("button", { name: ru.orders.nextAction.paid })).toBeVisible();
+});
+
+test("orders: a start date typed and confirmed at once is read and shown first, and nothing is sent until the next press", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, `${info.project.name}-late`);
+  await page.goto(adminURL(`/orders/${ORDER_LATE}`));
+  const today = tashkentToday();
+  const later = addDays(today, 5);
+  const dialog = await openQuestion(page, ru.orders.nextAction.confirmed);
+  const field = dialog.getByLabel(ru.order.lateStart.label);
+  const confirm = dialog.getByRole("button", { name: ru.orders.nextAction.confirmed });
+  await dialog.getByRole("radio", { name: ru.finance.methods.cash }).check();
+  await expect(confirm).toBeEnabled();
+
+  let sent = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes(ORDER_LATE)) sent += 1;
+  });
+  // A real press at the button's place, as the button is announced as disabled. Held for a moment, so the field's
+  // blur lets the button go before the click arrives.
+  const press = async () => {
+    await confirm.scrollIntoViewIfNeeded();
+    const box = (await confirm.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(150);
+    await page.mouse.up();
+  };
+
+  // Out of range → today; not a date → the day the field held; a good day → that day, in the field's own writing.
+  for (const [typed, shown] of [
+    ["01.01.2026", today],
+    ["abc", today],
+    [`${later.slice(8)}.${later.slice(5, 7)}.${later.slice(0, 4)}`, later],
+  ]) {
+    await field.fill(typed);
+    await expect(confirm, `"${typed}" is not read yet`).toBeDisabled();
+    await press();
+    await expect(field).toHaveValue(formatDate(shown, "ru"));
+    await expect(confirm).toBeEnabled();
+    await page.waitForTimeout(300);
+    await expect(dialog).toBeVisible();
+    expect(sent, `nothing sent for "${typed}"`).toBe(0);
+  }
+  // A click with no press before it (assistive technology) is held too.
+  await field.fill("01.01.2026");
+  await confirm.evaluate((node) => (node as HTMLElement).click());
+  await expect(field).toHaveValue(formatDate(today, "ru"));
+  await expect(dialog).toBeVisible();
+  expect(sent).toBe(0);
+
+  // A double-click: its second half does not confirm the day its first half brought up.
+  await field.fill("01.01.2026");
+  const box = (await confirm.boundingBox())!;
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2, { delay: 60 });
+  await expect(field).toHaveValue(formatDate(today, "ru"));
+  await expect(confirm).toBeEnabled();
+  // Past the quiet time after a dropped press (HELD_PRESS_QUIET_MS in ConfirmDialog.tsx).
+  await page.waitForTimeout(800);
+  await expect(dialog).toBeVisible();
+  expect(sent, "nothing sent by a double-click").toBe(0);
+
+  // The next, deliberate press sends the day shown.
+  await press();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator("main")).toContainText(ru.order.lateStart.saved(ru.orders.statuses.paid, formatDay(today, "ru")));
+  expect(sent).toBe(1);
+});
+
+test("orders: an order whose start is still ahead is marked paid without a date, and completing asks first", async ({ page, adminURL }, info) => {
+  await signIn(page, adminURL, info.title, `${info.project.name}-late`);
+  const main = page.locator("main");
+  await page.goto(adminURL(`/orders/${ORDER_THREE}`));
+  let dialog = await openQuestion(page, ru.orders.nextAction.confirmed);
+  await expect(dialog.getByRole("radio")).toHaveCount(3);
+  await expect(dialog.getByLabel(ru.order.lateStart.label)).toHaveCount(0);
+  await dialog.getByRole("radio", { name: ru.finance.methods.card }).check();
+  await dialog.getByRole("button", { name: ru.orders.nextAction.confirmed }).click();
+  await expect(main).toContainText(ru.order.statusSet(ru.orders.statuses.paid));
+
+  // One tap does not finish an order: the question can be left, and only its own button completes it.
+  await page.goto(adminURL(`/orders/${ORDER_FOUR}`));
+  dialog = await openQuestion(page, ru.orders.nextAction.active);
+  await expect(dialog).toContainText(ru.order.completeTitle);
+  await expect(dialog).toContainText(ru.order.completeText);
+  await dialog.getByRole("button", { name: ru.common.cancel }).click();
+  await expect(dialog).toBeHidden();
+  await expect(main.getByRole("button", { name: ru.orders.nextAction.active })).toBeVisible();
+  dialog = await openQuestion(page, ru.orders.nextAction.active);
+  await dialog.getByRole("button", { name: ru.orders.nextAction.active }).click();
+  await expect(main).toContainText(ru.order.closed);
 });

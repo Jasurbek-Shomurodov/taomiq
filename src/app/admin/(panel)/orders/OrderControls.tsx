@@ -3,6 +3,7 @@
 import { useActionState, useId, useRef, useState } from "react";
 import { getAdminDictionary, type AdminDictionary } from "@/i18n/admin";
 import type { Locale } from "@/i18n/config";
+import { formatDate } from "@/lib/dates";
 import { saveOrderNote, setOrderStatus, type FormState } from "@/lib/admin/actions";
 import { changePaymentMethod } from "@/lib/admin/order-actions";
 import {
@@ -17,8 +18,11 @@ import {
   type OrderStatus,
   type PaymentMethod,
 } from "@/lib/admin/orders";
+import { lateStart, startDayProblem, type LateStart } from "@/lib/admin/late-payment";
+import type { DayRange } from "@/lib/order/days";
 import { ConfirmDialog } from "@/app/admin/ConfirmDialog";
 import { AutoTextarea } from "@/app/admin/kit/AutoTextarea";
+import { DateInput } from "@/app/admin/kit/DateInput";
 import { SaveButton } from "@/app/admin/kit/SaveButton";
 import { useDirtyForm } from "@/app/admin/kit/useDirtyForm";
 import { orderWords, type OrderView } from "@/lib/admin/order-words";
@@ -68,20 +72,87 @@ function MethodChoice({
   );
 }
 
+/** What the paid question needs to tell whether the order's start date has passed (lateStart). */
+export type PaymentStart = {
+  start_date: string;
+  weekdays_only: boolean;
+  /** The order's active pauses. */
+  pauses: DayRange[];
+  cutoffHour: number;
+  /** When the server read them (ms). */
+  readAt: number;
+};
+
 /**
- * The status column: the one forward step and Cancel. Marking an order paid asks how it was paid; cancelling asks for
- * the reason, and its confirm button names the action. Other steps go at once. On a request's page the words name the
- * request ("Cancel request").
+ * The new start date of an order paid too late (migration 0056): why it is asked, and the field with a
+ * suggested day filled in. In the paid question's dialog, so its value lives in the caller's state like the method's.
+ */
+function LateStartField({
+  was,
+  late,
+  value,
+  onChange,
+  onEditingChange,
+  problem,
+  disabled,
+  locale,
+  t,
+}: {
+  was: string;
+  late: LateStart;
+  value: string;
+  onChange: (day: string) => void;
+  onEditingChange: (editing: boolean) => void;
+  problem: ReturnType<typeof startDayProblem>;
+  disabled: boolean;
+  locale: Locale;
+  t: AdminDictionary;
+}) {
+  const id = useId();
+  const words = t.order.lateStart;
+  return (
+    <div className="grid gap-2">
+      <label htmlFor={id} className="text-sm font-semibold text-adm-text">
+        {words.label}
+      </label>
+      <DateInput
+        id={id}
+        value={value}
+        onValueChange={onChange}
+        onEditingChange={onEditingChange}
+        min={late.earliest}
+        max={late.latest}
+        required
+        disabled={disabled}
+        aria-invalid={problem !== null}
+        aria-describedby={`${id}-why ${id}-problem`}
+      />
+      <p id={`${id}-problem`} aria-live="polite" className="text-sm text-adm-negative empty:hidden">
+        {problem && words.problems[problem]}
+      </p>
+      <p id={`${id}-why`} className="text-sm text-adm-muted">
+        {words.why(formatDate(was, locale))}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * The status column: the one forward step and Cancel. Marking an order paid asks how it was paid, and for a new start
+ * date when its own has passed; completing it asks once more; cancelling asks for the reason, and its confirm button
+ * names the action. Other steps go at once. On a request's page the words name the request ("Cancel request").
  */
 export function StatusControls({
   id,
   status,
   total,
+  start,
   view,
   locale,
 }: {
   id: string;
   status: OrderStatus;
+  start: PaymentStart;
   /** The order's total, formatted, for the mark-paid question. */
   total: string;
   view: OrderView;
@@ -93,8 +164,14 @@ export function StatusControls({
   const next = hasNextStatus(status) ? { to: NEXT_STATUS[status], action: t.orders.nextAction[status] } : null;
   const cancellable = canCancel(status);
   const [method, setMethod] = useState<PaymentMethod | null>(null);
+  // Set each time the paid question opens: the new start date it must ask for, or null when the order's own is fine.
+  const [late, setLate] = useState<LateStart | null>(null);
+  const [startDate, setStartDate] = useState("");
+  // Typed text the date field has not read yet: confirming waits, so the day sent is always the day shown.
+  const [startEditing, setStartEditing] = useState(false);
+  const startProblem = late && startDayProblem(startDate, start.weekdays_only, start.pauses);
   const [reason, setReason] = useState("");
-  // The status the person saw when they opened the paid or cancel question: the move applies only from it. A server
+  // The status the person saw when they opened the paid, complete or cancel question: the move applies only from it. A server
   // render while the dialog is open (someone else moved the order) must not carry the answer over to the new status.
   // The plain next-step button needs no copy: its label and `from` change together with the status.
   const [askedFrom, setAskedFrom] = useState(status);
@@ -114,6 +191,7 @@ export function StatusControls({
               <input type="hidden" name="from" value={askedFrom} />
               <input type="hidden" name="to" value="paid" />
               <input type="hidden" name="payment_method" value={method ?? ""} />
+              {late && <input type="hidden" name="start_date" value={startDate} />}
               <ConfirmDialog
                 trigger={pending ? t.common.saving : next.action}
                 triggerClassName="adm-btn adm-btn-primary w-full"
@@ -127,14 +205,57 @@ export function StatusControls({
                 onOpen={() => {
                   setMethod(null);
                   setAskedFrom(status);
+                  // As of now, not of when the page was read: it may have been open past midnight. A computer
+                  // whose clock is behind the server's keeps the server's time.
+                  const now = new Date(Math.max(Date.now(), start.readAt));
+                  const next = lateStart(start, start.pauses, now, start.cutoffHour);
+                  setLate(next);
+                  setStartDate(next?.suggested ?? "");
+                  setStartEditing(false);
                 }}
-                confirmDisabled={method === null}
+                confirmHeld={late !== null && startEditing}
+                // Not on the day while its text is unread: the button must take the press that reads it (confirmHeld).
+                confirmDisabled={
+                  method === null || (late !== null && !startEditing && (startDate === "" || startProblem !== null))
+                }
               >
+                {late && (
+                  <LateStartField
+                    was={start.start_date}
+                    late={late}
+                    value={startDate}
+                    onChange={setStartDate}
+                    onEditingChange={setStartEditing}
+                    problem={startProblem}
+                    disabled={pending}
+                    locale={locale}
+                    t={t}
+                  />
+                )}
                 <MethodChoice value={method} onChange={setMethod} disabled={pending} t={t} />
               </ConfirmDialog>
             </form>
           )}
-          {next && next.to !== "paid" && (
+          {next && next.to === "completed" && (
+            <form action={action}>
+              <input type="hidden" name="id" value={id} />
+              <input type="hidden" name="from" value={askedFrom} />
+              <input type="hidden" name="to" value="completed" />
+              <ConfirmDialog
+                trigger={pending ? t.common.saving : next.action}
+                triggerClassName="adm-btn adm-btn-primary w-full"
+                disabled={pending}
+                title={t.order.completeTitle}
+                description={t.order.completeText}
+                confirmLabel={next.action}
+                pendingLabel={t.common.saving}
+                cancelLabel={t.common.cancel}
+                pending={pending}
+                onOpen={() => setAskedFrom(status)}
+              />
+            </form>
+          )}
+          {next && next.to !== "paid" && next.to !== "completed" && (
             <form action={action}>
               <input type="hidden" name="id" value={id} />
               <input type="hidden" name="from" value={status} />

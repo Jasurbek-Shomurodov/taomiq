@@ -17,6 +17,9 @@ import { ShellLocaleContext } from "../shell/ShellLocale";
  * Text that is not a date goes back to the day the field held; a day outside `min`–`max` moves to the nearest
  * allowed one, as the picker itself would not offer it. Controlled with `value` + `onValueChange`, or left to itself
  * with `defaultValue`.
+ *
+ * `onEditingChange` tells a parent that must not act on a day the person has not seen (a confirmation) while the field
+ * holds typed text that was not read yet: true from the first change, false once it is read, put back or picked.
  */
 export function DateInput({
   id,
@@ -24,6 +27,7 @@ export function DateInput({
   value,
   defaultValue = "",
   onValueChange,
+  onEditingChange,
   min,
   max,
   required,
@@ -40,6 +44,7 @@ export function DateInput({
   value?: string;
   defaultValue?: string;
   onValueChange?: (day: string) => void;
+  onEditingChange?: (editing: boolean) => void;
   min?: string;
   max?: string;
   required?: boolean;
@@ -68,6 +73,7 @@ export function DateInput({
 
   function set(next: string) {
     setText(show(next));
+    onEditingChange?.(false);
     if (next === day) return;
     if (value === undefined) setInner(next);
     onValueChange?.(next);
@@ -112,7 +118,10 @@ export function DateInput({
         aria-invalid={ariaInvalid}
         aria-describedby={ariaDescribedBy}
         className={`adm-input tabular-nums ${inputClassName}`}
-        onChange={(event) => setText(event.currentTarget.value)}
+        onChange={(event) => {
+          setText(event.currentTarget.value);
+          onEditingChange?.(event.currentTarget.value !== show(day));
+        }}
         onBlur={commit}
         onKeyDown={(event) => {
           if (event.key !== "Enter") return;

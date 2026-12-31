@@ -15,13 +15,16 @@ import { scheduleTelegramDrain } from "@/lib/telegram/drain";
 import { TURNSTILE_FIELD } from "@/lib/turnstile/shared";
 import { recordAccessRequest } from "./access";
 import { requireLengthDiscountsAccess, requireOrdersAccess, requireOwner, requireStaff } from "./auth";
+import { isCalendarDay } from "./finance/month";
 import { adminGoogleCallbackUrl, isAdminGoogleLoginOn } from "./google";
+import { latePaymentErrorOf } from "./late-payment";
 import { ADMIN_LOCALE_COOKIE, ADMIN_LOCALE_COOKIE_OPTIONS, cookieLocale, rememberStaffLocale } from "./locale";
 import {
   CANCEL_REASON_MAX,
   CANCEL_REASON_MIN,
   STAFF_NOTE_MAX,
   canMove,
+  formatDay,
   isCancelReason,
   isOrderStatus,
   isPaymentMethod,
@@ -372,6 +375,10 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * double click never skips a step. Marking it paid needs the payment method (`payment_method`), cancelling needs
  * a reason (`cancel_reason`); the database holds the same rules (private.check_order_status_fields, 0018) and records
  * the move in the order's history.
+ *
+ * An order whose start date has passed is marked paid only with a new one (`start_date`): both are written in one step
+ * by public.staff_mark_order_paid (migration 0056), as staff may not write the date themselves. Without the field the
+ * plain update below is refused by the same rule (start_date_passed).
  */
 export async function setOrderStatus(_prev: FormState, form: FormData): Promise<FormState> {
   const { supabase, staff } = await requireOrdersAccess();
@@ -390,6 +397,8 @@ export async function setOrderStatus(_prev: FormState, form: FormData): Promise<
     const method = text(form, "payment_method");
     if (!isPaymentMethod(method)) return { error: t.order.methodRequired };
     update.payment_method = method;
+    const startDate = text(form, "start_date");
+    if (startDate) return markPaidFrom(id, method, startDate);
   }
   if (to === "cancelled") {
     const reason = text(form, "cancel_reason");
@@ -410,6 +419,12 @@ export async function setOrderStatus(_prev: FormState, form: FormData): Promise<
     if (error.message.includes("cancel_reason_required")) {
       return { error: t.order.reasonRequired(CANCEL_REASON_MIN, CANCEL_REASON_MAX) };
     }
+    const late = latePaymentErrorOf(error.message);
+    if (late) {
+      // The start date passed while the page was open: it is read again and asks for a new one.
+      refresh();
+      return { error: t.order.lateStart.errors[late] };
+    }
     console.error("orders: status change failed", error.code);
     return { error: t.common.saveFailed(error.code || "—") };
   }
@@ -419,6 +434,35 @@ export async function setOrderStatus(_prev: FormState, form: FormData): Promise<
   refresh();
   if (!data?.length) return { error: words.statusChanged };
   return { ok: t.order.statusSet(t.orders.statuses[to]) };
+}
+
+/** Marks an order awaiting payment paid and moves its passed start date, in one step (setOrderStatus above). */
+async function markPaidFrom(id: string, method: PaymentMethod, startDate: string): Promise<FormState> {
+  const { supabase, staff } = await requireOrdersAccess();
+  const t = getAdminDictionary(staff.locale);
+  if (!isCalendarDay(startDate)) return { error: t.order.lateStart.errors.invalid_date };
+
+  const { error } = await supabase.rpc("staff_mark_order_paid", {
+    p_id: id,
+    p_payment_method: method,
+    p_start_date: startDate,
+  });
+  if (error) {
+    const late = latePaymentErrorOf(error.message);
+    // Someone else moved the order meanwhile, or the days moved on: the page shows it as it is now.
+    if (late || error.message.includes("invalid_transition")) refresh();
+    if (late) return { error: t.order.lateStart.errors[late] };
+    if (error.message.includes("invalid_transition")) return { error: t.order.statusChanged };
+    if (error.message.includes("payment_method_required")) return { error: t.order.methodRequired };
+    if (error.message.includes("not_found")) return { error: t.order.notFound };
+    if (error.code === "42501") return { error: t.orderForm.errors.notAllowed };
+    console.error("orders: staff_mark_order_paid failed", error.code);
+    return { error: t.common.saveFailed(error.code || "—") };
+  }
+
+  scheduleTelegramDrain();
+  refresh();
+  return { ok: t.order.lateStart.saved(t.orders.statuses.paid, formatDay(startDate, staff.locale)) };
 }
 
 export async function saveOrderNote(_prev: FormState, form: FormData): Promise<FormState> {

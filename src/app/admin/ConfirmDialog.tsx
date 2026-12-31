@@ -17,6 +17,9 @@ import { expectAnswer } from "@/lib/feedback";
 /** The brand's pill buttons, reshaped to the panel kit's 8 px button with its 14 px label. */
 const KIT_BUTTON = "rounded-adm-btn px-4 py-0 text-sm";
 
+/** After a held press is dropped, clicks this soon (ms) are the rest of a double-click, not an answer to the new day. */
+const HELD_PRESS_QUIET_MS = 600;
+
 /**
  * A button that asks before a change that cannot be undone. Nothing runs until the confirm button is pressed.
  *
@@ -37,6 +40,10 @@ const KIT_BUTTON = "rounded-adm-btn px-4 py-0 text-sm";
  * The dialog is rendered outside the form, so such controls keep their value in the caller's state and the caller
  * puts it into the form as a hidden field; `onOpen` lets the caller reset that state each time the dialog opens, and
  * `confirmDisabled` holds the confirm button until the choice is complete.
+ *
+ * `confirmHeld` is for a field that reads what was typed only when it is left (DateInput's `onEditingChange`): while it
+ * is true the button is drawn and announced as disabled, and a press that begins then only makes the field read its
+ * text. The person sees the day it holds, and confirming it takes a second press (not the second half of a double-click).
  */
 export function ConfirmDialog({
   trigger,
@@ -54,6 +61,7 @@ export function ConfirmDialog({
   shouldAsk,
   onOpen,
   confirmDisabled = false,
+  confirmHeld = false,
 }: {
   trigger: ReactNode;
   triggerClassName?: string;
@@ -74,12 +82,18 @@ export function ConfirmDialog({
   /** Called each time the dialog opens. */
   onOpen?: () => void;
   confirmDisabled?: boolean;
+  confirmHeld?: boolean;
 }) {
   // Without `pending` the action is instant: the dialog closes as soon as it has run.
   const isAsync = pendingProp !== undefined;
   const pending = pendingProp ?? false;
   const triggerRef = useRef<HTMLButtonElement>(null);
   const firedRef = useRef(false);
+  // The press now on the confirm button began while it was held: pressing leaves the field, which reads its text and
+  // lets the button go before the click arrives.
+  const heldPressRef = useRef(false);
+  // When a held press was last dropped (event.timeStamp); null until one is, so other dialogs never wait.
+  const droppedAtRef = useRef<number | null>(null);
   const [open, setOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
 
@@ -137,7 +151,8 @@ export function ConfirmDialog({
       {/* The panel kit's shapes and type: dialog radius 20, buttons 10, bold tight titles (admin.css, --adm-*). */}
       <AlertDialogContent
         onOverlayClick={() => changeOpen(false)}
-        className="rounded-adm-dialog border border-adm-border bg-adm-surface text-adm-text"
+        // A question with fields can be taller than a phone's screen: it scrolls inside, 16 px clear of the edges.
+        className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-adm-dialog border border-adm-border bg-adm-surface text-adm-text"
       >
         <AlertDialogHeader>
           <AlertDialogTitle className="text-lg font-bold tracking-display text-adm-text">{title}</AlertDialogTitle>
@@ -151,8 +166,23 @@ export function ConfirmDialog({
           <AlertDialogAction
             variant={destructive ? "destructive" : "default"}
             disabled={busy || confirmDisabled}
-            onClick={confirm}
-            className={destructive ? KIT_BUTTON : `${KIT_BUTTON} bg-adm-accent text-adm-on-accent hover:bg-(--adm-accent-hover)`}
+            aria-disabled={confirmHeld || undefined}
+            onPointerDown={() => {
+              heldPressRef.current = confirmHeld;
+            }}
+            onClick={(event) => {
+              // detail 0: a key or assistive technology pressed it, with no pointer press before.
+              if (confirmHeld || (event.detail !== 0 && heldPressRef.current)) {
+                heldPressRef.current = false;
+                droppedAtRef.current = event.timeStamp;
+                // An iPhone keeps the field focused when a button is tapped: leave it here, so it reads its text.
+                if (document.activeElement instanceof HTMLInputElement) document.activeElement.blur();
+                return;
+              }
+              if (droppedAtRef.current !== null && event.timeStamp - droppedAtRef.current < HELD_PRESS_QUIET_MS) return;
+              confirm();
+            }}
+            className={`${KIT_BUTTON} aria-disabled:opacity-60 ${destructive ? "" : "bg-adm-accent text-adm-on-accent hover:bg-(--adm-accent-hover)"}`}
           >
             {busy ? (pendingLabel ?? confirmLabel) : confirmLabel}
           </AlertDialogAction>
