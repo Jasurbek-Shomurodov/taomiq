@@ -28,7 +28,7 @@ Out of scope: Metrica, Meta Pixel, feature flags and A/B tests (PostHog can do t
   - Session replay: all inputs masked (default), plus any element marked `data-ph-mask` (names, phones, addresses shown back on the order summary, success page and account page) has its text masked. Replays never record `/account` content unmasked.
   - Never send name, phone, email, address or comment as event or person properties. Identify by Supabase user id only.
   - Respect Do Not Track (`respect_dnt: true`).
-- **Errors.** Client: `capture_exceptions: true`. Server: `onRequestError` in `src/instrumentation.ts` sends the error with `posthog-node` (no request body, no cookies, no headers beyond path and method).
+- **Errors.** Client: `capture_exceptions: true`. Server: `onRequestError` in `src/instrumentation.ts` sends the error with `posthog-node` (no request body, no cookies, no headers beyond path and method). Since 31 Dec 2026 ([review-high-fixes.md](review-high-fixes.md), slice 6) caught failures and back-office errors go there too, through `src/lib/ops/report-failure.ts`: the error name, its code and the route pattern; the message only when it is one of a list of known safe texts, and neither message nor stack for the back office; no person.
 
 ## Architecture
 

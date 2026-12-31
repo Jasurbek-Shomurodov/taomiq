@@ -18,8 +18,8 @@ export const isOrderingConfigured = Boolean(supabaseUrl && supabaseSecretKey);
  * recording back-office access requests (src/lib/admin/access.ts) and the owner group's
  * Telegram outbox: its drain (src/lib/telegram/drain.ts, with the menu card's read of tomorrow's menu in
  * src/lib/telegram/menuDay.ts) and the daily endpoint (src/app/api/telegram/daily), which call the service_role-only
- * functions of migrations 0026 and 0042, and the nightly cost record (src/app/api/costs/daily, record_cost_days
- * of migration 0038).
+ * functions of migrations 0026 and 0042, the failure alerts (src/lib/ops/report-failure.ts, telegram_queue_failure of
+ * migration 0057) and the nightly cost record (src/app/api/costs/daily, record_cost_days of migration 0038).
  */
 export function createSecretClient() {
   return createClient(supabaseUrl, supabaseSecretKey, {

@@ -13,7 +13,7 @@ export type TelegramKind = (typeof TELEGRAM_KINDS)[number];
 /**
  * Every kind an outbox row can have: the switchable ones, the test message, and the two that are always on (migration
  * 0042, docs/plans/telegram-menu-and-changes.md): tomorrow's menu card (menu) and the back office's change notices
- * (change). Settings shows no switch for those two.
+ * (change; since 0057 also the failure alerts, payload.view "failure"). Settings shows no switch for those two.
  */
 export type OutboxKind = TelegramKind | "test" | "menu" | "change";
 

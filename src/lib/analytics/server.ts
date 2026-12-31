@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { PostHog, cookieStateToProperties, cookieStoreFromHeader, readPostHogCookie } from "posthog-node";
 import { POSTHOG_API_HOST, isAnalyticsEnabled, posthogKey } from "./config";
 import type { ServerEvent, ServerEventProperties } from "./events";
+import type { FailureReport } from "@/lib/ops/failure";
 
 /**
  * The server side of analytics (posthog-node, straight to PostHog EU). A no-op without NEXT_PUBLIC_POSTHOG_KEY.
@@ -108,5 +109,28 @@ export async function captureServerError(
     );
   } catch (failure) {
     console.error("analytics: server error not sent", failure instanceof Error ? failure.message : failure);
+  }
+}
+
+/**
+ * Sends a reported failure (src/lib/ops/report-failure.ts) to PostHog error tracking: the error made by
+ * describeFailure, the scope, the code, and the route pattern and step when there are any. Not linked to a visitor or a
+ * session, whoever made the request.
+ */
+export async function captureFailure(report: FailureReport): Promise<void> {
+  if (!isAnalyticsEnabled) return;
+  try {
+    await send((client) =>
+      client.captureException(report.error, {
+        properties: {
+          failure_scope: report.scope,
+          code: report.code ?? undefined,
+          route_path: report.route ?? undefined,
+          step: report.step ?? undefined,
+        },
+      }),
+    );
+  } catch (failure) {
+    console.error("analytics: failure not sent", report.scope, failure instanceof Error ? failure.message : failure);
   }
 }

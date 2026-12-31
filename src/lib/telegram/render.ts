@@ -1,6 +1,6 @@
 import { getAdminDictionary } from "@/i18n/admin";
 import { formatSum, plural, type Locale } from "@/i18n/config";
-import { formatDate, formatDay, formatMonth } from "@/lib/dates";
+import { formatDate, formatDateTime, formatDay, formatMonth } from "@/lib/dates";
 import { formatPhone } from "@/lib/admin/orders";
 import type { OutboxKind } from "./rules";
 
@@ -960,6 +960,54 @@ function renderChange(p: Payload): string {
   );
 }
 
+// ---------- failure (migration 0057, docs/plans/review-high-fixes.md, slice 6) ----------
+// A 'change' row with view = 'failure'. The first line names what failed (the Settings list shows only that line).
+
+const FAILURES: Record<string, { what: string; effect?: string }> = {
+  order_save: {
+    what: "сохранение заказа",
+    effect: "Клиент увидел ошибку при оформлении. Проверьте, есть ли заказ в разделе «Заказы».",
+  },
+  telegram_daily: { what: "утренняя рассылка в Telegram" },
+  costs_daily: {
+    what: "ночная запись себестоимости",
+    effect: "Вчерашний день не записан. Его допишет следующий запуск.",
+  },
+  telegram_outbox: {
+    what: "отправка сообщений в Telegram",
+    effect: "Часть сообщений могла не дойти. Список — в админке, «Настройки», Telegram.",
+  },
+  admin: { what: "страница админки" },
+};
+
+const FAILURE_STEPS: Record<string, string> = {
+  expire: "очистка старых сообщений",
+  digest: "утренняя сводка",
+  menu: "меню на завтра",
+  send: "отправка",
+  database: "база данных",
+};
+
+/** "/admin/orders/[id]" from the route's file path "/admin/(panel)/orders/[id]/page". */
+const routeLabel = (route: string) => route.replace(/\/\([^/]*\)/g, "").replace(/\/(?:page|route)$/, "") || "/";
+
+function renderFailure(p: Payload): string {
+  const failure = FAILURES[str(p.scope) ?? ""];
+  const at = str(p.at);
+  const route = str(p.route);
+  const step = str(p.step);
+  const code = str(p.code);
+  return lines(
+    `⚠️ Сбой: ${failure?.what ?? "работа сайта"}`,
+    at && `Когда: ${formatDateTime(at, "ru")}`,
+    route && `Раздел: ${routeLabel(route)}`,
+    step && FAILURE_STEPS[step] && `Этап: ${FAILURE_STEPS[step]}`,
+    code && `Код: ${code}`,
+    failure?.effect,
+    "О повторах в течение часа не сообщаем.",
+  );
+}
+
 /** "пн, 14 дек. 2026" for a Tashkent calendar day "YYYY-MM-DD" (lib/dates.ts); "—" when it is not one. */
 export function menuDayLabel(day: unknown): string {
   const match = typeof day === "string" ? DAY_RE.exec(day) : null;
@@ -1013,7 +1061,7 @@ export function renderTelegramMessage(kind: OutboxKind | string, payload: unknow
       text = renderDigest(p, locale);
       break;
     case "change":
-      text = renderChange(p);
+      text = p.view === "failure" ? renderFailure(p) : renderChange(p);
       break;
     case "menu":
       text = renderMenu(p);

@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { connection } from "next/server";
 import { addDays, tashkentDay } from "@/lib/admin/stats";
+import { reportFailure } from "@/lib/ops/report-failure";
 import { createSecretClient, isOrderingConfigured } from "@/lib/supabase/secret";
 import { cronSecret, isOwnerTelegramConfigured } from "@/lib/telegram/config";
 import { drainTelegramOutbox } from "@/lib/telegram/drain";
@@ -19,7 +20,8 @@ import { drainTelegramOutbox } from "@/lib/telegram/drain";
  * Served as taomiq.uz/api/telegram/daily: src/proxy.ts never sees /api/* (its matcher skips it), so the path is not
  * redirected to a locale. Protected by CRON_SECRET, which Vercel sends as "Authorization: Bearer <CRON_SECRET>": 503
  * while the secret is not configured, 401 for any other header (compared in constant time). GET (the schedule) and
- * POST both run it. The answer holds counts only.
+ * POST both run it. The answer holds counts only. A step that fails is reported (reportFailure: PostHog and the Telegram
+ * group); the drain reports its own failures.
  */
 
 /*
@@ -30,12 +32,15 @@ import { drainTelegramOutbox } from "@/lib/telegram/drain";
  * the last deployment, or different from what is sent); a 503 means CRON_SECRET is not set at all.
  */
 
-/** The whole run, from the request's start, stays inside this (Vercel allows up to 300 s with Fluid compute). */
-export const maxDuration = 120;
+/**
+ * The whole run, from the request's start, and a failure's report after the response stay inside this (Vercel allows up to
+ * 300 s with Fluid compute).
+ */
+export const maxDuration = 180;
 /**
  * All the work of one call, counted from the request's start: expire, digest, menu and the drain. Room for the menu
  * card's worst case (about 50 s: menu read, drawing, photo upload and a text fallback, each with its own deadline, in
- * src/lib/telegram/drain.ts) after the digest and a few other messages, with 15 s to spare before maxDuration. A menu row
+ * src/lib/telegram/drain.ts) after the digest and a few other messages, well before maxDuration. A menu row
  * there is no room for waits for the next drain.
  */
 const RUN_BUDGET_MS = 105_000;
@@ -51,6 +56,14 @@ function authorized(header: string | null, secret: string): boolean {
   return timingSafeEqual(expected, given);
 }
 
+type StepError = { code?: string; message: string };
+
+/** Logs a failed step by its code and reports it. */
+function stepFailed(step: "expire" | "digest" | "menu", error: StepError): void {
+  console.error(`telegram daily: ${step} failed`, error.code);
+  reportFailure("telegram_daily", error, { step });
+}
+
 async function run(request: Request): Promise<Response> {
   const started = Date.now();
   await connection();
@@ -63,7 +76,7 @@ async function run(request: Request): Promise<Response> {
 
   let expired: number | null = null;
   const expire = await supabase.rpc("telegram_expire").abortSignal(AbortSignal.timeout(10_000));
-  if (expire.error) console.error("telegram daily: expire failed", expire.error.code);
+  if (expire.error) stepFailed("expire", expire.error);
   else expired = Number(expire.data) || 0;
 
   let digest: string = "not_configured";
@@ -72,7 +85,7 @@ async function run(request: Request): Promise<Response> {
       .rpc("telegram_queue_digest", { p_day: day })
       .abortSignal(AbortSignal.timeout(15_000));
     if (queued.error) {
-      console.error("telegram daily: digest failed", queued.error.code);
+      stepFailed("digest", queued.error);
       digest = "failed";
     } else {
       digest = typeof queued.data === "string" ? queued.data : "unknown";
@@ -85,7 +98,7 @@ async function run(request: Request): Promise<Response> {
       .rpc("telegram_queue_menu", { p_day: addDays(day, 1) })
       .abortSignal(AbortSignal.timeout(10_000));
     if (queued.error) {
-      console.error("telegram daily: menu failed", queued.error.code);
+      stepFailed("menu", queued.error);
       menu = "failed";
     } else {
       menu = typeof queued.data === "string" ? queued.data : "unknown";

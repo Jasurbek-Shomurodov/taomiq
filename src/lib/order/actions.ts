@@ -13,6 +13,7 @@ import type { ServerEventProperties } from "@/lib/analytics/events";
 import { getDurations, getOrderSettings, getPrograms, getPromotions } from "@/lib/data/catalog";
 import { promotionPct } from "@/lib/data/promotions";
 import { lengthMarkup, pricePerDay } from "@/lib/data/types";
+import { reportFailure } from "@/lib/ops/report-failure";
 import { createSecretClient, isOrderingConfigured, supabaseSecretKey } from "@/lib/supabase/secret";
 import { TURNSTILE_FIELD } from "@/lib/turnstile/shared";
 import { verifyTurnstile } from "@/lib/turnstile/verify";
@@ -294,11 +295,17 @@ async function placeOrder(form: FormData): Promise<OrderState | number> {
       const code = Object.keys(DB_ERRORS).find((c) => error.message.includes(c));
       if (code) return DB_ERRORS[code];
       console.error("submit_order failed", error.code, error.message);
+      reportFailure("order_save", error);
       return { error: "failed" };
     }
 
     const saved = savedOrder(data);
-    if (!saved) return { error: "failed" };
+    if (!saved) {
+      // The order may be saved, but the customer sees "failed".
+      console.error("submit_order: unreadable answer");
+      reportFailure("order_save", { code: "bad_answer", message: "submit_order: unreadable answer" });
+      return { error: "failed" };
+    }
     const { number } = saved;
 
     // "Save for next time": also when submit_order found this request's order already saved (created = false), and in
@@ -351,6 +358,7 @@ async function placeOrder(form: FormData): Promise<OrderState | number> {
     return number;
   } catch (error) {
     console.error("submitOrder failed", error);
+    reportFailure("order_save", error);
     return { error: "failed" };
   }
 }

@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { after } from "next/server";
+import { reportFailure } from "@/lib/ops/report-failure";
 import { createSecretClient } from "@/lib/supabase/secret";
 import { isOwnerTelegramConfigured, telegramBotToken, telegramOwnerChatId } from "./config";
 import { buildMenuCard, menuCardCaption, menuCardText, type MenuCard } from "./menuCard";
@@ -39,6 +40,10 @@ import {
  * loop). Later retries (2, 8 and 32 minutes) ride on the next drain: the next save in the back office that queues or
  * changes something, a resend from Settings, or the morning run. That is a known limit of having no frequent schedule
  * on this plan (Hobby: the one daily schedule); Settings shows how many rows are waiting to retry.
+ *
+ * Giving up is reported (reportFailure, scope telegram_outbox: PostHog and, once an hour, the group itself): a message that
+ * ends failed (Telegram refused it, or its 5th attempt asked for another), or a run that stopped on a database error. An
+ * uncertain message may have been delivered, so it is not reported; Settings lists it.
  *
  * Without the owner's chat configured nothing is sent: the daily endpoint marks what is pending as skipped
  * (not_configured).
@@ -107,6 +112,10 @@ export type DrainSummary = {
   followUp: boolean;
   /** The run stopped on a database error (logged by code). */
   error: boolean;
+  /** Messages that ended failed and will not be tried again (not the reports about that: isDeliveryReport). */
+  gaveUp: number;
+  /** The latest of those messages' error code. */
+  gaveUpCode: string | null;
 };
 
 type ClaimedRow = { id: number; kind: string; payload: unknown; lease: string; attempts: number };
@@ -140,6 +149,8 @@ const emptySummary = (): DrainSummary => ({
   busy: false,
   followUp: false,
   error: false,
+  gaveUp: 0,
+  gaveUpCode: null,
 });
 
 function claimedRows(data: unknown): ClaimedRow[] {
@@ -156,6 +167,15 @@ function claimedRows(data: unknown): ClaimedRow[] {
 
 /** Every owner-group message is in Russian (the plan's rule), whatever the stored language setting says. */
 const MESSAGE_LOCALE = DEFAULT_TELEGRAM_LOCALE;
+
+/**
+ * The message about messages that were given up on (migration 0057). When it fails too, that is not reported again, or one
+ * broken chat would report itself without end.
+ */
+function isDeliveryReport(row: ClaimedRow): boolean {
+  const payload = row.payload as { view?: unknown; scope?: unknown } | null;
+  return payload?.view === "failure" && payload.scope === "telegram_outbox";
+}
 
 type RowOutcome = { result: SendOutcome["result"] | "skipped"; code: string | null; retryAfter?: number };
 
@@ -348,6 +368,9 @@ async function rpc(supabase: SupabaseClient, fn: string, args: Record<string, un
   }
 }
 
+/** applied: the row was updated. no_row: this claim no longer holds it. call_failed: the database did not answer. */
+type FinishResult = "applied" | "no_row" | "call_failed";
+
 /** Reports one row with its claim token. A failed report keeps the lease: the row becomes uncertain, never resent. */
 async function finish(
   supabase: SupabaseClient,
@@ -355,7 +378,7 @@ async function finish(
   status: string,
   code: string | null,
   retryAfter?: number,
-): Promise<boolean> {
+): Promise<FinishResult> {
   const result = await rpc(supabase, "telegram_finish", {
     p_id: row.id,
     p_lease: row.lease,
@@ -363,7 +386,8 @@ async function finish(
     p_error: code,
     p_retry_after: retryAfter ?? null,
   });
-  return result.ok && result.data === true;
+  if (!result.ok) return "call_failed";
+  return result.data === true ? "applied" : "no_row";
 }
 
 type RunResult = { summary: DrainSummary; nextRetryInMs: number | null };
@@ -422,7 +446,7 @@ async function runOnce(
 
       for (const row of rows) {
         if (!deliver) {
-          if (await finish(supabase, row, "skipped", "not_configured")) summary.skipped++;
+          if ((await finish(supabase, row, "skipped", "not_configured")) === "applied") summary.skipped++;
           continue;
         }
         if (deferred.has(row.id)) {
@@ -431,7 +455,7 @@ async function runOnce(
         }
         if (summary.rateLimited || !hasTime() || (row.kind === "menu" && !hasTimeForMenu())) {
           if (row.kind === "menu") deferred.add(row.id);
-          if (await finish(supabase, row, "release", null)) summary.released++;
+          if ((await finish(supabase, row, "release", null)) === "applied") summary.released++;
           continue;
         }
         if (lastSendAt !== null) {
@@ -451,7 +475,15 @@ async function runOnce(
               );
         if (outcome.result !== "sent") console.error("telegram drain: not sent", row.kind, outcome.result, outcome.code);
         if (outcome.code === "http_429") summary.rateLimited = true;
-        if (await finish(supabase, row, outcome.result, outcome.code, outcome.retryAfter)) summary[outcome.result]++;
+        const finished = await finish(supabase, row, outcome.result, outcome.code, outcome.retryAfter);
+        if (finished === "applied") summary[outcome.result]++;
+        // telegram_finish ends a retry as failed on the last attempt. When its call failed the message is lost all the
+        // same, so it counts here too; the run itself goes on (summary.error is not set).
+        const undelivered = outcome.result === "failed" || (outcome.result === "retry" && row.attempts >= MAX_ATTEMPTS);
+        if (undelivered && finished !== "no_row" && !isDeliveryReport(row)) {
+          summary.gaveUp++;
+          summary.gaveUpCode = outcome.code;
+        }
       }
     }
 
@@ -492,11 +524,28 @@ function merge(a: DrainSummary, b: DrainSummary): DrainSummary {
     busy: a.busy,
     followUp: true,
     error: a.error || b.error,
+    gaveUp: a.gaveUp + b.gaveUp,
+    gaveUpCode: b.gaveUpCode ?? a.gaveUpCode,
   };
 }
 
 /** Delivers (or, without a chat, skips) what is due, with at most one follow-up run for a near retry. Never throws. */
 export async function drainTelegramOutbox(options: DrainOptions = {}): Promise<DrainSummary> {
+  const summary = await drain(options);
+  if (summary.gaveUp > 0) {
+    const code = summary.gaveUpCode ?? "unknown";
+    reportFailure("telegram_outbox", { code, message: `telegram outbox: gave up on a message (${code})` }, { step: "send" });
+  } else if (summary.error) {
+    reportFailure(
+      "telegram_outbox",
+      { code: "database_error", message: "telegram outbox: the run stopped on a database error" },
+      { step: "database" },
+    );
+  }
+  return summary;
+}
+
+async function drain(options: DrainOptions): Promise<DrainSummary> {
   const started = Date.now();
   const budget = options.budgetMs ?? ACTION_DRAIN_BUDGET_MS;
   const deliver = options.deliver ?? isOwnerTelegramConfigured;
